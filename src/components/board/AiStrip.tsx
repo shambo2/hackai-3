@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   FloatingFocusManager,
   FloatingPortal,
@@ -29,7 +29,8 @@ import { AI_SOURCE_DETAIL, aiStepLabel, isDemoOnly, orderedSteps, showsStepDemoT
  * The card is a real popover (Floating UI, same model as CitationMark): tap or click toggles it,
  * keyboard focus opens it, mouse hover previews it, Escape or a tap outside closes it. It is
  * portalled to <body>, so the strip keeps its one-line height and the map under it never moves.
- * Only one card is open at a time.
+ * Only one card is open at a time. Opened from the keyboard, Escape (or the close button) puts
+ * focus back on its step; opened by a pointer, Escape leaves no focus ring behind.
  */
 export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
   const ordered = useMemo(() => orderedSteps(steps), [steps]);
@@ -62,6 +63,17 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
   );
 }
 
+/**
+ * Was the card opened by a pointer (hover, mouse click, tap) rather than the keyboard? Tab focus
+ * opens with reason "focus"; Enter or Space on the step fires a click with detail 0 (no pointer).
+ * Exported for tests.
+ */
+export function openedByPointer(event: Event | undefined, reason: string | undefined): boolean {
+  if (reason === "focus") return false;
+  if (reason === "click" && event && "detail" in event && (event as UIEvent).detail === 0) return false;
+  return true;
+}
+
 function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [theme, setTheme] = useState<string | undefined>(undefined);
   // Elements held in state (not refs) so nothing ref-like is read in render.
@@ -70,14 +82,28 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
   // Opened by a pointer (tap, click, hover)? Then closing it with Escape must not leave a keyboard
   // focus ring on the step: Chrome turns :focus-visible on at the first key press.
   const [byPointer, setByPointer] = useState(false);
+  // True only while we hand focus back to the step ourselves: that focus must not reopen the card.
+  const refocusing = useRef(false);
+  // Next frame, once the card has closed (and Floating UI has seen the Escape).
+  const focusStep = () =>
+    requestAnimationFrame(() => {
+      refocusing.current = true;
+      anchor?.focus();
+      refocusing.current = false;
+    });
 
   const { floatingStyles, context } = useFloating({
     open,
     elements: { reference: anchor, floating: card },
     onOpenChange(next, event, reason) {
-      if (next) setByPointer(reason !== "focus");
-      // Opened by a pointer, closed with Escape: drop focus so no keyboard ring stays on the step.
-      else if (byPointer && reason === "escape-key") anchor?.blur();
+      if (next && reason === "focus" && refocusing.current) return;
+      if (next) setByPointer(openedByPointer(event, reason));
+      else if (reason === "escape-key") {
+        // Opened by a pointer: drop focus so no keyboard ring stays on the step.
+        if (byPointer) anchor?.blur();
+        // Opened from the keyboard: focus goes back to the step (not to <body>).
+        else focusStep();
+      }
       if (next) {
         // The card is portalled: copy the strip's theme (board, admin) so tokens resolve.
         const el = event?.target instanceof Element ? event.target : anchor;
@@ -142,7 +168,11 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
                   <p className="text-caption font-semibold text-ink text-pretty">{step.summary}</p>
                   <button
                     type="button"
-                    onClick={() => onOpenChange(false)}
+                    onClick={(e) => {
+                      onOpenChange(false);
+                      // Pressed from the keyboard (a click with no pointer detail): back to the step.
+                      if (e.detail === 0) focusStep();
+                    }}
                     aria-label="Close"
                     className="-m-1 inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-ink-muted hover:text-ink"
                   >

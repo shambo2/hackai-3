@@ -2,7 +2,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { AiStep } from "@/lib/api/contracts";
-import { AiStrip } from "./AiStrip";
+import { AiStrip, openedByPointer } from "./AiStrip";
 
 const at = "2026-01-01T12:00:00.000Z";
 const steps: AiStep[] = [
@@ -31,5 +31,19 @@ describe("AiStrip", () => {
 
   it("says Starting… before any step", () => {
     expect(renderToStaticMarkup(h(AiStrip, { steps: [] }))).toContain("Starting…");
+  });
+});
+
+describe("openedByPointer (where Escape sends focus)", () => {
+  // Node has no MouseEvent: a plain Event with a detail field stands in for click events.
+  const click = (detail: number) => Object.assign(new Event("click"), { detail });
+  it("treats Tab focus and Enter/Space (a click with detail 0) as keyboard", () => {
+    expect(openedByPointer(new Event("focus"), "focus")).toBe(false);
+    expect(openedByPointer(click(0), "click")).toBe(false);
+  });
+  it("treats a mouse click, a tap and a hover as pointer", () => {
+    expect(openedByPointer(click(1), "click")).toBe(true);
+    expect(openedByPointer(new Event("mousemove"), "hover")).toBe(true);
+    expect(openedByPointer(new Event("pointermove"), "safe-polygon")).toBe(true);
   });
 });

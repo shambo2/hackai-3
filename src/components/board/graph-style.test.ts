@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitView, labelPriority, overlap, placeLabels, segmentHitsBox, type Box, type LabelRequest } from "./graph-style";
+import { fitView, labelPriority, overlap, placeLabels, segmentHitsBox, segmentInBox, type Box, type LabelRequest } from "./graph-style";
 
 const view: Box = { x0: -500, y0: -500, x1: 500, y1: 500 };
 const disc = (id: string, x: number, y: number, r = 10) => ({ id, x0: x - r, y0: y - r, x1: x + r, y1: y + r });
@@ -11,6 +11,15 @@ describe("segmentHitsBox", () => {
     expect(segmentHitsBox(2, 2, 3, 3, b)).toBe(true);
     expect(segmentHitsBox(-5, -5, -1, 20, b)).toBe(false);
     expect(segmentHitsBox(20, 0, 20, 10, b)).toBe(false);
+  });
+});
+
+describe("segmentInBox", () => {
+  const b = { x0: 0, y0: 0, x1: 100, y1: 20 };
+  it("measures how much of an edge a label covers: long when lying along, short when crossing", () => {
+    expect(segmentInBox(-50, 10, 150, 10, b)).toBeCloseTo(100);
+    expect(segmentInBox(50, -50, 50, 70, b)).toBeCloseTo(20);
+    expect(segmentInBox(-50, 40, 150, 40, b)).toBe(0);
   });
 });
 
@@ -61,6 +70,40 @@ describe("placeLabels", () => {
     // A path runs straight down from the node: the label should not sit on it.
     const out = placeLabels([{ id: "a", x: 0, y: 0, r: 8, w: 80, h: 18 }], { gap: 8, view, nodes: [disc("a", 0, 0, 8)], segments: [[0, 0, 0, 300]] });
     expect(segmentHitsBox(0, 0, 0, 300, out.get("a")!.box)).toBe(false);
+  });
+
+  it("keeps a gap to a neighbour's ring (the brand label touching Judge B at 1280x720)", () => {
+    // The spot below "a" (y 18..36) misses b's disc (y 37..53) by 1 unit: without clearance it stays there.
+    const req = [{ id: "a", x: 0, y: 0, r: 10, w: 120, h: 18 }];
+    const nodes = [disc("a", 0, 0, 10), disc("b", 0, 45, 8)];
+    expect(placeLabels(req, { gap: 8, view, nodes, segments: [] }).get("a")!.baseline).toBe("top");
+    const spot = placeLabels(req, { gap: 8, view, nodes, segments: [], clearance: 6 }).get("a")!;
+    const b = nodes[1];
+    expect(overlap(spot.box, { x0: b.x0 - 6, y0: b.y0 - 6, x1: b.x1 + 6, y1: b.y1 + 6 })).toBe(0);
+  });
+
+  it("does not lay a label along a drawn edge (Owen on the dotted evidence line)", () => {
+    // A dotted line runs level through the spot below, and another runs level through the spot above.
+    const req = [{ id: "a", x: 0, y: 0, r: 8, w: 120, h: 18 }];
+    const lines: [number, number, number, number][] = [
+      [-200, 25, 200, 25],
+      [-200, -25, 200, -25],
+    ];
+    const spot = placeLabels(req, { gap: 8, view, nodes: [disc("a", 0, 0, 8)], segments: [], lines }).get("a")!;
+    for (const [x0, y0, x1, y1] of lines) expect(segmentInBox(x0, y0, x1, y1, spot.box)).toBe(0);
+  });
+
+  it("prefers a spot an edge only crosses over one it lies along", () => {
+    // Below: a level line lies along the label. Above: a steep line crosses it. Left/right and the
+    // diagonals are walled off by neighbours, so the choice is between those two.
+    const req = [{ id: "a", x: 0, y: 0, r: 8, w: 60, h: 18 }];
+    const nodes = [disc("a", 0, 0, 8), disc("l", -50, 0, 18), disc("r", 50, 0, 18)];
+    const lines: [number, number, number, number][] = [
+      [-30, 25, 30, 25],
+      [0, -10, 0, -60],
+    ];
+    const spot = placeLabels(req, { gap: 8, view, nodes, segments: [], lines }).get("a")!;
+    expect(spot.baseline).toBe("bottom");
   });
 
   it("is deterministic", () => {

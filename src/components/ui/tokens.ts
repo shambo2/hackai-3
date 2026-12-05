@@ -234,6 +234,8 @@ export const graph = {
     haloColor: board.bg,
     haloWidth: 4,
     offsetY: 8,
+    /** Screen px a label keeps clear of any other node's disc and ring (no name touching a neighbour). */
+    clearance: 6,
     /** Hairline from a node to a label that had to move away from it (collision avoidance). */
     leaderColor: board.lineStrong,
     leaderWidth: 1.5,

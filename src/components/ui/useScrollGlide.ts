@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 
 /** Moves smaller than this (px) are rounding, not a phase change. */
 const MIN_MOVE = 2;
@@ -27,10 +27,6 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
   const spacer = useRef<HTMLElement | null>(null);
   const frame = useRef(0);
   const stopGlide = useRef<(() => void) | null>(null);
-  const dropSpacer = useCallback(() => {
-    spacer.current?.remove();
-    spacer.current = null;
-  }, []);
 
   useLayoutEffect(() => {
     const box = ref.current;
@@ -85,7 +81,10 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
     frame.current = requestAnimationFrame(() => {
       frame.current = requestAnimationFrame(() => {
         stopGlide.current?.();
-        stopGlide.current = startGlide(box, Boolean(reduce), dropSpacer);
+        stopGlide.current = startGlide(box, Boolean(reduce), () => {
+          spacer.current?.remove();
+          spacer.current = null;
+        });
       });
     });
   });
@@ -96,9 +95,10 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
       cancelAnimationFrame(frame.current);
       stopGlide.current?.();
       stopGlide.current = null;
-      dropSpacer();
+      spacer.current?.remove();
+      spacer.current = null;
     },
-    [dropSpacer],
+    [],
   );
 }
 
@@ -109,12 +109,13 @@ export const GLIDE_SETTLE_MS = { scrollend: 1500, fallback: 800 } as const;
 /**
  * Scrolls `box` back to the top and calls `finish` once: when the glide reaches the top, when the
  * user takes over (wheel, touch, pointer or key in the column), or after GLIDE_SETTLE_MS at the
- * latest (immediately after the instant jump under reduced motion). Returns a stop function that removes the listeners and the timer without calling `finish`.
- * Exported for tests.
+ * latest (at once under reduced motion, where the scroll back is instant). Returns a stop function
+ * that removes the listeners and the timer without calling `finish`. Exported for tests.
  */
 export function startGlide(box: HTMLElement, reduce: boolean, finish: () => void): () => void {
   const USER = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Backstop timer; `end` only ever runs later (timer or event), after everything below is set up.
+  const timer = setTimeout(end, reduce ? 0 : "onscrollend" in box ? GLIDE_SETTLE_MS.scrollend : GLIDE_SETTLE_MS.fallback);
   const stop = () => {
     clearTimeout(timer);
     box.removeEventListener("scrollend", onEnd);
@@ -131,6 +132,5 @@ export function startGlide(box: HTMLElement, reduce: boolean, finish: () => void
   box.addEventListener("scrollend", onEnd);
   for (const t of USER) box.addEventListener(t, end, { passive: true });
   box.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
-  timer = setTimeout(end, reduce ? 0 : "onscrollend" in box ? GLIDE_SETTLE_MS.scrollend : GLIDE_SETTLE_MS.fallback);
   return stop;
 }
