@@ -1,0 +1,33 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# deps / build
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# data
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+data/cache/
+
+# test artifacts
+playwright-report/
+test-results/
+
+# local claude / os
+.claude/settings.local.json
+.claude/worktrees/
+.DS_Store
+Thumbs.db
+desktop.ini
