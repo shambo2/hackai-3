@@ -22,7 +22,7 @@ export const DEMO_IDS = {
     seedOk: "ans_seed_ok",
   },
   evidence: {
-    /** Invoice: Lumen Skincare paid $1,800 for one reel, 58 days to pay. */
+    /** Invoice: Lumen Skincare paid $1,800 for 1 reel + 3 stories, 58 days to pay. */
     lumenInvoice: "ev_lumen_invoice_1",
     /** Invoice: Glow Agency (for Lumen) paid 97 days after invoice. */
     glowInvoiceLate: "ev_glow_invoice_1",
