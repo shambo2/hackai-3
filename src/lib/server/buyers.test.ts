@@ -167,6 +167,25 @@ describe("connectBuyers (service)", () => {
     expect(countCustomers(db, SEED_IDS.requester)).toBe(54);
   });
 
+  it("an upload-made tie whose overlap drops below 3 is removed; seeded shared_buyers ties are never touched", () => {
+    const seededTies = () => db.prepare("SELECT * FROM ties WHERE substr(id, 1, 7) <> 'tie_sb_' ORDER BY id").all();
+    const seeded = seededTies();
+    connectBuyers(db, SAMPLE, new Date(DEMO_NOW));
+    expect(tie(SEED_IDS.requester, SAMPLE_MATCH_CREATOR)).toMatchObject({ id: "tie_sb_cr_18_cr_you", weight: 0.75 });
+
+    const oneOfRavis = buildSeedBuyerLists(buildSeedData()).own.get(SAMPLE_MATCH_CREATOR)!.slice(0, 1);
+    const r = connectBuyers(db, `email\n${oneOfRavis.join("\n")}\n`, new Date(DEMO_NOW));
+    expect(r).toMatchObject({ matches: [], newTies: 0, updatedTies: 0, removedTies: 1, belowThreshold: 1 });
+    expect(tie(SEED_IDS.requester, SAMPLE_MATCH_CREATOR)).toBeUndefined();
+    // Maya's seeded "Share 14 buyers" (tie_002) stays although this list shares none with her.
+    expect(seededTies()).toEqual(seeded);
+    expect(tie(SEED_IDS.requester, "cr_05")).toMatchObject({ id: "tie_002", weight: 0.72 });
+
+    // An empty overlap removes nothing more; the sample brings the tie back.
+    expect(connectBuyers(db, "email\nnobody@mail.example\n", new Date(DEMO_NOW)).removedTies).toBe(0);
+    expect(connectBuyers(db, SAMPLE, new Date(DEMO_NOW))).toMatchObject({ newTies: 1, removedTies: 0 });
+  });
+
   it("caps uploads per process at 10", () => {
     for (let i = 0; i < 10; i++) connectBuyers(db, "email\na@mail.example\n", new Date(DEMO_NOW));
     expect(() => connectBuyers(db, "email\na@mail.example\n")).toThrow(expect.objectContaining({ code: "rate_limited" }));

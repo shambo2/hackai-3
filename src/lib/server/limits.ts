@@ -63,7 +63,7 @@ export const BUYER_UPLOADS_PER_PROCESS = 10;
 export function takeUploadSlot(): void {
   const c = counters();
   const n = c.uploads ?? 0;
-  if (n >= BUYER_UPLOADS_PER_PROCESS) throw new ApiFailure("rate_limited", "Too many uploads on this server. Restart it to continue.");
+  if (n >= BUYER_UPLOADS_PER_PROCESS) throw new ApiFailure("rate_limited", "Too many uploads. Reset the demo in /admin to continue.");
   c.uploads = n + 1;
 }
 

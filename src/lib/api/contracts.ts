@@ -916,7 +916,9 @@ export type AdminDemoModeResponse = z.infer<typeof AdminDemoModeResponseSchema>;
  * SHARED_BUYERS_MIN upserts a `shared_buyers` tie, weight = min(0.9, 0.3 + 0.03 x n), detail
  * "N shared buyers". One tie per pair: a pair that already has another tie type keeps it
  * ("kept"). Each added/updated tie emits `tie.added` on the ACTIVE check (if any), so the
- * open board draws it live; a check created later has it in its map from the start.
+ * open board draws it live; a check created later has it in its map from the start. A tie an
+ * earlier upload created (id `tie_sb_...`) whose overlap is now below SHARED_BUYERS_MIN is
+ * removed and emits `tie.removed`. Seeded ties are never removed.
  */
 export const ConnectCsvRequestSchema = z.object({
   csvText: z.string().min(1, "Pick a CSV file").max(CONNECT_CSV_MAX_CHARS),
@@ -968,6 +970,11 @@ export const ConnectResponseSchema = z.object({
   newTies: z.number().int().nonnegative(),
   /** Existing shared_buyers ties whose count/weight changed. */
   updatedTies: z.number().int().nonnegative(),
+  /**
+   * Upload-made ties removed because this list shares fewer than SHARED_BUYERS_MIN buyers with
+   * that creator (a number only). Always sent by the server; optional for older fixtures.
+   */
+  removedTies: z.number().int().nonnegative().optional(),
 });
 export type ConnectResponse = z.infer<typeof ConnectResponseSchema>;
 
@@ -1031,6 +1038,12 @@ export const EVENT_PAYLOAD_SCHEMAS = {
     sharedCount: z.number().int().positive(),
     label: z.string().min(1).max(120),
   }),
+  /**
+   * F14: a shared_buyers tie that a buyer upload created was removed because a later upload
+   * shares fewer than SHARED_BUYERS_MIN buyers with that creator (remove graph.links by id).
+   * No count and no name: below the minimum nothing is counted individually.
+   */
+  "tie.removed": z.object({ linkId: Id }),
 } as const satisfies Record<EventType, z.ZodType>;
 
 export type EventPayloads = { [K in EventType]: z.infer<(typeof EVENT_PAYLOAD_SCHEMAS)[K]> };

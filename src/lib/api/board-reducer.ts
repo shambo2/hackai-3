@@ -160,6 +160,9 @@ export function applyEvent(snapshot: BoardSnapshot | null, event: BoardEvent): B
     case "tie.added":
       return { ...s, graph: { ...s.graph, links: upsert(s.graph.links, event.payload.link) } };
 
+    case "tie.removed":
+      return { ...s, graph: { ...s.graph, links: s.graph.links.filter((l) => l.id !== event.payload.linkId) } };
+
     default: {
       const never: never = event;
       void never;
