@@ -42,7 +42,7 @@ The HackAI brief asked for a tool to reach people through those you already know
 2. **Find insiders from evidence.** [NAME] looks for creators in the network with records that tie them to the brand, such as invoices, email threads, partnership posts and past answers. It scores each insider by evidence strength and recency.
 3. **Find the warm path.** For each insider it finds the strongest path from you, up to 3 hops, through ties like shared buyers, email contacts, shared communities, phone contacts or meeting in person. The board shows the paths ranked and says why each one was picked.
 4. **One-tap ask.** The mutual gets a link on their phone and taps Forward. The insider gets one required question (a rate band) and taps Send. Contact, days to pay and red flags are optional. No sign-up. If a route goes quiet, it reroutes to the next-best insider on its own.
-5. **Cited brief.** Answers become talking points, and every line cites an answer or a record. In the demo: ask for $1,800 for one reel (cited to a Lumen invoice), start with Dana on Lumen's brand partnerships team, avoid routing the deal through Glow Agency because it paid one creator 97 days late, and ask for net-30 or 50% upfront. Lines without a source are removed, and the board shows them struck through so you can see the check working. It also drafts the intro request through the mutual.
+5. **Cited brief.** Answers become talking points, and every line cites an answer or a record. In the demo: ask for $1,800 for one reel (cited to a Lumen invoice), start with Dana on Lumen's brand partnerships team, avoid routing the deal through Glow Agency because it paid one creator 97 days late, and ask for net-30 or 50% upfront. Every line must cite a source, and code removes any line that doesn't. In demo mode a planted unsourced line shows the check removing it, struck through on the board; with real model output the strip says either "Every line cited" or how many lines it dropped. It also drafts the intro request through the mutual.
 6. **Offer red flags.** Paste the offer you received. It splits the offer into claims and checks each one. In the demo offer, "official partner", "net-15" and the "$149 refundable starter-kit fee" come back contradicted, with the reason and the source for each.
 
 A "what the AI did" strip on the board lists each step (read the brand, matched records, wrote questions, drafted the brief, dropped uncited lines, checked the offer) and labels it as a live model call, cached model output, a demo fixture, or a check done by code.
@@ -62,7 +62,7 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 
 ## Challenges we ran into
 
-- **Showing that the AI is doing work.** My first full run read well but gave no sign of where a model was involved. I added the "what the AI did" strip, labelled each step honestly (live, cached, demo or code), and made the grounding check visible by showing the removed line struck through.
+- **Showing that the AI is doing work.** My first full run read well but gave no sign of where a model was involved. I added the "what the AI did" strip, labelled each step honestly (live, cached, demo or code), and made the grounding check visible: removed lines show struck through, and demo mode plants one unsourced line so the check has something to remove on stage.
 - **The insider's one tap.** At first the required question was "Would you work with them again?", which gave the brief nothing to say about money. I made the rate band the only required tap, so one tap from the insider feeds the "ask for" line.
 - **Privacy inside the demo.** An early board showed the insider's invoice amount before they had answered, and showed it to the mutual. Amounts now stay hidden until the insider's own answer arrives, the mutual only sees the type and recency of the evidence, and the model's match reasons are scrubbed of amounts and emails.
 - **Live updates over a tunnel.** Cloudflare Quick Tunnels returned headers but no events on the SSE stream. I kept the board on localhost and made the phone pages work by polling.
@@ -71,14 +71,14 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 ## Accomplishments that we're proud of
 
 - The whole flow runs end to end with two people's phones in the loop, and a Playwright test proves it on a production build.
-- Every line in the brief cites a source, and you can watch an uncited line get removed.
+- Every line in the brief must cite a source, and code removes any line that doesn't. In demo mode a planted unsourced line shows the check removing it.
 - The offer check pulls apart a realistic scam offer claim by claim, using what insiders said.
 - The phone pages take one or two taps, need no account, and work one-handed on a 375 px screen.
 
 ## What we learned
 
-- Grounding is easier to trust when people can see it fail. A removed line on screen made the point better than any explanation of how the check works.
-- Labelling each step's source honestly keeps the demo honest too: when no model ran, the strip says "Demo", and the only way to make it say "Cached" is to run the real model and save its output.
+- Grounding is easier to trust when people can see it work. A planted line being removed on screen made the point better than any explanation of how the check works.
+- Labelling each step's source honestly keeps the demo honest too: when no model ran, the strip reads "AI (demo):" and each step's card says "Demo", and the only way to make it say "Cached" is to run the real model and save its output.
 - Fewer questions get more answers. Cutting the insider's form to one required tap made the demo faster and the brief better.
 - A separate review agent that scores the product like a judge found gaps I was too close to see, such as the privacy leak to the mutual.
 

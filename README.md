@@ -44,7 +44,7 @@ The HackAI brief asks for four things. Here is how each one looks in the app:
       |                  A route that goes quiet reroutes to the next-best insider.
       v
  cited brief             "Ask for $1,800 for one reel" [invoice] [answer]
-      |                  lines with no source are removed and shown struck through
+      |                  lines with no source are removed (demo mode plants one to show it)
       v
  offer red flags         paste the offer: each claim is marked contradicted,
                          consistent or unverified, with its source
