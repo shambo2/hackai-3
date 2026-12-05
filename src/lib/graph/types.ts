@@ -5,15 +5,17 @@
  * `src/lib/graph/**` performs I/O.
  */
 
-export type EvidenceType = "email" | "invoice" | "post" | "answer";
+// Shared enums: single source of truth in src/lib/api/enums.ts (import-free, no
+// runtime deps), re-exported here under the same names so graph consumers are unchanged.
+import type {
+  AnswerAgain,
+  BriefItemKind,
+  EvidenceType,
+  RouteStatus,
+  TieType,
+} from "@/lib/api/enums";
 
-export type TieType = "shared_buyers" | "email" | "community" | "contact" | "met";
-
-export type RouteStatus = "pending" | "forwarded" | "answered" | "stalled" | "rerouted";
-
-export type AnswerAgain = "yes" | "no" | "unsure";
-
-export type BriefItemKind = "ask_for" | "avoid" | "contact" | "opener" | "red_flag";
+export type { AnswerAgain, BriefItemKind, EvidenceType, RouteStatus, TieType };
 
 /** One row of `evidence` (creator X has worked with brand Y). */
 export interface EvidenceInput {
