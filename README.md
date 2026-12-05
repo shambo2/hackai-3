@@ -43,14 +43,14 @@ The HackAI brief asks for four things. Here is how each one looks in the app:
       |                  the insider taps a rate band and Send.
       |                  A route that goes quiet reroutes to the next-best insider.
       v
- cited brief             "Ask for $1,800 for one reel" [invoice] [answer]
+ cited brief             "Ask for $1,800" [invoice] [answer]
       |                  lines with no source are removed (demo mode plants one to show it)
       v
  offer red flags         paste the offer: each claim is marked contradicted,
                          consistent or unverified, with its source
 ```
 
-In the demo run, three insiders are found for Lumen Skincare. Judge A (the mutual) forwards the ask, and Judge B (the insider) taps "$1,500-$2,000" and Send. One background route stalls and reroutes to another creator, and a seeded insider reports that Glow Agency paid her 97 days late. The brief then says to ask for $1,800 (cited to a Lumen invoice), start with Dana on Lumen's brand partnerships team (cited to an email thread), avoid routing the deal through Glow Agency, and ask for net-30 or 50% upfront. A pasted offer with a $149 "starter-kit fee" and net-15 terms comes back with three claims contradicted.
+In the demo run, three insiders are found for Lumen Skincare. Judge A (the mutual) forwards the ask, and Judge B (the insider) taps "$1,500-$2,000" and Send. One background route stalls and reroutes to another creator, and a seeded insider reports that Glow Agency paid her 97 days late. The brief then says to ask for $1,800 (cited to a Lumen invoice for 1 reel + 3 stories), start with Dana on Lumen's brand partnerships team (cited to an email thread), avoid routing the deal through Glow Agency, and ask for net-30 or 50% upfront. A pasted offer with a $149 "starter-kit fee" and net-15 terms comes back with three claims contradicted.
 
 The board updates live over Server-Sent Events. The two phone pages (`/f` for the mutual, `/a` for the insider) work one-handed at 375 px and need no sign-up: judges scan a QR code and tap.
 
