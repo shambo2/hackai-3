@@ -4,6 +4,7 @@ import { CitationSourceSchema } from "@/lib/api/contracts";
 import type { Db } from "@/lib/db/open";
 import { insertAnswer, insertCheck, insertRoute } from "@/lib/db/queries";
 import { resetAndSeed } from "@/lib/db/seed";
+import { SEED_IDS } from "@/lib/db/seed-data";
 import { openTempDb } from "@/lib/db/test-utils";
 import { citationLabel, citationSources } from "./views";
 
@@ -29,20 +30,28 @@ describe("citationLabel", () => {
   });
 
   it("is carried on every resolved CitationSource and fits the contract", () => {
-    const out = citationSources(db, ["ans_seed_late", "ev_lumen_invoice_1", "unknown_id"], NOW);
+    const out = citationSources(db, null, ["ans_seed_late", "ev_lumen_invoice_1", "unknown_id"], NOW);
     expect(out.map((c) => c.label)).toEqual(["Tessa's answer", "Invoice to Lumen Skincare"]);
     for (const c of out) expect(CitationSourceSchema.parse(c)).toEqual(c);
   });
 });
 
 describe("invoice citation excerpt", () => {
-  const excerpt = () => citationSources(db, ["ev_lumen_invoice_1"], NOW)[0].excerpt;
+  const excerpt = (checkId: string | null, id = "ev_lumen_invoice_1") => citationSources(db, checkId, [id], NOW)[0].excerpt;
 
-  it("hides the amount until that insider answers, then shows it", () => {
-    expect(excerpt()).not.toMatch(/\$/);
+  it("hides the amount until that insider answers on this check, then shows it", () => {
     const check = insertCheck(db, { requesterId: "cr_you", brandId: "br_lumen", goal: "paid reel" });
+    expect(excerpt(check.id)).not.toMatch(/\$/);
     const route = insertRoute(db, { checkId: check.id, insiderId: "cr_judge_b", path: ["cr_you", "cr_judge_b"], score: 0.5 });
     insertAnswer(db, { routeId: route.id, again: "yes" });
-    expect(excerpt()).toBe("Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60");
+    expect(excerpt(check.id)).toBe("Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60");
+    expect(excerpt(null)).not.toMatch(/\$/);
+  });
+
+  it("a seeded background answer on another check does not reveal the amount in a new check", () => {
+    // cr_01 answered on the seeded background check; ev_03 is their $1,500 Lumen invoice.
+    expect(excerpt(SEED_IDS.backgroundCheck, "ev_03")).toMatch(/\$1,500/);
+    const fresh = insertCheck(db, { requesterId: "cr_you", brandId: "br_lumen", goal: "paid reel" });
+    expect(excerpt(fresh.id, "ev_03")).not.toMatch(/\$/);
   });
 });

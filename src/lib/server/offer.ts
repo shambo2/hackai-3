@@ -52,7 +52,7 @@ async function runOfferCheck(db: Db, checkId: string, brandId: string, offerText
   const at = now();
   const flags: OfferFlag[] = claims.slice(0, 10).map((c) => {
     const ids = c.citations.filter((id) => citable.has(id));
-    const citations = citationSources(db, ids, at, publicFacts);
+    const citations = citationSources(db, checkId, ids, at, publicFacts);
     const grounded = c.status === "unverified" || citations.length > 0;
     return {
       id: newId("of"),

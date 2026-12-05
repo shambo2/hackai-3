@@ -18,7 +18,7 @@ export function briefPage(db: Db, checkId: string, now: Date = new Date()): Brie
   const snap = buildSnapshot(db, checkId);
   if (!snap) throw notFound("Brief");
   const items = listGroundedBriefItems(db, checkId)
-    .map(({ row, citations }) => ({ id: row.id, kind: row.kind, text: row.text.slice(0, 300), citations: citationSources(db, citations, now) }))
+    .map(({ row, citations }) => ({ id: row.id, kind: row.kind, text: row.text.slice(0, 300), citations: citationSources(db, checkId, citations, now) }))
     .filter((i) => i.citations.length > 0)
     .slice(0, 12);
   const hasRows = items.length > 0 || hasBriefRows(db, checkId);

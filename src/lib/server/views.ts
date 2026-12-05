@@ -301,17 +301,18 @@ export function citationLabel(db: Db, id: string, publicFacts: readonly PublicFa
   return null;
 }
 
-function hasAnswered(db: Db, creatorId: string): boolean {
-  return Boolean(db.prepare("SELECT 1 FROM answers a JOIN routes r ON r.id = a.route_id WHERE r.insider_id = ? LIMIT 1").get(creatorId));
+function hasAnsweredOnCheck(db: Db, checkId: string | null, creatorId: string): boolean {
+  if (!checkId) return false;
+  return Boolean(db.prepare("SELECT 1 FROM answers a JOIN routes r ON r.id = a.route_id WHERE r.check_id = ? AND r.insider_id = ? LIMIT 1").get(checkId, creatorId));
 }
 
 /**
  * Citation excerpt for an evidence row. An invoice shows its dollar amount only once that insider
- * has answered (same rule as evidenceChip's `reveal`), e.g.
+ * has answered on this check (same rule as evidenceChip's `reveal` on that board), e.g.
  * "Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60". Before that: the raw detail, no amount.
  */
-function evidenceExcerpt(db: Db, e: EvidenceRow): string {
-  if (e.type !== "invoice" || e.amount_usd == null || !hasAnswered(db, e.creator_id)) return e.detail;
+function evidenceExcerpt(db: Db, checkId: string | null, e: EvidenceRow): string {
+  if (e.type !== "invoice" || e.amount_usd == null || !hasAnsweredOnCheck(db, checkId, e.creator_id)) return e.detail;
   const label = REDACTED_DETAIL.invoice(getBrand(db, e.brand_id)?.name ?? "the brand");
   const amount = `$${Math.round(e.amount_usd).toLocaleString("en-US")}`;
   const rest = e.detail.startsWith(label) ? e.detail.slice(label.length).replace(/^\s*(for\s+)?/i, "") : e.detail;
@@ -319,7 +320,7 @@ function evidenceExcerpt(db: Db, e: EvidenceRow): string {
 }
 
 /** Resolve one citation id (answer, evidence, or a public fact) to a CitationSource; null if unknown. */
-export function citationSource(db: Db, id: string, now: Date, publicFacts: readonly PublicFact[] = []): CitationSource | null {
+export function citationSource(db: Db, checkId: string | null, id: string, now: Date, publicFacts: readonly PublicFact[] = []): CitationSource | null {
   const a = getAnswer(db, id);
   if (a) {
     const r = getRoute(db, a.route_id);
@@ -334,17 +335,17 @@ export function citationSource(db: Db, id: string, now: Date, publicFacts: reado
   }
   const e = db.prepare("SELECT * FROM evidence WHERE id = ?").get(id) as EvidenceRow | undefined;
   if (e) {
-    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(evidenceExcerpt(db, e), 500), when: whenLabel(e.last_at, now) };
+    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(evidenceExcerpt(db, checkId, e), 500), when: whenLabel(e.last_at, now) };
   }
   const f = publicFacts.find((p) => p.id === id);
   if (f) return { id, kind: "post", label: citationLabel(db, id, publicFacts) ?? undefined, author: clip(f.source ?? "public source", 200), excerpt: clip(f.fact, 500) };
   return null;
 }
 
-export function citationSources(db: Db, ids: readonly string[], now: Date, publicFacts: readonly PublicFact[] = []): CitationSource[] {
+export function citationSources(db: Db, checkId: string | null, ids: readonly string[], now: Date, publicFacts: readonly PublicFact[] = []): CitationSource[] {
   const out: CitationSource[] = [];
   for (const id of ids) {
-    const c = citationSource(db, id, now, publicFacts);
+    const c = citationSource(db, checkId, id, now, publicFacts);
     if (c && !out.some((x) => x.id === c.id)) out.push(c);
   }
   return out.slice(0, 8);
