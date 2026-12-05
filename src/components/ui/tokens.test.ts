@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { board, boardLabel, ease, graph, light, materials, motion, tieStrength } from "./tokens";
+import { board, boardLabel, claimStatusColor, ease, graph, light, materials, motion, tieStrength } from "./tokens";
 
 const css = readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8").toLowerCase();
 
@@ -112,9 +112,6 @@ describe("design tokens", () => {
         expect(contrast(fg, bg), `${name} on ${bg}`).toBeGreaterThanOrEqual(7);
         expect(contrast(fg, over(fg, darkTint, bg)), `${name} on its tint over ${bg}`).toBeGreaterThanOrEqual(6.2);
         if (bg !== board.raised) expect(contrast(fg, over(fg, darkTint, bg)), `${name} on its tint over ${bg}`).toBeGreaterThanOrEqual(7);
-        // Flag rows (and their contradicted wash) sit on panels: bg or surface, never raised.
-        if (bg !== board.raised)
-          expect(contrast(fg, over(fg, 0.05, over(boardLabel.red, 0.07, bg))), `${name} in the contradicted wash over ${bg}`).toBeGreaterThanOrEqual(7);
       }
   });
 
@@ -182,6 +179,50 @@ describe("design tokens", () => {
     expect(contrast(graph.label.leaderColor, board.bg)).toBeGreaterThanOrEqual(3);
     // The lit path must out-shout context: wider and brighter than a context edge.
     expect(e.pending.width).toBeGreaterThanOrEqual(e.context.width * 4);
+  });
+
+  describe("the brief: neutral, one alarm colour", () => {
+    it("only Contradicted is red; Consistent and Unverified are the neutral grey", () => {
+      expect(claimStatusColor.contradicted).toBe(board.cat.red);
+      expect(claimStatusColor.consistent).toBe(board.cat.neutral);
+      expect(claimStatusColor.unverified).toBe(board.cat.neutral);
+      const semantic = css.slice(css.indexOf("/* claim status"), css.indexOf("/* evidence type */"));
+      expect(semantic).toContain("--claim-contradicted: var(--cat-red)");
+      expect(semantic).toContain("--claim-consistent: var(--cat-neutral)");
+      expect(semantic).toContain("--claim-unverified: var(--cat-neutral)");
+    });
+
+    it("neutral pills and the red Contradicted pill read at AA on the brief (text 4.5:1 on their tint)", () => {
+      const lightRed = light.cat.red;
+      for (const [fg, bg] of [
+        [boardLabel.neutral, board.bg],
+        [boardLabel.red, board.bg],
+        [boardLabel.neutral, board.surface],
+        [boardLabel.red, board.surface],
+        [light.cat.neutral, light.surface],
+        [lightRed, light.surface],
+      ] as const) {
+        expect(contrast(fg, over(fg, darkTint, bg)), `${fg} pill over ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+      // Grey citation chips: ink-muted on its own tint, at rest; full ink on hover/focus.
+      expect(contrast(board.inkMuted, over(board.inkMuted, darkTint, board.surface))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(light.inkMuted, over(light.inkMuted, lightTint, light.surface))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("no violet or blue light behind the brief: the board field keeps ember plus a warm neutral, the brief page is all warm neutral", () => {
+      const boardBlock = css.slice(css.indexOf("/* projector label tier"), css.indexOf("@media (min-width: 1680px)"));
+      expect(boardBlock).toContain("--field-2: rgb(232 214 190 / 0.06)");
+      expect(boardBlock).toContain("--field-3: rgb(232 214 190 / 0.05)");
+      for (const f of materials.board.fieldLights.slice(1)) expect(f.hex).toBe("#e8d6be");
+      const neutral = css.slice(css.indexOf('[data-theme][data-field="neutral"]'));
+      for (const n of [1, 2, 3]) expect(neutral.slice(0, neutral.indexOf("}"))).toContain(`--field-${n}: var(--field-warm)`);
+      expect(css).toContain(`--field-warm: rgb(${materials.board.fieldWarm.rgb} / ${materials.board.fieldWarm.alpha})`);
+      expect(css).toContain(`--field-warm: rgb(${materials.light.fieldWarm.rgb} / ${materials.light.fieldWarm.alpha})`);
+      // The warm tint barely moves the page: text keeps 7:1 on the board and AA on light.
+      for (const fg of [board.ink, board.inkMuted, board.inkSubtle])
+        expect(contrast(fg, over(materials.board.fieldWarm.hex, materials.board.fieldWarm.alpha, board.bg))).toBeGreaterThanOrEqual(7);
+      expect(contrast(light.inkMuted, over(materials.light.fieldWarm.hex, materials.light.fieldWarm.alpha, light.bg))).toBeGreaterThanOrEqual(4.5);
+    });
   });
 
   describe("materials: glass, plates and the ambient field", () => {

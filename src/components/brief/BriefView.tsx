@@ -35,7 +35,7 @@ function usePrintTheme(): ThemeName {
 function Shell({ children }: { children: React.ReactNode }) {
   const theme = usePrintTheme();
   return (
-    <Theme theme={theme} root className="px-4 py-8 sm:px-8 lg:py-12">
+    <Theme theme={theme} root data-field="neutral" className="px-4 py-8 sm:px-8 lg:py-12">
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-8">{children}</main>
     </Theme>
   );
@@ -43,7 +43,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 export function BriefViewSkeleton() {
   return (
-    <Theme theme="board" root className="px-4 py-8 sm:px-8 lg:py-12">
+    <Theme theme="board" root data-field="neutral" className="px-4 py-8 sm:px-8 lg:py-12">
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-6" aria-busy>
         <Skeleton shape="text" width="12rem" />
         <Skeleton shape="text" width="80%" className="h-12" />

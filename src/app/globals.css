@@ -62,6 +62,8 @@
   --field-1: rgb(255 140 70 / 0.22);
   --field-2: rgb(160 130 255 / 0.18);
   --field-3: rgb(90 160 255 / 0.2);
+  /* Faint warm neutral: the only background tint on the brief (data-field="neutral"). */
+  --field-warm: rgb(196 178 150 / 0.16);
   --glass-fill: rgb(255 255 255 / 0.78);
   --glass-solid: #fbfbfc;
   --glass-blur: blur(28px) saturate(180%);
@@ -158,6 +160,7 @@
   --field-1: rgb(255 122 48 / 0.25);
   --field-2: rgb(146 104 255 / 0.3);
   --field-3: rgb(64 140 255 / 0.22);
+  --field-warm: rgb(232 214 190 / 0.06);
   --glass-fill: rgb(14 16 22 / 0.68);
   --glass-solid: #14161d;
   --glass-blur: blur(28px) saturate(180%);
@@ -219,6 +222,7 @@
     --field-1: rgb(255 122 48 / 0.25);
     --field-2: rgb(146 104 255 / 0.3);
     --field-3: rgb(64 140 255 / 0.22);
+  --field-warm: rgb(232 214 190 / 0.06);
     --glass-fill: rgb(14 16 22 / 0.68);
     --glass-solid: #14161d;
     --glass-blur: blur(28px) saturate(180%);
@@ -258,6 +262,12 @@
   --cat-stalled: #b2b8c1;
   --accent-text: #ffa061;
 
+  /* The board's field keeps one ember light (the live colour); the violet and blue lights become
+     a faint warm neutral, so nothing behind the brief panel reads as a coloured aurora.
+     Mirror: materials.board.fieldLights in src/components/ui/tokens.ts. */
+  --field-2: rgb(232 214 190 / 0.06);
+  --field-3: rgb(232 214 190 / 0.05);
+
   /* Projector type scale: 18px floor, read from 3-5 m */
   --fs-micro: 1.125rem;
   --fs-caption: 1.125rem;
@@ -280,6 +290,14 @@
   }
 }
 
+/* The brief page: every field light is the faint warm neutral (no ember, violet or blue glow).
+   Two attribute selectors so it wins over any single [data-theme] block. */
+[data-theme][data-field="neutral"] {
+  --field-1: var(--field-warm);
+  --field-2: var(--field-warm);
+  --field-3: var(--field-warm);
+}
+
 /* ---------- Semantic layers (derived, theme-agnostic) ---------- */
 :root,
 [data-theme] {
@@ -290,8 +308,9 @@
   --route-answered: var(--cat-jade);
   --route-stalled: var(--cat-stalled);
   --route-rerouted: var(--cat-cyan);
-  /* Claim status */
-  --claim-consistent: var(--cat-jade);
+  /* Claim status: one alarm colour. Only Contradicted is red; the others are neutral grey and
+     differ by icon and word (check / question mark), never by hue. */
+  --claim-consistent: var(--cat-neutral);
   --claim-contradicted: var(--cat-red);
   --claim-unverified: var(--cat-neutral);
   /* Evidence type */

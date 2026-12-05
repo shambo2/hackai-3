@@ -89,9 +89,12 @@ export const materials = {
     /** Peak colour of each field light (the gradient centre, its brightest point). */
     fieldLights: [
       { rgb: "255 122 48", hex: "#ff7a30", alpha: 0.25 },
-      { rgb: "146 104 255", hex: "#9268ff", alpha: 0.3 },
-      { rgb: "64 140 255", hex: "#408cff", alpha: 0.22 },
+      // Board only: the shared dark theme's violet and blue lights become a faint warm neutral.
+      { rgb: "232 214 190", hex: "#e8d6be", alpha: 0.06 },
+      { rgb: "232 214 190", hex: "#e8d6be", alpha: 0.05 },
     ],
+    /** The brief page's only tint (data-field="neutral"): every light is this warm neutral. */
+    fieldWarm: { rgb: "232 214 190", hex: "#e8d6be", alpha: 0.06 },
     glass: { rgb: "14 16 22", hex: "#0e1016", alpha: 0.68 },
     glassSolid: "#14161d",
     /** Primary button: translucent ember fill and its text. */
@@ -117,6 +120,7 @@ export const materials = {
     primary: { fill: "#b9501a", hover: "#a84716", ink: "#ffffff" },
     /** Plate (answer rows, options) on the field: white at this alpha. */
     plateAlpha: 0.62,
+    fieldWarm: { rgb: "196 178 150", hex: "#c4b296", alpha: 0.16 },
   },
 } as const;
 
@@ -128,8 +132,9 @@ export const routeStatusColor: Record<RouteStatus, string> = {
   rerouted: board.cat.cyan,
 };
 
+/** One alarm colour: only Contradicted is red; Consistent and Unverified are neutral (icon + word tell them apart). */
 export const claimStatusColor: Record<ClaimStatus, string> = {
-  consistent: board.cat.jade,
+  consistent: board.cat.neutral,
   contradicted: board.cat.red,
   unverified: board.cat.neutral,
 };

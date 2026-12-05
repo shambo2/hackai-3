@@ -154,6 +154,34 @@ describe("primitives render", () => {
     expect(out.match(/aria-expanded/g)).toHaveLength(2);
   });
 
+  it("the brief is neutral: grey kind captions, grey citation chips, no category colour", () => {
+    const cites = [
+      { id: "ans_7", kind: "answer" as const },
+      { id: "ev_14", kind: "invoice" as const },
+    ] as const;
+    for (const kind of ["ask_for", "avoid", "contact", "red_flag"] as const)
+      for (const density of ["full", "compact"] as const) {
+        const out = html(h(BriefItem, { kind, citations: cites, density, children: "x" }));
+        expect(out, `${kind} ${density}`).toContain("text-ink-muted");
+        expect(out, `${kind} ${density}`).not.toMatch(/--success|--info|--danger|--cat-|--evidence-/);
+      }
+    const mark = html(h(CitationMark, { source: { id: "ev_1", kind: "post" }, index: 2 }));
+    expect(mark).toContain("text-ink-muted");
+    expect(mark).toContain("hover:text-ink");
+    expect(mark).not.toContain("--evidence-");
+  });
+
+  it("FlagRow: a contradicted row looks like every other row; only the red pill carries the alarm", () => {
+    for (const density of ["full", "compact"] as const) {
+      const bad = html(h(FlagRow, { claim: "Fee", status: "contradicted", reason: "No fees", density }));
+      const ok = html(h(FlagRow, { claim: "Fee", status: "consistent", reason: "No fees", density }));
+      expect(bad).not.toContain("--danger");
+      const rowClass = (s: string) => s.match(/<li class="([^"]*)"/)?.[1];
+      expect(rowClass(bad)).toBe(rowClass(ok));
+      expect(bad).toContain("color:var(--claim-contradicted)");
+    }
+  });
+
   it("BriefItem never renders an uncited line (F9)", () => {
     // Compile-time: an empty citations array is a type error.
     // @ts-expect-error citations must be a non-empty tuple

@@ -4,7 +4,7 @@ Owner: ui-designer. Tokens live in `src/app/globals.css`, primitives in `src/com
 
 ## Concept
 
-**Glass over a quiet field.** The page is a dark field lit by three soft lights (ember, violet, blue) that drift very slowly. The network map sits straight on the field, with no box around it. One slab of frosted glass holds everything you read: the paths, then the answers, then the brief and the offer check. The header controls (Live, Done + Share brief, the AI strip) are small glass capsules that float above the content. Ember still means one thing: *live*.
+**Glass over a quiet field.** The page is a dark field lit by three soft lights (ember plus two faint warm-neutral lights on the board; the brief page is all warm neutral) that drift very slowly. The network map sits straight on the field, with no box around it. One slab of frosted glass holds everything you read: the paths, then the answers, then the brief and the offer check. The header controls (Live, Done + Share brief, the AI strip) are small glass capsules that float above the content. Ember still means one thing: *live*.
 
 Three principles:
 
@@ -93,7 +93,7 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 | stalled | `#b2b8c1` | `#8c93a0` | `#5e646e` |
 | `accent-text` | `#ffa061` | `#ff8f45` | `#a8460b` |
 
-**Projector label tier (board):** `[data-theme="board"]` lifts the hues that fell short so every status pill, chip, evidence and claim label is ≥ 7:1 on `bg`, `surface` and `raised`, ≥ 7:1 on its own tint pill over `bg`/`surface` (≥ 6.2:1 over `raised`), and ≥ 7:1 inside the contradicted wash. Jade, sand and cyan already were. Mirror: `boardLabel` in `tokens.ts`. The map canvas keeps the dark hues (`board.cat`): strokes only need 3:1 and the lit path must stay the brightest thing. Stalled and pending are both light grey on the board; the dashed pill outline, the pause icon and the word tell them apart (never colour alone).
+**Projector label tier (board):** `[data-theme="board"]` lifts the hues that fell short so every status pill, chip, evidence and claim label is ≥ 7:1 on `bg`, `surface` and `raised`, ≥ 7:1 on its own tint pill over `bg`/`surface` (≥ 6.2:1 over `raised`). Jade, sand and cyan already were. Mirror: `boardLabel` in `tokens.ts`. The map canvas keeps the dark hues (`board.cat`): strokes only need 3:1 and the lit path must stay the brightest thing. Stalled and pending are both light grey on the board; the dashed pill outline, the pause icon and the word tell them apart (never colour alone).
 
 ### Semantic mappings
 
@@ -104,9 +104,9 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 | Route `answered` | `route-answered` → jade | check-circle | path solid jade 5 px |
 | Route `stalled` | `route-stalled` → stalled grey | pause | path 4 px grey, **[10, 8] dashes**; dashed pill. Pill, names and caption stay full strength; only avatars and the line desaturate (no opacity on text) |
 | Route `rerouted` | `route-rerouted` → cyan | detour arrow | dotted 3 px path; line and avatars at 60 % (decorative only), text full strength |
-| Claim `consistent` | `claim-consistent` → jade | check | left bar |
-| Claim `contradicted` | `claim-contradicted` → red | X | left bar + red-tinted row |
-| Claim `unverified` | `claim-unverified` → neutral | ? | left bar |
+| Claim `consistent` | `claim-consistent` → neutral | check | pill with the word; row same as every other row |
+| Claim `contradicted` | `claim-contradicted` → red | X | red pill with the word; **the row itself stays neutral** (no wash) |
+| Claim `unverified` | `claim-unverified` → neutral | ? | pill with the word |
 | Evidence `email` / `invoice` / `post` / `answer` | blue / jade / pink / lilac | mail / receipt / post / speech | label always printed |
 | Tie `shared_buyers` / `email` / `community` / `contact` / `met` | jade / blue / pink / lilac / sand | users / mail / radio / link / spark | outline badge with label |
 | Feedback `success` / `danger` / `info` | jade / red / blue | | |
@@ -121,7 +121,7 @@ Three layers, back to front. Utilities live in `globals.css` ("Materials"); the 
 
 | Layer | Utility / tone | What it is | Rules |
 | --- | --- | --- | --- |
-| Field | `field` (every `Theme root` paints it) | `bg` plus three radial lights on a `::before` that drifts (`w-drift`, 40 s, stops under reduced motion, hidden under `prefers-contrast: more`). Board peaks: ember `rgb(255 122 48 / .25)` at 70 % 74 %, violet `rgb(146 104 255 / .3)` at 96 % 30 %, blue `rgb(64 140 255 / .22)` at 22 % 56 %. | Lights sit behind the glass sheet and the map, not under the header text or the paths list (both read on near-bare `bg`). Canvas is see-through (`graph.canvasBackground`). |
+| Field | `field` (every `Theme root` paints it) | `bg` plus three radial lights on a `::before` that drifts (`w-drift`, 40 s, stops under reduced motion, hidden under `prefers-contrast: more`). Board peaks: ember `rgb(255 122 48 / .25)` at 70 % 74 %; the other two (96 % 30 %, 22 % 56 %) are a faint warm neutral `rgb(232 214 190 / .06 / .05)` on the board (no violet or blue behind the brief). The dark phone theme keeps violet and blue. The brief page sets `data-field="neutral"`: all three lights become `--field-warm` (board `rgb(232 214 190 / .06)`, light `rgb(196 178 150 / .16)`). | Lights sit behind the glass sheet and the map, not under the header text or the paths list (both read on near-bare `bg`). Canvas is see-through (`graph.canvasBackground`). |
 | Glass | `glass`, `Card tone="glass"` | Scrim `--glass-fill` (board `rgb(14 16 22 / .68)`, light `rgb(255 255 255 / .78)`), `backdrop-filter: blur(28px) saturate(180%)`, a top-left sheen (`--glass-sheen`, 3.5 % white on the board), a gradient rim of light drawn with `::before` + `mask-composite`, an inner top glow and a deep shadow. | Few, large, static surfaces: the board's sheet, the header capsules, the AI strip, popovers, toasts, the phone action tray, the home form. Never on the map canvas, never on chips, never glass on glass. Blur is never animated. Fallbacks: `prefers-reduced-transparency` → solid `--glass-solid`; `prefers-contrast: more` → solid fill + `line-strong` edge; no `backdrop-filter` support → solid. |
 | Plate | `plate`, `plate-strong`, `Card tone="default"/"raised"` | Translucent fill (board 4 % / 8 % white) + a fainter rim. No blur. | What sits on the glass: answer cards, chips, secondary buttons, question options. |
 | Well | `well`, `Card tone="sunken"` | Recessed fill + inner shadow. | Quoted drafts (intro request), empty-state icon. |
@@ -230,7 +230,7 @@ Server-component safe unless marked *client*.
 | `AnswerCard` | `answerId?` (data attribute only, never shown), `id?`, `rate`, `daysToPay`, `daysToPayLabel`, `contact`, `again`, `redFlags`, `note`, `author`, `via`, `fresh`, `loading` | **late = slower than the stated terms**: `isLatePayment(days, label)` parses net-N from `daysToPayLabel` ("46-75 days (net-60)") and flags `days > N`; with no terms it flags `days > LATE_FALLBACK_DAYS` (75). Late turns red **and** prints an alert icon + "late"; on-terms pay prints a muted "on net-60". Net-60 paid in 60 d is on time (the brand kept its word); the agency's 97 d is late. Numbers never truncate |
 | `BriefItem`, `BriefItemSkeleton` | `kind`, `citations[]` (required, F9), `index`, `animate` | |
 | `FlagRow` | `claim`, `status`, `reason`, `citations`, `index`, `density`, `tag?` | `density="compact"`: a 40 px row: pill in a fixed 9.5 rem column, then for a **contradicted** claim a 1-3 word topic tag (semibold, `claimTag(claim)` unless `tag` is passed: Sender, Upfront fee, Pay terms, Rate, Approval, Deadline, Exclusivity, Usage rights, else the claim's first two words), a muted " · " and its reason (why), **wrapping to two lines** (`line-clamp-2`, never cut at one), otherwise the claim on one line, truncated with a `title`; citations right. The line is a native `<details>` summary (36 px, above the 24 px AA floor; board only): tap for the claim and reason in full. Claims always sort by `sortClaims`: contradicted, unverified, consistent. |
-| `BriefItem` compact | `density="compact"` | Kind icon + label in a fixed column, text **wraps to two lines** (`line-clamp-2`, tap for full), citation marks right. 36 px when the line fits on one. |
+| `BriefItem` compact | `density="compact"` | Kind icon + label (grey `ink-muted` caption, no kind colour) in a fixed column, text **wraps to two lines** (`line-clamp-2`, tap for full), citation marks right. 36 px when the line fits on one. |
 | `useScrollGlide`, `useGrowOnly` *client* | a ref (+ phase) | Layout-shift tools, see Motion. |
 | `AiStrip` (board) *client* | `steps` | One line, never wraps; long labels shorten below 1400 px ("Drafted N lines" stays whole: it fits at 1280 with ≥ 88 px spare, even with "(demo)"); clipped on the board, swipes sideways below lg. Each step is a Floating UI popover (non-modal dialog, same model as `CitationMark`): tap/click toggles, keyboard focus opens, mouse hover previews, Esc or a tap outside closes; one open at a time; a card opened by pointer and closed with Esc blurs its step, so no keyboard ring stays behind; a card opened from the keyboard (Tab, Enter or Space) and closed with Esc or its close button puts focus back on its step, never on `<body>`; the card shows the summary, the source in words and the model's reasons (grounding lines struck through). No `title` tooltips. |
 
@@ -323,6 +323,8 @@ Server-component safe unless marked *client*.
 | Make the key number the biggest text in its panel | Put three equally loud numbers in one card |
 | Use `font-serif` for quotes and the opener | Use serif for UI labels, numbers or anything under `lead` |
 | Cite every brief line with `CitationMark`s | Render a brief line without citations |
+| Keep the brief neutral: kind labels ("Ask for", "Avoid", "Contact") as a grey `ink-muted` caption with a grey icon; citation chips grey (`ink-muted`, brighten to `ink` on hover/focus/open) | Give brief kinds, citation chips or claim rows a category colour (green, blue, lilac, pink, orange) |
+| Use red for exactly two things in the brief: the Contradicted pill and the "removed: no source" line | Tint a whole contradicted row red, or colour Consistent green |
 | Keep the board layout fixed; swap panel content in place; let planned phase changes glide (`useScrollGlide`, `useGrowOnly`, slot-keyed skeletons) | Let a panel jump; animate `height`/`top` (that is still layout shift); scroll the whole page during the demo |
 | Name people in an AnswerCard footer (author via mutual) in the body face | Show raw ids (`ans_7`) or monospace in any user-facing text |
 | Use `tabular` on numbers that change | Let live numbers jitter width |

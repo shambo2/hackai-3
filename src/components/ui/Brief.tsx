@@ -6,13 +6,16 @@ import { StatusPill } from "./StatusPill";
 import { Skeleton } from "./Skeleton";
 import { briefKindLabel, claimStatusLabel, type BriefKind, type ClaimStatus } from "./tokens";
 
-const kindStyle: Record<BriefKind, { color: string; icon: IconName }> = {
-  ask_for: { color: "var(--success)", icon: "check" },
-  avoid: { color: "var(--danger)", icon: "x" },
-  contact: { color: "var(--info)", icon: "users" },
-  // Not ember: ember is reserved for the one live thing on screen.
-  opener: { color: "var(--cat-lilac)", icon: "quote" },
-  red_flag: { color: "var(--danger)", icon: "flag" },
+/**
+ * Kind icons. The brief is neutral: the kind is a small grey caption (icon + word), never a
+ * category colour. Red is kept for the two alarms only: a Contradicted claim and a removed line.
+ */
+const kindIcon: Record<BriefKind, IconName> = {
+  ask_for: "check",
+  avoid: "x",
+  contact: "users",
+  opener: "quote",
+  red_flag: "flag",
 };
 
 export interface BriefItemProps {
@@ -41,13 +44,13 @@ export interface BriefItemProps {
 export function BriefItem({ kind, children, citations, index = 0, animate = true, citationNumbers, density = "full", className }: BriefItemProps) {
   // F9: never show an uncited brief line, even if untyped data slips through.
   if (!Array.isArray(citations) || citations.length === 0) return null;
-  const k = kindStyle[kind];
+  const icon = kindIcon[kind];
   const marks = citations.map((c, i) => <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />);
   if (density === "compact") {
     return (
       <li className={cn("flex min-h-9 items-start gap-2", animate && "motion-stagger", className)} style={{ ["--i" as string]: index }} data-density="compact">
-        <span className="flex min-h-9 w-34 shrink-0 items-center gap-2" style={{ color: k.color }}>
-          <Icon name={k.icon} className="shrink-0" />
+        <span className="flex min-h-9 w-34 shrink-0 items-center gap-2 text-ink-muted">
+          <Icon name={icon} className="shrink-0" />
           <span className="text-caption font-semibold">{briefKindLabel[kind]}</span>
         </span>
         <details className="group min-w-0 flex-1">
@@ -67,15 +70,11 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
       className={cn("grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 py-3", animate && "motion-stagger", className)}
       style={{ ["--i" as string]: index }}
     >
-      <span
-        className="tint-bg mt-0.5 inline-flex size-9 items-center justify-center rounded-full"
-        style={{ color: k.color }}
-        aria-hidden
-      >
-        <Icon name={k.icon} />
+      <span className="tint-bg mt-0.5 inline-flex size-9 items-center justify-center rounded-full text-ink-muted" aria-hidden>
+        <Icon name={icon} />
       </span>
       <div className="min-w-0">
-        <p className="text-caption font-semibold" style={{ color: k.color }}>
+        <p className="text-caption font-semibold text-ink-muted">
           {briefKindLabel[kind]}
         </p>
         <p className={cn("mt-0.5 text-ink text-pretty", kind === "opener" ? "font-serif text-lead leading-snug" : "text-body")}>
@@ -167,8 +166,7 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
       <li
         className={cn(
           "flex min-h-10 items-start gap-3 rounded-lg py-0.5 pl-2 pr-2",
-          // No edge bars: a contradicted row carries a red wash (with the pill's icon and word); the rest sit bare.
-          status === "contradicted" && "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)] [--tint:5%]",
+          // Every row sits bare, the same for every status: only the red Contradicted pill carries the alarm.
           animate && "motion-stagger",
           className,
         )}
@@ -218,8 +216,8 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
     <li
       className={cn(
         "grid gap-2 rounded-lg py-3 pl-4 pr-3 sm:grid-cols-[1fr_auto] sm:items-start sm:gap-4",
-        // Tinted row: halve nested tints (pill, citations) so stacked washes keep AA. Others sit on a plate.
-        status === "contradicted" ? "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)] [--tint:5%]" : "plate",
+        // Every row sits on the same plate: only the red Contradicted pill carries the alarm.
+        "plate",
         animate && "motion-stagger",
         className,
       )}
