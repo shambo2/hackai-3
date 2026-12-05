@@ -16,8 +16,8 @@ describe("insider answer form", () => {
     if (r.ok) expect(AnswerRequestSchema.safeParse(r.body).success).toBe(true);
   });
 
-  it("asks rate first, then contact, up front", () => {
-    expect(UPFRONT_FIELDS).toEqual(["rate_range", "contact"]);
+  it("asks only the rate up front", () => {
+    expect(UPFRONT_FIELDS).toEqual(["rate_range"]);
   });
 
   it("maps every tapped label verbatim to its AnswerRequest key and trims the note", () => {

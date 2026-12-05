@@ -176,10 +176,10 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(b.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 20_000 });
   await noHorizontalScroll(b);
   const pick = (label: string | RegExp) => b.locator("label").filter({ hasText: label }).first().click();
-  // The required tap (rate) and contact come first; the rest folds under "Add details (optional)".
+  // The required tap (rate) comes first; contact and the rest fold under "Add details (optional)".
   await pick("$1,500-$2,000");
-  await pick("Dana, brand partnerships");
   await b.getByText("Add details (optional)").click();
+  await pick("Dana, brand partnerships");
   await pick("46-75 days (net-60)");
   await pick(/^Yes$/);
   await pick("None");

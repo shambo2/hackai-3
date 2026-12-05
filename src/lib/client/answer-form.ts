@@ -6,8 +6,8 @@ export type Picks = Partial<Record<Question["field"], string>>;
 
 export type BuildResult = { ok: true; body: AnswerRequest } | { ok: false; missing: Question["field"] };
 
-/** Fields shown up front on /a: the required tap (rate), then contact. The rest fold under "Add details". */
-export const UPFRONT_FIELDS: readonly Question["field"][] = [...REQUIRED_ANSWER_FIELDS, "contact"];
+/** Fields shown up front on /a: only the required tap (rate), so Send sits above the fold at 375x812. The rest, contact first, fold under "Add details". */
+export const UPFRONT_FIELDS: readonly Question["field"][] = [...REQUIRED_ANSWER_FIELDS];
 
 export const isRequiredField = (f: Question["field"]) => (REQUIRED_ANSWER_FIELDS as readonly string[]).includes(f);
 

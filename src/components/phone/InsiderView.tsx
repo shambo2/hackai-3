@@ -57,7 +57,7 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const upfrontRef = useRef<HTMLDivElement>(null);
-  // One tap: the rate (required), then who to ask for; everything else folds under "Add details".
+  // One tap: the rate (required); everything else, contact first, folds under "Add details".
   const upfront = UPFRONT_FIELDS.flatMap((f) => page.questions.filter((q) => q.field === f));
   const details = page.questions.filter((q) => !UPFRONT_FIELDS.includes(q.field));
 
