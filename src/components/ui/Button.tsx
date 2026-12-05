@@ -13,10 +13,8 @@ const base =
 const dimWhenDisabled = "disabled:opacity-45";
 
 const variants: Record<ButtonVariant, string> = {
-  // Tinted glass in the one accent: a lit top edge and a soft ember shadow, no border.
-  primary:
-    "bg-accent bg-[linear-gradient(180deg,rgb(255_255_255/0.32),rgb(255_255_255/0)_60%)] text-accent-ink shadow-[inset_0_1px_0_0_rgb(255_255_255/0.35),0_6px_18px_-6px_color-mix(in_oklab,var(--accent)_55%,transparent)] " +
-    "hover:bg-[color-mix(in_oklab,var(--accent)_88%,white)] active:bg-[color-mix(in_oklab,var(--accent)_90%,black)]",
+  // The quiet primary: deep ember on light, tinted ember glass on dark (globals.css btn-primary). No glow.
+  primary: "btn-primary",
   // A clear plate: translucent fill and a specular edge instead of a border.
   secondary: "plate-strong text-ink hover:bg-[color-mix(in_oklab,var(--ink)_10%,transparent)]",
   ghost: "text-ink-muted hover:text-ink hover:bg-[color-mix(in_oklab,var(--ink)_7%,transparent)]",

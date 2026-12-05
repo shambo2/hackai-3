@@ -128,6 +128,7 @@ Three layers, back to front. Utilities live in `globals.css` ("Materials"); the 
 | Focus | `plate-focus`, `Card tone="focus"` | Plate with a warm 1.5 px rim and a warm shadow. | One per screen at most. |
 | Scrim | `scrim` | Dark (or white) 72 % fill + rim, no blur. | Text that must sit on the field over a light. |
 | None | `Card tone="plain"`, `Panel tone="plain"` | No box. | Groups inside a glass sheet. |
+| Primary | `btn-primary` (`Button variant="primary"`) | Light: a deep solid ember `#b9501a` with white text (5:1). Dark and board: tinted ember glass, `rgb(255 143 69 / .24)` with `#ffd4b8` text, an ember rim and a lit top edge. No outer glow. | One per screen (Find insiders, Forward, Send, Share brief). Quieter than the live ember on the map and the Live dot, which keep the bright `accent`. |
 
 **Contrast (tested in `tokens.test.ts`):** every board text colour and label hue reaches 7:1 on the glass scrim over each light's peak (with the sheen), on a plate on that glass, and on the solid fallback; pills inside the sheet use `--tint: 7%` so their labels keep 6.2:1; board ink is still 4.5:1 on the glass over pure white. Light text keeps 4.5:1 on the light field, on plates, and on light glass over the field or a mid-grey backdrop. Map strokes keep 3:1 over each light. To get there the board `ink-subtle` moved from `#a6aebb` to `#b4bcc8`.
 

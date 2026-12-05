@@ -263,6 +263,28 @@ describe("design tokens", () => {
       expect(contrast(graph.label.color, graph.label.haloColor)).toBeGreaterThanOrEqual(7);
     });
 
+    it("primary button: AA text in every theme, quieter than the live ember, no outer glow on dark", () => {
+      const lp = l.primary;
+      for (const fill of [lp.fill, lp.hover]) expect(contrast(lp.ink, fill), `light primary ${fill}`).toBeGreaterThanOrEqual(4.5);
+      expect(css).toContain(`--primary-fill: ${lp.fill}`);
+      expect(css).toContain(`--primary-ink: ${lp.ink}`);
+      const bp = b.primary;
+      expect(css).toContain(`--primary-fill: rgb(${bp.fill.rgb} / ${bp.fill.alpha})`);
+      expect(css).toContain(`--primary-ink: ${bp.ink}`);
+      // Dark and board: translucent ember over the page, the glass sheet (each light) and the phone's dark field.
+      const unders = [board.bg, "#0e1014", ...boardGlass, ...boardPeaks];
+      for (const under of unders)
+        for (const a of [bp.fill.alpha, bp.fill.alpha + 0.08]) {
+          const fill = over(bp.fill.hex, a, under);
+          expect(contrast(bp.ink, fill), `dark primary on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        }
+      // Not the neon live ember: a deep fill on light, a translucent tint on dark.
+      expect(contrast(lp.fill, light.accent)).toBeGreaterThan(1.3);
+      expect(bp.fill.alpha).toBeLessThan(0.35);
+      const darkEdge = css.slice(css.indexOf("--primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.16)")).split(";")[0];
+      expect(darkEdge.split("),").every((part) => part.includes("inset"))).toBe(true);
+    });
+
     it("glass has a solid fallback for reduced transparency and a real edge for more contrast", () => {
       const start = css.indexOf("@utility glass");
       const glass = css.slice(start, css.indexOf("@utility", start + 1));

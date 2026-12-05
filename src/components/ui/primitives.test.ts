@@ -419,6 +419,9 @@ describe("materials (glass redesign)", () => {
   it("buttons are capsules and the one-tap target stays 56 px", () => {
     for (const size of ["sm", "md", "lg", "tap"] as const) expect(html(h(Button, { size }, "Go")), size).toContain("rounded-full");
     expect(html(h(Button, { variant: "secondary" }, "Go"))).toContain("plate-strong");
+    // The quiet primary: theme-tokened fill, no flat neon accent fill.
+    expect(html(h(Button, {}, "Go"))).toContain("btn-primary");
+    expect(html(h(Button, {}, "Go"))).not.toContain("bg-accent");
     expect(html(h(Button, { size: "tap" }, "Send"))).toContain("min-h-14");
   });
 
