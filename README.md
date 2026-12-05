@@ -1,150 +1,249 @@
-# [NAME]
+<div align="center">
+  <!-- TODO header image: add ./docs/images/header.png (the final glass UI board, 1920x1080 crop), then uncomment:
+  <img src="./docs/images/header.png" alt="[NAME]: reach any brand through the creators who've already worked with it" width="100%"/>
+  -->
+  <!-- The product name is not final. Replace every [NAME] in this file once it is picked.
+       In the app, the name lives only in src/config/brand.ts (BRAND.name). -->
 
-<!-- The product name is not final. Replace every [NAME] in this file once it is picked.
-     In the app, the name lives only in src/config/brand.ts (BRAND.name). -->
+  [![Next.js](https://img.shields.io/badge/Next.js-16-000000)](https://nextjs.org/)
+  [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6)](https://www.typescriptlang.org/)
+  [![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57)](https://github.com/WiseLibs/better-sqlite3)
+  [![OpenRouter](https://img.shields.io/badge/OpenRouter-OpenAI_SDK-6566F1)](https://openrouter.ai/)
+  [![Models](https://img.shields.io/badge/models-gpt--6.2--sol_%2F_gpt--6--luna-412991)](https://openrouter.ai/)
+  [![Playwright](https://img.shields.io/badge/Playwright-e2e-2EAD33)](https://playwright.dev/)
 
-**Reach any brand through the creators who've already worked with it.**
+  Built at HackAI 3.0, Toronto · Brief: reach people through those you already know · [Quick Start](#-quick-start) · [How it works](#-how-it-works)
+</div>
 
-Built solo in 40 hours at HackAI 3.0 Toronto (Dec 5–6, 2026).
+---
 
-<!-- TODO screenshot: add docs/screenshots/README-board.png (1920x1080 board at the close of a run), then use:
-![The board at the end of a run: network map with lit paths, answer cards, the cited brief and the offer check](docs/screenshots/README-board.png) -->
+## 🧭 Overview
 
-## The problem
+**[NAME] finds the creators who have already worked with a brand, the warmest path to each of them through people you know, and turns their one-tap answers into a negotiation brief where every line cites its source.**
 
-A creator with 20K followers gets a paid reel offer from a skincare brand. They don't know what that brand paid the last creator, how long the money took, who the real contact is, or whether the agency in their inbox is legitimate.
-Big creators have managers who know these answers. Small creators have each other, but they rarely know which friend of a friend has already worked with that brand.
-[NAME] finds that person and the friend who can get you to them.
+> *A creator with 20K followers gets a paid reel offer from Lumen Skincare. [NAME] finds three creators with invoices, emails or posts tying them to Lumen, and a path to each through friends. One judge in the room forwards the ask from a phone; another taps "$1,500-$2,000" and Send. One route goes quiet and reroutes on its own, and a late answer says the agency paid 97 days late. The brief says what to ask for, who to pitch and what to watch for, each line cited. The offer she pasted comes back with two claims contradicted: a $149 starter-kit fee and net-15 terms.*
 
-## What it does
+Big creators have managers who know what a brand pays, how slowly it pays and which agency is real. Small creators have each other, but they rarely know which friend of a friend has already been paid by that brand. [NAME] finds that person and the friend who can get you to them.
 
-The HackAI brief asks for four things. Here is how each one looks in the app:
+### Why it's different
 
-| The brief | In [NAME] |
-| --- | --- |
-| Pick who you want to reach | Type a brand or agency (for example "Lumen Skincare") and a goal ("paid reel deal"). |
-| See who can introduce you | It lists creators with evidence of working with that brand (invoices, email threads, partnership posts, earlier answers) and the warmest path from you to each one, up to 3 hops through people you know. |
-| Get things to talk about | Insiders answer with one required tap (a rate band); the rest is optional. Their answers become a talking-points brief, and every line cites who said it or which record it came from. |
-| Reach your end goal | You get a drafted intro request through the mutual and suggested terms. If you paste the offer you received, it checks each claim against what insiders said. |
+- **Cited, and grounded by code.** Every brief line must cite an answer or a record from this check. Code drops any line without one before it is stored, and a database trigger rejects uncited rows as a second guard.
+- **Insiders come from records.** An insider is a creator with an invoice, an email thread, a partnership post or an earlier answer tied to the brand, scored by evidence strength and recency.
+- **Private until they answer.** Before an insider answers, the board and the mutual see only the type and age of the evidence ("Invoice to Lumen Skincare, 6w"), never an amount.
+- **The AI shows its work.** A "what the AI did" strip lists each model step ("Read the brand → Matched N records → …"), and each step's card says whether it came from a live call, cached model output, a demo fixture or a check done by code.
+- **Works for brands with no reviews.** The evidence is what creators in your network already hold, so a brand with no public reviews can still be checked.
 
-## How it works (60 seconds)
+<!-- TODO image: add ./docs/images/board.png (the board mid-run: map with lit paths, routes, answer cards), then uncomment:
+<div align="center">
+  <img src="./docs/images/board.png" alt="The live board: insiders, warm paths and answers" width="800"/>
+</div>
+-->
+
+---
+
+## 🎬 The demo, in one story
+
+The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence records and 120 ties. The two judges who join by QR code are real people tapping real buttons. The brief and offer wording below is real model output, cached before the demo.
+
+| # | What happens | How |
+|---|---|---|
+| 1 | Type `Lumen Skincare`, keep the goal "paid reel deal", click **Find insiders**. | The model reads the name as a brand with a domain and its agency, Glow Agency. |
+| 2 | The board shows "3 insiders, 3 warm paths", with evidence chips and lit paths on the map. | The model matches records to the brand with a reason each; code scores insiders and runs Dijkstra, at most 3 hops. |
+| 3 | Judge A, the mutual, taps **Forward** on a phone. The route lights up. | One screen, one button, no sign-up. The phones poll over a Cloudflare Tunnel. |
+| 4 | Judge B, the insider, taps **$1,500-$2,000** and **Send**. The answer card shows the band. | One required tap; contact, days to pay and red flags stay optional under "Add details". |
+| 5 | A background route goes quiet. It turns Stalled, then moves to the next-best insider. | Deterministic reroute on a timer, counted from the moment the check is created. |
+| 6 | A seeded insider answers late: Glow Agency paid her 97 days late. | A timed answer, also triggerable from `/admin`. |
+| 7 | The brief arrives line by line: "Ask for $1,500–$2,000 for one paid reel. Lumen paid $1,500 for a reel booked directly." · "Ask for net-45 in writing before you start. Lumen agreed to those terms on a direct reel deal." · "Pitch Lumen's brand partnerships team directly at dana@lumenskincare.example." · "Watch for different payment outcomes: Lumen paid a direct invoice in 58 days under net-60, while Glow Agency paid late, taking 97 days and three reminders." · "Open with: Judge A suggested I reach out about creating a paid reel for Lumen Skincare." | The model writes from the answers and records; code checks every citation. The strip reads "Every line cited". |
+| 8 | Paste the offer. Each claim is checked; two come back contradicted: a $149 starter-kit fee and net-15 terms. The rest are unverified. | The model splits the offer into claims; code keeps only citations that exist, and a claim left with none becomes "unverified". |
+
+---
+
+## 🚀 Features
+
+### 🔎 Find who can introduce you
+
+| Feature | Description |
+|---|---|
+| **Pick a target** | A brand or agency plus a goal. That is the whole form. |
+| **Insiders from evidence** | Invoices, email threads, partnership posts and earlier answers, weighted by type and recency |
+| **Warm paths** | Strongest path from you to each insider, up to 3 hops, through shared buyers, email contacts, shared communities, phone contacts or meeting in person |
+| **Why this path** | Each route says why it was picked, ranked across insider and path |
+
+<!-- TODO image: ./docs/images/paths.png
+<div align="center">
+  <img src="./docs/images/paths.png" alt="Warm paths to three insiders" width="800"/>
+</div>
+-->
+
+### 📱 One-tap phones
+
+| Feature | Description |
+|---|---|
+| **The mutual** (`/f`) | One button: Forward |
+| **The insider** (`/a`) | One required question, a rate band, then Send. The rest is optional. |
+| **Join by QR** (`/join`) | No account; names default to "Judge A" and "Judge B" |
+| **Reroute** | A route that goes quiet moves to the next-best insider on its own |
+
+<!-- TODO image: ./docs/images/phones.png
+<div align="center">
+  <img src="./docs/images/phones.png" alt="The mutual's and the insider's phone pages" width="800"/>
+</div>
+-->
+
+### 🧾 The cited brief
+
+| Feature | Description |
+|---|---|
+| **Talking points** | What to ask for, who to pitch, what to watch for and an opener that names the mutual |
+| **Citations** | Each line's mark opens the answer or record it points to |
+| **Grounding** | Code drops any line without a valid citation; the strip says "Every line cited" or how many lines it dropped |
+| **Intro request** | A drafted request that goes through the mutual |
+| **Share** | A read-only brief page at `/brief/[id]` |
+
+<!-- TODO image: ./docs/images/brief.png
+<div align="center">
+  <img src="./docs/images/brief.png" alt="The cited brief with a citation popover" width="800"/>
+</div>
+-->
+
+### 🚩 Offer check
+
+| Feature | Description |
+|---|---|
+| **Claim by claim** | Paste the offer; each claim is marked contradicted, consistent or unverified, with a reason and sources |
+| **Sources** | Insider answers and seeded public facts (for example, Lumen says it never charges creators a fee) |
+| **No overclaiming** | A claim whose citations don't exist becomes "unverified" |
+
+<!-- TODO image: ./docs/images/offer.png
+<div align="center">
+  <img src="./docs/images/offer.png" alt="Offer check with two contradicted claims" width="800"/>
+</div>
+-->
+
+### 🛒 Your buyers (CSV)
+
+| Feature | Description |
+|---|---|
+| **Upload** | `/connect`: "Add your buyers (CSV)" or **Use sample list**. Up to 1 MB and 5,000 rows. |
+| **Hashed on the server** | Each email is hashed with HMAC-SHA256 and a secret salt (`EMAIL_HASH_SALT`) as the file is parsed. Only hashes are stored; raw emails are never stored, logged or returned. |
+| **Counts only** | The page says "Emails are hashed as they arrive. Only the counts are shown." The sample list gives "You and Ravi Menon share 15 buyers". |
+| **Live tie** | 3 or more shared buyers add a tie, weighted by the count, and the board shows it live. A later upload below 3 removes it again. The other creators' buyer lists are seeded. |
+
+<!-- TODO image: ./docs/images/connect.png
+<div align="center">
+  <img src="./docs/images/connect.png" alt="Buyer upload with a new shared-buyers connection" width="800"/>
+</div>
+-->
+
+---
+
+## ⚙️ How it works
 
 ```
- pick a target          "Lumen Skincare", goal "paid reel deal"
-      |
-      v
- insiders from evidence  creators whose invoices, emails or posts tie them to the brand
-      |                  (score = evidence strength x recency)
-      v
- warm path               strongest path from you to each insider, <= 3 hops
-      |                  ranked insider x path, "why this path" shown
-      v
- one-tap ask             the mutual taps Forward on their phone,
-      |                  the insider taps a rate band and Send.
-      |                  A route that goes quiet reroutes to the next-best insider.
-      v
- cited brief             "Ask for $1,800" [invoice] [answer]
-      |                  code drops any line with no source
-      v
- offer red flags         paste the offer: each claim is marked contradicted,
-                         consistent or unverified, with its source
+target ──▶ evidence ──▶ scoring ──▶ paths ──▶ routes ──▶ answers ──▶ brief ──▶ grounding ──▶ board
+ (LLM:      (LLM:        (code:      (code:     (code:     (phones:    (LLM:      (code: drop
+ read the   match        strength    Dijkstra,  rank,      one tap)    talking    uncited lines,
+ name)      records)     x recency)  <=3 hops)  reroute)               points)    DB trigger)
+                                                                          │
+                                                   offer text ──▶ (LLM: split claims) ──▶ (code: keep real citations)
 ```
 
-In the demo run, three insiders are found for Lumen Skincare. Judge A (the mutual) forwards the ask, and Judge B (the insider) taps "$1,500-$2,000" and Send. One background route stalls and reroutes to another creator, and a seeded insider reports that Glow Agency paid her 97 days late. With the warmed cache (real model output), the brief says to ask for $1,500–$2,000 for one paid reel, get net-45 in writing, and pitch Lumen's brand partnerships team directly (cited to an email thread). It flags the conflict: Lumen paid a direct invoice in 58 days under net-60, while Glow Agency took 97 days and three reminders. The opener names Judge A. Every line is cited, so nothing is dropped. A pasted offer is checked claim by claim; two come back contradicted, a $149 starter-kit fee and net-15 terms, and the rest unverified.
+- **Deterministic code** (`src/lib/graph`, `src/lib/server`): insider scoring, path finding over (person, hop count), route ranking, rerouting, grounding, offer citation checks, and the shared-buyer hashing, counts and tie weights. All pure functions with unit tests.
+- **Six LLM calls** (`src/lib/llm`): read the target, match evidence, write the questions, write the brief, check the offer, draft the intro. Each has a zod schema and a schema-repair retry. `openai/gpt-6.2-sol` handles the brief, offer check and intro; `openai/gpt-6-luna` handles the three short calls.
+- **Cache.** Every LLM call is cached by a hash of its input. `npm run demo:warm` fills the cache with real model output before a demo, so every AI step reads Cached.
+- **`DEMO_MODE`.** No network calls: the cache first, then fixtures in `src/lib/llm/demo-fixtures/`. The fixtures are the no-key fallback; the brief fixture plants one unsourced line so the grounding check has something to drop.
+- **Redaction.** Amounts and days to pay stay hidden until that insider answers on this check. The mutual sees only the type and age of the evidence, and the model's match reasons are scrubbed of amounts, emails and payment terms.
+- **Live updates.** Every action is an event in an `events` table, streamed to the board over Server-Sent Events, so a run can be replayed exactly. Quick Tunnels don't carry SSE, so the board stays on localhost and only the phone pages go through the tunnel.
 
-The board updates live over Server-Sent Events. The two phone pages (`/f` for the mutual, `/a` for the insider) work one-handed at 375 px and need no sign-up: judges scan a QR code and tap.
+---
 
-## AI calls and deterministic code
+## 🛠️ Tech Stack
 
-The model does language work. Anything that decides who gets asked, in what order, or whether a line may be shown is plain TypeScript with unit tests.
+**App**
 
-**Six LLM calls** (`src/lib/llm`), each with a zod schema on the output:
+![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React_19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![react-force-graph-2d](https://img.shields.io/badge/react--force--graph--2d-333333?style=for-the-badge)
+![Floating UI](https://img.shields.io/badge/Floating_UI-FF6B6B?style=for-the-badge)
 
-1. **Read the target.** Turns the typed name into a brand or agency, a domain and a category.
-2. **Match evidence.** Decides which records count as evidence for the brand when the names don't match exactly (for example, emails with Glow Agency count for Lumen because Glow runs Lumen's creator deals) and gives a reason for each match.
-3. **Write the questions.** Tailors the insider's questions to this brand and goal so one tap answers them.
-4. **Write the brief.** Turns several answers, some of them conflicting, into talking points, things to avoid, and an opener that names the mutual.
-5. **Check the offer.** Splits a pasted offer into separate claims and tests each one against insider answers and seeded public facts.
-6. **Draft the intro.** Writes the intro request that goes through the mutual.
+**Data**
 
-**Deterministic code** (`src/lib/graph`, `src/lib/server`):
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+![better-sqlite3](https://img.shields.io/badge/better--sqlite3-003B57?style=for-the-badge)
+![SSE](https://img.shields.io/badge/Server--Sent_Events-333333?style=for-the-badge)
 
-- Insider scoring: evidence strength x recency, with a weight per evidence type.
-- Path finding: Dijkstra over (person, hop count), at most 3 hops, weighted by tie strength.
-- Route ranking and rerouting when a route stalls or an insider answers "not sure".
-- Grounding: every brief line must cite an answer or evidence ID that belongs to this check. A line without one is dropped before it is stored, and a database trigger rejects uncited rows as a second guard.
-- Offer claims keep only citations that exist; a claim left with none becomes "unverified".
-- Shared buyers: email hashing, overlap counts and the tie weight for the CSV upload (see below).
+**AI**
 
-The board has a "what the AI did" strip that lists each step and its source: **Live** (a model call just now), **Cached** (real model output saved earlier), **Demo** (a fixture, no model), or **Checked by code**.
+![OpenRouter](https://img.shields.io/badge/OpenRouter-6566F1?style=for-the-badge)
+![OpenAI SDK](https://img.shields.io/badge/OpenAI_SDK-412991?style=for-the-badge&logo=openai&logoColor=white)
+![gpt-6.2-sol](https://img.shields.io/badge/gpt--6.2--sol-412991?style=for-the-badge)
+![gpt-6-luna](https://img.shields.io/badge/gpt--6--luna-412991?style=for-the-badge)
+![zod](https://img.shields.io/badge/zod-3E67B1?style=for-the-badge&logo=zod&logoColor=white)
 
-Every LLM call is cached by a hash of its input. In `DEMO_MODE` the app never calls the network: it serves the cache first, then fixtures in `src/lib/llm/demo-fixtures/`. `.\scripts\demo\warm.ps1` fills the cache with real model output before a demo, so every AI step reads Cached. The fixtures are the no-key fallback; the brief fixture plants one unsourced line so the grounding check has something to drop. An optional local Ollama endpoint can act as a fallback when OpenRouter fails.
+**Testing and demo**
 
-## Your buyers (CSV upload)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
+![Cloudflare Tunnel](https://img.shields.io/badge/Cloudflare_Tunnel-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)
 
-`/connect` shows where a creator's network can come from. Upload a customer export as CSV ("Add your buyers (CSV)"), or tap **Use sample list**. The file goes to the app's server, which hashes each email with HMAC-SHA256 and a secret salt (`EMAIL_HASH_SALT`) while it parses the file. Only the hashes are stored, and the raw emails are never stored, logged or returned. The server then counts how many of your hashed buyers each other creator also has. At 3 or more shared buyers it adds a `shared_buyers` tie to your network, weighted by the count, and the board shows the new tie live. With the sample list the page reads "You and Ravi Menon share 15 buyers". The other creators' buyer lists are seeded, like the rest of the network.
+---
 
-Limits: 1 MB and 5,000 rows per file. A new list replaces the last one; if a connection that an earlier upload added drops below 3 shared buyers, it is removed from the network and the board. Seeded ties stay. The page tells the user: "Emails are hashed as they arrive. Only the counts are shown." Without `EMAIL_HASH_SALT` (16+ characters) the page says it isn't set up.
+## ⚡ Quick Start
 
-## Privacy and data
-
-- **The demo network is invented.** 41 creators, 8 brands and agencies, 25 evidence records and 120 ties, all made up. Handles end in `.demo` and emails use `.example` domains. No real people, brands or user data are in this repo.
-- **Amounts stay hidden until the insider answers.** Before then, the board's evidence chips show only the type, brand and recency ("Invoice to Lumen Skincare, 6w"). The mutual's page says why the insider was picked ("sent Lumen Skincare an invoice 40 days ago") and never shows an amount. The model's match reasons are scrubbed of amounts, emails and payment terms.
-- **Buyer emails are hashed on the server.** See "Your buyers" above: only HMAC-SHA256 hashes are stored, and only overlap counts are shown. Open `/connect` on `localhost`, not through the tunnel.
-- **Grounding.** The brief shows only lines that cite a source, and each citation opens the answer or record it points to.
-- **Links and secrets.** Phone links carry 144-bit random tokens. Presenter actions need a signed session cookie unlocked with `ADMIN_SECRET`. API keys live only in `.env.local`, which is gitignored and never logged.
-
-## Run it locally
-
-Requires Node.js 24 or newer. Commands below work in PowerShell or bash.
+Requires Node.js 24 or newer.
 
 ```bash
 npm install
 cp .env.example .env.local     # PowerShell: Copy-Item .env.example .env.local
 ```
 
-Edit `.env.local`:
+Fill in `.env.local`:
 
-| Variable | Needed for |
-| --- | --- |
-| `ADMIN_SECRET` | Required. Any long random string; you type it once at `/admin`. |
-| `EMAIL_HASH_SALT` | Needed for `/connect`. A random string of 16+ characters. Changing it drops stored buyer hashes. |
-| `DEMO_MODE=true` | Run with no API key: cached output first, then built-in fixtures, no network calls. |
-| `OPENROUTER_API_KEY` | Live model calls (when `DEMO_MODE` is false). |
-| `OPENROUTER_MODEL`, `OPENROUTER_MODEL_FAST` | Optional. Defaults: `openai/gpt-6.2-sol` (brief, offer, intro) and `openai/gpt-6-luna` (target, evidence, questions). |
-
-Then:
+```bash
+ADMIN_SECRET=...            # required; any long random string, typed once at /admin
+EMAIL_HASH_SALT=...         # for /connect; 16+ characters. Changing it drops stored buyer hashes
+DEMO_MODE=true              # no API key needed: cache first, then built-in fixtures, no network calls
+OPENROUTER_API_KEY=...      # live model calls (DEMO_MODE=false) and warming the cache
+# OPENROUTER_MODEL / OPENROUTER_MODEL_FAST: optional; default openai/gpt-6.2-sol and openai/gpt-6-luna
+```
 
 ```bash
 npm run seed    # reset and seed the SQLite database (data/app.db)
 npm run dev     # http://localhost:3000
 ```
 
-1. Open `http://localhost:3000/admin` and enter `ADMIN_SECRET`. This unlocks the presenter actions in that browser.
-2. Open `http://localhost:3000/`, type `Lumen Skincare`, keep the goal "paid reel deal", and click **Find insiders**.
-3. In two other windows (or two phones on the same network), open `/join?slot=a` (the mutual) and `/join?slot=b` (the insider) and tap to join. Do this before step 2 so the phones receive the ask.
-4. Judge A taps Forward. Judge B taps a rate band, then Send. Contact, days to pay and red flags are optional, under "Add details". The stall, reroute, late answer and brief follow on timers, and `/admin` can fire each one by hand.
+1. Open `http://localhost:3000/admin` and enter `ADMIN_SECRET` to unlock the presenter actions in that browser.
+2. In two other windows (or two phones on the same network), open `/join?slot=a` (the mutual) and `/join?slot=b` (the insider) and tap to join.
+3. Open `http://localhost:3000/`, type `Lumen Skincare`, keep the goal and click **Find insiders**.
+4. Judge A taps Forward. Judge B taps a rate band, then Send. The stall, reroute, late answer and brief follow on timers; `/admin` can fire each one by hand.
 
-To warm the cache with real model output (needs `OPENROUTER_API_KEY`): `npm run demo:warm`.
+Demo setup on Windows (PowerShell):
 
-### Demo setup (Windows)
+```powershell
+npm run demo:warm      # fill the cache with real model output (needs OPENROUTER_API_KEY)
+npm run demo:start     # seed, build, next start on :3000, Cloudflare Quick Tunnel, QR codes in data/demo/qr/
+npm run demo:health    # check every route and the live stream
+npm run demo:stop
+```
 
-`npm run demo:start` seeds, builds, starts `next start` on port 3000, opens a Cloudflare Quick Tunnel for the judges' phones, and writes QR codes to `data/demo/qr/`. Flags pass through after `--`, for example `npm run demo:start -- -DemoMode on -Tunnel lan`. `npm run demo:health` checks every route and the live stream, and `npm run demo:stop` shuts it down.
+Flags pass through after `--`, for example `npm run demo:start -- -DemoMode on -Tunnel lan`. The board, `/admin` and `/connect` stay on `http://localhost:3000`; only the phone pages go through the tunnel. The full checklist is in [`docs/DEMO_RUNBOOK.md`](docs/DEMO_RUNBOOK.md).
 
-Quick Tunnels don't carry Server-Sent Events, so the board and `/admin` stay on `http://localhost:3000`. Only the phone pages go through the tunnel. The full checklist is in [`docs/DEMO_RUNBOOK.md`](docs/DEMO_RUNBOOK.md).
-
-## Tests
+Tests:
 
 ```bash
-npm test            # Vitest: 556 tests in 58 files
-npm run e2e         # Playwright: the whole demo plus the CSV upload, on a production build in DEMO_MODE
+npm test            # Vitest: 581 tests in 60 files
+npm run e2e         # Playwright, on a production build in DEMO_MODE
 npm run typecheck
 npm run lint
 ```
 
-The unit tests cover scoring, path finding, ranking, rerouting, grounding, the LLM layer (schemas, cache, DEMO_MODE), the event reducer, CSV parsing and buyer hashing, and the API routes. One of them drives the full demo timeline through the real route handlers. The first Playwright test builds the app, seeds a fresh database, and plays the run end to end in two phone contexts and one board: unlock, check, forward, answer, stall and reroute, late answer, brief, offer flags. A second Playwright test uploads the sample buyer list at `/connect`, checks that the open board receives the new tie without a reload, and checks that no email address appears on either page.
+The unit tests cover scoring, path finding, ranking, rerouting, grounding, the LLM layer (schemas, cache, `DEMO_MODE`), the event reducer, CSV parsing and buyer hashing, and the API routes; one drives the full demo timeline through the real route handlers. One Playwright test plays the whole run with two phone contexts and a board. The other uploads the sample buyer list at `/connect`, checks that the open board gets the new tie without a reload, and checks that no email address appears on either page.
 
-## Architecture
+---
+
+## 📁 Project Structure
 
 ```
 src/
@@ -158,42 +257,41 @@ src/
     connect/           buyer CSV upload (hashed shared-buyer ties)
     admin/             presenter controls: reset, replay, stall, trigger answer, DEMO_MODE
     api/               route handlers (zod-validated) + SSE stream
-  components/          board, phone, brief, home, admin, ui (design system)
+  components/          board, phone, brief, home, connect, admin, ui (design system)
   config/brand.ts      product name, tagline and description (single source)
   lib/
     graph/             scoring, Dijkstra paths, ranking, rerouting, grounding (pure functions)
     llm/               OpenRouter client, prompts, zod schemas, cache, DEMO_MODE fixtures, warmer
-    db/                SQLite schema, migrations, seed data, queries
+    db/                SQLite schema, migrations, seed data, buyer hashes, queries
     server/            services behind the API routes, demo scheduler, sessions, limits
     events/            event bus and SSE
     api/               shared request/response/event contracts and the board reducer
     client/            browser-side SSE client, formatting, state
 scripts/
   seed.ts              reset + seed
-  demo/                start/stop, tunnel, QR, health, warm, golden run, rehearsal timer
-e2e/                   Playwright test
+  demo/                start/stop, tunnel, QR, health, warm, golden run, rehearsal
+e2e/                   Playwright tests
 docs/                  PRD, build plan, decisions, design, runbook
 ```
 
-Every event (insider found, route forwarded, stalled, answered, brief item) is stored in an `events` table and streamed to the board. A run can be replayed from that log, and `/admin` can save a known-good run and replay it.
+Design notes: [`docs/Witness_PRD.md`](docs/Witness_PRD.md) (features and the 4-minute demo), [`docs/DECISIONS.md`](docs/DECISIONS.md) and [`docs/DEMO_RUNBOOK.md`](docs/DEMO_RUNBOOK.md).
 
-## Built with
+---
 
-- Next.js 16 (App Router), React 19, TypeScript (strict)
-- Tailwind CSS v4
-- SQLite via better-sqlite3
-- zod
-- OpenRouter through the OpenAI SDK: `openai/gpt-6.2-sol` for quality (brief, offer check, intro) and `openai/gpt-6-luna` for fast calls (target, evidence matching, questions)
-- react-force-graph-2d (network map)
-- Floating UI (citation popovers)
-- Vitest and Playwright
-- Cloudflare Tunnel (judges' phones)
-- Claude Code with a multi-agent setup: an orchestrator, builder agents (backend, graph algorithms, LLM, UI design, frontend, demo ops, launch writing) and review agents (QA, UI review, security, product judge, merge review, oversight). Agent definitions are in `.claude/agents/`.
+## 🤖 AI Usage
 
-## Not built yet
+- **Building it:** built solo with Claude Code running a multi-agent setup. An orchestrator plans and hands work to builder agents (backend, graph algorithms, LLM, UI design, frontend, demo ops, launch writing). Each hand-off goes through QA, a UI review in a real browser and a security review, and every merge to `main` needs a merge-review verdict and green CI. A product-judge agent scored the app against the brief at the end of each block. Agent definitions are in `.claude/agents/`.
+- **Inside the app:** six model calls do language work: read the target, match records to the brand with a reason, write the insider's questions, write the brief, split an offer into claims, draft the intro.
+- **What the model never decides:** who gets asked, in what order, which path is used, or whether a line or citation is shown. Scores, paths, reroutes and grounding are plain TypeScript.
 
-Next: Gmail metadata, invoice imports, and a live public-facts web search. Today the network, the evidence and the public facts are seeded; the CSV upload at `/connect` adds shared-buyer ties to that seeded network.
+## ⚠️ Status
 
-## License
+Built in about 40 hours. The network, the evidence and the public facts are seeded and fictional: handles end in `.demo`, emails use `.example` domains, and no real people, brands or user data are in this repo. The buyer CSV upload is the one real data source. Not built yet: Gmail metadata, invoice imports, and a live public-facts web search for the offer check.
+
+## 👥 Team
+
+Built at HackAI 3.0 (Toronto, 2026-12-05/06) by [Ali Shamsi](https://github.com/shambo2).
+
+## 📄 License
 
 MIT. See [LICENSE](LICENSE).
