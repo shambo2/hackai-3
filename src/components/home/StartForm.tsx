@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, ErrorState, TextField } from "@/components/ui";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import { UnlockHint } from "@/components/forms/UnlockHint";
 import { createCheck, isApiError, needsPresenterUnlock, plainError } from "@/lib/client/api";
+import { rememberCheck } from "@/lib/client/connect";
 
 export const DEFAULT_GOAL = "paid reel deal";
 
@@ -38,6 +40,7 @@ export function StartForm() {
     setBusy(true);
     try {
       const { checkId } = await createCheck({ brand: brand.trim(), goal: goal.trim() });
+      rememberCheck(checkId);
       router.push(`/check/${encodeURIComponent(checkId)}`);
     } catch (err) {
       setBusy(false);
@@ -84,6 +87,11 @@ export function StartForm() {
       <Button type="submit" size="tap" iconEnd="arrowRight" loading={busy} loadingLabel="Finding insiders…">
         Find insiders
       </Button>
+      <p className="text-center text-caption">
+        <Link href="/connect" className="text-ink-subtle underline underline-offset-2 hover:text-ink">
+          Where does your network come from?
+        </Link>
+      </p>
     </form>
   );
 }

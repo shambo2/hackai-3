@@ -16,6 +16,7 @@ import type {
   BoardEvent,
   BoardSnapshot,
   BriefPage,
+  ConnectResponse,
   CreateCheckRequest,
   InsiderPage,
   JoinRequest,
@@ -203,4 +204,23 @@ export async function adminDemoMode(on: boolean) {
   await wait(200);
   demoMode = on;
   return { on };
+}
+
+/** F14 /connect: the sample list's result (counts only, invented names from the seed). */
+export async function connectBuyers(): Promise<ConnectResponse> {
+  await wait(600);
+  return {
+    rows: 58,
+    uniqueEmails: 54,
+    duplicates: 3,
+    invalid: 1,
+    truncated: false,
+    matches: [
+      { creatorId: "cr_18", name: "Ravi Menon", sharedCount: 15, tie: "added", tieId: "tie_you_cr_18", weight: 0.75 },
+      { creatorId: "cr_05", name: "Maya Lindqvist", sharedCount: 14, tie: "kept", tieId: "tie_you_cr_05", weight: 0.72 },
+    ],
+    belowThreshold: 3,
+    newTies: 1,
+    updatedTies: 0,
+  };
 }
