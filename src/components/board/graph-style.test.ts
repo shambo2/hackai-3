@@ -94,9 +94,21 @@ describe("fitView", () => {
       { x: 100, y: 100, padX: 0, padY: 0 },
     ];
     const v = fitView(pts, 400, 460, 0.1, 10, { top: 0, right: 0, bottom: 60, left: 0 });
-    expect(v.k).toBe(2);
+    expect(v.k).toBeCloseTo(2);
     // Cast centre (0,0) lands at screen y = 200 (centre of the 400 px above the legend), not 230.
     expect(230 + (0 - v.cy) * v.k).toBeCloseTo(200);
+  });
+
+  it("pads each point by its own label, so one long name does not shrink the whole map", () => {
+    const pts = [
+      { x: -100, y: 0, padX: 150, padY: 10 },
+      { x: 100, y: 0, padX: 20, padY: 10 },
+    ];
+    const v = fitView(pts, 600, 400, 0.1, 10);
+    // 200k + 150 + 20 = 600 -> k = 2.15 (a uniform max pad would give (600 - 300) / 200 = 1.5)
+    expect(v.k).toBeCloseTo(2.15);
+    // Padded extent [-365, 235] centres on screen: cx = -65 / k
+    expect(v.cx).toBeCloseTo(-65 / 2.15);
   });
 
   it("is safe for a single point and an empty cast", () => {

@@ -201,7 +201,8 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
       const w = measure && s.named.has(String(n.id)) ? measure.measureText(labelFor(n, role)).width : 0;
       const r = graph.node.radius.requester * graph.node.maxScale;
       const b = t.base.get(String(n.id))!;
-      return { x: b.x, y: b.y, padX: Math.max(w * 0.6, r) + graph.fit.margin, padY: r + graph.label.offsetY + graph.label.size + graph.fit.margin };
+      // A label sits on one side of its node (below, above or beside), so pad by one label, not two.
+      return { x: b.x, y: b.y, padX: Math.max(w / 2, r) + graph.fit.margin, padY: r + graph.label.offsetY + graph.label.size + graph.fit.margin / 3 };
     });
     const d = s.reduced || prefersReducedMotion() ? 0 : ms;
     const angle = bestTurn(base, size.w, size.h, t.to, graph.fit.minZoom, graph.fit.maxZoom, graph.fit.inset);

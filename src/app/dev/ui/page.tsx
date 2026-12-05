@@ -302,12 +302,16 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         </div>
       </Specimen>
 
-      <Specimen title="TieBadge and Chip" note="5 tie types; generic chip">
+      <Specimen title="TieBadge and Chip" note="5 tie types; tie strength in words (>= 0.75 strong, >= 0.45 medium, else weak), never a percentage; generic chip">
         <div className="flex flex-wrap gap-2">
           {tieTypes.map((t) => (
             <TieBadge key={t} type={t} />
           ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <TieBadge type="met" weight={0.92} size="md" />
           <TieBadge type="shared_buyers" weight={0.61} size="md" />
+          <TieBadge type="contact" weight={0.3} size="md" />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Chip icon="shield" color="var(--success)">All cited</Chip>

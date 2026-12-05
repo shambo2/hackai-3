@@ -223,9 +223,12 @@ export interface Inset {
 const NO_INSET: Inset = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /**
- * Camera that fits every point (plus its screen-pixel padding) into a w x h viewport minus `inset`.
- * Solves per axis for the largest zoom k such that the padded extent fits, then clamps. Returns
- * the graph point to centre the camera on (shifted so the cast centres in the inset area).
+ * Camera that fits every point, each with its own screen-pixel padding (its label), into a
+ * w x h viewport minus `inset`. Per axis, the padded screen extent
+ *   max(v_i * k + pad_i) - min(v_i * k - pad_i)
+ * grows with zoom k, so the largest k that fits is found by bisection; then clamped. Per-point
+ * padding matters: a long name on the far left should not cost room on the right.
+ * Returns the graph point to centre the camera on (the cast centres in the inset area).
  */
 export function fitView(
   points: readonly FitPoint[],
@@ -236,21 +239,41 @@ export function fitView(
   inset: Inset = NO_INSET,
 ): { cx: number; cy: number; k: number } {
   if (!points.length || w <= 0 || h <= 0) return { cx: 0, cy: 0, k: 1 };
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  const x0 = Math.min(...xs);
-  const x1 = Math.max(...xs);
-  const y0 = Math.min(...ys);
-  const y1 = Math.max(...ys);
-  const padX = Math.max(...points.map((p) => p.padX));
-  const padY = Math.max(...points.map((p) => p.padY));
-  const aw = w - inset.left - inset.right;
-  const ah = h - inset.top - inset.bottom;
-  const kx = x1 > x0 ? Math.max(1, aw - 2 * padX) / (x1 - x0) : Infinity;
-  const ky = y1 > y0 ? Math.max(1, ah - 2 * padY) / (y1 - y0) : Infinity;
-  const raw = Math.min(maxK, Math.max(minK, Math.min(kx, ky)));
-  const k = Number.isFinite(raw) ? raw : maxK;
-  return { cx: (x0 + x1) / 2 - (inset.left - inset.right) / 2 / k, cy: (y0 + y1) / 2 - (inset.top - inset.bottom) / 2 / k, k };
+  const aw = Math.max(1, w - inset.left - inset.right);
+  const ah = Math.max(1, h - inset.top - inset.bottom);
+  const span = (k: number, axis: "x" | "y") => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const p of points) {
+      const v = p[axis] * k;
+      const pad = axis === "x" ? p.padX : p.padY;
+      lo = Math.min(lo, v - pad);
+      hi = Math.max(hi, v + pad);
+    }
+    return { lo, hi };
+  };
+  const fits = (k: number) => {
+    const x = span(k, "x");
+    const y = span(k, "y");
+    return x.hi - x.lo <= aw && y.hi - y.lo <= ah;
+  };
+  let k = maxK;
+  if (!fits(maxK)) {
+    let lo = 0;
+    let hi = maxK;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+    k = Math.max(minK, lo);
+  }
+  const x = span(k, "x");
+  const y = span(k, "y");
+  // Screen centre of the padded cast, in graph units, shifted so it lands mid-inset-area.
+  const cx = (x.lo + x.hi) / 2 / k - (inset.left - inset.right) / 2 / k;
+  const cy = (y.lo + y.hi) / 2 / k - (inset.top - inset.bottom) / 2 / k;
+  return { cx, cy, k };
 }
 
 /** Rotate a point about the origin ("you" is pinned at the origin). */

@@ -203,7 +203,8 @@ export const graph = {
   fit: {
     minZoom: 0.4,
     maxZoom: 3,
-    margin: 24,
+    /** Screen px beyond a label on the left/right; a third of it above/below. */
+    margin: 16,
     /** Screen px kept clear: the route-status legend sits along the bottom-left of the map panel. */
     inset: { top: 8, right: 8, bottom: 56, left: 8 },
   },
