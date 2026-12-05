@@ -46,6 +46,8 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
   if (!Array.isArray(citations) || citations.length === 0) return null;
   const icon = kindIcon[kind];
   const marks = citations.map((c, i) => <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />);
+  // A red flag states a conflict with both sides cited: it gets a third line in compact so it reads whole.
+  const clamp = kind === "red_flag" ? "line-clamp-3" : "line-clamp-2";
   if (density === "compact") {
     return (
       <li className={cn("flex min-h-9 items-start gap-2", animate && "motion-stagger", className)} style={{ ["--i" as string]: index }} data-density="compact">
@@ -58,7 +60,7 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
             title={typeof children === "string" ? children : undefined}
             className="flex min-h-9 cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden"
           >
-            <span className="min-w-0 line-clamp-2 text-body leading-snug text-ink group-open:line-clamp-none">{children}</span>
+            <span className={cn("min-w-0 text-body leading-snug text-ink group-open:line-clamp-none", clamp)}>{children}</span>
           </summary>
         </details>
         <span className="flex min-h-9 shrink-0 items-center">{marks}</span>
@@ -79,7 +81,8 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
         </p>
         <p className={cn("mt-0.5 text-ink text-pretty", kind === "opener" ? "font-serif text-lead leading-snug" : "text-body")}>
           {children}
-          {marks}
+          {/* The citation group never splits across lines ("1" here, "5 6" on the next). */}
+          <span className="whitespace-nowrap">{marks}</span>
         </p>
       </div>
     </li>
@@ -229,9 +232,12 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
         {reason ? (
           <p className="mt-1 text-caption text-ink-muted text-pretty">
             {reason}
-            {citations.map((c, i) => (
-              <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />
-            ))}
+            {/* The citation group never splits across lines. */}
+            <span className="whitespace-nowrap">
+              {citations.map((c, i) => (
+                <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />
+              ))}
+            </span>
           </p>
         ) : null}
       </div>

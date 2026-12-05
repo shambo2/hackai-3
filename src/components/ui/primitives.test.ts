@@ -171,6 +171,24 @@ describe("primitives render", () => {
     expect(mark).not.toContain("--evidence-");
   });
 
+  it("citation groups never split across lines; a compact red flag gets a third line", () => {
+    const cites = [
+      { id: "ans_1", kind: "answer" as const },
+      { id: "ans_5", kind: "answer" as const },
+      { id: "ev_6", kind: "invoice" as const },
+    ] as const;
+    const full = html(h(BriefItem, { kind: "avoid", citations: cites, children: "Avoid the agency." }));
+    const group = full.slice(full.indexOf('<span class="whitespace-nowrap">'));
+    expect(group.match(/aria-expanded/g)).toHaveLength(3);
+    const flag = html(h(FlagRow, { claim: "Net-15", status: "unverified", reason: "Paid late.", citations: [...cites] }));
+    expect(flag).toContain('<span class="whitespace-nowrap">');
+    const red = html(h(BriefItem, { kind: "red_flag", citations: cites, density: "compact", children: "Conflict" }));
+    expect(red).toContain("line-clamp-3");
+    expect(red).not.toContain("line-clamp-2");
+    const ask = html(h(BriefItem, { kind: "ask_for", citations: cites, density: "compact", children: "Ask" }));
+    expect(ask).toContain("line-clamp-2");
+  });
+
   it("FlagRow: a contradicted row looks like every other row; only the red pill carries the alarm", () => {
     for (const density of ["full", "compact"] as const) {
       const bad = html(h(FlagRow, { claim: "Fee", status: "contradicted", reason: "No fees", density }));

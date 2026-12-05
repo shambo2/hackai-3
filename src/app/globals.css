@@ -222,7 +222,7 @@
     --field-1: rgb(255 122 48 / 0.25);
     --field-2: rgb(146 104 255 / 0.3);
     --field-3: rgb(64 140 255 / 0.22);
-  --field-warm: rgb(232 214 190 / 0.06);
+    --field-warm: rgb(232 214 190 / 0.06);
     --glass-fill: rgb(14 16 22 / 0.68);
     --glass-solid: #14161d;
     --glass-blur: blur(28px) saturate(180%);

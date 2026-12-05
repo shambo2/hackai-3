@@ -277,7 +277,7 @@ function BoardShowcase() {
           </Replay>
         </Panel>
 
-        <Panel tone="plain" titleSize="xs" title="Offer check" headingId="flags-h" aside={<StatusPill kind="claim" status="contradicted" label="2 flags" />}>
+        <Panel tone="plain" titleSize="xs" title="Offer check" headingId="flags-h" aside={<Chip icon="flag" fit>2 flags</Chip>}>
           <Replay label="Replay flags">
             <ul className="flex flex-col gap-2">
               <FlagRow index={0} claim="Payment within 30 days of posting" status="contradicted" reason="Two insiders report 60 and 97 days." citations={[src.a1, src.a2]} />
