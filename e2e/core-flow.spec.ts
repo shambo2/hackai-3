@@ -289,6 +289,15 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(claims.getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
   const contradicted = claims.getByRole("listitem").filter({ hasText: "Contradicted" });
   expect(await contradicted.count(), "offer check shows no red flags").toBeGreaterThanOrEqual(1);
+  // checkOffer@3: exactly the sender domain and the $149 fee are contradicted; net-15 is only
+  // unverified (past slow pay doesn't contradict a new promise).
+  await expect(contradicted).toHaveCount(2);
+  await expect(contradicted.filter({ hasText: /lumenskincare\.example|registered 9 days ago/ })).toHaveCount(1);
+  await expect(contradicted.filter({ hasText: /never charges creators/ })).toHaveCount(1);
+  const terms = claims.getByRole("listitem").filter({ hasText: "net-15" });
+  await expect(terms).toHaveCount(1);
+  await expect(terms).toContainText("Unverified");
+  await expect(terms).not.toContainText("Contradicted");
   expect(await claims.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(1);
 
   // ---------------------------------------------------------------- no console errors anywhere

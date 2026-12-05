@@ -3,6 +3,8 @@
 // legacy/ungrounded rows filtered out (listGroundedBriefItems), citations resolved.
 // A replayed run (admin replay, golden) has no brief_items rows: its items come from the
 // folded brief.item events instead, which were grounded when the original run wrote them.
+// Intro names come from the folded routes, which person.renamed keeps current (a judge who
+// re-joins after the check started shows up under the new name here too).
 import type { BriefPage } from "@/lib/api/contracts";
 import { listGroundedBriefItems } from "@/lib/db/brief-items";
 import type { Db } from "@/lib/db/open";

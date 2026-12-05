@@ -278,6 +278,63 @@ describe("phone pages and join", () => {
     expect((await body<{ ready: boolean }>(await joinStatus(getReq(""), ctx({ token: tok })))).ready).toBe(true);
     await expectError(await joinStatus(getReq(""), ctx({ token: BAD_TOKEN })), 404, "not_found");
   });
+
+  it("POST /api/join rejects a name that belongs to someone else (name masking needs one person per name)", async () => {
+    for (const [slot, name] of [["B", "Judge A"], ["A", " judge b "], ["A", "Maya Lindqvist"], ["B", "NOOR HADDAD"], ["A", "Riley Moreau"]] as const) {
+      const res = await join(postReq("/api/join", { slot, name }));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: { code: "invalid_input", message: "Please use a different name.", field: "name" } });
+    }
+    // Rejected joins claim nothing.
+    expect(env.db.prepare("SELECT COUNT(*) FROM creators WHERE token IS NOT NULL").pluck().get()).toBe(0);
+    // The slot's own default name is fine (blank name on /join sends "Judge A").
+    expect((await body<{ name: string }>(await join(postReq("/api/join", { slot: "A", name: "Judge A" })))).name).toBe("Judge A");
+    // A name another judge just took is taken too.
+    await body(await join(postReq("/api/join", { slot: "B", name: "Sam" }, presenter)));
+    await expectError(await join(postReq("/api/join", { slot: "A", name: "sam" }, presenter)), 400, "invalid_input", "name");
+  });
+});
+
+describe("judges join after the check started (runbook recovery: tunnel restart, re-scan)", () => {
+  it("person.renamed puts the new names on the snapshot, the answer and /api/brief", async () => {
+    const { checkId } = await newCheck();
+    const ja = await body<{ token: string }>(await join(postReq("/api/join", { slot: "A", name: "Sam" })));
+    const jb = await body<{ token: string }>(await join(postReq("/api/join", { slot: "B", name: "Priya" })));
+    // A presenter override with the same name changes nothing on the board.
+    await join(postReq("/api/join", { slot: "B", name: "Priya" }, presenter));
+    const jb2 = await body<{ token: string }>(await join(postReq("/api/join", { slot: "B", name: "Priya" }, presenter)));
+
+    const renames = env.db
+      .prepare("SELECT check_id AS checkId, payload_json AS p FROM events WHERE type = 'person.renamed' ORDER BY id")
+      .all() as { checkId: string; p: string }[];
+    expect(renames.map((r) => [r.checkId, JSON.parse(r.p)])).toEqual([
+      [checkId, { creatorId: SEED_IDS.judgeA, name: "Sam" }],
+      [checkId, { creatorId: SEED_IDS.judgeB, name: "Priya" }],
+    ]);
+
+    const snap = BoardSnapshotSchema.parse(await body(await getCheck(getReq(""), ctx({ id: checkId }))));
+    const r = snap.routes.find((x) => x.insiderId === SEED_IDS.judgeB)!;
+    expect(r).toMatchObject({ mutualName: "Sam", insiderName: "Priya" });
+    expect(r.hops.map((h) => h.name).slice(1)).toEqual(["Sam", "Priya"]);
+    expect(snap.graph.nodes.find((n) => n.id === SEED_IDS.judgeA)?.name).toBe("Sam");
+    expect(snap.insiders.find((i) => i.id === SEED_IDS.judgeB)?.name).toBe("Priya");
+    expect(JSON.stringify(snap)).not.toMatch(/Judge [AB]/);
+
+    // The late joiners' links work, and the answer carries the current names.
+    expect((await forward(postReq("", {}), ctx({ token: ja.token }))).status).toBe(200);
+    expect((await answer(postReq("", REHEARSED_TAPS), ctx({ token: jb2.token }))).status).toBe(200);
+    expect(jb2.token).not.toBe(jb.token);
+    const built = await adminBuildBrief(postReq("", { checkId }, adminHeaders));
+    expect(built.status).toBe(200);
+    const after = BoardSnapshotSchema.parse(await body(await getCheck(getReq(""), ctx({ id: checkId }))));
+    expect(after.answers.find((a) => a.insiderId === SEED_IDS.judgeB)).toMatchObject({ insiderName: "Priya", viaName: "Sam" });
+    const page = BriefPageSchema.parse(await body(await briefGet(getReq(""), ctx({ id: checkId }))));
+    expect(page.intro).toMatchObject({ mutualName: "Sam", insiderName: "Priya" });
+
+    // Names only: no token rides on any event.
+    const everything = JSON.stringify(env.db.prepare("SELECT payload_json FROM events").all());
+    for (const t of allTokens(env.db)) expect(everything).not.toContain(t);
+  });
 });
 
 // ---------------------------------------------------------------- offer + brief page

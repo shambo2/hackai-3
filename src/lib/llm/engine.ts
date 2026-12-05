@@ -5,7 +5,15 @@
  *   one schema-repair retry -> optional Ollama fallback -> cache write.
  */
 import { z } from "zod";
-import { cacheKey, MemoryLlmCache, type LlmCache } from "./cache";
+import {
+  hasActiveAlias,
+  judgeAliasesFromDb,
+  maskNames,
+  restoreNames,
+  tokensInInput,
+  type NameAlias,
+} from "./aliases";
+import { cacheKey, MemoryLlmCache, SqliteLlmCache, type LlmCache } from "./cache";
 import {
   createOllamaTransport,
   createOpenRouterTransport,
@@ -37,6 +45,10 @@ export interface CallSpec<I, O> {
   validate?: (output: O, input: I) => string | null;
   /** DEMO_MODE fixture resolver; undefined result = miss. */
   demo: (input: I) => unknown;
+  /** Mask judge display names in the input (cache key + prompt) and restore them in the
+   *  output (see aliases.ts). `addressed` gets the masked input and returns the token of the
+   *  person a bare first name refers to ("Hi Judge,"); default: the only token in the input. */
+  names?: { addressed?: (input: I) => string | null | undefined };
 }
 
 export interface LlmRuntime {
@@ -48,6 +60,9 @@ export interface LlmRuntime {
   transports?: { primary?: ChatTransport; fallback?: ChatTransport };
   sleep: (ms: number) => Promise<void>;
   now: () => number;
+  /** Current judge names for `spec.names` calls. Unset: read from the SqliteLlmCache's DB
+   *  (creators table), or none for an in-memory cache. */
+  nameAliases?: () => NameAlias[];
 }
 
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -251,6 +266,69 @@ async function callProvider<I, O>(
   });
 }
 
+/** The judge aliases in force for this runtime (see `LlmRuntime.nameAliases`). */
+export function currentNameAliases(rt: Readonly<LlmRuntime> = runtime): NameAlias[] {
+  if (rt.nameAliases) return rt.nameAliases();
+  return rt.cache instanceof SqliteLlmCache ? judgeAliasesFromDb(rt.cache.db) : [];
+}
+
+/**
+ * The input actually hashed and sent to the model, plus the function that maps an output
+ * back to real names. Identity for calls without `spec.names` or when no judge is renamed.
+ */
+export function prepareInput<I, O>(
+  spec: CallSpec<I, O>,
+  input: I,
+  aliases: readonly NameAlias[],
+): { input: I; restore: (out: O) => O } {
+  if (!spec.names || !hasActiveAlias(aliases)) return { input, restore: (o) => o };
+  const masked = maskNames(input, aliases);
+  const present = tokensInInput(masked, aliases);
+  const addressed = spec.names.addressed?.(masked) ?? (present.length === 1 ? present[0] : undefined);
+  return {
+    input: masked,
+    restore: (o) => fitToSchema(spec.outputSchema, restoreNames(o, aliases, { addressed: addressed ?? undefined }), o),
+  };
+}
+
+/**
+ * Restoring a long name in place of a 7-character token can push a string past its schema cap
+ * (and break the event payload downstream). Clip each over-long string to its max and re-check;
+ * if it still does not fit, keep the validated token output. Never throws.
+ */
+export function fitToSchema<O>(schema: z.ZodType<O>, restored: O, fallback: O): O {
+  let value: unknown = restored;
+  for (let pass = 0; pass < 3; pass++) {
+    const parsed = schema.safeParse(value);
+    if (parsed.success) return parsed.data;
+    const tooLong = parsed.error.issues.filter(
+      (i): i is typeof i & { maximum: number | bigint } => i.code === "too_big" && i.origin === "string",
+    );
+    if (tooLong.length !== parsed.error.issues.length) break;
+    value = structuredClone(value);
+    for (const issue of tooLong) clipAt(value, issue.path, Number(issue.maximum));
+  }
+  return fallback;
+}
+
+function clipAt(root: unknown, path: readonly PropertyKey[], max: number): void {
+  if (path.length === 0) return;
+  let parent = root as Record<PropertyKey, unknown>;
+  for (const key of path.slice(0, -1)) {
+    const next = parent?.[key];
+    if (next === null || typeof next !== "object") return;
+    parent = next as Record<PropertyKey, unknown>;
+  }
+  const last = path[path.length - 1] as PropertyKey;
+  const s = parent?.[last];
+  if (typeof s !== "string" || s.length <= max) return;
+  // Cut at the last space that fits, then add an ellipsis, so no word is chopped mid-way.
+  const room = Math.max(1, max - 1);
+  const cut = s.slice(0, room);
+  const space = cut.lastIndexOf(" ");
+  parent[last] = `${(space > room * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
 /** Run one structured call. Returns the validated (wrapped) output object. */
 export async function runStructured<I, O>(spec: CallSpec<I, O>, rawInput: unknown): Promise<O> {
   const rt = runtime;
@@ -260,7 +338,8 @@ export async function runStructured<I, O>(spec: CallSpec<I, O>, rawInput: unknow
       call: spec.name,
     });
   }
-  const input = parsedInput.data;
+  // Judge names are swapped for fixed tokens before hashing and restored on every return path.
+  const { input, restore } = prepareInput(spec, parsedInput.data, spec.names ? currentNameAliases(rt) : []);
   const cfg = rt.config ?? readLlmConfig();
   const model = spec.tier === "fast" ? cfg.modelFast : cfg.model;
   const key = cacheKey(spec.name, model, spec.prompt.version, input);
@@ -273,7 +352,7 @@ export async function runStructured<I, O>(spec: CallSpec<I, O>, rawInput: unknow
     const check = checkOutput(spec, cached, input);
     if (check.ok) {
       rt.logger({ call: spec.name, model, provider: "cache", keyPrefix, latencyMs: rt.now() - started, cacheHit: true, outcome: "ok" });
-      return check.value;
+      return restore(check.value);
     }
   }
 
@@ -295,7 +374,7 @@ export async function runStructured<I, O>(spec: CallSpec<I, O>, rawInput: unknow
       );
     }
     rt.logger({ call: spec.name, model, provider: "demo", keyPrefix, latencyMs: rt.now() - started, cacheHit: false, outcome: "ok" });
-    return check.value;
+    return restore(check.value);
   }
 
   // 3. network: OpenRouter, then optional Ollama fallback
@@ -308,7 +387,7 @@ export async function runStructured<I, O>(spec: CallSpec<I, O>, rawInput: unknow
     try {
       const out = await callProvider(rt, cfg, primary, spec, input, keyPrefix);
       await rt.cache.set(key, out, { call: spec.name, model });
-      return out;
+      return restore(out);
     } catch (err) {
       lastErr = err;
       if (!fallback) throw err;
@@ -317,7 +396,7 @@ export async function runStructured<I, O>(spec: CallSpec<I, O>, rawInput: unknow
   if (fallback) {
     try {
       // Fallback output is not cached under the primary model's key.
-      return await callProvider(rt, cfg, fallback, spec, input, keyPrefix);
+      return restore(await callProvider(rt, cfg, fallback, spec, input, keyPrefix));
     } catch (err) {
       throw lastErr ?? err;
     }

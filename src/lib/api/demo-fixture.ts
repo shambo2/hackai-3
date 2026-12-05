@@ -315,8 +315,8 @@ const OFFER_FLAGS: OfferFlag[] = [
   {
     id: "of_demo_terms",
     claim: "Paid net-15",
-    status: "contradicted",
-    reason: "One insider was paid in 58 days, and Glow Agency paid another 97 days late.",
+    status: "unverified",
+    reason: "One insider was paid in 58 days, and Glow Agency paid another 97 days late. Get net-15 in writing.",
     citations: [JUDGE_B_CITE, LATE_CITE],
   },
   {

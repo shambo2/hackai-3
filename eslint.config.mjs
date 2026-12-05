@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Local tool output, not project source.
     ".playwright-mcp/**",
+    // Agent worktrees and local Claude files are other checkouts, not this source.
+    ".claude/**",
     "coverage/**",
     // Plain Node helper scripts (CommonJS) for demo ops.
     "scripts/**/*.cjs",
