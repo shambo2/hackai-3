@@ -118,7 +118,7 @@ Planned clock: check created ~0:50, so t0 + 100 s stall lands ~2:30. Fallbacks a
 | 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. Judge B's taps are in "Judge B's taps" below. | Forward lights the route. Judge B's answer card shows **"$1,500-$2,000"** (default taps: rate band, then Send). No $1,800 and no net-60 on the card: the $1,800 arrives in the brief, cited to the invoice. | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): the full rehearsed answer, warmed too. Phone can't load → same button, say "and here's the answer coming in." |
 | 2:30–3:00 Stall + reroute | "Not everyone answers. This route went quiet, so it moved on to the next-best path by itself. And another creator just added: the agency paid her 97 days late." | Point at the stalled route turning grey and the new route lighting up; then the new answer card. | route.stalled at ~2:30, "Stalled" for 2.5 s, then rerouted; late answer ~2:40. | Nothing stalled by 2:35 → `/admin` Stall. No 97-days card by 2:45 → `/admin` Trigger answer (late). |
 | 3:00–3:30 Brief | "So before I reply to Lumen, I get this: $1,500 to $2,000, and the conflict: the brand paid direct on net-60, the agency took 97 days. Every line cites an answer or a record. And it drafted the intro through [Judge A]." Then **one** grounding line, picked by the brief's source (see "Grounding line at 3:00" below). | Point at the rate line, then the red-flag line and its citation mark (hover: the Lumen invoice, whose excerpt shows $1,800). Tap the **"Drafted N lines"** step in the AI strip to see its source (Demo / Cached / Live), then follow "Grounding line at 3:00". Then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
-| 3:30–4:00 Offer + close | "And when an offer looks too good," [paste the offer] "it checks each claim against what insiders said." … Close: "Reach any brand through the creators who've already worked with it." | Paste the exact text from "Offer text to paste" below after tapping **Paste an offer** (until that UI change lands the button reads "Got an offer? Paste it to check it"), then submit. Then stop. | 8 claims. Lead with the **$149 starter-kit fee** (contradicted, cited to Lumen's no-fees fact), then **net-15** (contradicted). The look-alike domain is only "unverified"; don't call it fake. | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
+| 3:30–4:00 Offer + close | "And when an offer looks too good," [paste the offer] "it checks each claim against what insiders said." … Close: "Reach any brand through the creators who've already worked with it." | Paste the exact text from "Offer text to paste" below after tapping **Paste an offer** (until that UI change lands the button reads "Got an offer? Paste it to check it"), then submit. Then stop. | It checks each claim; two contradicted: the **$149 starter-kit fee** (cited to Lumen's no-fees fact) and **net-15**. Lead with those two. The look-alike domain is only "unverified"; don't call it fake. | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
 
 Total budget 3:50. If you're at 3:40 before the offer, skip it and close.
 
@@ -145,10 +145,12 @@ With the warmed cache the strip says **Cached** and "Every line cited": use **(c
 The warmed `data/app.db` holds real model output; every model step reads Cached. For the default rate-only tap the brief says:
 
 1. "Ask for $1,500–$2,000 for one paid reel. Lumen paid $1,500 for a reel booked directly."
-2. "Ask for net-45 in writing before you start…"
+2. "Ask for net-45 in writing before you start. Lumen agreed to those terms on a direct reel deal."
 3. "Pitch Lumen's brand partnerships team directly at dana@lumenskincare.example."
-4. Red flag: "Lumen paid a direct invoice in 58 days under net-60, while Glow Agency paid late, taking 97 days and three reminders." It cites the Lumen invoice, whose excerpt shows $1,800.
+4. "Watch for different payment outcomes: Lumen paid a direct invoice in 58 days under net-60, while Glow Agency paid late, taking 97 days and three reminders." It cites the Lumen invoice, whose excerpt shows $1,800.
 5. "Open with: Judge A suggested I reach out about creating a paid reel for Lumen Skincare."
+
+These are the default path (rate-only tap). The `/admin` Trigger answer fallback brief words these lines slightly differently; same facts.
 
 No line is struck through: the strip says "Every line cited" (case (c) above). Spoken line: "$1,500 to $2,000, and the conflict: the brand paid direct on net-60, the agency took 97 days."
 
@@ -176,7 +178,7 @@ Paste exactly this (`DEMO_OFFER_TEXT` in `src/lib/llm/demo-ids.ts`). DEMO_MODE a
 Hi! I'm Kara from Glow Agency, the official creator partner for Lumen Skincare. We'd love you for a paid reel: $2,500, paid net-15. To lock your spot, send a $149 refundable starter-kit fee today. Dana on the Lumen team approved you personally, but this offer expires in 24 hours. Reply to kara@lumen-skincare-partners.example
 ```
 
-The offer check (warmed) shows 8 claims: lead with the $149 starter-kit fee (contradicted, cited to Lumen's no-fees fact) and net-15 (contradicted). The look-alike domain is only "unverified".
+The offer check (warmed) checks each claim; two contradicted: the $149 fee (cited to Lumen's no-fees fact) and net-15. Lead with those two. The look-alike domain is only "unverified". Don't quote a claim count: it differs between the default path and the /admin fallback.
 
 Rehearsal only: in fixture mode (`NEXT_PUBLIC_USE_FIXTURE=1`) the offer auto-submits at about 20 s, so "Paste an offer" is clickable only briefly. The real server doesn't do this.
 
@@ -264,7 +266,7 @@ Do this at least once before judging. Record the timings in the rehearsal log.
   - Watch the stall, the reroute, the 97-days card and the brief.
   - Paste the offer text verbatim.
 - [ ] Check on the phones: the join → waiting → ask flip comes within 2 s of Find insiders; one-handed at phone width; Send answers within 2 s.
-- [ ] Check on the board: the answer card shows the band; every model step reads Cached and the strip says "Every line cited"; the red-flag line cites the invoice ($1,800 in its excerpt); 8 offer claims, $149 fee and net-15 contradicted.
+- [ ] Check on the board: the answer card shows the band; every model step reads Cached and the strip says "Every line cited"; the red-flag line cites the invoice ($1,800 in its excerpt); offer check: two contradicted, the $149 fee and net-15.
 - [ ] If it was clean, `.\scripts\demo\golden.ps1 -Save`.
 - [ ] Copy the total, the worst slip and the phone models/browsers into the rehearsal log below.
 
