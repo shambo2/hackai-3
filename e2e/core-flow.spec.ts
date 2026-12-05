@@ -51,6 +51,29 @@ const BOARD_MARKS_SCRIPT = () => {
   }, 50);
 };
 
+/** Judge B's seeded Lumen invoice: amount and terms stay private until Judge B answers. */
+const JUDGE_B_INVOICE_ID = "ev_lumen_invoice_1";
+/** Text that would leak that invoice (amount, terms, raw detail). */
+const JUDGE_B_PRIVATE = ["1,800", "1800", "1 reel + 3 stories", "net-60"] as const;
+
+interface ChipJson { id: string; detail: string; amountUsd: number | null; daysToPay: number | null; redacted: boolean }
+interface SnapshotJson { insiders: { id: string; name: string; evidence: ChipJson[] }[] }
+
+/** Judge B's invoice chip, and Judge B's name, from the board snapshot (presenter cookie). */
+async function judgeBInvoice(page: Page, checkId: string): Promise<{ name: string; chip: ChipJson; all: ChipJson[] }> {
+  const res = await page.request.get(`/api/checks/${encodeURIComponent(checkId)}`);
+  expect(res.status()).toBe(200);
+  const snap = (await res.json()) as SnapshotJson;
+  const insider = snap.insiders.find((i) => i.evidence.some((e) => e.id === JUDGE_B_INVOICE_ID));
+  expect(insider, `no insider carries ${JUDGE_B_INVOICE_ID}`).toBeTruthy();
+  return { name: insider!.name, chip: insider!.evidence.find((e) => e.id === JUDGE_B_INVOICE_ID)!, all: insider!.evidence };
+}
+
+async function expectNoPrivateText(page: Page, where: string) {
+  const text = await page.evaluate(() => document.body.innerText);
+  for (const s of JUDGE_B_PRIVATE) expect(text, `${where} shows "${s}" before Judge B answered`).not.toContain(s);
+}
+
 async function noHorizontalScroll(page: Page) {
   const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   expect(sw, `${page.url()} overflows horizontally at 375px`).toBeLessThanOrEqual(cw);
@@ -94,6 +117,27 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(board.getByRole("list", { name: "Warm paths, best first" })).toBeVisible({ timeout: 30_000 });
   await expect(board.getByText("Live", { exact: true }).first()).toBeVisible();
 
+  // AI strip: "What the AI did" is on the board from the start, with at least one step.
+  const aiStrip = board.getByRole("region", { name: "What the AI did" });
+  await expect(aiStrip).toBeVisible();
+  await expect(aiStrip.getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
+  await expect(aiStrip.getByText("Read the brand")).toBeVisible();
+
+  // Privacy: before Judge B answers, her evidence is redacted in the API and on the board.
+  {
+    const { name, chip, all } = await judgeBInvoice(board, checkId);
+    for (const c of all) {
+      expect(c.redacted, `${c.id} not redacted before answer`).toBe(true);
+      expect(c.amountUsd).toBeNull();
+      expect(c.daysToPay).toBeNull();
+    }
+    expect(chip.detail).toBe("Invoice to Lumen Skincare");
+    // The "why" chips on the board show only the generic line.
+    const why = board.getByRole("group", { name: `Why ${name}` }).or(board.locator(`[aria-label="Why ${name}"]`)).first();
+    await expect(why).toContainText("Invoice to Lumen Skincare");
+    await expectNoPrivateText(board, "board");
+  }
+
   // ---------------------------------------------------------------- Judge A (375px): join + forward
   const judgeA = await browser.newContext(PHONE);
   watchErrors(judgeA, "judgeA", errors);
@@ -104,6 +148,12 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   const forward = a.getByRole("button", { name: /^Forward to / });
   await expect(forward).toBeVisible({ timeout: 20_000 });
   await noHorizontalScroll(a);
+  // Privacy on /f: the page (with the intro opened) and its API never carry Judge B's invoice terms.
+  await a.getByText("See the message they get").click();
+  await expectNoPrivateText(a, "/f");
+  const fToken = new URL(a.url()).pathname.split("/").pop()!;
+  const fJson = await (await a.request.get(`/api/f/${fToken}`)).text();
+  for (const s of JUDGE_B_PRIVATE) expect(fJson, `/api/f leaks "${s}"`).not.toContain(s);
   await forward.click();
   await expect(a.getByText(/^Sent to .+\. Thanks!$/)).toBeVisible();
   await noHorizontalScroll(a);
@@ -140,6 +190,11 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   // Judge B's live answer lands on the board, via Judge A.
   await expect(board.getByText(/answered via /).first()).toBeVisible();
 
+  // Reveal: once Judge B has answered, her invoice chip carries the real amount and detail.
+  await expect
+    .poll(async () => (await judgeBInvoice(board, checkId)).chip, { timeout: 15_000, message: "Judge B's invoice never revealed" })
+    .toMatchObject({ redacted: false, amountUsd: 1800, daysToPay: 58, detail: expect.stringContaining("1 reel + 3 stories") });
+
   // ---------------------------------------------------------------- board: stall -> reroute -> late answer -> brief
   const waitMs = E2E_TIMERS.DEMO_LATE_ANSWER_AFTER_MS + 30_000;
   await expect.poll(() => board.evaluate(() => (window as unknown as { __marks: Record<string, number> }).__marks.briefReady ?? null), {
@@ -173,6 +228,30 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(points.getByRole("listitem").first()).toBeVisible();
   expect(await points.getByRole("listitem").count()).toBeGreaterThanOrEqual(2);
   expect(await points.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
+  // Revealed on the board: the brief now quotes Judge B's invoice amount.
+  await expect(points).toContainText("$1,800");
+
+  // The model's one unsourced line is shown struck through, labelled as removed.
+  const removed = board.getByRole("list", { name: "Lines removed because they had no source" });
+  await expect(removed.getByRole("listitem")).toHaveCount(1);
+  await expect(removed.locator("s")).toHaveCount(1);
+  await expect(removed.locator("s")).not.toHaveText(/^\s*(Removed line:)?\s*$/);
+  await expect(removed).toContainText(/removed: (no source|cited a source we don't have)/);
+  // No struck line is also a kept talking point.
+  const struck = (await removed.locator("s").innerText()).replace(/^Removed line:\s*/, "").trim();
+  await expect(points.getByText(struck, { exact: true })).toHaveCount(0);
+
+  // AI strip after the brief: drafted, then code dropped the uncited line; the detail is struck through.
+  await expect(aiStrip.getByText(/^Drafted \d+ lines?$/)).toBeVisible();
+  const dropStep = aiStrip.getByRole("button", { name: "Dropped 1 uncited" });
+  await expect(dropStep).toBeVisible();
+  await dropStep.click();
+  const aiDetail = board.locator("#ai-detail");
+  await expect(aiDetail).toBeVisible();
+  const decoration = await aiDetail.locator("li span").first().evaluate((el) => getComputedStyle(el).textDecorationLine);
+  expect(decoration).toContain("line-through");
+  await board.keyboard.press("Escape");
+  await expect(aiDetail).toHaveCount(0);
 
   // Same brief, with citations, on /brief/[id].
   const share = await presenter.newPage();
@@ -234,10 +313,20 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(admin.getByText("Trying Dev Arora through Owen Takahashi instead.")).toBeVisible();
   await expect(admin.locator("#ans_seed_late")).toContainText("97");
   // The replay includes the offer check, so the brief is folded to its one-line bar: open it.
+  // The replay includes the offer check, so once the claims are in, the brief folds to its
+  // one-line bar. Wait for that state (no isVisible race), then open it with Show.
+  await expect(admin.getByRole("list", { name: "Claims in the offer" }).getByRole("listitem").first()).toBeVisible({ timeout: 60_000 });
   const folded = admin.getByRole("region", { name: "Your brief, folded" });
-  if (await folded.isVisible()) await folded.getByRole("button", { name: "Show" }).click();
+  await expect(folded).toBeVisible();
   const replayPoints = admin.getByRole("list", { name: "Talking points" });
+  await expect(replayPoints).toBeHidden();
+  await folded.getByRole("button", { name: "Show" }).click();
+  await expect(folded).toHaveCount(0);
+  await expect(replayPoints.getByRole("button", { name: /^Source / }).first()).toBeVisible();
   expect(await replayPoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
+  // The golden brief (built from events) keeps the struck-through line and the AI strip.
+  await expect(admin.getByRole("list", { name: "Lines removed because they had no source" }).locator("s")).toHaveCount(1);
+  await expect(admin.getByRole("region", { name: "What the AI did" }).getByRole("button", { name: "Dropped 1 uncited" })).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);
 
   await anon.dispose();
