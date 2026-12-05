@@ -112,12 +112,12 @@ Planned clock: check created ~0:50, so t0 + 100 s stall lands ~2:30. Fallbacks a
 | Time | Say | Do (click path) | Watch for | Fallback trigger → action |
 | --- | --- | --- | --- | --- |
 | 0:00–0:30 Hook | "Big creators have managers who know what Lumen pays. Small creators have each other. This finds the person who's been paid by a brand, and the friend who can get you to them." | Tab 1, start page visible. | — | Projector dead → keep talking, show it on the laptop screen turned to the judges. |
-| 0:30–1:00 Pick target | "I just got a paid reel offer from Lumen Skincare. Let's check them." | Type `Lumen Skincare`, goal `paid reel deal`, press Start (~0:50 = t0). | Board appears, stage "Finding insiders". | No board within 5 s → `/admin` turn DEMO_MODE on, press Start again (cached parse). Still stuck → `/admin` Replay (golden run). |
-| 1:00–1:45 Board | "Three people in my network have actually worked with Lumen. Here's the evidence for each: invoices, storefront overlap, recency. And here's the warmest path to each one, through people I know." | Point at evidence chips, then the lit paths on the map. | 3 insiders, routes ranked. Judge A's phone flips from waiting to the forward screen within 2 s. | Board empty or broken → `/admin` Replay the golden run (speed 1) and keep narrating. |
+| 0:30–1:00 Pick target | "I just got a paid reel offer from Lumen Skincare. Let's check them." | Type `Lumen Skincare` (the goal is prefilled: `paid reel deal`), press **Find insiders** (~0:50 = t0). | Board appears, stage "Finding insiders". | No board within 5 s → `/admin` turn DEMO_MODE on, press **Find insiders** again (cached parse). Still stuck → `/admin` Replay (golden run). |
+| 1:00–1:45 Board | "Three people in my network have actually worked with Lumen. Here's the evidence for each: invoices, email threads and paid posts, and how recent they are. And here's the warmest path to each one, through people I know." | Point at evidence chips, then the lit paths on the map. | 3 insiders, routes ranked. Judge A's phone flips from waiting to the forward screen within 2 s. | Board empty or broken → `/admin` Replay the golden run (speed 1) and keep narrating. |
 | 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. Judge B's taps are in "Judge B's taps" below. | Forward lights the route. Judge B's answer card shows **"$1,500-$2,000"** (default taps: rate band, then Send). No $1,800 and no net-60 on the card: the $1,800 arrives in the brief, cited to the invoice. | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): the full rehearsed answer (band, "46-75 days (net-60)", Dana, would work again), warmed too. Phone can't load → same button, say "and here's the answer coming in." |
 | 2:30–3:00 Stall + reroute | "Not everyone answers. This route went quiet, so it moved on to the next-best path by itself. And another creator just added: the agency paid her 97 days late." | Point at the stalled route turning grey and the new route lighting up; then the new answer card. | route.stalled at ~2:30, "Stalled" for 2.5 s, then rerouted; late answer ~2:40. | Nothing stalled by 2:35 → `/admin` Stall. No 97-days card by 2:45 → `/admin` Trigger answer (late). |
-| 3:00–3:30 Brief | "So before I reply to Lumen, I get this: what they pay, how late, who to ask for. Every line cites who said it. And it drafted the intro through [Judge A]." Then **one** grounding line, picked by the brief's source (see "Grounding line at 3:00" below). | Point at the "$1,800" line and its citation mark (hover: the Lumen invoice). Tap the **"Drafted N lines"** step in the AI strip to see its source (Demo / Cached / Live), then follow "Grounding line at 3:00". Then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
-| 3:30–4:00 Offer + close | "And when an offer looks too good —" paste the scam-ish offer "— it checks each claim against what insiders said." … "Reach anyone through the people who've been there." | Paste the exact text from "Offer text to paste" below into "Paste an offer", submit. Then stop. | 6 claims, contradicted first (official partner, net-15, $149 fee), then unverified ($2,500, Dana's approval, 24 h). | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
+| 3:00–3:30 Brief | "So before I reply to Lumen, I get this: what they pay, who paid late, who to ask for. Every line cites an answer or a record. And it drafted the intro through [Judge A]." Then **one** grounding line, picked by the brief's source (see "Grounding line at 3:00" below). | Point at the "$1,800" line and its citation mark (hover: the Lumen invoice). Tap the **"Drafted N lines"** step in the AI strip to see its source (Demo / Cached / Live), then follow "Grounding line at 3:00". Then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
+| 3:30–4:00 Offer + close | "And when an offer looks too good," [paste the offer] "it checks each claim against what insiders said." … Close: "Reach any brand through the creators who've already worked with it." | Paste the exact text from "Offer text to paste" below after tapping **Paste an offer** (until that UI change lands the button reads "Got an offer? Paste it to check it"), then submit. Then stop. | 6 claims, contradicted first (official partner, net-15, $149 fee), then unverified ($2,500, Dana's approval, 24 h). | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
 
 Total budget 3:50. If you're at 3:40 before the offer, skip it and close.
 
@@ -163,18 +163,20 @@ Hi! I'm Kara from Glow Agency, the official creator partner for Lumen Skincare. 
 
 ### AI strip (what the AI did)
 
-- One row under the board header, in plain words ("Read the brand → Matched 4 records → …"). Code-run steps (grounding) are tagged "(code)".
-- The source of each step (Live, Cached, Demo, or Checked by code) is in the step's tooltip (hover) and in `/admin`, not in the row. Before the demo, hover each step once or glance at `/admin` to confirm.
+- One row under the board header, in plain words ("Read the brand → Matched 4 records → …").
+- The source of each step (Live, Cached, Demo, or Checked by code) is in the card that opens when you tap the step, and in `/admin`; the row itself doesn't show it. Before the demo, tap each step once or glance at `/admin` to confirm.
 - With `OPENROUTER_API_KEY` set, `.\scripts\demo\warm.ps1` fills the cache for the rehearsed inputs, and every LLM step then reads **Cached** (real model output, saved earlier). Without a key, or with DEMO_MODE on and no warmed cache, steps honestly read **Demo**. Don't call a Demo step "the model".
 - Warm with the judges' names if you know them (`warm.ps1 -JudgeA <name> -JudgeB <name>`, or `-FromServer` once they've joined). The names are part of the brief/intro cache key.
 
-### Optional beat after the 4 minutes (or for the video): "Where does the network come from?"
+### Optional 10-second beat after the 4 minutes: "Where does the network come from?"
 
-Only after the main demo is finished, or right after a reset. Never during a live check: an upload adds a tie that changes the stall's reroute from Owen to Ravi.
+This is the scripted answer to that question: when a judge asks it, show it instead of describing it. Rehearse it with the main script (it's also the video beat).
+
+Only after the main 4 minutes are done (the stall has already rerouted), or right after a reset. Never during a live check before the stall: an upload adds a tie that changes the stall's reroute from Owen to Ravi.
 
 | Say | Do | Watch for |
 | --- | --- | --- |
-| "The network comes from what creators already have. Here's a customer list, hashed on this laptop." | Open `http://localhost:3000/connect` (never the tunnel URL), tap **Use sample list**. | "You and Ravi Menon share 15 buyers — new connection". The board shows the new tie live. |
+| "Today it's seeded. Here's how a creator adds their own: a customer list. Each email is hashed the moment it arrives, and only the counts are compared." | On the laptop, open `http://localhost:3000/connect` (never the tunnel URL) and tap **Use sample list**. Point at the sentence, then switch to the board tab. | The sentence "You and Ravi Menon share 15 buyers" with a "new connection" chip. On the board map, a new "Shared buyers" tie between You and Ravi Menon, live. |
 
 - Each upload replaces the previous list.
 - There's a cap of 10 uploads; `/admin` reset clears it.
@@ -205,11 +207,12 @@ After a good rehearsal: `golden.ps1 -Save`. Fallback: `golden.ps1 -Restore`, or 
 ## Judge objections (one-liners)
 
 - **"Will insiders answer?"** The ask arrives through someone they know and takes one tap; you just watched a judge answer live.
-- **"Where does the network come from?"** Evidence sources (Gmail metadata, invoices, storefront overlap) plus contacts; it grows with every check. It's seeded for the demo, and a buyer-list upload adds a tie live (see "Optional beat").
-- **"Isn't this Clara for Creators?"** Clara rates known brands. This gives you a path to a person, cited talking points, and works for agencies nobody has reviewed.
-- **"Is the AI making things up?"** Every talking point cites an answer or evidence ID; uncited lines are dropped before you see them.
+- **"Where does the network come from?"** "Today it's seeded: invoices, email threads and paid posts, plus contacts. Let me show you how a creator adds their own." Then run the 10-second `/connect` beat ("Optional 10-second beat"). The buyer-list upload is the only source a creator can add today; don't mention other sources.
+- **"Isn't this Clara for Creators?"** Clara rates known brands. This gives you a path to a person and cited talking points, and it works for agencies nobody has reviewed.
+- **"Is the AI making things up?"** Every talking point cites an answer or a record. Code removes any line without one, and the board shows it struck through. (Under DEMO_MODE, follow "Grounding line at 3:00": the struck-through line is planted by the demo template.)
 - **"Isn't this a connector app?"** The intro is a side effect; the product is the insider brief.
-- **"What's real and what's seeded?"** Real: target parsing, insider finding, path-finding, rerouting, the brief, both judges' taps. Seeded: the network, the evidence, the background answers.
+- **"What's real and what's seeded?"** Real: insider finding, path-finding, rerouting, the grounding check, the buyer-list match and both judges' taps. The AI steps are live, cached or demo templates, and the AI strip labels each one; under DEMO_MODE the brief and the target parse come from the cache or templates. Seeded: the network, the evidence, the background answers.
+- **"Your server sees the raw emails."** "Each email is hashed with a secret key the moment it arrives; we keep only the hashes and compare counts. Hashing in the browser is on the list."
 
 ## Reset between room demos (under 30 s)
 
@@ -236,12 +239,12 @@ Do this at least once before judging. Record the timings in the rehearsal log.
 - [ ] Laptop browser: `http://localhost:3000/admin`, enter the secret, Reset. The board tab is `http://localhost:3000/`. Never open the board through the tunnel.
 - [ ] Open `data\demo\qr\index.html` full screen. Phone 1 (on mobile data) scans **Judge A**, phone 2 scans **Judge B**; each types a first name. `/admin` shows both joined.
 - [ ] Start `.\scripts\demo\rehearse.ps1 -Note "two phones, tunnel, <DEMO_MODE on/off>"` and run the full script out loud:
-  - Start the check.
+  - Type the brand and press **Find insiders**.
   - Phone 1 taps Forward.
   - Phone 2 taps **$1,500-$2,000**, then Send (optionally Add details → Dana first).
   - Watch the stall, the reroute, the 97-days card and the brief.
   - Paste the offer text verbatim.
-- [ ] Check on the phones: the join → waiting → ask flip comes within 2 s of Start; one-handed at phone width; Send answers within 2 s.
+- [ ] Check on the phones: the join → waiting → ask flip comes within 2 s of Find insiders; one-handed at phone width; Send answers within 2 s.
 - [ ] Check on the board: the answer card shows the band; the brief's $1,800 line cites the invoice; 6 offer claims.
 - [ ] If it was clean, `.\scripts\demo\golden.ps1 -Save`.
 - [ ] Copy the total, the worst slip and the phone models/browsers into the rehearsal log below.

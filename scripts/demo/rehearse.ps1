@@ -15,7 +15,7 @@ Initialize-DemoDir
 # Planned beats (seconds from 0:00), from docs/DEMO_RUNBOOK.md.
 $beats = @(
   @{ t = 0;   cue = 'Hook spoken' },
-  @{ t = 30;  cue = 'Lumen Skincare + "paid reel deal" typed, Start pressed' },
+  @{ t = 30;  cue = 'Lumen Skincare typed, Find insiders pressed' },
   @{ t = 60;  cue = 'Board up: 3 insiders + paths on the map' },
   @{ t = 105; cue = 'Judge A tapped Forward' },
   @{ t = 140; cue = 'Judge B answer card on the board ($1,500-$2,000)' },
@@ -23,7 +23,7 @@ $beats = @(
   @{ t = 165; cue = '"Agency paid 97 days late" on the board' },
   @{ t = 180; cue = 'Brief shown ($1,800 cited to the invoice), intro through Judge A' },
   @{ t = 210; cue = 'Offer pasted, red flags lit' },
-  @{ t = 235; cue = 'Closing line done' }
+  @{ t = 235; cue = 'Closing line done (Reach any brand through the creators who''ve already worked with it.)' }
 )
 
 function Format-Clock([double]$s) { '{0}:{1:00}' -f [math]::Floor($s / 60), [math]::Floor($s % 60) }
