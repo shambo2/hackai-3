@@ -129,6 +129,19 @@ describe("design tokens", () => {
     }
   });
 
+  it("arrive glow ends on the element's own background (no transparent end frame, not held after)", () => {
+    const start = css.indexOf("@keyframes w-glow");
+    const glow = css.slice(start, css.indexOf("@keyframes", start + 1));
+    expect(glow).not.toContain("transparent");
+    expect(glow).not.toMatch(/(^|\s)(100%|to)\s*\{/);
+    const uses = css.match(/w-glow var\([^;]*;/g) ?? [];
+    expect(uses.length).toBeGreaterThan(0);
+    for (const u of uses) {
+      expect(u).toContain("backwards");
+      expect(u).not.toMatch(/(both|forwards)/);
+    }
+  });
+
   it("stalled keyframe desaturates only (no opacity on stalled text)", () => {
     const stall = css.slice(css.indexOf("@keyframes w-stall"), css.indexOf("}", css.indexOf("to {", css.indexOf("@keyframes w-stall"))));
     expect(stall).not.toContain("opacity");

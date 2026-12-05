@@ -370,15 +370,13 @@
     transform: none;
   }
 }
+/* No 100% keyframe: the glow fades back to the element's OWN background and shadow (a raised
+   card keeps its fill). Fill mode is backwards only, so nothing is held once it ends. */
 @keyframes w-glow {
   0%,
   20% {
     background-color: var(--accent-soft);
     box-shadow: inset 3px 0 0 0 var(--accent);
-  }
-  100% {
-    background-color: transparent;
-    box-shadow: inset 3px 0 0 0 transparent;
   }
 }
 @keyframes w-fade-up {
@@ -486,7 +484,7 @@
   .motion-arrive {
     animation:
       w-arrive var(--dur-slow) var(--ease-enter) both,
-      w-glow var(--dur-arrive) var(--ease-standard) var(--dur-base) both;
+      w-glow var(--dur-arrive) var(--ease-standard) var(--dur-base) backwards;
   }
   /* Brief lines and list items: stagger by --i */
   .motion-stagger {
@@ -537,7 +535,7 @@
     --stagger: 0ms;
   }
   .motion-arrive {
-    animation: w-glow var(--dur-arrive) linear both;
+    animation: w-glow var(--dur-arrive) linear backwards;
   }
   .motion-stagger,
   .motion-toast {
