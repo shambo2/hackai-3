@@ -112,7 +112,7 @@ Planned clock: check created ~0:50, so t0 + 100 s stall lands ~2:30. Fallbacks a
 | 0:00–0:30 Hook | "Big creators have managers who know what Lumen pays. Small creators have each other. This finds the person who's been paid by a brand, and the friend who can get you to them." | Tab 1, start page visible. | — | Projector dead → keep talking, show it on the laptop screen turned to the judges. |
 | 0:30–1:00 Pick target | "I just got a paid reel offer from Lumen Skincare. Let's check them." | Type `Lumen Skincare`, goal `paid reel deal`, press Start (~0:50 = t0). | Board appears, stage "Finding insiders". | No board within 5 s → `/admin` turn DEMO_MODE on, press Start again (cached parse). Still stuck → `/admin` Replay (golden run). |
 | 1:00–1:45 Board | "Three people in my network have actually worked with Lumen. Here's the evidence for each: invoices, storefront overlap, recency. And here's the warmest path to each one, through people I know." | Point at evidence chips, then the lit paths on the map. | 3 insiders, routes ranked. Judge A's phone flips from waiting to the forward screen within 2 s. | Board empty or broken → `/admin` Replay the golden run (speed 1) and keep narrating. |
-| 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. Judge B's taps are in "Judge B's taps" below. | Forward lights the route. Judge B's answer card shows **"$1,500-$2,000"** and, if tapped, **"Dana, brand partnerships"**. No $1,800 and no net-60 on the card: the $1,800 arrives in the brief, cited to the invoice. | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): the full rehearsed answer (band, "46-75 days (net-60)", Dana, would work again), warmed too. Phone can't load → same button, say "and here's the answer coming in." |
+| 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. Judge B's taps are in "Judge B's taps" below. | Forward lights the route. Judge B's answer card shows **"$1,500-$2,000"** (default taps: rate band, then Send). No $1,800 and no net-60 on the card: the $1,800 arrives in the brief, cited to the invoice. | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): the full rehearsed answer (band, "46-75 days (net-60)", Dana, would work again), warmed too. Phone can't load → same button, say "and here's the answer coming in." |
 | 2:30–3:00 Stall + reroute | "Not everyone answers. This route went quiet, so it moved on to the next-best path by itself. And another creator just added: the agency paid her 97 days late." | Point at the stalled route turning grey and the new route lighting up; then the new answer card. | route.stalled at ~2:30, "Stalled" for 2.5 s, then rerouted; late answer ~2:40. | Nothing stalled by 2:35 → `/admin` Stall. No 97-days card by 2:45 → `/admin` Trigger answer (late). |
 | 3:00–3:30 Brief | "So before I reply to Lumen, I get this: what they pay, how late, who to ask for. Every line cites who said it. And it drafted the intro through [Judge A]." Then **one** grounding line, picked by the brief's source (see "Grounding line at 3:00" below). | Point at the "$1,800" line and its citation mark (hover: the Lumen invoice). Tap the **"Drafted N lines"** step in the AI strip to see its source (Demo / Cached / Live), then follow "Grounding line at 3:00". Then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
 | 3:30–4:00 Offer + close | "And when an offer looks too good —" paste the scam-ish offer "— it checks each claim against what insiders said." … "Reach anyone through the people who've been there." | Paste the exact text from "Offer text to paste" below into "Paste an offer", submit. Then stop. | 6 claims, contradicted first (official partner, net-15, $149 fee), then unverified ($2,500, Dana's approval, 24 h). | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
@@ -121,11 +121,13 @@ Total budget 3:50. If you're at 3:40 before the offer, skip it and close.
 
 ### Judge B's taps (say exactly this)
 
-"Tap **$1,500-$2,000**. If you like, under the "who should ... ask for" question tap **Dana, brand partnerships**. Then **Send**." Nothing else, and no typing.
+Default: "Tap **$1,500-$2,000**, then **Send**." Nothing else, and no typing. This matches the video script (`docs/launch/video-script.md`).
 
-- On `/a`, the rate question is the only required one. The "Who should ... ask for? (optional)" question sits right under it, not inside "Add details". "Add details (optional)" holds days to pay, work again, red flags and a note; leave it closed.
+Optional (only if rehearsed): before Send, open **Add details (optional)** and tap **Dana, brand partnerships**.
+
+- On `/a`, the rate question is the only one on screen and the only required one. Since 1e51d14 the "who should ... ask for" question (Dana) sits inside **Add details (optional)**, together with days to pay, work again, red flags and a note. Default: leave it closed.
 - The cache is warmed for exactly these variants (`REHEARSED_ANSWER_VARIANTS` in `src/lib/llm/warm.ts`): rate only; rate + Dana; and the full answer (/admin Trigger answer). A typed note or other taps change the model input and miss the warmed cache.
-- The board's answer card shows what was tapped: "$1,500-$2,000", plus "Dana, brand partnerships" if tapped. It only shows a single dollar figure when the note quotes one, so with taps only you will **not** see "$1,800, net-60" on the card. Don't say it.
+- The board's answer card shows what was tapped: "$1,500-$2,000" (plus "Dana, brand partnerships" only if it was tapped under Add details). It only shows a single dollar figure when the note quotes one, so with taps only you will **not** see "$1,800, net-60" on the card. Don't say it.
 
 ### Grounding line at 3:00 (depends on the brief's source)
 
@@ -135,12 +137,12 @@ Before 3:00, tap the **"Drafted N lines"** step in the AI strip; its card shows 
 - **(b) Cached or Live, and a line was dropped**: this is a real catch. Only here may you say "the model drafted this without a source, and code removed it."
 - **(c) Cached or Live, nothing dropped** (the strip says "Every line cited"): point at "Every line cited" and skip the struck-through line. There isn't one.
 
-### What the brief shows (DEMO_MODE only: fixture, rate + Dana taps)
+### What the brief shows (DEMO_MODE only: fixture, rate-only default taps)
 
 **DEMO_MODE only.** From `src/lib/llm/demo-fixtures/synthesizeBrief.json` via `buildDemoBrief` (`src/lib/llm/demo.ts`). A cached or live brief keeps the same facts and citations in its own words, and has no planted line 5.
 
 1. "Ask for $1,800 for one reel; Lumen paid that on a recent invoice, and two insiders reported $1,500-$2,000 per reel." Cites Judge B's answer, the Lumen invoice (`ev_lumen_invoice_1`, the source of $1,800) and the seeded on-time insider.
-2. "Ask for Dana on Lumen's brand partnerships team. An insider named her as the right contact." Cites Judge B and the Dana email thread. (Rate only: "Lumen's brand partnerships team (dana@lumenskincare.example) shows up in a past email thread; start there.")
+2. "Lumen's brand partnerships team (dana@lumenskincare.example) shows up in a past email thread; start there." Cites the Dana email thread. Say "start with Dana's team", not "the insider told us to ask for Dana". (Only if Dana was tapped under Add details: "Ask for Dana on Lumen's brand partnerships team. An insider named her as the right contact.", citing Judge B too.)
 3. "Glow Agency paid one insider 97 days late. Ask who pays you before you sign."
 4. "Ask for net-30 or 50% upfront, with a late-payment clause in writing."
 5. Struck through: "Lumen offers a $500 bonus when a reel passes 1M views; ask for it in the contract." — removed: no source.
@@ -222,11 +224,11 @@ Do this at least once before judging. Record the timings in the rehearsal log.
 - [ ] Start `.\scripts\demo\rehearse.ps1 -Note "two phones, tunnel, <DEMO_MODE on/off>"` and run the full script out loud:
   - Start the check.
   - Phone 1 taps Forward.
-  - Phone 2 taps **$1,500-$2,000**, then **Dana, brand partnerships**, then Send.
+  - Phone 2 taps **$1,500-$2,000**, then Send (optionally Add details → Dana first).
   - Watch the stall, the reroute, the 97-days card and the brief.
   - Paste the offer text verbatim.
 - [ ] Check on the phones: the join → waiting → ask flip comes within 2 s of Start; one-handed at phone width; Send answers within 2 s.
-- [ ] Check on the board: the answer card shows the band (+ Dana); the brief's $1,800 line cites the invoice; 6 offer claims.
+- [ ] Check on the board: the answer card shows the band; the brief's $1,800 line cites the invoice; 6 offer claims.
 - [ ] If it was clean, `.\scripts\demo\golden.ps1 -Save`.
 - [ ] Copy the total, the worst slip and the phone models/browsers into the rehearsal log below.
 
