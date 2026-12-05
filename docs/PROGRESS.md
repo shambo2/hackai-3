@@ -5,7 +5,7 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 | Block | Planned | Status | Gates (qa / ui / sec / judge) | Merged |
 | --- | --- | --- | --- | --- |
 | 0 Agents, repo, CI, merge gate | Sat | done | — | yes |
-| 1 Scaffold, schema, seed, .gitignore | Sat 1–3 AM | gating | qa PASS / ui r2 / sec PASS / — | |
+| 1 Scaffold, schema, seed, .gitignore | Sat 1–3 AM | merging | qa PASS / ui PASS (r2) / sec PASS / — | |
 | 2 Scoring, path finding, ranking | Sat 3–6 AM | built (in block 1 branch) | qa PASS | |
 | 3 OpenRouter client, calls 1–4, cache | Sat 9 AM–12 PM | built, all 6 calls (in block 1 branch) | qa PASS | |
 | 4 Board UI, graph, SSE | Sat 12–4 PM | todo | | |
@@ -26,3 +26,9 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 - POST /api/checks must emit events around `createCheckWithRoutes`; call `initServer()` at the top of every route.
 - Routes panel needs ≥40rem or internal scroll at 1280×720 (taller PathTrail badge row).
 - Page code imports `@/lib/db`, never `@/lib/db/queries` (unguarded for CLIs).
+
+## Block 9 polish backlog (from ui-reviewer r2, non-blocking)
+
+- Board status/chip label colours at 6.0–6.8:1; bump lightness to ≥7:1 for the projector.
+- 1-hop routes: badge row leaves an empty band; centre badge on the line or tighten the gap.
+- Wrapped citation marks: 44px hit areas overlap by a few px (passes WCAG 2.5.8).
