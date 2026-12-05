@@ -278,7 +278,7 @@ function ev<K extends EventType>(sec: number, type: K, payload: EventPayloads[K]
 
 const INTRO = {
   subject: "Quick intro: Riley to Judge B (Lumen Skincare)",
-  body: "Hi Judge A, could you introduce me to Judge B? I'm pricing a paid reel with Lumen Skincare and would value ten minutes of their experience. Thanks, Riley",
+  body: "Hi Judge A, could you introduce me to Judge B? I'm pricing a paid reel with Lumen Skincare and would value ten minutes of their time. Thanks, Riley",
 };
 
 /** created -> insiders -> routes -> forwarded -> answered -> stalled -> rerouted -> late answer -> brief -> ready -> offer. */
@@ -435,10 +435,10 @@ export const DEMO_EVENTS: BoardEvent[] = [
     item: {
       id: "bi_demo_1",
       kind: "ask_for",
-      text: "Ask for $1,800 for one reel; Lumen has paid that recently.",
+      text: "Ask for $1,800; Lumen paid that on a recent invoice for 1 reel + 3 stories.",
       citations: [
         { id: "ans_judgeB", kind: "answer", author: "Judge B (insider)", excerpt: "Paid $1,800, net-60.", when: "just now" },
-        { id: "ev_lumen_invoice_1", kind: "invoice", author: "Judge B", excerpt: "$1,800 · paid in 58 d", when: "40 d ago" },
+        { id: "ev_lumen_invoice_1", kind: "invoice", author: "Judge B", excerpt: "Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60", when: "40 d ago" },
       ],
     },
   }),

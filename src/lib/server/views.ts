@@ -265,7 +265,7 @@ function whenLabel(iso: string, now: Date): string {
 
 function answerExcerpt(a: AnswerRow): string {
   if (a.note?.trim()) return a.note.trim();
-  const parts = [a.rate_range, a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} d` : null), a.contact]
+  const parts = [a.rate_range, a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} days` : null), a.contact]
     .filter((x): x is string => Boolean(x && x.trim()));
   if (a.again) parts.push(`would work again: ${a.again}`);
   return parts.join(" · ");
@@ -280,7 +280,7 @@ function shortName(name: string): string {
 
 const EVIDENCE_LABEL: Record<string, (brand: string) => string> = {
   invoice: (b) => `Invoice to ${b}`,
-  email: (b) => `Email with ${b}`,
+  email: (b) => `Email thread with ${b}`,
   post: (b) => `Post for ${b}`,
 };
 
@@ -301,6 +301,23 @@ export function citationLabel(db: Db, id: string, publicFacts: readonly PublicFa
   return null;
 }
 
+function hasAnswered(db: Db, creatorId: string): boolean {
+  return Boolean(db.prepare("SELECT 1 FROM answers a JOIN routes r ON r.id = a.route_id WHERE r.insider_id = ? LIMIT 1").get(creatorId));
+}
+
+/**
+ * Citation excerpt for an evidence row. An invoice shows its dollar amount only once that insider
+ * has answered (same rule as evidenceChip's `reveal`), e.g.
+ * "Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60". Before that: the raw detail, no amount.
+ */
+function evidenceExcerpt(db: Db, e: EvidenceRow): string {
+  if (e.type !== "invoice" || e.amount_usd == null || !hasAnswered(db, e.creator_id)) return e.detail;
+  const label = REDACTED_DETAIL.invoice(getBrand(db, e.brand_id)?.name ?? "the brand");
+  const amount = `$${Math.round(e.amount_usd).toLocaleString("en-US")}`;
+  const rest = e.detail.startsWith(label) ? e.detail.slice(label.length).replace(/^\s*(for\s+)?/i, "") : e.detail;
+  return [label, amount, rest].filter((x) => x.trim()).join(" · ");
+}
+
 /** Resolve one citation id (answer, evidence, or a public fact) to a CitationSource; null if unknown. */
 export function citationSource(db: Db, id: string, now: Date, publicFacts: readonly PublicFact[] = []): CitationSource | null {
   const a = getAnswer(db, id);
@@ -317,7 +334,7 @@ export function citationSource(db: Db, id: string, now: Date, publicFacts: reado
   }
   const e = db.prepare("SELECT * FROM evidence WHERE id = ?").get(id) as EvidenceRow | undefined;
   if (e) {
-    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(e.detail, 500), when: whenLabel(e.last_at, now) };
+    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(evidenceExcerpt(db, e), 500), when: whenLabel(e.last_at, now) };
   }
   const f = publicFacts.find((p) => p.id === id);
   if (f) return { id, kind: "post", label: citationLabel(db, id, publicFacts) ?? undefined, author: clip(f.source ?? "public source", 200), excerpt: clip(f.fact, 500) };
