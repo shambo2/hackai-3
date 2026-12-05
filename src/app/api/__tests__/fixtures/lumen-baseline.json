@@ -1,0 +1,4017 @@
+{
+  "seed": {
+    "creators": [
+      {
+        "id": "cr_you",
+        "name": "Riley Moreau",
+        "handle": "riley.moreau.makes.demo",
+        "niche": "beauty",
+        "followers": 6200,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_judge_a",
+        "name": "Judge A",
+        "handle": "judge.a.demo",
+        "niche": "beauty",
+        "followers": 12400,
+        "city": "Toronto",
+        "is_judge": 1,
+        "token": null
+      },
+      {
+        "id": "cr_judge_b",
+        "name": "Judge B",
+        "handle": "judge.b.demo",
+        "niche": "beauty",
+        "followers": 38000,
+        "city": "Toronto",
+        "is_judge": 1,
+        "token": null
+      },
+      {
+        "id": "cr_01",
+        "name": "Noor Haddad",
+        "handle": "noorglows.demo",
+        "niche": "beauty",
+        "followers": 54200,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_02",
+        "name": "Tessa Okafor",
+        "handle": "tessa.skin.demo",
+        "niche": "beauty",
+        "followers": 22800,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_03",
+        "name": "Mira Castell",
+        "handle": "miracastell.demo",
+        "niche": "beauty",
+        "followers": 9400,
+        "city": "Mississauga",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_04",
+        "name": "Dev Arora",
+        "handle": "devlifts.demo",
+        "niche": "fitness",
+        "followers": 31000,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_05",
+        "name": "Maya Lindqvist",
+        "handle": "maya.makes.demo",
+        "niche": "beauty",
+        "followers": 17600,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_06",
+        "name": "Kofi Mensah",
+        "handle": "kofikooks.demo",
+        "niche": "food",
+        "followers": 12300,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_07",
+        "name": "Lena Brooks",
+        "handle": "lenabrooks.tech.demo",
+        "niche": "tech",
+        "followers": 8100,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_08",
+        "name": "Owen Takahashi",
+        "handle": "owen.trains.demo",
+        "niche": "fitness",
+        "followers": 4500,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_09",
+        "name": "Priya Sandhu",
+        "handle": "priyaplates.demo",
+        "niche": "food",
+        "followers": 26400,
+        "city": "Brampton",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_10",
+        "name": "Ines Duarte",
+        "handle": "ines.dewy.demo",
+        "niche": "beauty",
+        "followers": 41000,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_11",
+        "name": "Marcus Bell",
+        "handle": "marcusbuilds.demo",
+        "niche": "tech",
+        "followers": 66000,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_12",
+        "name": "Sofia Reyes",
+        "handle": "sofiaeats.to.demo",
+        "niche": "food",
+        "followers": 19800,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_13",
+        "name": "Hana Yoon",
+        "handle": "hana.hydrates.demo",
+        "niche": "beauty",
+        "followers": 7300,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_14",
+        "name": "Theo Lambert",
+        "handle": "theo.lifts.demo",
+        "niche": "fitness",
+        "followers": 2900,
+        "city": "Hamilton",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_15",
+        "name": "Amara Nwosu",
+        "handle": "amaraglow.demo",
+        "niche": "beauty",
+        "followers": 88000,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_16",
+        "name": "Callum Fraser",
+        "handle": "callumcodes.demo",
+        "niche": "tech",
+        "followers": 14200,
+        "city": "Waterloo",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_17",
+        "name": "Yasmin Farah",
+        "handle": "yasminbakes.demo",
+        "niche": "food",
+        "followers": 5600,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_18",
+        "name": "Ravi Menon",
+        "handle": "ravirunsto.demo",
+        "niche": "fitness",
+        "followers": 23400,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_19",
+        "name": "Elodie Martin",
+        "handle": "elodie.mtl.demo",
+        "niche": "beauty",
+        "followers": 31500,
+        "city": "Montreal",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_20",
+        "name": "Jonah Weiss",
+        "handle": "jonahgadgets.demo",
+        "niche": "tech",
+        "followers": 47300,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_21",
+        "name": "Bea Santos",
+        "handle": "bea.bowls.demo",
+        "niche": "food",
+        "followers": 3800,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_22",
+        "name": "Kai Nakamura",
+        "handle": "kai.mobility.demo",
+        "niche": "fitness",
+        "followers": 11200,
+        "city": "Vancouver",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_23",
+        "name": "Zara Qureshi",
+        "handle": "zaraskinlab.demo",
+        "niche": "beauty",
+        "followers": 15900,
+        "city": "Mississauga",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_24",
+        "name": "Felix Osei",
+        "handle": "felixferments.demo",
+        "niche": "food",
+        "followers": 6700,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_25",
+        "name": "Lucia Romano",
+        "handle": "luciapasta.demo",
+        "niche": "food",
+        "followers": 72000,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_26",
+        "name": "Arjun Pillai",
+        "handle": "arjun.reviews.demo",
+        "niche": "tech",
+        "followers": 9100,
+        "city": "Ottawa",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_27",
+        "name": "Chloe Dubois",
+        "handle": "chloe.pilates.demo",
+        "niche": "fitness",
+        "followers": 28700,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_28",
+        "name": "Nadia Petrov",
+        "handle": "nadia.nails.demo",
+        "niche": "beauty",
+        "followers": 4200,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_29",
+        "name": "Ezra Cohen",
+        "handle": "ezra.eats.demo",
+        "niche": "food",
+        "followers": 13500,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_30",
+        "name": "Maren Holt",
+        "handle": "marenhiit.demo",
+        "niche": "fitness",
+        "followers": 1800,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_31",
+        "name": "Tariq Aziz",
+        "handle": "tariq.tests.demo",
+        "niche": "tech",
+        "followers": 38400,
+        "city": "Mississauga",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_32",
+        "name": "Gemma Park",
+        "handle": "gemmaglowsup.demo",
+        "niche": "beauty",
+        "followers": 2400,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_33",
+        "name": "Diego Alvarez",
+        "handle": "diego.grills.demo",
+        "niche": "food",
+        "followers": 21000,
+        "city": "Hamilton",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_34",
+        "name": "Ivy Chen",
+        "handle": "ivy.stretch.demo",
+        "niche": "fitness",
+        "followers": 56000,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_35",
+        "name": "Rowan Kelly",
+        "handle": "rowanunboxes.demo",
+        "niche": "tech",
+        "followers": 3300,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_36",
+        "name": "Ada Mwangi",
+        "handle": "ada.spice.demo",
+        "niche": "food",
+        "followers": 9800,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_37",
+        "name": "Simone Laurent",
+        "handle": "simone.serum.demo",
+        "niche": "beauty",
+        "followers": 12700,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      },
+      {
+        "id": "cr_38",
+        "name": "Ben Adeyemi",
+        "handle": "benbench.demo",
+        "niche": "fitness",
+        "followers": 7700,
+        "city": "Toronto",
+        "is_judge": 0,
+        "token": null
+      }
+    ],
+    "brands": [
+      {
+        "id": "br_lumen",
+        "name": "Lumen Skincare",
+        "domain": "lumenskincare.example",
+        "kind": "brand",
+        "parent_brand_id": null
+      },
+      {
+        "id": "br_glow",
+        "name": "Glow Agency",
+        "domain": "glowagency.example",
+        "kind": "agency",
+        "parent_brand_id": "br_lumen"
+      },
+      {
+        "id": "br_kettle",
+        "name": "Kettle & Crumb",
+        "domain": "kettleandcrumb.example",
+        "kind": "brand",
+        "parent_brand_id": null
+      },
+      {
+        "id": "br_ironleaf",
+        "name": "Ironleaf Athletics",
+        "domain": "ironleaf.example",
+        "kind": "brand",
+        "parent_brand_id": null
+      },
+      {
+        "id": "br_northwave",
+        "name": "Northwave Talent",
+        "domain": "northwavetalent.example",
+        "kind": "agency",
+        "parent_brand_id": "br_ironleaf"
+      },
+      {
+        "id": "br_pixelpine",
+        "name": "Pixelpine Audio",
+        "domain": "pixelpine.example",
+        "kind": "brand",
+        "parent_brand_id": null
+      },
+      {
+        "id": "br_saltbloom",
+        "name": "Saltbloom Pantry",
+        "domain": "saltbloom.example",
+        "kind": "brand",
+        "parent_brand_id": null
+      },
+      {
+        "id": "br_relay",
+        "name": "Relay Collective",
+        "domain": "relaycollective.example",
+        "kind": "agency",
+        "parent_brand_id": null
+      }
+    ],
+    "evidence": [
+      {
+        "id": "ev_lumen_invoice_1",
+        "creator_id": "cr_judge_b",
+        "brand_id": "br_lumen",
+        "type": "invoice",
+        "detail": "Invoice to Lumen Skincare for 1 reel + 3 stories, paid net-60",
+        "first_at": "2026-08-29T17:00:00.000Z",
+        "last_at": "2026-10-26T17:00:00.000Z",
+        "amount_usd": 1800,
+        "days_to_pay": 58,
+        "weight": 1
+      },
+      {
+        "id": "ev_lumen_email_1",
+        "creator_id": "cr_judge_b",
+        "brand_id": "br_lumen",
+        "type": "email",
+        "detail": "Email thread with dana@lumenskincare.example, Lumen brand partnerships (11 messages)",
+        "first_at": "2026-08-07T17:00:00.000Z",
+        "last_at": "2026-11-17T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.9
+      },
+      {
+        "id": "ev_03",
+        "creator_id": "cr_01",
+        "brand_id": "br_lumen",
+        "type": "invoice",
+        "detail": "Invoice to Lumen Skincare for a paid reel",
+        "first_at": "2026-05-25T17:00:00.000Z",
+        "last_at": "2026-07-08T17:00:00.000Z",
+        "amount_usd": 1500,
+        "days_to_pay": 44,
+        "weight": 1
+      },
+      {
+        "id": "ev_lumen_post_1",
+        "creator_id": "cr_01",
+        "brand_id": "br_lumen",
+        "type": "post",
+        "detail": "Sponsored reel tagged #lumenpartner",
+        "first_at": "2026-07-18T17:00:00.000Z",
+        "last_at": "2026-07-18T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.7
+      },
+      {
+        "id": "ev_glow_invoice_1",
+        "creator_id": "cr_02",
+        "brand_id": "br_glow",
+        "type": "invoice",
+        "detail": "Invoice to Glow Agency for a Lumen campaign post, paid after 3 reminders",
+        "first_at": "2026-05-27T17:00:00.000Z",
+        "last_at": "2026-09-01T17:00:00.000Z",
+        "amount_usd": 1000,
+        "days_to_pay": 97,
+        "weight": 1
+      },
+      {
+        "id": "ev_06",
+        "creator_id": "cr_02",
+        "brand_id": "br_glow",
+        "type": "email",
+        "detail": "Email thread with talent@glowagency.example (6 messages)",
+        "first_at": "2026-05-09T17:00:00.000Z",
+        "last_at": "2026-08-27T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.6
+      },
+      {
+        "id": "ev_07",
+        "creator_id": "cr_03",
+        "brand_id": "br_glow",
+        "type": "email",
+        "detail": "Email thread with talent@glowagency.example (4 messages)",
+        "first_at": "2026-09-21T17:00:00.000Z",
+        "last_at": "2026-10-06T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.5
+      },
+      {
+        "id": "ev_08",
+        "creator_id": "cr_03",
+        "brand_id": "br_lumen",
+        "type": "post",
+        "detail": "Gifted-product post tagging @lumenskincare",
+        "first_at": "2026-10-11T17:00:00.000Z",
+        "last_at": "2026-10-11T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.6
+      },
+      {
+        "id": "ev_09",
+        "creator_id": "cr_04",
+        "brand_id": "br_lumen",
+        "type": "invoice",
+        "detail": "Invoice to Lumen Skincare for a post-workout skincare reel",
+        "first_at": "2025-06-13T17:00:00.000Z",
+        "last_at": "2025-08-12T17:00:00.000Z",
+        "amount_usd": 700,
+        "days_to_pay": 30,
+        "weight": 0.9
+      },
+      {
+        "id": "ev_10",
+        "creator_id": "cr_06",
+        "brand_id": "br_kettle",
+        "type": "invoice",
+        "detail": "Invoice to Kettle & Crumb for a recipe video",
+        "first_at": "2026-08-17T17:00:00.000Z",
+        "last_at": "2026-09-16T17:00:00.000Z",
+        "amount_usd": 650,
+        "days_to_pay": 30,
+        "weight": 1
+      },
+      {
+        "id": "ev_11",
+        "creator_id": "cr_09",
+        "brand_id": "br_kettle",
+        "type": "post",
+        "detail": "Sponsored post tagged #kettlepartner",
+        "first_at": "2026-10-21T17:00:00.000Z",
+        "last_at": "2026-10-21T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.7
+      },
+      {
+        "id": "ev_12",
+        "creator_id": "cr_25",
+        "brand_id": "br_saltbloom",
+        "type": "invoice",
+        "detail": "Invoice to Saltbloom Pantry for a 3-post series",
+        "first_at": "2026-09-15T17:00:00.000Z",
+        "last_at": "2026-10-06T17:00:00.000Z",
+        "amount_usd": 2400,
+        "days_to_pay": 21,
+        "weight": 1
+      },
+      {
+        "id": "ev_13",
+        "creator_id": "cr_12",
+        "brand_id": "br_saltbloom",
+        "type": "email",
+        "detail": "Email thread with creators@saltbloom.example (5 messages)",
+        "first_at": "2026-10-26T17:00:00.000Z",
+        "last_at": "2026-11-10T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.5
+      },
+      {
+        "id": "ev_14",
+        "creator_id": "cr_04",
+        "brand_id": "br_ironleaf",
+        "type": "invoice",
+        "detail": "Invoice to Ironleaf Athletics for a training reel",
+        "first_at": "2026-07-13T17:00:00.000Z",
+        "last_at": "2026-08-17T17:00:00.000Z",
+        "amount_usd": 1200,
+        "days_to_pay": 35,
+        "weight": 1
+      },
+      {
+        "id": "ev_15",
+        "creator_id": "cr_18",
+        "brand_id": "br_northwave",
+        "type": "email",
+        "detail": "Email thread with bookings@northwavetalent.example (7 messages)",
+        "first_at": "2026-10-01T17:00:00.000Z",
+        "last_at": "2026-11-05T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.6
+      },
+      {
+        "id": "ev_16",
+        "creator_id": "cr_34",
+        "brand_id": "br_northwave",
+        "type": "invoice",
+        "detail": "Invoice to Northwave Talent for an Ironleaf campaign",
+        "first_at": "2025-08-22T17:00:00.000Z",
+        "last_at": "2025-10-21T17:00:00.000Z",
+        "amount_usd": 3100,
+        "days_to_pay": 62,
+        "weight": 1
+      },
+      {
+        "id": "ev_17",
+        "creator_id": "cr_27",
+        "brand_id": "br_ironleaf",
+        "type": "post",
+        "detail": "Gifted-gear post tagging @ironleaf",
+        "first_at": "2026-12-02T17:00:00.000Z",
+        "last_at": "2026-12-02T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.5
+      },
+      {
+        "id": "ev_18",
+        "creator_id": "cr_11",
+        "brand_id": "br_pixelpine",
+        "type": "invoice",
+        "detail": "Invoice to Pixelpine Audio for a headphone review",
+        "first_at": "2026-08-09T17:00:00.000Z",
+        "last_at": "2026-09-06T17:00:00.000Z",
+        "amount_usd": 2800,
+        "days_to_pay": 28,
+        "weight": 1
+      },
+      {
+        "id": "ev_19",
+        "creator_id": "cr_20",
+        "brand_id": "br_pixelpine",
+        "type": "email",
+        "detail": "Email thread with press@pixelpine.example (3 messages)",
+        "first_at": "2026-11-15T17:00:00.000Z",
+        "last_at": "2026-11-23T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.4
+      },
+      {
+        "id": "ev_20",
+        "creator_id": "cr_31",
+        "brand_id": "br_relay",
+        "type": "invoice",
+        "detail": "Invoice to Relay Collective for a sponsored tutorial",
+        "first_at": "2025-04-14T17:00:00.000Z",
+        "last_at": "2025-06-13T17:00:00.000Z",
+        "amount_usd": 1900,
+        "days_to_pay": 75,
+        "weight": 1
+      },
+      {
+        "id": "ev_21",
+        "creator_id": "cr_16",
+        "brand_id": "br_relay",
+        "type": "email",
+        "detail": "Email thread with hello@relaycollective.example (4 messages)",
+        "first_at": "2026-10-14T17:00:00.000Z",
+        "last_at": "2026-10-26T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.5
+      },
+      {
+        "id": "ev_22",
+        "creator_id": "cr_26",
+        "brand_id": "br_pixelpine",
+        "type": "post",
+        "detail": "Unboxing post tagging @pixelpine",
+        "first_at": "2026-03-30T17:00:00.000Z",
+        "last_at": "2026-03-30T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.6
+      },
+      {
+        "id": "ev_23",
+        "creator_id": "cr_29",
+        "brand_id": "br_kettle",
+        "type": "post",
+        "detail": "Bakery haul post tagging @kettleandcrumb",
+        "first_at": "2026-01-09T17:00:00.000Z",
+        "last_at": "2026-01-09T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.4
+      },
+      {
+        "id": "ev_24",
+        "creator_id": "cr_22",
+        "brand_id": "br_ironleaf",
+        "type": "invoice",
+        "detail": "Invoice to Ironleaf Athletics for a mobility series",
+        "first_at": "2024-12-10T17:00:00.000Z",
+        "last_at": "2025-01-14T17:00:00.000Z",
+        "amount_usd": 800,
+        "days_to_pay": 41,
+        "weight": 1
+      },
+      {
+        "id": "ev_25",
+        "creator_id": "cr_36",
+        "brand_id": "br_saltbloom",
+        "type": "email",
+        "detail": "Email thread with creators@saltbloom.example (2 messages)",
+        "first_at": "2026-10-08T17:00:00.000Z",
+        "last_at": "2026-10-16T17:00:00.000Z",
+        "amount_usd": null,
+        "days_to_pay": null,
+        "weight": 0.3
+      }
+    ],
+    "ties": [
+      {
+        "id": "tie_001",
+        "a_id": "cr_judge_a",
+        "b_id": "cr_you",
+        "type": "met",
+        "weight": 0.92,
+        "detail": "Met at a Toronto creator brunch; text most weeks"
+      },
+      {
+        "id": "tie_002",
+        "a_id": "cr_05",
+        "b_id": "cr_you",
+        "type": "shared_buyers",
+        "weight": 0.72,
+        "detail": "Share 14 buyers"
+      },
+      {
+        "id": "tie_003",
+        "a_id": "cr_06",
+        "b_id": "cr_you",
+        "type": "community",
+        "weight": 0.5,
+        "detail": "Both mods of the Toronto Creators Collective Discord"
+      },
+      {
+        "id": "tie_004",
+        "a_id": "cr_07",
+        "b_id": "cr_you",
+        "type": "email",
+        "weight": 0.45,
+        "detail": "Emailed 9 times since March"
+      },
+      {
+        "id": "tie_005",
+        "a_id": "cr_08",
+        "b_id": "cr_you",
+        "type": "contact",
+        "weight": 0.45,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_006",
+        "a_id": "cr_09",
+        "b_id": "cr_you",
+        "type": "met",
+        "weight": 0.5,
+        "detail": "Met at a Kensington Market pop-up"
+      },
+      {
+        "id": "tie_007",
+        "a_id": "cr_03",
+        "b_id": "cr_you",
+        "type": "community",
+        "weight": 0.15,
+        "detail": "Both in the Glow-Up Creators Discord, never talked"
+      },
+      {
+        "id": "tie_008",
+        "a_id": "cr_02",
+        "b_id": "cr_you",
+        "type": "contact",
+        "weight": 0.12,
+        "detail": "Saved contact from a 2023 event, no messages since"
+      },
+      {
+        "id": "tie_009",
+        "a_id": "cr_judge_a",
+        "b_id": "cr_judge_b",
+        "type": "email",
+        "weight": 0.9,
+        "detail": "Co-hosted 3 lives; email most weeks"
+      },
+      {
+        "id": "tie_010",
+        "a_id": "cr_13",
+        "b_id": "cr_judge_a",
+        "type": "community",
+        "weight": 0.5,
+        "detail": "Same skincare creators group chat"
+      },
+      {
+        "id": "tie_011",
+        "a_id": "cr_37",
+        "b_id": "cr_judge_a",
+        "type": "met",
+        "weight": 0.55,
+        "detail": "Met at a Queen West product launch"
+      },
+      {
+        "id": "tie_012",
+        "a_id": "cr_01",
+        "b_id": "cr_05",
+        "type": "met",
+        "weight": 0.78,
+        "detail": "Studio-mates at a Queen West co-working space"
+      },
+      {
+        "id": "tie_013",
+        "a_id": "cr_02",
+        "b_id": "cr_06",
+        "type": "shared_buyers",
+        "weight": 0.7,
+        "detail": "Share 22 buyers"
+      },
+      {
+        "id": "tie_014",
+        "a_id": "cr_03",
+        "b_id": "cr_07",
+        "type": "email",
+        "weight": 0.45,
+        "detail": "Emailed 12 times this year"
+      },
+      {
+        "id": "tie_015",
+        "a_id": "cr_04",
+        "b_id": "cr_09",
+        "type": "community",
+        "weight": 0.35,
+        "detail": "Same Sunday run club"
+      },
+      {
+        "id": "tie_016",
+        "a_id": "cr_04",
+        "b_id": "cr_08",
+        "type": "met",
+        "weight": 0.4,
+        "detail": "Train at the same Leslieville gym"
+      },
+      {
+        "id": "tie_017",
+        "a_id": "cr_10",
+        "b_id": "cr_15",
+        "type": "met",
+        "weight": 0.6,
+        "detail": "Met at a Toronto beauty meetup"
+      },
+      {
+        "id": "tie_018",
+        "a_id": "cr_01",
+        "b_id": "cr_15",
+        "type": "community",
+        "weight": 0.55,
+        "detail": "Both in the Toronto Beauty Collabs Slack"
+      },
+      {
+        "id": "tie_019",
+        "a_id": "cr_10",
+        "b_id": "cr_23",
+        "type": "email",
+        "weight": 0.5,
+        "detail": "Emailed 6 times since June"
+      },
+      {
+        "id": "tie_020",
+        "a_id": "cr_02",
+        "b_id": "cr_23",
+        "type": "met",
+        "weight": 0.6,
+        "detail": "Met at a skincare brand mixer"
+      },
+      {
+        "id": "tie_021",
+        "a_id": "cr_11",
+        "b_id": "cr_15",
+        "type": "shared_buyers",
+        "weight": 0.44,
+        "detail": "Share 10 buyers"
+      },
+      {
+        "id": "tie_022",
+        "a_id": "cr_12",
+        "b_id": "cr_judge_a",
+        "type": "met",
+        "weight": 0.45,
+        "detail": "Met at a food festival booth"
+      },
+      {
+        "id": "tie_023",
+        "a_id": "cr_14",
+        "b_id": "cr_33",
+        "type": "community",
+        "weight": 0.2,
+        "detail": "Both in the Food Pics TO Slack"
+      },
+      {
+        "id": "tie_024",
+        "a_id": "cr_16",
+        "b_id": "cr_38",
+        "type": "community",
+        "weight": 0.17,
+        "detail": "Both in the 6ix Fitness Creators group chat"
+      },
+      {
+        "id": "tie_025",
+        "a_id": "cr_11",
+        "b_id": "cr_17",
+        "type": "contact",
+        "weight": 0.24,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_026",
+        "a_id": "cr_18",
+        "b_id": "cr_21",
+        "type": "shared_buyers",
+        "weight": 0.36,
+        "detail": "Share 16 buyers"
+      },
+      {
+        "id": "tie_027",
+        "a_id": "cr_19",
+        "b_id": "cr_37",
+        "type": "shared_buyers",
+        "weight": 0.33,
+        "detail": "Share 15 buyers"
+      },
+      {
+        "id": "tie_028",
+        "a_id": "cr_20",
+        "b_id": "cr_24",
+        "type": "email",
+        "weight": 0.53,
+        "detail": "Emailed 8 times this year"
+      },
+      {
+        "id": "tie_029",
+        "a_id": "cr_11",
+        "b_id": "cr_22",
+        "type": "met",
+        "weight": 0.59,
+        "detail": "Met at a Distillery District pop-up"
+      },
+      {
+        "id": "tie_030",
+        "a_id": "cr_25",
+        "b_id": "cr_35",
+        "type": "community",
+        "weight": 0.29,
+        "detail": "Both in the 6ix Fitness Creators group chat"
+      },
+      {
+        "id": "tie_031",
+        "a_id": "cr_26",
+        "b_id": "cr_31",
+        "type": "contact",
+        "weight": 0.2,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_032",
+        "a_id": "cr_27",
+        "b_id": "cr_30",
+        "type": "met",
+        "weight": 0.48,
+        "detail": "Met at a Toronto creator brunch"
+      },
+      {
+        "id": "tie_033",
+        "a_id": "cr_28",
+        "b_id": "cr_35",
+        "type": "community",
+        "weight": 0.18,
+        "detail": "Both in the Toronto Creators Collective Discord"
+      },
+      {
+        "id": "tie_034",
+        "a_id": "cr_09",
+        "b_id": "cr_29",
+        "type": "contact",
+        "weight": 0.36,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_035",
+        "a_id": "cr_06",
+        "b_id": "cr_32",
+        "type": "contact",
+        "weight": 0.38,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_036",
+        "a_id": "cr_33",
+        "b_id": "cr_34",
+        "type": "met",
+        "weight": 0.68,
+        "detail": "Met at a food festival booth"
+      },
+      {
+        "id": "tie_037",
+        "a_id": "cr_26",
+        "b_id": "cr_36",
+        "type": "community",
+        "weight": 0.33,
+        "detail": "Both in the Food Pics TO Slack"
+      },
+      {
+        "id": "tie_038",
+        "a_id": "cr_03",
+        "b_id": "cr_12",
+        "type": "shared_buyers",
+        "weight": 0.45,
+        "detail": "Share 5 buyers"
+      },
+      {
+        "id": "tie_039",
+        "a_id": "cr_27",
+        "b_id": "cr_32",
+        "type": "contact",
+        "weight": 0.29,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_040",
+        "a_id": "cr_15",
+        "b_id": "cr_16",
+        "type": "shared_buyers",
+        "weight": 0.45,
+        "detail": "Share 11 buyers"
+      },
+      {
+        "id": "tie_041",
+        "a_id": "cr_08",
+        "b_id": "cr_17",
+        "type": "shared_buyers",
+        "weight": 0.45,
+        "detail": "Share 12 buyers"
+      },
+      {
+        "id": "tie_042",
+        "a_id": "cr_08",
+        "b_id": "cr_15",
+        "type": "community",
+        "weight": 0.17,
+        "detail": "Both in the Toronto Creators Collective Discord"
+      },
+      {
+        "id": "tie_043",
+        "a_id": "cr_23",
+        "b_id": "cr_34",
+        "type": "community",
+        "weight": 0.3,
+        "detail": "Both in the Toronto Creators Collective Discord"
+      },
+      {
+        "id": "tie_044",
+        "a_id": "cr_31",
+        "b_id": "cr_judge_a",
+        "type": "contact",
+        "weight": 0.24,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_045",
+        "a_id": "cr_28",
+        "b_id": "cr_37",
+        "type": "email",
+        "weight": 0.47,
+        "detail": "Emailed 4 times this year"
+      },
+      {
+        "id": "tie_046",
+        "a_id": "cr_19",
+        "b_id": "cr_31",
+        "type": "shared_buyers",
+        "weight": 0.42,
+        "detail": "Share 22 buyers"
+      },
+      {
+        "id": "tie_047",
+        "a_id": "cr_19",
+        "b_id": "cr_34",
+        "type": "met",
+        "weight": 0.48,
+        "detail": "Met at a Distillery District pop-up"
+      },
+      {
+        "id": "tie_048",
+        "a_id": "cr_05",
+        "b_id": "cr_24",
+        "type": "email",
+        "weight": 0.36,
+        "detail": "Emailed 9 times this year"
+      },
+      {
+        "id": "tie_049",
+        "a_id": "cr_23",
+        "b_id": "cr_28",
+        "type": "shared_buyers",
+        "weight": 0.44,
+        "detail": "Share 21 buyers"
+      },
+      {
+        "id": "tie_050",
+        "a_id": "cr_36",
+        "b_id": "cr_judge_b",
+        "type": "met",
+        "weight": 0.45,
+        "detail": "Met at a Waterloo tech meetup"
+      },
+      {
+        "id": "tie_051",
+        "a_id": "cr_21",
+        "b_id": "cr_38",
+        "type": "shared_buyers",
+        "weight": 0.59,
+        "detail": "Share 5 buyers"
+      },
+      {
+        "id": "tie_052",
+        "a_id": "cr_04",
+        "b_id": "cr_18",
+        "type": "met",
+        "weight": 0.45,
+        "detail": "Met at a run club social"
+      },
+      {
+        "id": "tie_053",
+        "a_id": "cr_26",
+        "b_id": "cr_38",
+        "type": "met",
+        "weight": 0.59,
+        "detail": "Met at a food festival booth"
+      },
+      {
+        "id": "tie_054",
+        "a_id": "cr_15",
+        "b_id": "cr_18",
+        "type": "community",
+        "weight": 0.21,
+        "detail": "Both in the Toronto Creators Collective Discord"
+      },
+      {
+        "id": "tie_055",
+        "a_id": "cr_13",
+        "b_id": "cr_20",
+        "type": "email",
+        "weight": 0.59,
+        "detail": "Emailed 6 times this year"
+      },
+      {
+        "id": "tie_056",
+        "a_id": "cr_06",
+        "b_id": "cr_19",
+        "type": "email",
+        "weight": 0.45,
+        "detail": "Emailed 8 times this year"
+      },
+      {
+        "id": "tie_057",
+        "a_id": "cr_25",
+        "b_id": "cr_30",
+        "type": "met",
+        "weight": 0.64,
+        "detail": "Met at a food festival booth"
+      },
+      {
+        "id": "tie_058",
+        "a_id": "cr_05",
+        "b_id": "cr_27",
+        "type": "shared_buyers",
+        "weight": 0.45,
+        "detail": "Share 4 buyers"
+      },
+      {
+        "id": "tie_059",
+        "a_id": "cr_08",
+        "b_id": "cr_22",
+        "type": "shared_buyers",
+        "weight": 0.45,
+        "detail": "Share 10 buyers"
+      },
+      {
+        "id": "tie_060",
+        "a_id": "cr_01",
+        "b_id": "cr_25",
+        "type": "email",
+        "weight": 0.35,
+        "detail": "Emailed 11 times this year"
+      },
+      {
+        "id": "tie_061",
+        "a_id": "cr_29",
+        "b_id": "cr_36",
+        "type": "community",
+        "weight": 0.18,
+        "detail": "Both in the 6ix Fitness Creators group chat"
+      },
+      {
+        "id": "tie_062",
+        "a_id": "cr_08",
+        "b_id": "cr_25",
+        "type": "contact",
+        "weight": 0.23,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_063",
+        "a_id": "cr_36",
+        "b_id": "cr_38",
+        "type": "shared_buyers",
+        "weight": 0.42,
+        "detail": "Share 11 buyers"
+      },
+      {
+        "id": "tie_064",
+        "a_id": "cr_04",
+        "b_id": "cr_24",
+        "type": "contact",
+        "weight": 0.38,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_065",
+        "a_id": "cr_19",
+        "b_id": "cr_33",
+        "type": "community",
+        "weight": 0.15,
+        "detail": "Both in the Food Pics TO Slack"
+      },
+      {
+        "id": "tie_066",
+        "a_id": "cr_15",
+        "b_id": "cr_judge_a",
+        "type": "contact",
+        "weight": 0.32,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_067",
+        "a_id": "cr_20",
+        "b_id": "cr_38",
+        "type": "community",
+        "weight": 0.21,
+        "detail": "Both in the Food Pics TO Slack"
+      },
+      {
+        "id": "tie_068",
+        "a_id": "cr_14",
+        "b_id": "cr_judge_b",
+        "type": "met",
+        "weight": 0.45,
+        "detail": "Met at a Distillery District pop-up"
+      },
+      {
+        "id": "tie_069",
+        "a_id": "cr_07",
+        "b_id": "cr_34",
+        "type": "community",
+        "weight": 0.27,
+        "detail": "Both in the Indie Tech Reviewers forum"
+      },
+      {
+        "id": "tie_070",
+        "a_id": "cr_17",
+        "b_id": "cr_judge_a",
+        "type": "met",
+        "weight": 0.45,
+        "detail": "Met at a Toronto creator brunch"
+      },
+      {
+        "id": "tie_071",
+        "a_id": "cr_08",
+        "b_id": "cr_21",
+        "type": "shared_buyers",
+        "weight": 0.32,
+        "detail": "Share 18 buyers"
+      },
+      {
+        "id": "tie_072",
+        "a_id": "cr_05",
+        "b_id": "cr_35",
+        "type": "contact",
+        "weight": 0.23,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_073",
+        "a_id": "cr_12",
+        "b_id": "cr_29",
+        "type": "email",
+        "weight": 0.53,
+        "detail": "Emailed 2 times this year"
+      },
+      {
+        "id": "tie_074",
+        "a_id": "cr_21",
+        "b_id": "cr_34",
+        "type": "community",
+        "weight": 0.22,
+        "detail": "Both in the Indie Tech Reviewers forum"
+      },
+      {
+        "id": "tie_075",
+        "a_id": "cr_05",
+        "b_id": "cr_14",
+        "type": "shared_buyers",
+        "weight": 0.45,
+        "detail": "Share 15 buyers"
+      },
+      {
+        "id": "tie_076",
+        "a_id": "cr_02",
+        "b_id": "cr_24",
+        "type": "met",
+        "weight": 0.45,
+        "detail": "Met at a food festival booth"
+      },
+      {
+        "id": "tie_077",
+        "a_id": "cr_16",
+        "b_id": "cr_35",
+        "type": "email",
+        "weight": 0.54,
+        "detail": "Emailed 10 times this year"
+      },
+      {
+        "id": "tie_078",
+        "a_id": "cr_09",
+        "b_id": "cr_19",
+        "type": "contact",
+        "weight": 0.27,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_079",
+        "a_id": "cr_18",
+        "b_id": "cr_judge_b",
+        "type": "shared_buyers",
+        "weight": 0.41,
+        "detail": "Share 7 buyers"
+      },
+      {
+        "id": "tie_080",
+        "a_id": "cr_32",
+        "b_id": "cr_37",
+        "type": "community",
+        "weight": 0.33,
+        "detail": "Both in the 6ix Fitness Creators group chat"
+      },
+      {
+        "id": "tie_081",
+        "a_id": "cr_24",
+        "b_id": "cr_26",
+        "type": "email",
+        "weight": 0.64,
+        "detail": "Emailed 5 times this year"
+      },
+      {
+        "id": "tie_082",
+        "a_id": "cr_14",
+        "b_id": "cr_23",
+        "type": "met",
+        "weight": 0.69,
+        "detail": "Met at a Distillery District pop-up"
+      },
+      {
+        "id": "tie_083",
+        "a_id": "cr_09",
+        "b_id": "cr_25",
+        "type": "email",
+        "weight": 0.35,
+        "detail": "Emailed 4 times this year"
+      },
+      {
+        "id": "tie_084",
+        "a_id": "cr_18",
+        "b_id": "cr_37",
+        "type": "met",
+        "weight": 0.62,
+        "detail": "Met at a Distillery District pop-up"
+      },
+      {
+        "id": "tie_085",
+        "a_id": "cr_27",
+        "b_id": "cr_38",
+        "type": "shared_buyers",
+        "weight": 0.33,
+        "detail": "Share 17 buyers"
+      },
+      {
+        "id": "tie_086",
+        "a_id": "cr_03",
+        "b_id": "cr_25",
+        "type": "shared_buyers",
+        "weight": 0.32,
+        "detail": "Share 10 buyers"
+      },
+      {
+        "id": "tie_087",
+        "a_id": "cr_03",
+        "b_id": "cr_14",
+        "type": "community",
+        "weight": 0.29,
+        "detail": "Both in the Indie Tech Reviewers forum"
+      },
+      {
+        "id": "tie_088",
+        "a_id": "cr_30",
+        "b_id": "cr_33",
+        "type": "shared_buyers",
+        "weight": 0.4,
+        "detail": "Share 17 buyers"
+      },
+      {
+        "id": "tie_089",
+        "a_id": "cr_17",
+        "b_id": "cr_33",
+        "type": "community",
+        "weight": 0.21,
+        "detail": "Both in the Food Pics TO Slack"
+      },
+      {
+        "id": "tie_090",
+        "a_id": "cr_02",
+        "b_id": "cr_21",
+        "type": "met",
+        "weight": 0.45,
+        "detail": "Met at a Toronto creator brunch"
+      },
+      {
+        "id": "tie_091",
+        "a_id": "cr_03",
+        "b_id": "cr_37",
+        "type": "met",
+        "weight": 0.45,
+        "detail": "Met at a Waterloo tech meetup"
+      },
+      {
+        "id": "tie_092",
+        "a_id": "cr_21",
+        "b_id": "cr_24",
+        "type": "shared_buyers",
+        "weight": 0.58,
+        "detail": "Share 8 buyers"
+      },
+      {
+        "id": "tie_093",
+        "a_id": "cr_14",
+        "b_id": "cr_24",
+        "type": "community",
+        "weight": 0.25,
+        "detail": "Both in the Toronto Beauty Collabs Slack"
+      },
+      {
+        "id": "tie_094",
+        "a_id": "cr_07",
+        "b_id": "cr_35",
+        "type": "contact",
+        "weight": 0.21,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_095",
+        "a_id": "cr_23",
+        "b_id": "cr_29",
+        "type": "shared_buyers",
+        "weight": 0.35,
+        "detail": "Share 9 buyers"
+      },
+      {
+        "id": "tie_096",
+        "a_id": "cr_06",
+        "b_id": "cr_27",
+        "type": "community",
+        "weight": 0.32,
+        "detail": "Both in the Food Pics TO Slack"
+      },
+      {
+        "id": "tie_097",
+        "a_id": "cr_29",
+        "b_id": "cr_32",
+        "type": "contact",
+        "weight": 0.21,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_098",
+        "a_id": "cr_15",
+        "b_id": "cr_judge_b",
+        "type": "email",
+        "weight": 0.45,
+        "detail": "Emailed 2 times this year"
+      },
+      {
+        "id": "tie_099",
+        "a_id": "cr_10",
+        "b_id": "cr_11",
+        "type": "contact",
+        "weight": 0.21,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_100",
+        "a_id": "cr_08",
+        "b_id": "cr_36",
+        "type": "shared_buyers",
+        "weight": 0.45,
+        "detail": "Share 3 buyers"
+      },
+      {
+        "id": "tie_101",
+        "a_id": "cr_22",
+        "b_id": "cr_36",
+        "type": "contact",
+        "weight": 0.28,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_102",
+        "a_id": "cr_17",
+        "b_id": "cr_30",
+        "type": "shared_buyers",
+        "weight": 0.55,
+        "detail": "Share 14 buyers"
+      },
+      {
+        "id": "tie_103",
+        "a_id": "cr_03",
+        "b_id": "cr_24",
+        "type": "contact",
+        "weight": 0.29,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_104",
+        "a_id": "cr_06",
+        "b_id": "cr_28",
+        "type": "community",
+        "weight": 0.31,
+        "detail": "Both in the Toronto Beauty Collabs Slack"
+      },
+      {
+        "id": "tie_105",
+        "a_id": "cr_29",
+        "b_id": "cr_30",
+        "type": "email",
+        "weight": 0.51,
+        "detail": "Emailed 3 times this year"
+      },
+      {
+        "id": "tie_106",
+        "a_id": "cr_06",
+        "b_id": "cr_21",
+        "type": "community",
+        "weight": 0.32,
+        "detail": "Both in the Indie Tech Reviewers forum"
+      },
+      {
+        "id": "tie_107",
+        "a_id": "cr_13",
+        "b_id": "cr_38",
+        "type": "met",
+        "weight": 0.49,
+        "detail": "Met at a run club social"
+      },
+      {
+        "id": "tie_108",
+        "a_id": "cr_07",
+        "b_id": "cr_10",
+        "type": "shared_buyers",
+        "weight": 0.45,
+        "detail": "Share 15 buyers"
+      },
+      {
+        "id": "tie_109",
+        "a_id": "cr_16",
+        "b_id": "cr_21",
+        "type": "contact",
+        "weight": 0.25,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_110",
+        "a_id": "cr_05",
+        "b_id": "cr_23",
+        "type": "met",
+        "weight": 0.45,
+        "detail": "Met at a run club social"
+      },
+      {
+        "id": "tie_111",
+        "a_id": "cr_03",
+        "b_id": "cr_36",
+        "type": "shared_buyers",
+        "weight": 0.45,
+        "detail": "Share 21 buyers"
+      },
+      {
+        "id": "tie_112",
+        "a_id": "cr_17",
+        "b_id": "cr_22",
+        "type": "met",
+        "weight": 0.63,
+        "detail": "Met at a food festival booth"
+      },
+      {
+        "id": "tie_113",
+        "a_id": "cr_16",
+        "b_id": "cr_32",
+        "type": "email",
+        "weight": 0.61,
+        "detail": "Emailed 12 times this year"
+      },
+      {
+        "id": "tie_114",
+        "a_id": "cr_07",
+        "b_id": "cr_29",
+        "type": "contact",
+        "weight": 0.25,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_115",
+        "a_id": "cr_01",
+        "b_id": "cr_23",
+        "type": "shared_buyers",
+        "weight": 0.45,
+        "detail": "Share 4 buyers"
+      },
+      {
+        "id": "tie_116",
+        "a_id": "cr_17",
+        "b_id": "cr_38",
+        "type": "community",
+        "weight": 0.28,
+        "detail": "Both in the Indie Tech Reviewers forum"
+      },
+      {
+        "id": "tie_117",
+        "a_id": "cr_17",
+        "b_id": "cr_29",
+        "type": "met",
+        "weight": 0.54,
+        "detail": "Met at a Toronto creator brunch"
+      },
+      {
+        "id": "tie_118",
+        "a_id": "cr_08",
+        "b_id": "cr_35",
+        "type": "contact",
+        "weight": 0.39,
+        "detail": "In each other's phone contacts"
+      },
+      {
+        "id": "tie_119",
+        "a_id": "cr_25",
+        "b_id": "cr_34",
+        "type": "met",
+        "weight": 0.67,
+        "detail": "Met at a run club social"
+      },
+      {
+        "id": "tie_120",
+        "a_id": "cr_07",
+        "b_id": "cr_28",
+        "type": "contact",
+        "weight": 0.36,
+        "detail": "In each other's phone contacts"
+      }
+    ],
+    "checks": [
+      {
+        "id": "chk_seed_bg",
+        "requester_id": "cr_10",
+        "brand_id": "br_lumen",
+        "goal": "paid post deal",
+        "offer_text": null,
+        "status": "complete",
+        "created_at": "2026-11-05T17:00:00.000Z"
+      }
+    ],
+    "routes": [
+      {
+        "id": "rt_seed_bg_1",
+        "check_id": "chk_seed_bg",
+        "insider_id": "cr_15",
+        "path": [
+          "cr_10",
+          "cr_15"
+        ],
+        "score": 0.6,
+        "status": "answered"
+      },
+      {
+        "id": "rt_seed_bg_2",
+        "check_id": "chk_seed_bg",
+        "insider_id": "cr_02",
+        "path": [
+          "cr_10",
+          "cr_23",
+          "cr_02"
+        ],
+        "score": 0.48,
+        "status": "answered"
+      }
+    ],
+    "answers": [
+      {
+        "id": "ans_seed_ok",
+        "route_id": "rt_seed_bg_1",
+        "rate_range": "$1,500-$2,000 per reel",
+        "days_to_pay": 42,
+        "contact": "Lumen partnerships team directly",
+        "again": "yes",
+        "red_flags": null,
+        "note": "Booked direct with Lumen. Clear brief, paid in 42 days (net-45).",
+        "created_at": "2026-11-06T17:00:00.000Z",
+        "days_to_pay_label": null
+      },
+      {
+        "id": "ans_seed_late",
+        "route_id": "rt_seed_bg_2",
+        "rate_range": "$900-$1,100 per post",
+        "days_to_pay": 97,
+        "contact": "Glow Agency account team",
+        "again": "no",
+        "red_flags": "Late payment through the agency",
+        "note": "Booked through Glow Agency. Agency paid 97 days late after three reminders.",
+        "created_at": "2026-11-07T17:00:00.000Z",
+        "days_to_pay_label": null
+      }
+    ]
+  },
+  "fingerprint": {
+    "insiderScores": [
+      {
+        "creatorId": "cr_judge_b",
+        "score": 1.4450547675212615,
+        "breakdown": [
+          {
+            "evidenceId": "ev_lumen_invoice_1",
+            "brandId": "br_lumen",
+            "type": "invoice",
+            "ageDays": 40,
+            "decay": 0.8572439828530728,
+            "typeWeight": 1,
+            "weight": 1,
+            "contribution": 0.8572439828530728
+          },
+          {
+            "evidenceId": "ev_lumen_email_1",
+            "brandId": "br_lumen",
+            "type": "email",
+            "ageDays": 18,
+            "decay": 0.9330329915368074,
+            "typeWeight": 0.7,
+            "weight": 0.9,
+            "contribution": 0.5878107846681887
+          }
+        ]
+      },
+      {
+        "creatorId": "cr_02",
+        "score": 0.9793882168972234,
+        "breakdown": [
+          {
+            "evidenceId": "ev_glow_invoice_1",
+            "brandId": "br_glow",
+            "type": "invoice",
+            "ageDays": 95,
+            "decay": 0.6936223168606043,
+            "typeWeight": 1,
+            "weight": 1,
+            "contribution": 0.6936223168606043
+          },
+          {
+            "evidenceId": "ev_06",
+            "brandId": "br_glow",
+            "type": "email",
+            "ageDays": 100,
+            "decay": 0.6803950000871885,
+            "typeWeight": 0.7,
+            "weight": 0.6,
+            "contribution": 0.2857659000366191
+          }
+        ]
+      },
+      {
+        "creatorId": "cr_01",
+        "score": 0.7653736060805069,
+        "breakdown": [
+          {
+            "evidenceId": "ev_03",
+            "brandId": "br_lumen",
+            "type": "invoice",
+            "ageDays": 150,
+            "decay": 0.5612310241546865,
+            "typeWeight": 1,
+            "weight": 1,
+            "contribution": 0.5612310241546865
+          },
+          {
+            "evidenceId": "ev_lumen_post_1",
+            "brandId": "br_lumen",
+            "type": "post",
+            "ageDays": 140,
+            "decay": 0.5832645197880583,
+            "typeWeight": 0.5,
+            "weight": 0.7,
+            "contribution": 0.20414258192582038
+          }
+        ]
+      },
+      {
+        "creatorId": "cr_03",
+        "score": 0.5205343566292233,
+        "breakdown": [
+          {
+            "evidenceId": "ev_07",
+            "brandId": "br_glow",
+            "type": "email",
+            "ageDays": 60,
+            "decay": 0.7937005259840998,
+            "typeWeight": 0.7,
+            "weight": 0.5,
+            "contribution": 0.27779518409443493
+          },
+          {
+            "evidenceId": "ev_08",
+            "brandId": "br_lumen",
+            "type": "post",
+            "ageDays": 55,
+            "decay": 0.8091305751159615,
+            "typeWeight": 0.5,
+            "weight": 0.6,
+            "contribution": 0.24273917253478844
+          }
+        ]
+      },
+      {
+        "creatorId": "cr_04",
+        "score": 0.14174111811317325,
+        "breakdown": [
+          {
+            "evidenceId": "ev_09",
+            "brandId": "br_lumen",
+            "type": "invoice",
+            "ageDays": 480,
+            "decay": 0.15749013123685915,
+            "typeWeight": 1,
+            "weight": 0.9,
+            "contribution": 0.14174111811317325
+          }
+        ]
+      }
+    ],
+    "familyIds": [
+      "br_glow",
+      "br_lumen"
+    ],
+    "routes": [
+      {
+        "insider": "cr_judge_b",
+        "path": "[\"cr_you\",\"cr_judge_a\",\"cr_judge_b\"]",
+        "score": 1.1965053475076046,
+        "status": "pending",
+        "deadline": null
+      },
+      {
+        "insider": "cr_01",
+        "path": "[\"cr_you\",\"cr_05\",\"cr_01\"]",
+        "score": 0.42983381717481267,
+        "status": "pending",
+        "deadline": "2026-12-05T17:01:40.000Z"
+      },
+      {
+        "insider": "cr_02",
+        "path": "[\"cr_you\",\"cr_06\",\"cr_02\"]",
+        "score": 0.37706446350543105,
+        "status": "pending",
+        "deadline": null
+      }
+    ],
+    "snapshot": {
+      "check": {
+        "id": "<chk#1>",
+        "status": "running",
+        "stage": "waiting_for_answers",
+        "goal": "paid reel deal",
+        "offerText": null,
+        "createdAt": "2026-12-05T17:00:00.000Z",
+        "requester": {
+          "id": "cr_you",
+          "name": "Riley Moreau"
+        }
+      },
+      "target": {
+        "id": "br_lumen",
+        "name": "Lumen Skincare",
+        "domain": "lumenskincare.example",
+        "kind": "brand",
+        "related": [
+          {
+            "id": "br_glow",
+            "name": "Glow Agency",
+            "kind": "agency"
+          }
+        ]
+      },
+      "graph": {
+        "nodes": [
+          {
+            "id": "cr_01",
+            "name": "Noor Haddad",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 54200
+          },
+          {
+            "id": "cr_02",
+            "name": "Tessa Okafor",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 22800
+          },
+          {
+            "id": "cr_03",
+            "name": "Mira Castell",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 9400
+          },
+          {
+            "id": "cr_04",
+            "name": "Dev Arora",
+            "kind": "creator",
+            "niche": "fitness",
+            "followers": 31000
+          },
+          {
+            "id": "cr_05",
+            "name": "Maya Lindqvist",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 17600
+          },
+          {
+            "id": "cr_06",
+            "name": "Kofi Mensah",
+            "kind": "creator",
+            "niche": "food",
+            "followers": 12300
+          },
+          {
+            "id": "cr_07",
+            "name": "Lena Brooks",
+            "kind": "creator",
+            "niche": "tech",
+            "followers": 8100
+          },
+          {
+            "id": "cr_08",
+            "name": "Owen Takahashi",
+            "kind": "creator",
+            "niche": "fitness",
+            "followers": 4500
+          },
+          {
+            "id": "cr_09",
+            "name": "Priya Sandhu",
+            "kind": "creator",
+            "niche": "food",
+            "followers": 26400
+          },
+          {
+            "id": "cr_10",
+            "name": "Ines Duarte",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 41000
+          },
+          {
+            "id": "cr_11",
+            "name": "Marcus Bell",
+            "kind": "creator",
+            "niche": "tech",
+            "followers": 66000
+          },
+          {
+            "id": "cr_12",
+            "name": "Sofia Reyes",
+            "kind": "creator",
+            "niche": "food",
+            "followers": 19800
+          },
+          {
+            "id": "cr_13",
+            "name": "Hana Yoon",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 7300
+          },
+          {
+            "id": "cr_14",
+            "name": "Theo Lambert",
+            "kind": "creator",
+            "niche": "fitness",
+            "followers": 2900
+          },
+          {
+            "id": "cr_15",
+            "name": "Amara Nwosu",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 88000
+          },
+          {
+            "id": "cr_16",
+            "name": "Callum Fraser",
+            "kind": "creator",
+            "niche": "tech",
+            "followers": 14200
+          },
+          {
+            "id": "cr_17",
+            "name": "Yasmin Farah",
+            "kind": "creator",
+            "niche": "food",
+            "followers": 5600
+          },
+          {
+            "id": "cr_18",
+            "name": "Ravi Menon",
+            "kind": "creator",
+            "niche": "fitness",
+            "followers": 23400
+          },
+          {
+            "id": "cr_19",
+            "name": "Elodie Martin",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 31500
+          },
+          {
+            "id": "cr_20",
+            "name": "Jonah Weiss",
+            "kind": "creator",
+            "niche": "tech",
+            "followers": 47300
+          },
+          {
+            "id": "cr_21",
+            "name": "Bea Santos",
+            "kind": "creator",
+            "niche": "food",
+            "followers": 3800
+          },
+          {
+            "id": "cr_22",
+            "name": "Kai Nakamura",
+            "kind": "creator",
+            "niche": "fitness",
+            "followers": 11200
+          },
+          {
+            "id": "cr_23",
+            "name": "Zara Qureshi",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 15900
+          },
+          {
+            "id": "cr_24",
+            "name": "Felix Osei",
+            "kind": "creator",
+            "niche": "food",
+            "followers": 6700
+          },
+          {
+            "id": "cr_25",
+            "name": "Lucia Romano",
+            "kind": "creator",
+            "niche": "food",
+            "followers": 72000
+          },
+          {
+            "id": "cr_26",
+            "name": "Arjun Pillai",
+            "kind": "creator",
+            "niche": "tech",
+            "followers": 9100
+          },
+          {
+            "id": "cr_27",
+            "name": "Chloe Dubois",
+            "kind": "creator",
+            "niche": "fitness",
+            "followers": 28700
+          },
+          {
+            "id": "cr_28",
+            "name": "Nadia Petrov",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 4200
+          },
+          {
+            "id": "cr_29",
+            "name": "Ezra Cohen",
+            "kind": "creator",
+            "niche": "food",
+            "followers": 13500
+          },
+          {
+            "id": "cr_30",
+            "name": "Maren Holt",
+            "kind": "creator",
+            "niche": "fitness",
+            "followers": 1800
+          },
+          {
+            "id": "cr_31",
+            "name": "Tariq Aziz",
+            "kind": "creator",
+            "niche": "tech",
+            "followers": 38400
+          },
+          {
+            "id": "cr_32",
+            "name": "Gemma Park",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 2400
+          },
+          {
+            "id": "cr_33",
+            "name": "Diego Alvarez",
+            "kind": "creator",
+            "niche": "food",
+            "followers": 21000
+          },
+          {
+            "id": "cr_34",
+            "name": "Ivy Chen",
+            "kind": "creator",
+            "niche": "fitness",
+            "followers": 56000
+          },
+          {
+            "id": "cr_35",
+            "name": "Rowan Kelly",
+            "kind": "creator",
+            "niche": "tech",
+            "followers": 3300
+          },
+          {
+            "id": "cr_36",
+            "name": "Ada Mwangi",
+            "kind": "creator",
+            "niche": "food",
+            "followers": 9800
+          },
+          {
+            "id": "cr_37",
+            "name": "Simone Laurent",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 12700
+          },
+          {
+            "id": "cr_38",
+            "name": "Ben Adeyemi",
+            "kind": "creator",
+            "niche": "fitness",
+            "followers": 7700
+          },
+          {
+            "id": "cr_judge_a",
+            "name": "Judge A",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 12400
+          },
+          {
+            "id": "cr_judge_b",
+            "name": "Judge B",
+            "kind": "creator",
+            "niche": "beauty",
+            "followers": 38000
+          },
+          {
+            "id": "cr_you",
+            "name": "Riley Moreau",
+            "kind": "you",
+            "niche": "beauty",
+            "followers": 6200
+          },
+          {
+            "id": "br_glow",
+            "name": "Glow Agency",
+            "kind": "brand",
+            "niche": null,
+            "followers": null
+          },
+          {
+            "id": "br_lumen",
+            "name": "Lumen Skincare",
+            "kind": "brand",
+            "niche": null,
+            "followers": null
+          }
+        ],
+        "links": [
+          {
+            "id": "tie_001",
+            "source": "cr_judge_a",
+            "target": "cr_you",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.92
+          },
+          {
+            "id": "tie_002",
+            "source": "cr_05",
+            "target": "cr_you",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.72
+          },
+          {
+            "id": "tie_003",
+            "source": "cr_06",
+            "target": "cr_you",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.5
+          },
+          {
+            "id": "tie_004",
+            "source": "cr_07",
+            "target": "cr_you",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_005",
+            "source": "cr_08",
+            "target": "cr_you",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_006",
+            "source": "cr_09",
+            "target": "cr_you",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.5
+          },
+          {
+            "id": "tie_007",
+            "source": "cr_03",
+            "target": "cr_you",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.15
+          },
+          {
+            "id": "tie_008",
+            "source": "cr_02",
+            "target": "cr_you",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.12
+          },
+          {
+            "id": "tie_009",
+            "source": "cr_judge_a",
+            "target": "cr_judge_b",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.9
+          },
+          {
+            "id": "tie_010",
+            "source": "cr_13",
+            "target": "cr_judge_a",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.5
+          },
+          {
+            "id": "tie_011",
+            "source": "cr_37",
+            "target": "cr_judge_a",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.55
+          },
+          {
+            "id": "tie_012",
+            "source": "cr_01",
+            "target": "cr_05",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.78
+          },
+          {
+            "id": "tie_013",
+            "source": "cr_02",
+            "target": "cr_06",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.7
+          },
+          {
+            "id": "tie_014",
+            "source": "cr_03",
+            "target": "cr_07",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_015",
+            "source": "cr_04",
+            "target": "cr_09",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.35
+          },
+          {
+            "id": "tie_016",
+            "source": "cr_04",
+            "target": "cr_08",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.4
+          },
+          {
+            "id": "tie_017",
+            "source": "cr_10",
+            "target": "cr_15",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.6
+          },
+          {
+            "id": "tie_018",
+            "source": "cr_01",
+            "target": "cr_15",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.55
+          },
+          {
+            "id": "tie_019",
+            "source": "cr_10",
+            "target": "cr_23",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.5
+          },
+          {
+            "id": "tie_020",
+            "source": "cr_02",
+            "target": "cr_23",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.6
+          },
+          {
+            "id": "tie_021",
+            "source": "cr_11",
+            "target": "cr_15",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.44
+          },
+          {
+            "id": "tie_022",
+            "source": "cr_12",
+            "target": "cr_judge_a",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_023",
+            "source": "cr_14",
+            "target": "cr_33",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.2
+          },
+          {
+            "id": "tie_024",
+            "source": "cr_16",
+            "target": "cr_38",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.17
+          },
+          {
+            "id": "tie_025",
+            "source": "cr_11",
+            "target": "cr_17",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.24
+          },
+          {
+            "id": "tie_026",
+            "source": "cr_18",
+            "target": "cr_21",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.36
+          },
+          {
+            "id": "tie_027",
+            "source": "cr_19",
+            "target": "cr_37",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.33
+          },
+          {
+            "id": "tie_028",
+            "source": "cr_20",
+            "target": "cr_24",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.53
+          },
+          {
+            "id": "tie_029",
+            "source": "cr_11",
+            "target": "cr_22",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.59
+          },
+          {
+            "id": "tie_030",
+            "source": "cr_25",
+            "target": "cr_35",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.29
+          },
+          {
+            "id": "tie_031",
+            "source": "cr_26",
+            "target": "cr_31",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.2
+          },
+          {
+            "id": "tie_032",
+            "source": "cr_27",
+            "target": "cr_30",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.48
+          },
+          {
+            "id": "tie_033",
+            "source": "cr_28",
+            "target": "cr_35",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.18
+          },
+          {
+            "id": "tie_034",
+            "source": "cr_09",
+            "target": "cr_29",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.36
+          },
+          {
+            "id": "tie_035",
+            "source": "cr_06",
+            "target": "cr_32",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.38
+          },
+          {
+            "id": "tie_036",
+            "source": "cr_33",
+            "target": "cr_34",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.68
+          },
+          {
+            "id": "tie_037",
+            "source": "cr_26",
+            "target": "cr_36",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.33
+          },
+          {
+            "id": "tie_038",
+            "source": "cr_03",
+            "target": "cr_12",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_039",
+            "source": "cr_27",
+            "target": "cr_32",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.29
+          },
+          {
+            "id": "tie_040",
+            "source": "cr_15",
+            "target": "cr_16",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_041",
+            "source": "cr_08",
+            "target": "cr_17",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_042",
+            "source": "cr_08",
+            "target": "cr_15",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.17
+          },
+          {
+            "id": "tie_043",
+            "source": "cr_23",
+            "target": "cr_34",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.3
+          },
+          {
+            "id": "tie_044",
+            "source": "cr_31",
+            "target": "cr_judge_a",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.24
+          },
+          {
+            "id": "tie_045",
+            "source": "cr_28",
+            "target": "cr_37",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.47
+          },
+          {
+            "id": "tie_046",
+            "source": "cr_19",
+            "target": "cr_31",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.42
+          },
+          {
+            "id": "tie_047",
+            "source": "cr_19",
+            "target": "cr_34",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.48
+          },
+          {
+            "id": "tie_048",
+            "source": "cr_05",
+            "target": "cr_24",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.36
+          },
+          {
+            "id": "tie_049",
+            "source": "cr_23",
+            "target": "cr_28",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.44
+          },
+          {
+            "id": "tie_050",
+            "source": "cr_36",
+            "target": "cr_judge_b",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_051",
+            "source": "cr_21",
+            "target": "cr_38",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.59
+          },
+          {
+            "id": "tie_052",
+            "source": "cr_04",
+            "target": "cr_18",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_053",
+            "source": "cr_26",
+            "target": "cr_38",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.59
+          },
+          {
+            "id": "tie_054",
+            "source": "cr_15",
+            "target": "cr_18",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.21
+          },
+          {
+            "id": "tie_055",
+            "source": "cr_13",
+            "target": "cr_20",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.59
+          },
+          {
+            "id": "tie_056",
+            "source": "cr_06",
+            "target": "cr_19",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_057",
+            "source": "cr_25",
+            "target": "cr_30",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.64
+          },
+          {
+            "id": "tie_058",
+            "source": "cr_05",
+            "target": "cr_27",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_059",
+            "source": "cr_08",
+            "target": "cr_22",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_060",
+            "source": "cr_01",
+            "target": "cr_25",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.35
+          },
+          {
+            "id": "tie_061",
+            "source": "cr_29",
+            "target": "cr_36",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.18
+          },
+          {
+            "id": "tie_062",
+            "source": "cr_08",
+            "target": "cr_25",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.23
+          },
+          {
+            "id": "tie_063",
+            "source": "cr_36",
+            "target": "cr_38",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.42
+          },
+          {
+            "id": "tie_064",
+            "source": "cr_04",
+            "target": "cr_24",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.38
+          },
+          {
+            "id": "tie_065",
+            "source": "cr_19",
+            "target": "cr_33",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.15
+          },
+          {
+            "id": "tie_066",
+            "source": "cr_15",
+            "target": "cr_judge_a",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.32
+          },
+          {
+            "id": "tie_067",
+            "source": "cr_20",
+            "target": "cr_38",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.21
+          },
+          {
+            "id": "tie_068",
+            "source": "cr_14",
+            "target": "cr_judge_b",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_069",
+            "source": "cr_07",
+            "target": "cr_34",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.27
+          },
+          {
+            "id": "tie_070",
+            "source": "cr_17",
+            "target": "cr_judge_a",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_071",
+            "source": "cr_08",
+            "target": "cr_21",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.32
+          },
+          {
+            "id": "tie_072",
+            "source": "cr_05",
+            "target": "cr_35",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.23
+          },
+          {
+            "id": "tie_073",
+            "source": "cr_12",
+            "target": "cr_29",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.53
+          },
+          {
+            "id": "tie_074",
+            "source": "cr_21",
+            "target": "cr_34",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.22
+          },
+          {
+            "id": "tie_075",
+            "source": "cr_05",
+            "target": "cr_14",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_076",
+            "source": "cr_02",
+            "target": "cr_24",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_077",
+            "source": "cr_16",
+            "target": "cr_35",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.54
+          },
+          {
+            "id": "tie_078",
+            "source": "cr_09",
+            "target": "cr_19",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.27
+          },
+          {
+            "id": "tie_079",
+            "source": "cr_18",
+            "target": "cr_judge_b",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.41
+          },
+          {
+            "id": "tie_080",
+            "source": "cr_32",
+            "target": "cr_37",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.33
+          },
+          {
+            "id": "tie_081",
+            "source": "cr_24",
+            "target": "cr_26",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.64
+          },
+          {
+            "id": "tie_082",
+            "source": "cr_14",
+            "target": "cr_23",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.69
+          },
+          {
+            "id": "tie_083",
+            "source": "cr_09",
+            "target": "cr_25",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.35
+          },
+          {
+            "id": "tie_084",
+            "source": "cr_18",
+            "target": "cr_37",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.62
+          },
+          {
+            "id": "tie_085",
+            "source": "cr_27",
+            "target": "cr_38",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.33
+          },
+          {
+            "id": "tie_086",
+            "source": "cr_03",
+            "target": "cr_25",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.32
+          },
+          {
+            "id": "tie_087",
+            "source": "cr_03",
+            "target": "cr_14",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.29
+          },
+          {
+            "id": "tie_088",
+            "source": "cr_30",
+            "target": "cr_33",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.4
+          },
+          {
+            "id": "tie_089",
+            "source": "cr_17",
+            "target": "cr_33",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.21
+          },
+          {
+            "id": "tie_090",
+            "source": "cr_02",
+            "target": "cr_21",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_091",
+            "source": "cr_03",
+            "target": "cr_37",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_092",
+            "source": "cr_21",
+            "target": "cr_24",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.58
+          },
+          {
+            "id": "tie_093",
+            "source": "cr_14",
+            "target": "cr_24",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.25
+          },
+          {
+            "id": "tie_094",
+            "source": "cr_07",
+            "target": "cr_35",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.21
+          },
+          {
+            "id": "tie_095",
+            "source": "cr_23",
+            "target": "cr_29",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.35
+          },
+          {
+            "id": "tie_096",
+            "source": "cr_06",
+            "target": "cr_27",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.32
+          },
+          {
+            "id": "tie_097",
+            "source": "cr_29",
+            "target": "cr_32",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.21
+          },
+          {
+            "id": "tie_098",
+            "source": "cr_15",
+            "target": "cr_judge_b",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_099",
+            "source": "cr_10",
+            "target": "cr_11",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.21
+          },
+          {
+            "id": "tie_100",
+            "source": "cr_08",
+            "target": "cr_36",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_101",
+            "source": "cr_22",
+            "target": "cr_36",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.28
+          },
+          {
+            "id": "tie_102",
+            "source": "cr_17",
+            "target": "cr_30",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.55
+          },
+          {
+            "id": "tie_103",
+            "source": "cr_03",
+            "target": "cr_24",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.29
+          },
+          {
+            "id": "tie_104",
+            "source": "cr_06",
+            "target": "cr_28",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.31
+          },
+          {
+            "id": "tie_105",
+            "source": "cr_29",
+            "target": "cr_30",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.51
+          },
+          {
+            "id": "tie_106",
+            "source": "cr_06",
+            "target": "cr_21",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.32
+          },
+          {
+            "id": "tie_107",
+            "source": "cr_13",
+            "target": "cr_38",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.49
+          },
+          {
+            "id": "tie_108",
+            "source": "cr_07",
+            "target": "cr_10",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_109",
+            "source": "cr_16",
+            "target": "cr_21",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.25
+          },
+          {
+            "id": "tie_110",
+            "source": "cr_05",
+            "target": "cr_23",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_111",
+            "source": "cr_03",
+            "target": "cr_36",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_112",
+            "source": "cr_17",
+            "target": "cr_22",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.63
+          },
+          {
+            "id": "tie_113",
+            "source": "cr_16",
+            "target": "cr_32",
+            "kind": "tie",
+            "tieType": "email",
+            "weight": 0.61
+          },
+          {
+            "id": "tie_114",
+            "source": "cr_07",
+            "target": "cr_29",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.25
+          },
+          {
+            "id": "tie_115",
+            "source": "cr_01",
+            "target": "cr_23",
+            "kind": "tie",
+            "tieType": "shared_buyers",
+            "weight": 0.45
+          },
+          {
+            "id": "tie_116",
+            "source": "cr_17",
+            "target": "cr_38",
+            "kind": "tie",
+            "tieType": "community",
+            "weight": 0.28
+          },
+          {
+            "id": "tie_117",
+            "source": "cr_17",
+            "target": "cr_29",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.54
+          },
+          {
+            "id": "tie_118",
+            "source": "cr_08",
+            "target": "cr_35",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.39
+          },
+          {
+            "id": "tie_119",
+            "source": "cr_25",
+            "target": "cr_34",
+            "kind": "tie",
+            "tieType": "met",
+            "weight": 0.67
+          },
+          {
+            "id": "tie_120",
+            "source": "cr_07",
+            "target": "cr_28",
+            "kind": "tie",
+            "tieType": "contact",
+            "weight": 0.36
+          },
+          {
+            "id": "evl:cr_01:br_lumen",
+            "source": "cr_01",
+            "target": "br_lumen",
+            "kind": "evidence",
+            "tieType": null,
+            "weight": 0.529650241141636
+          },
+          {
+            "id": "evl:cr_02:br_glow",
+            "source": "cr_02",
+            "target": "br_glow",
+            "kind": "evidence",
+            "tieType": null,
+            "weight": 0.6777516249970182
+          },
+          {
+            "id": "evl:cr_03:br_glow",
+            "source": "cr_03",
+            "target": "br_glow",
+            "kind": "evidence",
+            "tieType": null,
+            "weight": 0.36021773591468015
+          },
+          {
+            "id": "evl:cr_03:br_lumen",
+            "source": "cr_03",
+            "target": "br_lumen",
+            "kind": "evidence",
+            "tieType": null,
+            "weight": 0.36021773591468015
+          },
+          {
+            "id": "evl:cr_04:br_lumen",
+            "source": "cr_04",
+            "target": "br_lumen",
+            "kind": "evidence",
+            "tieType": null,
+            "weight": 0.0980870215433463
+          },
+          {
+            "id": "evl:cr_judge_b:br_lumen",
+            "source": "cr_judge_b",
+            "target": "br_lumen",
+            "kind": "evidence",
+            "tieType": null,
+            "weight": 1
+          }
+        ],
+        "highlight": {
+          "nodeIds": [
+            "cr_you",
+            "cr_judge_a",
+            "cr_judge_b",
+            "cr_05",
+            "cr_01",
+            "cr_06",
+            "cr_02"
+          ],
+          "linkIds": [
+            "tie_001",
+            "tie_009",
+            "tie_002",
+            "tie_012",
+            "tie_003",
+            "tie_013"
+          ]
+        }
+      },
+      "insiders": [
+        {
+          "id": "cr_judge_b",
+          "name": "Judge B",
+          "handle": "judge.b.demo",
+          "niche": "beauty",
+          "followers": 38000,
+          "score": 1,
+          "evidence": [
+            {
+              "id": "ev_lumen_invoice_1",
+              "type": "invoice",
+              "brandId": "br_lumen",
+              "brandName": "Lumen Skincare",
+              "detail": "Invoice to Lumen Skincare",
+              "lastAt": "2026-10-26T17:00:00.000Z",
+              "score": 0.8572439828530728,
+              "amountUsd": null,
+              "daysToPay": null,
+              "redacted": true
+            },
+            {
+              "id": "ev_lumen_email_1",
+              "type": "email",
+              "brandId": "br_lumen",
+              "brandName": "Lumen Skincare",
+              "detail": "Email thread with Lumen Skincare",
+              "lastAt": "2026-11-17T17:00:00.000Z",
+              "score": 0.8397296923831267,
+              "amountUsd": null,
+              "daysToPay": null,
+              "redacted": true
+            }
+          ]
+        },
+        {
+          "id": "cr_01",
+          "name": "Noor Haddad",
+          "handle": "noorglows.demo",
+          "niche": "beauty",
+          "followers": 54200,
+          "score": 0.529650241141636,
+          "evidence": [
+            {
+              "id": "ev_03",
+              "type": "invoice",
+              "brandId": "br_lumen",
+              "brandName": "Lumen Skincare",
+              "detail": "Invoice to Lumen Skincare",
+              "lastAt": "2026-07-08T17:00:00.000Z",
+              "score": 0.5612310241546865,
+              "amountUsd": null,
+              "daysToPay": null,
+              "redacted": true
+            },
+            {
+              "id": "ev_lumen_post_1",
+              "type": "post",
+              "brandId": "br_lumen",
+              "brandName": "Lumen Skincare",
+              "detail": "Post for Lumen Skincare",
+              "lastAt": "2026-07-18T17:00:00.000Z",
+              "score": 0.40828516385164076,
+              "amountUsd": null,
+              "daysToPay": null,
+              "redacted": true
+            }
+          ]
+        },
+        {
+          "id": "cr_02",
+          "name": "Tessa Okafor",
+          "handle": "tessa.skin.demo",
+          "niche": "beauty",
+          "followers": 22800,
+          "score": 0.6777516249970182,
+          "evidence": [
+            {
+              "id": "ev_glow_invoice_1",
+              "type": "invoice",
+              "brandId": "br_glow",
+              "brandName": "Glow Agency",
+              "detail": "Invoice to Glow Agency",
+              "lastAt": "2026-09-01T17:00:00.000Z",
+              "score": 0.6936223168606043,
+              "amountUsd": null,
+              "daysToPay": null,
+              "redacted": true
+            },
+            {
+              "id": "ev_06",
+              "type": "email",
+              "brandId": "br_glow",
+              "brandName": "Glow Agency",
+              "detail": "Email thread with Glow Agency",
+              "lastAt": "2026-08-27T17:00:00.000Z",
+              "score": 0.40823700005231306,
+              "amountUsd": null,
+              "daysToPay": null,
+              "redacted": true
+            }
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "id": "<rt#2>",
+          "rank": 1,
+          "score": 1.1965053475076046,
+          "status": "pending",
+          "insiderId": "cr_judge_b",
+          "insiderName": "Judge B",
+          "mutualId": "cr_judge_a",
+          "mutualName": "Judge A",
+          "hops": [
+            {
+              "id": "cr_you",
+              "name": "Riley Moreau",
+              "role": "you",
+              "tie": "met",
+              "tieWeight": 0.92,
+              "linkId": "tie_001"
+            },
+            {
+              "id": "cr_judge_a",
+              "name": "Judge A",
+              "role": "mutual",
+              "tie": "email",
+              "tieWeight": 0.9,
+              "linkId": "tie_009"
+            },
+            {
+              "id": "cr_judge_b",
+              "name": "Judge B",
+              "role": "insider",
+              "tie": null,
+              "tieWeight": null,
+              "linkId": null
+            }
+          ],
+          "linkIds": [
+            "tie_001",
+            "tie_009"
+          ],
+          "deadlineAt": null,
+          "forwardedAt": null,
+          "answeredAt": null,
+          "stallReason": null,
+          "replacesRouteId": null,
+          "replacedByRouteId": null,
+          "intro": null
+        },
+        {
+          "id": "<rt#3>",
+          "rank": 2,
+          "score": 0.42983381717481267,
+          "status": "pending",
+          "insiderId": "cr_01",
+          "insiderName": "Noor Haddad",
+          "mutualId": "cr_05",
+          "mutualName": "Maya Lindqvist",
+          "hops": [
+            {
+              "id": "cr_you",
+              "name": "Riley Moreau",
+              "role": "you",
+              "tie": "shared_buyers",
+              "tieWeight": 0.72,
+              "linkId": "tie_002"
+            },
+            {
+              "id": "cr_05",
+              "name": "Maya Lindqvist",
+              "role": "mutual",
+              "tie": "met",
+              "tieWeight": 0.78,
+              "linkId": "tie_012"
+            },
+            {
+              "id": "cr_01",
+              "name": "Noor Haddad",
+              "role": "insider",
+              "tie": null,
+              "tieWeight": null,
+              "linkId": null
+            }
+          ],
+          "linkIds": [
+            "tie_002",
+            "tie_012"
+          ],
+          "deadlineAt": "2026-12-05T17:01:40.000Z",
+          "forwardedAt": null,
+          "answeredAt": null,
+          "stallReason": null,
+          "replacesRouteId": null,
+          "replacedByRouteId": null,
+          "intro": null
+        },
+        {
+          "id": "<rt#4>",
+          "rank": 3,
+          "score": 0.37706446350543105,
+          "status": "pending",
+          "insiderId": "cr_02",
+          "insiderName": "Tessa Okafor",
+          "mutualId": "cr_06",
+          "mutualName": "Kofi Mensah",
+          "hops": [
+            {
+              "id": "cr_you",
+              "name": "Riley Moreau",
+              "role": "you",
+              "tie": "community",
+              "tieWeight": 0.5,
+              "linkId": "tie_003"
+            },
+            {
+              "id": "cr_06",
+              "name": "Kofi Mensah",
+              "role": "mutual",
+              "tie": "shared_buyers",
+              "tieWeight": 0.7,
+              "linkId": "tie_013"
+            },
+            {
+              "id": "cr_02",
+              "name": "Tessa Okafor",
+              "role": "insider",
+              "tie": null,
+              "tieWeight": null,
+              "linkId": null
+            }
+          ],
+          "linkIds": [
+            "tie_003",
+            "tie_013"
+          ],
+          "deadlineAt": null,
+          "forwardedAt": null,
+          "answeredAt": null,
+          "stallReason": null,
+          "replacesRouteId": null,
+          "replacedByRouteId": null,
+          "intro": null
+        }
+      ],
+      "answers": [],
+      "brief": {
+        "ready": false,
+        "items": [],
+        "droppedCount": 0,
+        "dropped": []
+      },
+      "offerFlags": [],
+      "aiSteps": [
+        {
+          "id": "ai_parse",
+          "step": "parseTarget",
+          "source": "demo",
+          "summary": "Read “Lumen Skincare” as lumenskincare.example (skincare brand), agency Glow Agency",
+          "details": [],
+          "at": "2026-12-05T17:00:00.000Z"
+        },
+        {
+          "id": "ai_match",
+          "step": "matchEvidence",
+          "source": "demo",
+          "summary": "Matched 6 of 6 records to Lumen Skincare or Glow Agency",
+          "details": [
+            {
+              "text": "Judge B's invoice, 40 days ago",
+              "reason": "Refers to Lumen Skincare by name or domain."
+            },
+            {
+              "text": "Tessa Okafor's invoice, 95 days ago",
+              "reason": "Refers to Glow Agency, the agency that runs Lumen Skincare's creator deals."
+            },
+            {
+              "text": "Noor Haddad's invoice, 150 days ago",
+              "reason": "Refers to Lumen Skincare by name or domain."
+            },
+            {
+              "text": "Judge B's email thread, 18 days ago",
+              "reason": "Refers to Lumen Skincare by name or domain."
+            },
+            {
+              "text": "Noor Haddad's post, 140 days ago",
+              "reason": "Refers to Lumen Skincare by name or domain."
+            },
+            {
+              "text": "Tessa Okafor's email thread, 100 days ago",
+              "reason": "Refers to Glow Agency, the agency that runs Lumen Skincare's creator deals."
+            }
+          ],
+          "at": "2026-12-05T17:00:00.000Z"
+        }
+      ],
+      "lastEventId": 10
+    },
+    "mapNodeIds": [
+      "cr_01",
+      "cr_02",
+      "cr_03",
+      "cr_04",
+      "cr_05",
+      "cr_06",
+      "cr_07",
+      "cr_08",
+      "cr_09",
+      "cr_10",
+      "cr_11",
+      "cr_12",
+      "cr_13",
+      "cr_14",
+      "cr_15",
+      "cr_16",
+      "cr_17",
+      "cr_18",
+      "cr_19",
+      "cr_20",
+      "cr_21",
+      "cr_22",
+      "cr_23",
+      "cr_24",
+      "cr_25",
+      "cr_26",
+      "cr_27",
+      "cr_28",
+      "cr_29",
+      "cr_30",
+      "cr_31",
+      "cr_32",
+      "cr_33",
+      "cr_34",
+      "cr_35",
+      "cr_36",
+      "cr_37",
+      "cr_38",
+      "cr_judge_a",
+      "cr_judge_b",
+      "cr_you",
+      "br_glow",
+      "br_lumen"
+    ],
+    "mapLinkIds": [
+      "tie_001",
+      "tie_002",
+      "tie_003",
+      "tie_004",
+      "tie_005",
+      "tie_006",
+      "tie_007",
+      "tie_008",
+      "tie_009",
+      "tie_010",
+      "tie_011",
+      "tie_012",
+      "tie_013",
+      "tie_014",
+      "tie_015",
+      "tie_016",
+      "tie_017",
+      "tie_018",
+      "tie_019",
+      "tie_020",
+      "tie_021",
+      "tie_022",
+      "tie_023",
+      "tie_024",
+      "tie_025",
+      "tie_026",
+      "tie_027",
+      "tie_028",
+      "tie_029",
+      "tie_030",
+      "tie_031",
+      "tie_032",
+      "tie_033",
+      "tie_034",
+      "tie_035",
+      "tie_036",
+      "tie_037",
+      "tie_038",
+      "tie_039",
+      "tie_040",
+      "tie_041",
+      "tie_042",
+      "tie_043",
+      "tie_044",
+      "tie_045",
+      "tie_046",
+      "tie_047",
+      "tie_048",
+      "tie_049",
+      "tie_050",
+      "tie_051",
+      "tie_052",
+      "tie_053",
+      "tie_054",
+      "tie_055",
+      "tie_056",
+      "tie_057",
+      "tie_058",
+      "tie_059",
+      "tie_060",
+      "tie_061",
+      "tie_062",
+      "tie_063",
+      "tie_064",
+      "tie_065",
+      "tie_066",
+      "tie_067",
+      "tie_068",
+      "tie_069",
+      "tie_070",
+      "tie_071",
+      "tie_072",
+      "tie_073",
+      "tie_074",
+      "tie_075",
+      "tie_076",
+      "tie_077",
+      "tie_078",
+      "tie_079",
+      "tie_080",
+      "tie_081",
+      "tie_082",
+      "tie_083",
+      "tie_084",
+      "tie_085",
+      "tie_086",
+      "tie_087",
+      "tie_088",
+      "tie_089",
+      "tie_090",
+      "tie_091",
+      "tie_092",
+      "tie_093",
+      "tie_094",
+      "tie_095",
+      "tie_096",
+      "tie_097",
+      "tie_098",
+      "tie_099",
+      "tie_100",
+      "tie_101",
+      "tie_102",
+      "tie_103",
+      "tie_104",
+      "tie_105",
+      "tie_106",
+      "tie_107",
+      "tie_108",
+      "tie_109",
+      "tie_110",
+      "tie_111",
+      "tie_112",
+      "tie_113",
+      "tie_114",
+      "tie_115",
+      "tie_116",
+      "tie_117",
+      "tie_118",
+      "tie_119",
+      "tie_120",
+      "evl:cr_01:br_lumen",
+      "evl:cr_02:br_glow",
+      "evl:cr_03:br_glow",
+      "evl:cr_03:br_lumen",
+      "evl:cr_04:br_lumen",
+      "evl:cr_judge_b:br_lumen"
+    ],
+    "evidenceIds": [
+      "ev_lumen_invoice_1",
+      "ev_lumen_email_1",
+      "ev_03",
+      "ev_lumen_post_1",
+      "ev_glow_invoice_1",
+      "ev_06"
+    ],
+    "brandRef": {
+      "name": "Lumen Skincare",
+      "domain": "lumenskincare.example",
+      "kind": "brand",
+      "related": [
+        {
+          "name": "Glow Agency",
+          "domain": "glowagency.example",
+          "kind": "agency"
+        }
+      ]
+    },
+    "publicFacts": [
+      {
+        "id": "pf_offer_domain_age",
+        "fact": "lumen-skincare-partners.example was registered 9 days ago.",
+        "source": "WHOIS"
+      },
+      {
+        "id": "pf_lumen_domain",
+        "fact": "Lumen Skincare's official site is lumenskincare.example.",
+        "source": "brand site"
+      },
+      {
+        "id": "pf_lumen_no_fees",
+        "fact": "Lumen Skincare creator FAQ: we never charge creators fees to partner with us.",
+        "source": "brand site"
+      }
+    ],
+    "synthesisInput": {
+      "answers": [
+        {
+          "id": "ans_seed_ok",
+          "insiderName": "Amara Nwosu",
+          "rateRange": "$1,500-$2,000 per reel",
+          "daysToPay": 42,
+          "contact": "Lumen partnerships team directly",
+          "again": "yes",
+          "redFlags": null,
+          "note": "Booked direct with Lumen. Clear brief, paid in 42 days (net-45).",
+          "dealtWith": null,
+          "live": false
+        },
+        {
+          "id": "ans_seed_late",
+          "insiderName": "Tessa Okafor",
+          "rateRange": "$900-$1,100 per post",
+          "daysToPay": 97,
+          "contact": "Glow Agency account team",
+          "again": "no",
+          "redFlags": "Late payment through the agency",
+          "note": "Booked through Glow Agency. Agency paid 97 days late after three reminders.",
+          "dealtWith": "Glow Agency",
+          "live": false
+        }
+      ],
+      "evidence": [
+        {
+          "id": "ev_03",
+          "type": "invoice",
+          "detail": "Invoice to Lumen Skincare for a paid reel",
+          "creatorName": "Noor Haddad",
+          "brandName": "Lumen Skincare",
+          "amountUsd": 1500,
+          "daysToPay": 44,
+          "date": "2026-07-08"
+        },
+        {
+          "id": "ev_06",
+          "type": "email",
+          "detail": "Email thread with talent@glowagency.example (6 messages)",
+          "creatorName": "Tessa Okafor",
+          "brandName": "Glow Agency",
+          "amountUsd": null,
+          "daysToPay": null,
+          "date": "2026-08-27"
+        },
+        {
+          "id": "ev_07",
+          "type": "email",
+          "detail": "Email thread with talent@glowagency.example (4 messages)",
+          "creatorName": "Mira Castell",
+          "brandName": "Glow Agency",
+          "amountUsd": null,
+          "daysToPay": null,
+          "date": "2026-10-06"
+        },
+        {
+          "id": "ev_08",
+          "type": "post",
+          "detail": "Gifted-product post tagging @lumenskincare",
+          "creatorName": "Mira Castell",
+          "brandName": "Lumen Skincare",
+          "amountUsd": null,
+          "daysToPay": null,
+          "date": "2026-10-11"
+        },
+        {
+          "id": "ev_09",
+          "type": "invoice",
+          "detail": "Invoice to Lumen Skincare for a post-workout skincare reel",
+          "creatorName": "Dev Arora",
+          "brandName": "Lumen Skincare",
+          "amountUsd": 700,
+          "daysToPay": 30,
+          "date": "2025-08-12"
+        },
+        {
+          "id": "ev_glow_invoice_1",
+          "type": "invoice",
+          "detail": "Invoice to Glow Agency for a Lumen campaign post, paid after 3 reminders",
+          "creatorName": "Tessa Okafor",
+          "brandName": "Glow Agency",
+          "amountUsd": 1000,
+          "daysToPay": 97,
+          "date": "2026-09-01"
+        },
+        {
+          "id": "ev_lumen_email_1",
+          "type": "email",
+          "detail": "Email thread with dana@lumenskincare.example, Lumen brand partnerships (11 messages)",
+          "creatorName": "Judge B",
+          "brandName": "Lumen Skincare",
+          "amountUsd": null,
+          "daysToPay": null,
+          "date": "2026-11-17"
+        },
+        {
+          "id": "ev_lumen_invoice_1",
+          "type": "invoice",
+          "detail": "Invoice to Lumen Skincare for 1 reel + 3 stories, paid net-60",
+          "creatorName": "Judge B",
+          "brandName": "Lumen Skincare",
+          "amountUsd": 1800,
+          "daysToPay": 58,
+          "date": "2026-10-26"
+        },
+        {
+          "id": "ev_lumen_post_1",
+          "type": "post",
+          "detail": "Sponsored reel tagged #lumenpartner",
+          "creatorName": "Noor Haddad",
+          "brandName": "Lumen Skincare",
+          "amountUsd": null,
+          "daysToPay": null,
+          "date": "2026-07-18"
+        }
+      ],
+      "context": {
+        "brand": "Lumen Skincare",
+        "goal": "paid reel deal",
+        "mutualName": "Judge A",
+        "liveAnswerIds": []
+      }
+    },
+    "introInputs": [
+      {
+        "requester": {
+          "name": "Riley Moreau",
+          "niche": "beauty"
+        },
+        "mutual": {
+          "name": "Judge A"
+        },
+        "insider": {
+          "name": "Judge B"
+        },
+        "goal": "paid reel deal with Lumen Skincare"
+      },
+      {
+        "requester": {
+          "name": "Riley Moreau",
+          "niche": "beauty"
+        },
+        "mutual": {
+          "name": "Maya Lindqvist"
+        },
+        "insider": {
+          "name": "Noor Haddad"
+        },
+        "goal": "paid reel deal with Lumen Skincare"
+      },
+      {
+        "requester": {
+          "name": "Riley Moreau",
+          "niche": "beauty"
+        },
+        "mutual": {
+          "name": "Kofi Mensah"
+        },
+        "insider": {
+          "name": "Tessa Okafor"
+        },
+        "goal": "paid reel deal with Lumen Skincare"
+      }
+    ],
+    "citable": [
+      "ans_seed_late",
+      "ans_seed_ok",
+      "ev_03",
+      "ev_06",
+      "ev_07",
+      "ev_08",
+      "ev_09",
+      "ev_glow_invoice_1",
+      "ev_lumen_email_1",
+      "ev_lumen_invoice_1",
+      "ev_lumen_post_1"
+    ],
+    "citableOffer": [
+      "ans_seed_late",
+      "ans_seed_ok",
+      "ev_03",
+      "ev_06",
+      "ev_07",
+      "ev_08",
+      "ev_09",
+      "ev_glow_invoice_1",
+      "ev_lumen_email_1",
+      "ev_lumen_invoice_1",
+      "ev_lumen_post_1",
+      "pf_lumen_domain",
+      "pf_lumen_no_fees",
+      "pf_offer_domain_age"
+    ]
+  }
+}
