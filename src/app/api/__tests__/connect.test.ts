@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BoardSnapshotSchema, CONNECT_CSV_MAX_BYTES, ConnectResponseSchema, type ApiError, type ConnectResponse } from "@/lib/api/contracts";
+import { BoardSnapshotSchema, CONNECT_CSV_MAX_BYTES, ConnectActiveResponseSchema, ConnectResponseSchema, type ApiError, type ConnectResponse } from "@/lib/api/contracts";
 import { listRoutesForCheck } from "@/lib/db";
 import { buildSeedBuyerLists } from "@/lib/db/seed-customers";
 import { buildSeedData, SEED_IDS } from "@/lib/db/seed-data";
@@ -12,6 +12,9 @@ import { GET as stream } from "../checks/[id]/stream/route";
 import { POST as adminStall } from "../admin/stall/route";
 import { POST as connectCsv } from "../connect/csv/route";
 import { POST as connectSample } from "../connect/sample/route";
+import { GET as connectActive } from "../connect/active/route";
+import { POST as adminReset } from "../admin/reset/route";
+import { BUYER_UPLOADS_PER_PROCESS } from "@/lib/server/limits";
 import { adminHeaders, body, ctx, getReq, postReq, presenter, readSse, setupApiTest, type TestEnv } from "./helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
@@ -155,6 +158,39 @@ describe("with EMAIL_HASH_SALT", () => {
     await expectError(await connectCsv(postReq("/api/connect/csv", { csvText: "x".repeat(CONNECT_CSV_MAX_BYTES + 10) }, presenter)), 413, "payload_too_large");
     // The sample route keeps the normal 64 KB cap.
     await expectError(await connectSample(postReq("/api/connect/sample", { pad: "x".repeat(70 * 1024) }, presenter)), 413, "payload_too_large");
+  });
+});
+
+describe("GET /api/connect/active", () => {
+  beforeEach(() => {
+    env = setupApiTest({ EMAIL_HASH_SALT: SALT });
+  });
+
+  it("401 without a presenter session or admin header", async () => {
+    await expectError(await connectActive(getReq("/api/connect/active")), 401, "unauthorized");
+  });
+
+  it("null when there is no active check, then the active check id, then null after reset", async () => {
+    expect(ConnectActiveResponseSchema.parse(await body(await connectActive(getReq("/api/connect/active", presenter))))).toEqual({ checkId: null });
+    const { checkId } = await body<{ checkId: string }>(await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "paid reel deal" }, presenter)));
+    expect(await body(await connectActive(getReq("/api/connect/active", presenter)))).toEqual({ checkId });
+    expect((await adminReset(postReq("/api/admin/reset", {}, adminHeaders))).status).toBe(200);
+    expect(await body(await connectActive(getReq("/api/connect/active", adminHeaders)))).toEqual({ checkId: null });
+  });
+});
+
+describe("admin reset clears the buyer-upload cap", () => {
+  beforeEach(() => {
+    env = setupApiTest({ EMAIL_HASH_SALT: SALT });
+  });
+
+  it("429 after BUYER_UPLOADS_PER_PROCESS uploads; reset makes uploads work again", async () => {
+    for (let i = 0; i < BUYER_UPLOADS_PER_PROCESS; i++) {
+      expect((await connectCsv(postReq("/api/connect/csv", { csvText: "email\na@mail.example\n" }, presenter))).status).toBe(200);
+    }
+    await expectError(await connectSample(postReq("/api/connect/sample", {}, presenter)), 429, "rate_limited");
+    expect((await adminReset(postReq("/api/admin/reset", {}, adminHeaders))).status).toBe(200);
+    expect((await connectSample(postReq("/api/connect/sample", {}, adminHeaders))).status).toBe(200);
   });
 });
 

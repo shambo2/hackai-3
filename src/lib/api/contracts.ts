@@ -176,6 +176,7 @@ export const API_PATHS = {
   adminDemoMode: "/api/admin/demo-mode",
   connectCsv: "/api/connect/csv",
   connectSample: "/api/connect/sample",
+  connectActive: "/api/connect/active",
 } as const;
 
 // ================================================================ errors
@@ -969,6 +970,14 @@ export const ConnectResponseSchema = z.object({
   updatedTies: z.number().int().nonnegative(),
 });
 export type ConnectResponse = z.infer<typeof ConnectResponseSchema>;
+
+/**
+ * GET /api/connect/active (presenter session or admin header; 401 otherwise): the ACTIVE
+ * check, i.e. the board that shows tie.added live. null when there is none (e.g. after a
+ * reset). /connect's "See it on the board" links to /check/<checkId>.
+ */
+export const ConnectActiveResponseSchema = z.object({ checkId: Id.nullable() });
+export type ConnectActiveResponse = z.infer<typeof ConnectActiveResponseSchema>;
 
 // ================================================================ live events
 

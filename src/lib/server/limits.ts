@@ -49,9 +49,10 @@ export function releaseOfferSlot(checkId: string): void {
   else c.offers.set(checkId, n - 1);
 }
 
-/** Admin reset: per-check offer counts restart (the per-process check cap does not). */
+/** Admin reset: per-check offer counts and the buyer-upload count restart (the per-process check cap does not). */
 export function resetOfferLimits(): void {
   counters().offers.clear();
+  counters().uploads = 0; // buyer uploads (F14): rehearsals restart without a server restart
   counters().attempts?.clear();
 }
 
