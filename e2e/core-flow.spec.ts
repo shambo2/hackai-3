@@ -117,11 +117,14 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(board.getByRole("list", { name: "Warm paths, best first" })).toBeVisible({ timeout: 30_000 });
   await expect(board.getByText("Live", { exact: true }).first()).toBeVisible();
 
-  // AI strip: "What the AI did" is on the board from the start, with at least one step.
-  const aiStrip = board.getByRole("region", { name: "What the AI did" });
+  // AI strip ("AI:", accessible name "AI what it did") is on the board from the start, with at least one step.
+  const aiStrip = board.getByRole("region", { name: /^AI:? what it did$/ });
   await expect(aiStrip).toBeVisible();
   await expect(aiStrip.getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
   await expect(aiStrip.getByText("Read the brand")).toBeVisible();
+  // Source words live in each step's tooltip/card, not in the headline row.
+  await expect(aiStrip).not.toContainText("(code)");
+  await expect(aiStrip).not.toContainText(/all cached/i);
 
   // Privacy: before Judge B answers, her evidence is redacted in the API and on the board.
   {
@@ -236,14 +239,15 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(removed.getByRole("listitem")).toHaveCount(1);
   await expect(removed.locator("s")).toHaveCount(1);
   await expect(removed.locator("s")).not.toHaveText(/^\s*(Removed line:)?\s*$/);
-  await expect(removed).toContainText(/removed: (no source|cited a source we don't have)/);
+  await expect(removed.getByRole("listitem")).toContainText("removed: no source");
+  await expect(removed).not.toContainText("cited a source we don't have");
   // No struck line is also a kept talking point.
   const struck = (await removed.locator("s").innerText()).replace(/^Removed line:\s*/, "").trim();
   await expect(points.getByText(struck, { exact: true })).toHaveCount(0);
 
   // AI strip after the brief: drafted, then code dropped the uncited line; the detail is struck through.
   await expect(aiStrip.getByText(/^Drafted \d+ lines?$/)).toBeVisible();
-  const dropStep = aiStrip.getByRole("button", { name: "Dropped 1 uncited" });
+  const dropStep = aiStrip.getByRole("button", { name: "Dropped 1 line with no source" });
   await expect(dropStep).toBeVisible();
   await dropStep.click();
   const aiDetail = board.locator("#ai-detail");
@@ -312,21 +316,28 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(admin.getByText("Your brief is ready")).toBeVisible({ timeout: 60_000 });
   await expect(admin.getByText("Trying Dev Arora through Owen Takahashi instead.")).toBeVisible();
   await expect(admin.locator("#ans_seed_late")).toContainText("97");
-  // The replay includes the offer check, so the brief is folded to its one-line bar: open it.
-  // The replay includes the offer check, so once the claims are in, the brief folds to its
-  // one-line bar. Wait for that state (no isVisible race), then open it with Show.
+  // The replay includes the offer check. At the close (desktop), the brief stays on screen as a
+  // compact card above the claims; the full brief panel is in the DOM but hidden.
   await expect(admin.getByRole("list", { name: "Claims in the offer" }).getByRole("listitem").first()).toBeVisible({ timeout: 60_000 });
-  const folded = admin.getByRole("region", { name: "Your brief, folded" });
-  await expect(folded).toBeVisible();
-  const replayPoints = admin.getByRole("list", { name: "Talking points" });
-  await expect(replayPoints).toBeHidden();
-  await folded.getByRole("button", { name: "Show" }).click();
-  await expect(folded).toHaveCount(0);
-  await expect(replayPoints.getByRole("button", { name: /^Source / }).first()).toBeVisible();
-  expect(await replayPoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
-  // The golden brief (built from events) keeps the struck-through line and the AI strip.
-  await expect(admin.getByRole("list", { name: "Lines removed because they had no source" }).locator("s")).toHaveCount(1);
-  await expect(admin.getByRole("region", { name: "What the AI did" }).getByRole("button", { name: "Dropped 1 uncited" })).toBeVisible();
+  await expect(admin.getByRole("list", { name: "Talking points", includeHidden: true })).toHaveCount(2);
+  const compactPoints = admin.getByRole("list", { name: "Talking points" });
+  await expect(compactPoints).toHaveCount(1);
+  await expect(compactPoints).toBeVisible();
+  await expect(compactPoints.getByRole("button", { name: /^Source / }).first()).toBeVisible();
+  expect(await compactPoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
+  // Exactly one Share brief at the close; the old folded bar is gone.
+  await expect(admin.getByRole("link", { name: "Share brief" })).toHaveCount(1);
+  await expect(admin.getByRole("region", { name: "Your brief, folded" })).toHaveCount(0);
+  // Expand opens the full brief again: the golden brief (built from events) keeps the struck line.
+  await admin.getByRole("button", { name: "Expand" }).click();
+  const replayRemoved = admin.getByRole("list", { name: "Lines removed because they had no source" });
+  await expect(replayRemoved).toBeVisible();
+  await expect(replayRemoved.locator("s")).toHaveCount(1);
+  await expect(replayRemoved.getByRole("listitem")).toContainText("removed: no source");
+  const fullPoints = admin.getByRole("list", { name: "Talking points" });
+  await expect(fullPoints).toHaveCount(1);
+  expect(await fullPoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
+  await expect(admin.getByRole("region", { name: /^AI:? what it did$/ }).getByRole("button", { name: "Dropped 1 line with no source" })).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);
 
   await anon.dispose();
