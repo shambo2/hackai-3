@@ -199,3 +199,40 @@ describe("applyEvent: robustness", () => {
     expect(next.check.offerText).toBe("Another offer");
   });
 });
+
+describe("applyEvent: person.renamed", () => {
+  const final = applyEvents(null, DEMO_EVENTS)!;
+  const rename = (s: BoardSnapshot, creatorId: string, name: string, id: number): BoardSnapshot =>
+    applyEvent(s, { id, checkId: DEMO_CHECK_ID, ts: "2026-12-06T15:06:00.000Z", type: "person.renamed", payload: { creatorId, name } });
+
+  it("swaps a judge's name on routes, hops, map nodes, insiders and answers", () => {
+    const next = rename(rename(final, "cr_judge_a", "Sam", 900), "cr_judge_b", "Priya", 901);
+    const r = next.routes.find((x) => x.id === "rt_demo_judgeb")!;
+    expect(r).toMatchObject({ mutualName: "Sam", insiderName: "Priya" });
+    expect(r.hops.map((h) => h.name)).toEqual(["Riley Moreau", "Sam", "Priya"]);
+    expect(next.graph.nodes.find((n) => n.id === "cr_judge_a")?.name).toBe("Sam");
+    expect(next.graph.nodes.find((n) => n.id === "cr_judge_b")?.name).toBe("Priya");
+    expect(next.insiders.find((i) => i.id === "cr_judge_b")?.name).toBe("Priya");
+    const a = next.answers.find((x) => x.id === "ans_judgeB")!;
+    expect(a).toMatchObject({ insiderName: "Priya", viaName: "Sam" });
+    // Nobody else changes; the intro text the LLM wrote stays as written.
+    expect(next.answers.find((x) => x.id !== "ans_judgeB")).toEqual(final.answers.find((x) => x.id !== "ans_judgeB"));
+    expect(next.routes.filter((x) => x.id !== "rt_demo_judgeb")).toEqual(final.routes.filter((x) => x.id !== "rt_demo_judgeb"));
+    expect(r.intro).toEqual(final.routes.find((x) => x.id === "rt_demo_judgeb")!.intro);
+    expect(next.lastEventId).toBe(901);
+  });
+
+  it("renames the server-built matched-record lines in the AI strip", () => {
+    const step = { id: "ai_match", step: "matchEvidence" as const, source: "demo" as const, summary: "Matched 2 records", at: "2026-12-06T15:00:50.000Z",
+      details: [{ text: "Judge B's invoice, 40 days ago", reason: "Names the brand." }, { text: "Noor Haddad's post, 140 days ago", reason: "Names the brand." }] };
+    const next = rename({ ...final, aiSteps: [step] }, "cr_judge_b", "Priya", 900);
+    expect(next.aiSteps[0].details.map((d) => d.text)).toEqual(["Priya's invoice, 40 days ago", "Noor Haddad's post, 140 days ago"]);
+  });
+
+  it("is pure, and a replayed rename is ignored by id", () => {
+    const frozen = JSON.stringify(final);
+    const next = rename(final, "cr_judge_a", "Sam", 900);
+    expect(JSON.stringify(final)).toBe(frozen);
+    expect(rename(next, "cr_judge_a", "Other", 900)).toBe(next);
+  });
+});

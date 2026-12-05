@@ -2,6 +2,8 @@
 // claim wins. The first claim renames the seeded judge creator and gives it a creator token
 // (newToken()). A taken slot -> 409 with no token and no rename, unless the caller is the
 // presenter/admin (override: rename and a NEW token; the old link stops working).
+// A name change while a check is active emits person.renamed on it, so the board, the
+// snapshot and the brief show the current name (the routes were ranked with the old one).
 // Judges recover through their saved url;
 // admin reset clears the slots. GET /api/join/[token] tells the waiting room when that
 // judge's ask exists in the ACTIVE check.
@@ -9,8 +11,9 @@ import type { JoinRequest, JoinResponse, JoinStatusResponse, JudgeSlot } from "@
 import { isOpen } from "@/lib/graph";
 import type { Db } from "@/lib/db/open";
 import { newToken } from "@/lib/db/ids";
-import { getCreator, getCreatorByToken, listCreators, renameCreator, setCreatorToken } from "@/lib/db/queries";
+import { getActiveCheckId, getCreator, getCreatorByToken, listCreators, renameCreator, setCreatorToken } from "@/lib/db/queries";
 import { buildSeedData } from "@/lib/db/seed-data";
+import { emit } from "./emit";
 import { ApiFailure, conflict, notFound } from "./errors";
 import { activeRouteForJudge, SLOT_CREATOR, slotOfCreator, TOKEN_RE } from "./phone";
 
@@ -42,7 +45,7 @@ function assertNameFree(db: Db, slotCreatorId: string, name: string): void {
 
 export function joinSlot(db: Db, req: JoinRequest, opts: { override?: boolean } = {}): JoinResponse {
   const id = SLOT_CREATOR[req.slot];
-  return db.transaction(() => {
+  const { res, renamed } = db.transaction(() => {
     const judge = getCreator(db, id);
     if (!judge) throw notFound("Judge slot");
     if (judge.token && !opts.override) throw conflict("That seat is taken.");
@@ -55,8 +58,13 @@ export function joinSlot(db: Db, req: JoinRequest, opts: { override?: boolean } 
       token = newToken();
       setCreatorToken(db, id, token);
     }
-    return { slot: req.slot, name, token, url: pageUrl(req.slot, token) };
+    const out: JoinResponse = { slot: req.slot, name, token, url: pageUrl(req.slot, token) };
+    return { res: out, renamed: judge.name !== name };
   })();
+  // Routes on the open board were ranked with the old name: tell the board (names only).
+  const active = renamed ? getActiveCheckId(db) : null;
+  if (active) emit(db, active, "person.renamed", { creatorId: id, name: res.name });
+  return res;
 }
 
 export function joinStatus(db: Db, token: string): JoinStatusResponse {

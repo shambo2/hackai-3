@@ -71,6 +71,50 @@ function addAnswer(answers: readonly Answer[], a: Answer | null): Answer[] {
   return a ? upsert(answers, a) : answers.slice();
 }
 
+/**
+ * person.renamed: swap one creator's display name everywhere the snapshot holds it, so
+ * routes ranked before a judge (re)joined show the current name. The AI strip's matched-record
+ * lines ("Judge B's invoice, 40 days ago", built by the server) get the new name too. Text
+ * the LLM wrote (intro body, brief lines) is left as is.
+ */
+export function renamePerson(s: BoardSnapshot, creatorId: string, name: string): BoardSnapshot {
+  const oldName =
+    s.graph.nodes.find((n) => n.id === creatorId && n.kind !== "brand")?.name ?? s.insiders.find((i) => i.id === creatorId)?.name;
+  const prefix = oldName && oldName !== name ? `${oldName}'s ` : null;
+  const aiSteps = prefix
+    ? s.aiSteps.map((st) =>
+        st.details.some((d) => d.text.startsWith(prefix))
+          ? { ...st, details: st.details.map((d) => (d.text.startsWith(prefix) ? { ...d, text: `${name}'s ${d.text.slice(prefix.length)}`.slice(0, 200) } : d)) }
+          : st,
+      )
+    : s.aiSteps;
+  const routes = s.routes.map((r) =>
+    r.insiderId === creatorId || r.mutualId === creatorId || r.hops.some((h) => h.id === creatorId)
+      ? {
+          ...r,
+          insiderName: r.insiderId === creatorId ? name : r.insiderName,
+          mutualName: r.mutualId === creatorId ? name : r.mutualName,
+          hops: r.hops.map((h) => (h.id === creatorId ? { ...h, name } : h)),
+        }
+      : r,
+  );
+  const mutualOf = new Map(s.routes.map((r) => [r.id, r.mutualId]));
+  const answers = s.answers.map((a) => {
+    const isAuthor = a.insiderId === creatorId;
+    const isVia = a.viaName !== null && a.routeId !== null && mutualOf.get(a.routeId) === creatorId;
+    return isAuthor || isVia ? { ...a, insiderName: isAuthor ? name : a.insiderName, viaName: isVia ? name : a.viaName } : a;
+  });
+  return {
+    ...s,
+    check: s.check.requester.id === creatorId ? { ...s.check, requester: { ...s.check.requester, name } } : s.check,
+    graph: { ...s.graph, nodes: s.graph.nodes.map((n) => (n.id === creatorId && n.kind !== "brand" ? { ...n, name } : n)) },
+    insiders: s.insiders.map((i) => (i.id === creatorId ? { ...i, name } : i)),
+    routes,
+    answers,
+    aiSteps,
+  };
+}
+
 export function applyEvent(snapshot: BoardSnapshot, event: BoardEvent): BoardSnapshot;
 export function applyEvent(snapshot: BoardSnapshot | null, event: BoardEvent): BoardSnapshot | null;
 export function applyEvent(snapshot: BoardSnapshot | null, event: BoardEvent): BoardSnapshot | null {
@@ -162,6 +206,9 @@ export function applyEvent(snapshot: BoardSnapshot | null, event: BoardEvent): B
 
     case "tie.removed":
       return { ...s, graph: { ...s.graph, links: s.graph.links.filter((l) => l.id !== event.payload.linkId) } };
+
+    case "person.renamed":
+      return renamePerson(s, event.payload.creatorId, event.payload.name);
 
     default: {
       const never: never = event;

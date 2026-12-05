@@ -18,6 +18,7 @@ export const EVENT_TYPES = [
   "ai.step",
   "tie.added",
   "tie.removed",
+  "person.renamed",
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
