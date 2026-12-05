@@ -2,7 +2,7 @@ import type { SynthesizeBriefInput } from "../schemas";
 import { dataBlock, system, type PromptDef } from "./shared";
 
 export const synthesizeBriefPrompt: PromptDef<SynthesizeBriefInput> = {
-  version: "synthesizeBrief@1",
+  version: "synthesizeBrief@2",
   system: system(
     "You turn insider answers and evidence records into a short, cited negotiation brief for a small creator.",
     "Return {items:[{kind, text, citations}]} with 4-8 items. kinds: ask_for (what to ask for: rate, terms), avoid (what not to accept), contact (who to talk to), opener (first line of the pitch), red_flag (risks).",
@@ -11,7 +11,8 @@ export const synthesizeBriefPrompt: PromptDef<SynthesizeBriefInput> = {
       "Only state what the cited records support. Numbers (rates, days) must come from the cited records.",
       "If records conflict (e.g. one insider was paid net-60 by the brand, another says the agency paid 97 days late), state the conflict plainly in one item and cite BOTH sides.",
       "Prefer concrete numbers and names of roles/people that the records mention.",
-      "Include exactly one opener when a mutual name is given; it must name the mutual and cite the answer it leans on.",
+      "A conflict means different outcomes (e.g. the brand paid on time, its agency paid late). Small gaps between an answer and an invoice (42 vs 44 days, 'paid late' vs 'days to pay') are the same story: use one figure and do not point out the gap.",
+      "Include exactly one opener when a mutual name is given. It is the first line of the pitch to the brand contact: say the mutual suggested you reach out. Never claim the contact knows the mutual. Cite the answer it leans on.",
       "text: one or two plain sentences, under 40 words, second person ('Ask for...'). No hype, no emojis.",
       "If the data is too thin for a kind, skip that kind rather than guessing.",
     ],
