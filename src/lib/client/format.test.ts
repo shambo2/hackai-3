@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { applyEvents } from "@/lib/api/board-reducer";
+import { DEMO_EVENTS } from "@/lib/api/demo-fixture";
+import { countdown, optionLabel, relativeTime, stageHeadline } from "./format";
+import { fixtureTimeline } from "./fixture";
+
+const now = Date.parse("2026-12-06T15:00:00.000Z");
+
+describe("format", () => {
+  it("countdown shows m:ss only within the hour", () => {
+    expect(countdown(null, now)).toBeNull();
+    expect(countdown("2026-12-06T15:00:42.000Z", now)).toBe("0:42");
+    expect(countdown("2026-12-06T15:02:05.000Z", now)).toBe("2:05");
+    expect(countdown("2026-12-06T14:59:00.000Z", now)).toBeNull();
+    expect(countdown("2026-12-07T15:00:00.000Z", now)).toBeNull();
+  });
+
+  it("relative times", () => {
+    expect(relativeTime("2026-12-06T15:00:00.000Z", now)).toBe("now");
+    expect(relativeTime("2026-12-06T14:59:30.000Z", now)).toBe("30s");
+    expect(relativeTime("2026-12-06T14:50:00.000Z", now)).toBe("10m");
+    expect(relativeTime("2026-12-07T00:00:00.000Z", now)).toBe("now");
+  });
+
+  it("stage headlines are plain words", () => {
+    const at = (n: number) => stageHeadline(applyEvents(null, DEMO_EVENTS.slice(0, n))!);
+    expect(at(1)).toBe("Looking for creators who worked with Lumen Skincare");
+    expect(at(8)).toBe("3 insiders, 3 warm paths");
+    expect(at(10)).toBe("1 answer in, 2 still on the way");
+    expect(at(DEMO_EVENTS.length)).toBe("Your brief is ready");
+  });
+
+  it("again options get friendly labels; others pass through", () => {
+    expect(optionLabel("again", "unsure")).toBe("Not sure");
+    expect(optionLabel("rate_range", "$500-$1,500")).toBe("$500-$1,500");
+  });
+
+  it("the fixture timeline is compressed and ordered", () => {
+    const t = fixtureTimeline(1);
+    expect(t[0].event.id).toBe(2);
+    expect(t.every((x) => x.delay >= 250 && x.delay <= 2500)).toBe(true);
+  });
+});
