@@ -3,15 +3,17 @@
 Theme: the idea, and why small creators negotiate blind.
 Status: draft for the user to post. Nothing here has been posted.
 
+These drafts describe Saturday-morning status and are out of date: the app now runs end to end. Post them as written only on Saturday morning; otherwise use a later post.
+
 The product name is not final, so these drafts don't use one. If you pick a name before posting, you can add it after "a tool", e.g. "a tool called [NAME]".
 
 Facts behind the status line (checked Sat Dec 5, early morning, on the current local checkout): the path-finding, scoring and ranking code in `src/lib/graph` has 55 passing unit tests (`npm test`: 256 tests in 28 files, all passing), and the design system has its component gallery at `/dev/ui`. There are no working app pages yet, so the drafts say "no live demo yet".
 
-## LinkedIn (164 words)
+## LinkedIn (160 words)
 
 > I'm at HackAI 3.0 in Toronto this weekend, building solo until the Sunday 4 PM deadline.
 >
-> The problem I picked: small creators negotiate brand deals blind. Someone with 20K followers gets an offer and can't tell what the brand paid the last creator, how long that creator waited for the money, or whether the agency in their inbox is real. Big creators have managers who know this. Small creators have each other, but rarely know which friend of a friend already worked with that brand.
+> Small creators negotiate brand deals blind. Someone with 20K followers gets an offer and can't tell what the brand paid the last creator, how long that creator waited for the money, or whether the agency in their inbox is real. Big creators have managers who know this. Small creators have each other, but rarely know which friend of a friend already worked with that brand.
 >
 > So I'm building a tool that starts from the brand. It finds creators who have worked with it and the warmest path to each one through people you know, three hops at most. The person in the middle forwards a one-tap question, the insider answers, and you get talking points where every line cites who said it.
 >
@@ -23,9 +25,9 @@ Facts behind the status line (checked Sat Dec 5, early morning, on the current l
 
 ## X, optional 3-post thread
 
-1/3 (233 characters)
+1/3 (220 characters)
 
-> I'm at HackAI 3.0 in Toronto, building solo until Sunday 4 PM. The problem: a small creator gets a brand offer and has no idea what that brand paid the last creator, how long payment took, or whether the agency emailing them is real.
+> I'm at HackAI 3.0 in Toronto, building solo until Sunday 4 PM. A small creator gets a brand offer and has no idea what that brand paid the last creator, how long payment took, or whether the agency emailing them is real.
 
 2/3 (273 characters)
 
