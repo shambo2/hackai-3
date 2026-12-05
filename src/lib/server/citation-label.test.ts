@@ -48,6 +48,25 @@ describe("invoice citation excerpt", () => {
     expect(excerpt(null)).not.toMatch(/\$/);
   });
 
+  it("redacts every evidence type's detail until the insider answers on this check", () => {
+    const ids = ["ev_lumen_invoice_1", "ev_lumen_email_1", "ev_glow_invoice_1", "ev_06", "ev_lumen_post_1"];
+    const check = insertCheck(db, { requesterId: "cr_you", brandId: "br_lumen", goal: "paid reel" });
+    const before = citationSources(db, check.id, ids, NOW);
+    expect(before).toHaveLength(ids.length);
+    for (const c of [...before, ...citationSources(db, null, ids, NOW)]) {
+      expect(c.excerpt).not.toMatch(/@|net-|reminders|\$/i);
+    }
+    expect(before.find((c) => c.id === "ev_lumen_email_1")?.excerpt).toBe("Email thread with Lumen Skincare");
+
+    const route = insertRoute(db, { checkId: check.id, insiderId: "cr_judge_b", path: ["cr_you", "cr_judge_b"], score: 0.5 });
+    insertAnswer(db, { routeId: route.id, again: "yes" });
+    const after = citationSources(db, check.id, ids, NOW);
+    expect(after.find((c) => c.id === "ev_lumen_email_1")?.excerpt).toMatch(/dana@lumenskincare\.example/);
+    expect(after.find((c) => c.id === "ev_lumen_invoice_1")?.excerpt).toMatch(/net-60/);
+    // Glow's invoice belongs to another insider who has not answered on this check: still redacted.
+    expect(after.find((c) => c.id === "ev_glow_invoice_1")?.excerpt).toBe("Invoice to Glow Agency");
+  });
+
   it("a seeded background answer on another check does not reveal the amount in a new check", () => {
     // cr_01 answered on the seeded background check; ev_03 is their $1,500 Lumen invoice.
     expect(excerpt(SEED_IDS.backgroundCheck, "ev_03")).toMatch(/\$1,500/);

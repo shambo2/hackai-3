@@ -307,13 +307,16 @@ function hasAnsweredOnCheck(db: Db, checkId: string | null, creatorId: string): 
 }
 
 /**
- * Citation excerpt for an evidence row. An invoice shows its dollar amount only once that insider
- * has answered on this check (same rule as evidenceChip's `reveal` on that board), e.g.
- * "Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60". Before that: the raw detail, no amount.
+ * Citation excerpt for an evidence row. Until that insider has answered on this check (same rule as
+ * evidenceChip's `reveal` on that board) it is the generic redacted line ("Email thread with Lumen
+ * Skincare"): no contacts, terms or amounts. After: the full detail; an invoice also shows its amount,
+ * e.g. "Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60".
  */
 function evidenceExcerpt(db: Db, checkId: string | null, e: EvidenceRow): string {
-  if (e.type !== "invoice" || e.amount_usd == null || !hasAnsweredOnCheck(db, checkId, e.creator_id)) return e.detail;
-  const label = REDACTED_DETAIL.invoice(getBrand(db, e.brand_id)?.name ?? "the brand");
+  const brandName = getBrand(db, e.brand_id)?.name ?? "the brand";
+  if (!hasAnsweredOnCheck(db, checkId, e.creator_id)) return REDACTED_DETAIL[e.type](brandName);
+  if (e.type !== "invoice" || e.amount_usd == null) return e.detail;
+  const label = REDACTED_DETAIL.invoice(brandName);
   const amount = `$${Math.round(e.amount_usd).toLocaleString("en-US")}`;
   const rest = e.detail.startsWith(label) ? e.detail.slice(label.length).replace(/^\s*(for\s+)?/i, "") : e.detail;
   return [label, amount, rest].filter((x) => x.trim()).join(" · ");
