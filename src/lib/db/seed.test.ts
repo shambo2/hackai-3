@@ -149,7 +149,7 @@ describe("seed data", () => {
     expect(unreachable).toEqual([]);
     expect(selected).toHaveLength(3);
     expect(selected[0]).toMatchObject({ insiderId: SEED_IDS.judgeB, mutualId: SEED_IDS.judgeA, rank: 1 });
-    expect(selected.map((r) => r.insiderId)).toEqual([SEED_IDS.judgeB, SEED_IDS.insiderOnTime, SEED_IDS.insiderLate]);
+    expect(selected.map((r) => r.insiderId)).toEqual([SEED_IDS.judgeB, SEED_IDS.insiderStall, SEED_IDS.insiderLate]);
     expect(new Set(selected.map((r) => r.firstHop)).size).toBe(3);
     // Every selected route goes through a mutual (no cold direct asks).
     for (const r of selected) expect(r.mutualId).not.toBeNull();
@@ -176,7 +176,7 @@ describe("seed data", () => {
     expect(idx("cr_04")).toBeGreaterThan(idx("cr_03"));
   });
 
-  it("has 2 background answers for Lumen insiders, one contradicting (agency paid 97 days late)", () => {
+  it("has 2 background answers for Lumen, one contradicting (agency paid 97 days late)", () => {
     const answers = listAnswersForBrands(db, getBrandFamilyIds(db, SEED_IDS.lumen));
     expect(answers).toHaveLength(2);
     const byInsider = new Map(answers.map((a) => [a.insider_id, a]));
@@ -186,5 +186,14 @@ describe("seed data", () => {
     expect(late.note).toMatch(/agency paid 97 days late/i);
     const lateInvoice = db.prepare("SELECT * FROM evidence WHERE creator_id = ? AND type = 'invoice'").get(SEED_IDS.insiderLate) as { brand_id: string; days_to_pay: number };
     expect(lateInvoice).toMatchObject({ brand_id: SEED_IDS.glow, days_to_pay: 97 });
+  });
+
+  it("the positive background answer belongs to a creator on no live route (not the stall insider)", () => {
+    const ok = listAnswersForBrands(db, getBrandFamilyIds(db, SEED_IDS.lumen)).find((a) => a.id === "ans_seed_ok")!;
+    expect(ok.insider_id).toBe(SEED_IDS.insiderOnTime);
+    expect(ok.insider_id).not.toBe(SEED_IDS.insiderStall);
+    const scores = insiderScores(loadAllEvidenceInputs(db), loadTargetBrandIds(db, SEED_IDS.lumen), new Date(DEMO_NOW));
+    const { selected, queue } = rankRoutes(scores, findPaths(loadTieInputs(db), SEED_IDS.requester));
+    for (const r of [...selected, ...queue]) expect(r.path.nodes).not.toContain(SEED_IDS.insiderOnTime);
   });
 });

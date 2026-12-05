@@ -59,6 +59,8 @@ describe("seed <-> LLM demo fixtures", () => {
 
     const ok = ans(DEMO_IDS.answers.seedOk)!;
     expect(ok).toMatchObject({ insider_id: SEED_IDS.insiderOnTime, again: "yes", rate_range: "$1,500-$2,000 per reel" });
+    // Never the live stall insider: the board would say "didn't answer" while the brief cites her answer.
+    expect(ok.insider_id).not.toBe(SEED_IDS.insiderStall);
     expect(ok.days_to_pay as number).toBeGreaterThanOrEqual(30);
     expect(ok.days_to_pay as number).toBeLessThanOrEqual(45);
     expect(ans(DEMO_IDS.answers.seedLate)).toMatchObject({ insider_id: SEED_IDS.insiderLate, again: "no", days_to_pay: 97 });
