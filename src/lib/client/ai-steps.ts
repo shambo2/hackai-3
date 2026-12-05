@@ -48,7 +48,7 @@ export function aiStepLabel(s: AiStep): string {
     case "grounding":
       return n ? `Dropped ${n} uncited` : "Every line cited";
     case "checkOffer":
-      return `Checked ${plural(n, "offer claim")}`;
+      return `Checked ${plural(n, "claim")}`;
   }
 }
 

@@ -28,9 +28,16 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
   // The row keeps its height from the first paint, so the map under it never moves.
   return (
     <section aria-labelledby="ai-h" className="relative flex min-h-8 shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
-      <h2 id="ai-h" className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
-        What the AI did{shared ? <span className="normal-case tracking-normal"> · {shared}</span> : null}
+      {/* One line on a 1280 projector: the heading shows from 1536 px up, the source label always. */}
+      <h2 id="ai-h" className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle max-[1535px]:sr-only">
+        What the AI did
       </h2>
+      {shared ? (
+        <span className="order-last text-caption text-ink-subtle">
+          <span className="sr-only">AI source: </span>
+          all {shared}
+        </span>
+      ) : null}
       {ordered.length ? (
         <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-caption" aria-live="polite">
           {ordered.map((s, i) => {
@@ -46,14 +53,14 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
                     aria-controls="ai-detail"
                     onClick={() => setOpenId((id) => (id === s.id ? null : s.id))}
                     className={cn(
-                      "inline-flex min-h-8 items-center rounded-sm px-1.5 font-semibold text-ink underline decoration-line-strong decoration-dotted underline-offset-4 hover:decoration-current",
+                      "inline-flex min-h-8 items-center rounded-sm px-1 font-semibold text-ink underline decoration-line-strong decoration-dotted underline-offset-4 hover:decoration-current",
                       openId === s.id && "bg-sunken",
                     )}
                   >
                     {label}
                   </button>
                 ) : (
-                  <span className="inline-flex min-h-8 items-center px-1.5 font-semibold text-ink">{label}</span>
+                  <span className="inline-flex min-h-8 items-center px-1 font-semibold text-ink">{label}</span>
                 )}
                 {source ? <span className="text-micro text-ink-subtle">({source})</span> : null}
               </li>

@@ -52,7 +52,7 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
         // The model's uncited lines, struck through: proof that code checked what the AI wrote.
         <ul className="flex flex-col gap-1" aria-label="Lines removed because they had no source">
           {dropped.map((d, i) => (
-            <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-caption">
+            <li key={i} className="relative flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-caption">
               <s className="text-ink-subtle decoration-danger text-pretty">
                 <span className="sr-only">Removed line: </span>
                 {d.text}

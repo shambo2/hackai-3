@@ -23,7 +23,7 @@ describe("ai-steps", () => {
     expect(aiStepLabel(step({ step: "synthesizeBrief", summary: "Drafted 6 lines" }))).toBe("Drafted 6 lines");
     expect(aiStepLabel(step({ step: "grounding", source: "code", details: [d("Lumen loves you", "No source")] }))).toBe("Dropped 1 uncited");
     expect(aiStepLabel(step({ step: "grounding", source: "code", summary: "Removed 0 lines" }))).toBe("Every line cited");
-    expect(aiStepLabel(step({ step: "checkOffer", details: [d("1"), d("2"), d("3"), d("4"), d("5"), d("6")] }))).toBe("Checked 6 offer claims");
+    expect(aiStepLabel(step({ step: "checkOffer", details: [d("1"), d("2"), d("3"), d("4"), d("5"), d("6")] }))).toBe("Checked 6 claims");
   });
 
   it("orders steps by the pipeline and keeps the latest of each kind", () => {
