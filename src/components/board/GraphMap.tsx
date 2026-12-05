@@ -22,7 +22,7 @@
  */
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject } from "react-force-graph-2d";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { board, ease, graph, motion, prefersReducedMotion } from "@/components/ui";
+import { ease, graph, motion, prefersReducedMotion } from "@/components/ui";
 import type { BoardSnapshot, GraphLink, GraphNode, RouteStatus } from "@/lib/api/contracts";
 import {
   bestTurn,
@@ -466,7 +466,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
           width={size.w}
           height={size.h}
           graphData={data}
-          backgroundColor={graph.background}
+          backgroundColor={graph.canvasBackground}
           nodeCanvasObject={drawNode}
           nodeCanvasObjectMode={() => "replace"}
           nodePointerAreaPaint={paintArea}
@@ -491,7 +491,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
           onRenderFramePost={drawLabels}
         />
       ) : (
-        <div className="absolute inset-0" style={{ background: board.bg }} />
+        <div className="absolute inset-0" />
       )}
     </div>
   );

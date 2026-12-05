@@ -40,7 +40,7 @@ export function FeedItem({ name, seed, action, icon, time, status, children, fre
       // A newest-first column (useScrollGlide) anchors on items: older ones glide down, not jump.
       data-glide-anchor=""
       className={cn(
-        "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-md px-3 py-3",
+        "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-lg px-3 py-3",
         fresh && "motion-arrive",
         className,
       )}
@@ -164,7 +164,7 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
       id={id}
       data-answer-id={answerId || undefined}
       aria-busy={loading || undefined}
-      className={cn("@container rounded-md border border-line bg-raised p-4", fresh && "motion-arrive", className)}
+      className={cn("plate @container rounded-lg p-4", fresh && "motion-arrive", className)}
     >
       {/* Numbers never truncate. "Ask for" is free text: always its own row, wrapping, never cut. */}
       <div className="flex flex-wrap gap-x-8 gap-y-4">
@@ -190,7 +190,7 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
         </Field>
       </div>
       {note ? (
-        <blockquote className="mt-3 border-l-2 border-line-strong pl-3 font-serif text-lead leading-snug text-ink text-pretty">
+        <blockquote className="mt-3 font-serif text-lead leading-snug text-ink text-pretty">
           &ldquo;{note}&rdquo;
         </blockquote>
       ) : null}
@@ -230,7 +230,7 @@ interface FieldProps {
 function Field({ label, children, tone, after, wrap, className }: FieldProps) {
   return (
     <div className={cn(wrap && "min-w-0", className)}>
-      <p className="whitespace-nowrap text-micro font-semibold uppercase tracking-[0.1em] text-ink-subtle">{label}</p>
+      <p className="whitespace-nowrap text-caption font-medium text-ink-subtle">{label}</p>
       <p
         className={cn(
           "tabular mt-0.5 text-title font-semibold tracking-tight",

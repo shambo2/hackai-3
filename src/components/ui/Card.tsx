@@ -1,14 +1,24 @@
 import type { HTMLAttributes, ReactNode, Ref } from "react";
 import { cn } from "./cn";
 
-export type CardTone = "default" | "raised" | "sunken" | "focus";
+/**
+ * Surfaces (docs/DESIGN.md "Materials"). No borders: edges are a specular highlight.
+ * - glass:   the one frosted sheet a screen reads from (backdrop blur over the field). Few, large, static.
+ * - default: a plate: translucent fill and a specular edge, no blur. Sits on glass or on the field.
+ * - raised:  a brighter plate, for something that sits on another plate.
+ * - sunken:  a recessed well (a quoted draft, a code block).
+ * - focus:   the single focal plate on a screen: a warm rim of light.
+ * - plain:   no box at all; spacing does the grouping.
+ */
+export type CardTone = "glass" | "default" | "raised" | "sunken" | "focus" | "plain";
 
 const tones: Record<CardTone, string> = {
-  default: "bg-surface border border-line shadow-1",
-  raised: "bg-raised border border-line shadow-2",
-  sunken: "bg-sunken border border-line",
-  // The single focal card on a screen: warm hairline, no glow.
-  focus: "bg-surface border border-[color-mix(in_oklab,var(--accent)_55%,var(--line))] shadow-2",
+  glass: "glass",
+  default: "plate",
+  raised: "plate-strong",
+  sunken: "well",
+  focus: "plate-focus",
+  plain: "",
 };
 
 export interface CardProps extends HTMLAttributes<HTMLElement> {
@@ -25,7 +35,7 @@ export function Card({ tone = "default", padding = "md", as: Tag = "div", classN
     <Tag
       // One ref type for every tag the card can render as.
       ref={ref as Ref<never>}
-      className={cn("rounded-lg", tones[tone], pads[padding], className)}
+      className={cn(tone === "glass" ? "rounded-xl" : "rounded-lg", tones[tone], pads[padding], className)}
       {...rest}
     />
   );
@@ -33,28 +43,32 @@ export function Card({ tone = "default", padding = "md", as: Tag = "div", classN
 
 export interface SectionHeaderProps {
   title: ReactNode;
-  /** Small uppercase label above the title. */
+  /** Small context line above the title (sentence case, never shouted). */
   eyebrow?: ReactNode;
   description?: ReactNode;
   /** Right-aligned slot: count, live indicator, action. */
   aside?: ReactNode;
   level?: 1 | 2 | 3;
-  size?: "sm" | "md" | "lg";
+  /** xs: a quiet label for a group inside a sheet. sm/md/lg: titles. */
+  size?: "xs" | "sm" | "md" | "lg";
   className?: string;
   id?: string;
 }
 
-const titleSizes = { sm: "text-lead font-semibold", md: "text-title font-semibold", lg: "text-display font-semibold" };
+const titleSizes = {
+  xs: "text-caption font-semibold text-ink-muted",
+  sm: "text-lead font-semibold tracking-tight text-ink",
+  md: "text-title font-semibold text-ink",
+  lg: "text-display font-semibold text-ink",
+};
 
 export function SectionHeader({ title, eyebrow, description, aside, level = 2, size = "sm", className, id }: SectionHeaderProps) {
   const H = `h${level}` as "h1" | "h2" | "h3";
   return (
-    <header className={cn("flex flex-wrap items-end justify-between gap-x-4 gap-y-2", className)}>
+    <header className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2", className)}>
       <div className="min-w-0">
-        {eyebrow ? (
-          <p className="mb-1 text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">{eyebrow}</p>
-        ) : null}
-        <H id={id} className={cn(titleSizes[size], "text-ink text-balance")}>
+        {eyebrow ? <p className="mb-1 text-caption font-medium text-ink-subtle">{eyebrow}</p> : null}
+        <H id={id} className={cn(titleSizes[size], "text-balance")}>
           {title}
         </H>
         {description ? <p className="mt-1 text-caption text-ink-muted text-pretty">{description}</p> : null}
@@ -69,14 +83,26 @@ export interface PanelProps extends Omit<CardProps, "title"> {
   eyebrow?: ReactNode;
   aside?: ReactNode;
   headingId?: string;
+  /** Heading size; "xs" is the quiet in-sheet label. */
+  titleSize?: SectionHeaderProps["size"];
   children?: ReactNode;
 }
 
-/** Board panel: a card with a section header and a body. */
-export function Panel({ title, eyebrow, aside, headingId, children, className, ...rest }: PanelProps) {
+/**
+ * A titled group. On a plate by default; `tone="plain"` drops the box so a group inside a glass
+ * sheet is set apart by space and its heading alone (no box inside a box).
+ */
+export function Panel({ title, eyebrow, aside, headingId, titleSize = "sm", tone, padding, children, className, ...rest }: PanelProps) {
   return (
-    <Card as="section" aria-labelledby={headingId} className={cn("flex min-h-0 min-w-0 flex-col gap-4", className)} {...rest}>
-      <SectionHeader title={title} eyebrow={eyebrow} aside={aside} id={headingId} />
+    <Card
+      as="section"
+      aria-labelledby={headingId}
+      tone={tone}
+      padding={padding ?? (tone === "plain" ? "none" : "md")}
+      className={cn("flex min-h-0 min-w-0 flex-col", titleSize === "xs" ? "gap-2" : "gap-4", className)}
+      {...rest}
+    >
+      <SectionHeader title={title} eyebrow={eyebrow} aside={aside} id={headingId} size={titleSize} />
       <div className="min-h-0 flex-1">{children}</div>
     </Card>
   );

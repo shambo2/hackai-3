@@ -16,7 +16,7 @@ export interface DisclosureProps {
  */
 export function Disclosure({ summary, children, defaultOpen, className }: DisclosureProps) {
   return (
-    <details open={defaultOpen} className={cn("group rounded-lg border border-line bg-surface", className)}>
+    <details open={defaultOpen} className={cn("plate group rounded-lg", className)}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">{summary}</span>
         <Icon
@@ -25,7 +25,7 @@ export function Disclosure({ summary, children, defaultOpen, className }: Disclo
           className="shrink-0 text-ink-subtle group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-150"
         />
       </summary>
-      <div className="border-t border-line px-4 py-3">{children}</div>
+      <div className="px-4 pt-1 pb-4">{children}</div>
     </details>
   );
 }

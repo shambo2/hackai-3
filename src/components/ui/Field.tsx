@@ -5,7 +5,7 @@ import { Icon } from "./Icon";
 /*
  * Form fields: TextField, TextArea, Select. Server-component safe (no state); pass `value`
  * for a live counter. Every control is >= 48px tall (WCAG 2.5.8 asks 24, HIG 44), sits in a
- * sunken well with a line-strong border, and wires label/hint/error/counter with ids:
+ * sunken well with a line-strong border (inputs keep a visible edge: WCAG 1.4.11), and wires label/hint/error/counter with ids:
  *   `${id}-hint`, `${id}-error` (role="alert"), `${id}-count`.
  * Error is never colour-only: alert icon + text, and aria-invalid on the control.
  */

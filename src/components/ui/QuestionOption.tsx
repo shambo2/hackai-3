@@ -20,10 +20,10 @@ export function QuestionOption({ name, value, label, hint, multiple, className, 
   return (
     <label
       className={cn(
-        "group relative flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-line bg-surface px-4 py-3",
-        "transition-[border-color,background-color,box-shadow] duration-150",
-        "hover:border-line-strong",
-        "has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:shadow-[inset_0_0_0_1px_var(--accent)]",
+        "plate-strong group relative flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-4 py-3",
+        "transition-[background-color,box-shadow,transform] duration-200 ease-spring active:scale-[0.985]",
+        "hover:bg-[color-mix(in_oklab,var(--ink)_6%,var(--plate-strong))]",
+        "has-[:checked]:bg-accent-soft has-[:checked]:shadow-[inset_0_0_0_2px_var(--accent)]",
         "has-[:focus-visible]:outline-[length:var(--focus-width)] has-[:focus-visible]:outline-offset-[var(--focus-offset)] has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-solid",
         "has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50",
         className,
@@ -71,7 +71,7 @@ export function QuestionGroup({ legend, step, description, children, error, clas
     <fieldset className={cn("flex flex-col gap-2.5", className)} aria-invalid={error ? true : undefined}>
       <legend className="contents">
         {step ? (
-          <span className="tabular block text-micro font-semibold uppercase tracking-[0.1em] text-ink-subtle">{step}</span>
+          <span className="tabular block text-caption font-medium text-ink-subtle">{step}</span>
         ) : null}
         <span className="block text-title font-semibold text-ink text-balance">{legend}</span>
       </legend>

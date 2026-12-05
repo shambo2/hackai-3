@@ -103,7 +103,7 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
       aria-label={interactive ? label : undefined}
       {...getFloatingProps()}
     >
-      <div className="motion-toast rounded-md border border-line-strong bg-overlay p-3 text-left text-ink shadow-3">
+      <div className="glass motion-toast rounded-lg p-4 text-left text-ink">
         <p className="flex items-center gap-2 text-micro font-semibold leading-tight" style={{ color }}>
           <Icon name={kindIcon[source.kind]} className="shrink-0" />
           {evidenceLabel[source.kind]}
@@ -133,7 +133,7 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
         aria-expanded={open}
         data-state={open ? "open" : "closed"}
         className={cn(
-          "tint-bg relative mx-[7px] inline-flex h-[1.5em] min-w-[max(1.7em,30px)] translate-y-[-0.12em] items-center justify-center rounded-xs px-1 align-baseline",
+          "tint-bg relative mx-[7px] inline-flex h-[1.5em] min-w-[max(1.7em,30px)] translate-y-[-0.12em] items-center justify-center rounded-full px-1.5 align-baseline",
           "font-mono not-italic text-[length:var(--fs-cite)] font-semibold leading-none tabular",
           "data-[state=open]:shadow-[inset_0_0_0_1.5px_currentColor]",
           // Hit area: at least 44 x 44 px, centred on the mark (WCAG 2.5.8 / HIG).

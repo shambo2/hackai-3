@@ -52,6 +52,22 @@
   --shadow-3: 0 16px 40px -8px rgb(21 23 28 / 0.18), 0 4px 10px rgb(21 23 28 / 0.06);
   --edge-highlight: inset 0 0 0 1px transparent;
 
+  /* Materials (see "Materials" below). Light: frosted white over a warm-paper field. */
+  --field:
+    radial-gradient(70rem 44rem at 8% 108%, rgb(240 122 42 / 0.07), transparent 62%),
+    radial-gradient(60rem 40rem at 96% -10%, rgb(27 89 184 / 0.06), transparent 60%);
+  --glass-fill: rgb(255 255 255 / 0.9);
+  --glass-solid: #ffffff;
+  --glass-blur: blur(24px) saturate(160%);
+  --glass-shadow: 0 24px 60px -24px rgb(30 35 50 / 0.22), 0 2px 6px rgb(30 35 50 / 0.06);
+  --plate: rgb(255 255 255 / 0.72);
+  --plate-strong: #ffffff;
+  --well: rgb(20 24 32 / 0.045);
+  --well-shadow: inset 0 1px 2px rgb(20 24 32 / 0.07), inset 0 0 0 1px rgb(20 24 32 / 0.04);
+  --specular: inset 0 1px 0 0 rgb(255 255 255 / 0.95), inset 0 0 0 1px rgb(20 24 32 / 0.07);
+  --specular-soft: inset 0 1px 0 0 rgb(255 255 255 / 0.9), inset 0 0 0 1px rgb(20 24 32 / 0.08), 0 1px 2px rgb(20 24 32 / 0.05);
+  --specular-focus: inset 0 1px 0 0 rgb(255 255 255 / 0.9), inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 60%, transparent), 0 8px 24px -10px color-mix(in oklab, var(--accent) 35%, transparent);
+
   /* Mobile type scale: 16px floor */
   --fs-micro: 0.875rem;
   --fs-caption: 1rem;
@@ -121,6 +137,22 @@
   --shadow-2: 0 8px 24px -6px rgb(0 0 0 / 0.55);
   --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
   --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
+
+  /* Materials: smoked glass over a night field with two soft lights (ember low left, blue high right). */
+  --field:
+    radial-gradient(70rem 44rem at 8% 108%, rgb(255 143 69 / 0.10), transparent 62%),
+    radial-gradient(60rem 40rem at 96% -10%, rgb(125 180 255 / 0.08), transparent 60%);
+  --glass-fill: rgb(22 25 32 / 0.82);
+  --glass-solid: #171a21;
+  --glass-blur: blur(24px) saturate(160%);
+  --glass-shadow: 0 32px 80px -28px rgb(0 0 0 / 0.75), 0 2px 8px rgb(0 0 0 / 0.3);
+  --plate: rgb(255 255 255 / 0.04);
+  --plate-strong: rgb(255 255 255 / 0.06);
+  --well: rgb(0 0 0 / 0.22);
+  --well-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.035);
+  --specular: inset 0 1px 0 0 rgb(255 255 255 / 0.11), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  --specular-soft: inset 0 1px 0 0 rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.045);
+  --specular-focus: inset 0 1px 0 0 rgb(255 255 255 / 0.09), inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent), 0 10px 30px -12px color-mix(in oklab, var(--accent) 30%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -157,6 +189,21 @@
     --shadow-2: 0 8px 24px -6px rgb(0 0 0 / 0.55);
     --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
     --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
+    /* Materials: smoked glass over a night field with two soft lights (ember low left, blue high right). */
+    --field:
+      radial-gradient(70rem 44rem at 8% 108%, rgb(255 143 69 / 0.10), transparent 62%),
+      radial-gradient(60rem 40rem at 96% -10%, rgb(125 180 255 / 0.08), transparent 60%);
+    --glass-fill: rgb(22 25 32 / 0.82);
+    --glass-solid: #171a21;
+    --glass-blur: blur(24px) saturate(160%);
+    --glass-shadow: 0 32px 80px -28px rgb(0 0 0 / 0.75), 0 2px 8px rgb(0 0 0 / 0.3);
+    --plate: rgb(255 255 255 / 0.04);
+    --plate-strong: rgb(255 255 255 / 0.06);
+    --well: rgb(0 0 0 / 0.22);
+    --well-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.035);
+    --specular: inset 0 1px 0 0 rgb(255 255 255 / 0.11), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+    --specular-soft: inset 0 1px 0 0 rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.045);
+    --specular-focus: inset 0 1px 0 0 rgb(255 255 255 / 0.09), inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent), 0 10px 30px -12px color-mix(in oklab, var(--accent) 30%, transparent);
   }
 }
 
@@ -169,6 +216,11 @@
   --sunken: #06080b;
   --line: #232833;
   --ink-subtle: #a6aebb;
+
+  /* Board glass: deeper smoke. Text on it reads >= 7:1 over the field and >= 4.5:1 even over
+     white (tokens.test.ts). The field's lights stay low so labels on the bare field keep 7:1. */
+  --glass-fill: rgb(16 19 26 / 0.82);
+  --glass-solid: #11141b;
 
   /* Projector label tier (>= 7:1 on bg, surface, raised, on their own tint pill and in the
      contradicted wash). Lifted from the shared dark hues; the map canvas keeps the dark hues
@@ -247,6 +299,9 @@
   --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
   --ease-draw: cubic-bezier(0.65, 0, 0.35, 1);
+  /* A soft spring (about 2 % overshoot) for things that settle into place: sheets, popovers, arrivals. */
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.9%, 1);
+  --dur-spring: 520ms;
 }
 
 @theme inline {
@@ -310,11 +365,13 @@
   --text-hero--line-height: 1;
   --text-hero--letter-spacing: -0.035em;
 
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  /* Large, soft radii: capsules for controls, 20-28 px for plates and sheets. */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-2xl: 36px;
 
   --shadow-1: var(--shadow-1);
   --shadow-2: var(--shadow-2);
@@ -323,6 +380,7 @@
   --ease-standard: var(--ease-standard);
   --ease-enter: var(--ease-enter);
   --ease-exit: var(--ease-exit);
+  --ease-spring: var(--ease-spring);
 }
 
 /* ---------- Base ---------- */
@@ -368,6 +426,78 @@
 
 @utility tint-bg {
   background-color: color-mix(in oklab, currentColor var(--tint), transparent);
+}
+
+/* ---------- Materials: glass, plates, the ambient field ----------
+ * Spec: docs/DESIGN.md "Materials". Three layers, back to front:
+ *   field  the page: a quiet colour field (two soft lights) so glass has something to pick up.
+ *   glass  backdrop-filter sheet. Few, large, static surfaces only (the board's reading column,
+ *          popovers, toasts). Never on the map canvas, never on chips. Tinted scrim underneath
+ *          every text: glass-fill alone already meets the theme's contrast floor (tested).
+ *   plate  translucent fill + specular edge, NO blur. Everything else that needs a shape
+ *          (answer cards, chips, inputs, capsules). On glass, use plates, never glass on glass.
+ * Edges are light, not lines: an inset top highlight plus a faint inner rim replace borders.
+ */
+@utility field {
+  background-color: var(--bg);
+  background-image: var(--field);
+  @media (prefers-contrast: more) {
+    background-image: none;
+  }
+}
+
+/* The single focal plate on a screen: a warm rim of light, no glow behind text. */
+@utility plate-focus {
+  background-color: var(--plate);
+  box-shadow: var(--specular-focus);
+}
+
+@utility glass {
+  background-color: var(--glass-solid);
+  box-shadow: var(--specular), var(--glass-shadow);
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--glass-fill);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: var(--glass-blur);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (prefers-contrast: more) {
+    box-shadow: inset 0 0 0 1px var(--line-strong), var(--glass-shadow);
+  }
+}
+
+@utility plate {
+  background-color: var(--plate);
+  box-shadow: var(--specular-soft);
+  @media (prefers-contrast: more) {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+}
+
+@utility plate-strong {
+  background-color: var(--plate-strong);
+  box-shadow: var(--specular-soft);
+  @media (prefers-contrast: more) {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+}
+
+@utility well {
+  background-color: var(--well);
+  box-shadow: var(--well-shadow);
+  @media (prefers-contrast: more) {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+}
+
+/* Scroll edge: content dissolves under the bottom edge of a scrolling sheet instead of being cut. */
+@utility scroll-edge {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--edge-fade, 40px)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--edge-fade, 40px)), transparent);
 }
 
 /* ---------- Motion ---------- */
@@ -462,7 +592,18 @@
 @keyframes w-toast-in {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.98);
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes w-sheet-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(6px);
   }
   to {
     opacity: 1;
@@ -494,12 +635,12 @@
   /* Answer arriving: slide in, then the warm highlight fades over 1.2 s */
   .motion-arrive {
     animation:
-      w-arrive var(--dur-slow) var(--ease-enter) both,
+      w-arrive var(--dur-spring) var(--ease-spring) both,
       w-glow var(--dur-arrive) var(--ease-standard) var(--dur-base) backwards;
   }
   /* Brief lines and list items: stagger by --i */
   .motion-stagger {
-    animation: w-fade-up var(--dur-slow) var(--ease-enter) both;
+    animation: w-fade-up var(--dur-spring) var(--ease-spring) both;
     animation-delay: calc(var(--i, 0) * var(--stagger));
   }
   /* SVG path light-up: set pathLength="100" on the stroke */
@@ -518,7 +659,11 @@
     animation: w-spin 0.9s linear infinite;
   }
   .motion-toast {
-    animation: w-toast-in var(--dur-base) var(--ease-enter) both;
+    animation: w-toast-in var(--dur-spring) var(--ease-spring) both;
+  }
+  /* A glass sheet settling in when the board changes phase (opacity + scale, never blur). */
+  .motion-sheet {
+    animation: w-sheet-in var(--dur-spring) var(--ease-spring) both;
   }
   .skeleton {
     background: linear-gradient(
@@ -549,7 +694,8 @@
     animation: w-glow var(--dur-arrive) linear backwards;
   }
   .motion-stagger,
-  .motion-toast {
+  .motion-toast,
+  .motion-sheet {
     animation: none;
   }
   .motion-draw {

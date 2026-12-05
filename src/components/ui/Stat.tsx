@@ -35,7 +35,7 @@ const toneClass = {
 export function Stat({ label, value, unit, hint, tone = "default", qualifier, size = "lg", loading, emptyText = "—", className }: StatProps) {
   return (
     <dl className={cn("flex min-w-0 flex-col gap-1", className)} aria-busy={loading || undefined}>
-      <dt className="text-micro font-semibold uppercase tracking-[0.1em] text-ink-subtle">{label}</dt>
+      <dt className="text-caption font-medium text-ink-subtle">{label}</dt>
       <dd className={cn("tabular flex flex-wrap items-baseline gap-x-1.5 font-semibold tracking-tight", valueSize[size], toneClass[tone])}>
         {loading ? (
           <Skeleton shape="text" width="4ch" className="h-[0.85em]" />

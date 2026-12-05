@@ -6,32 +6,33 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg" | "tap";
 
 const base =
-  "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold " +
-  "transition-[background-color,border-color,color,transform,box-shadow] duration-150 ease-standard " +
-  "active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100 aria-busy:cursor-progress";
+  "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold tracking-[-0.005em] " +
+  "transition-[background-color,color,transform,box-shadow] duration-200 ease-spring " +
+  "active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100 aria-busy:cursor-progress";
 // Disabled dims; loading stays full strength so the label stays readable.
 const dimWhenDisabled = "disabled:opacity-45";
 
 const variants: Record<ButtonVariant, string> = {
+  // Tinted glass in the one accent: a lit top edge and a soft ember shadow, no border.
   primary:
-    "bg-accent text-accent-ink shadow-1 hover:bg-[color-mix(in_oklab,var(--accent)_88%,white)] " +
-    "active:bg-[color-mix(in_oklab,var(--accent)_90%,black)]",
-  secondary:
-    "bg-raised text-ink border border-line-strong/60 shadow-1 hover:border-line-strong hover:bg-[color-mix(in_oklab,var(--raised)_92%,var(--ink))]",
+    "bg-accent text-accent-ink shadow-[inset_0_1px_0_0_rgb(255_255_255/0.35),0_6px_18px_-6px_color-mix(in_oklab,var(--accent)_55%,transparent)] " +
+    "hover:bg-[color-mix(in_oklab,var(--accent)_88%,white)] active:bg-[color-mix(in_oklab,var(--accent)_90%,black)]",
+  // A clear plate: translucent fill and a specular edge instead of a border.
+  secondary: "plate-strong text-ink hover:bg-[color-mix(in_oklab,var(--ink)_10%,transparent)]",
   ghost: "text-ink-muted hover:text-ink hover:bg-[color-mix(in_oklab,var(--ink)_7%,transparent)]",
   danger:
-    "text-danger border border-[color-mix(in_oklab,var(--danger)_55%,transparent)] hover:bg-[color-mix(in_oklab,var(--danger)_12%,transparent)]",
+    "text-danger bg-[color-mix(in_oklab,var(--danger)_10%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--danger)_40%,transparent)] hover:bg-[color-mix(in_oklab,var(--danger)_16%,transparent)]",
 };
 
 // sm keeps a 32px box but an at-least-44px hit area via a centred ::after.
 // On mobile pages prefer md (44px box) for anything a thumb must hit.
 const sizes: Record<ButtonSize, string> = {
   sm:
-    "h-8 rounded-sm px-3 text-micro after:absolute after:left-1/2 after:top-1/2 after:h-11 " +
+    "h-8 rounded-full px-3.5 text-micro after:absolute after:left-1/2 after:top-1/2 after:h-11 " +
     "after:w-[max(44px,100%)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']",
-  md: "h-11 rounded-md px-4 text-caption",
-  lg: "h-12 rounded-md px-5 text-body",
-  tap: "min-h-14 rounded-lg px-6 text-lead w-full",
+  md: "h-11 rounded-full px-5 text-caption",
+  lg: "h-12 rounded-full px-6 text-body",
+  tap: "min-h-14 rounded-full px-6 text-lead w-full",
 };
 
 export interface ButtonClassOptions {

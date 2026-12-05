@@ -45,7 +45,7 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
   const hiddenDrops = Math.max(0, brief.droppedCount - dropped.length);
   return (
     <div className={cn("flex flex-col", compact ? "gap-0.5" : "gap-2")}>
-      <ul className={cn("flex flex-col", compact ? "gap-0.5" : "divide-y divide-line")} aria-busy={!brief.ready || undefined} aria-label="Talking points">
+      <ul className={cn("flex flex-col", compact ? "gap-0.5" : "gap-1")} aria-busy={!brief.ready || undefined} aria-label="Talking points">
         {brief.items.map((item, i) => {
           const cites = item.citations.map((c) => toUiCitation(c, anchors));
           if (!nonEmpty(cites)) return null;
@@ -82,7 +82,7 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
           <li className="flex min-h-9 items-center gap-2">
             <span className="flex w-34 shrink-0 items-center gap-2 text-danger">
               <Icon name="shield" className="shrink-0" />
-              <span className="text-micro font-semibold uppercase tracking-[0.1em]">Removed</span>
+              <span className="text-caption font-semibold">Removed</span>
             </span>
             <s className="min-w-0 flex-1 truncate text-body text-ink-subtle decoration-danger" title={dropped[0].text}>
               <span className="sr-only">Removed line: </span>

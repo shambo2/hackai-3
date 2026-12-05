@@ -78,7 +78,7 @@ export function RoutesPanelBody({ snapshot, now, variant = "full" }: { snapshot:
     );
   }
   return (
-    <ol className="flex flex-col divide-y divide-line" aria-label="Warm paths, best first">
+    <ol className="flex flex-col" aria-label="Warm paths, best first">
       {routes.map((r) => {
         const open = r.status === "pending" || r.status === "forwarded";
         const insider = snapshot.insiders.find((i) => i.id === r.insiderId);
@@ -88,7 +88,7 @@ export function RoutesPanelBody({ snapshot, now, variant = "full" }: { snapshot:
           <li
             key={r.id}
             data-status={r.status}
-            className={cn("relative flex min-w-0 flex-col gap-1.5 first:pt-0 last:pb-0", compact ? "py-2" : "py-3", r.replacesRouteId && "motion-stagger")}
+            className={cn("relative flex min-w-0 flex-col gap-1.5 first:pt-0 last:pb-0", compact ? "py-1.5" : "py-3.5", r.replacesRouteId && "motion-stagger")}
           >
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <StatusPill status={r.status} size="sm" live={r.status === "forwarded"} />

@@ -205,6 +205,8 @@ export function prefersReducedMotion(): boolean {
  */
 export const graph = {
   background: board.bg,
+  /** The canvas is see-through: the map sits straight on the ambient field, no box around it. */
+  canvasBackground: "rgba(0,0,0,0)",
   node: {
     radius: { context: 5, person: 7, insider: 10, requester: 12 },
     fill: board.raised,

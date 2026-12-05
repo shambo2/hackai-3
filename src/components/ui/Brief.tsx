@@ -48,7 +48,7 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
       <li className={cn("flex min-h-9 items-start gap-2", animate && "motion-stagger", className)} style={{ ["--i" as string]: index }} data-density="compact">
         <span className="flex min-h-9 w-34 shrink-0 items-center gap-2" style={{ color: k.color }}>
           <Icon name={k.icon} className="shrink-0" />
-          <span className="text-micro font-semibold uppercase tracking-[0.1em]">{briefKindLabel[kind]}</span>
+          <span className="text-caption font-semibold">{briefKindLabel[kind]}</span>
         </span>
         <details className="group min-w-0 flex-1">
           <summary
@@ -68,14 +68,14 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
       style={{ ["--i" as string]: index }}
     >
       <span
-        className="tint-bg mt-0.5 inline-flex size-8 items-center justify-center rounded-sm"
+        className="tint-bg mt-0.5 inline-flex size-9 items-center justify-center rounded-full"
         style={{ color: k.color }}
         aria-hidden
       >
         <Icon name={k.icon} />
       </span>
       <div className="min-w-0">
-        <p className="text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: k.color }}>
+        <p className="text-caption font-semibold" style={{ color: k.color }}>
           {briefKindLabel[kind]}
         </p>
         <p className={cn("mt-0.5 text-ink text-pretty", kind === "opener" ? "font-serif text-lead leading-snug" : "text-body")}>
@@ -158,7 +158,6 @@ export function sortClaims<T extends { status: ClaimStatus }>(flags: readonly T[
 
 /** One checked claim in the red-flags panel. */
 export function FlagRow({ claim, status, reason, citations = [], index = 0, animate = true, citationNumbers, density = "full", tag: claimTagProp, className }: FlagRowProps) {
-  const bar = `var(--claim-${status})`;
   if (density === "compact") {
     const title = [typeof claim === "string" ? `“${claim}”` : null, claimStatusLabel[status], typeof reason === "string" ? reason : null].filter(Boolean).join(" · ");
     // A contradicted claim leads with WHY (the reason); the claim itself is one tap away.
@@ -167,13 +166,15 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
     return (
       <li
         className={cn(
-          "flex min-h-10 items-start gap-3 rounded-md py-0.5 pl-4 pr-2",
+          "flex min-h-10 items-start gap-3 rounded-lg py-0.5 pl-2 pr-2",
+          // No edge bars: a contradicted row carries a red wash (with the pill's icon and word); the rest sit bare.
           status === "contradicted" && "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)] [--tint:5%]",
           animate && "motion-stagger",
           className,
         )}
-        style={{ ["--i" as string]: index, boxShadow: `inset 3px 0 0 0 ${bar}` }}
+        style={{ ["--i" as string]: index }}
         data-density="compact"
+        data-status={status}
       >
         {/* Fixed-width pill column so the lines align and the status reads first. */}
         <span className="flex min-h-9 w-[9.5rem] shrink-0 items-center">
@@ -216,13 +217,14 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
   return (
     <li
       className={cn(
-        "grid gap-2 rounded-md py-2.5 pl-4 pr-3 sm:grid-cols-[1fr_auto] sm:items-start sm:gap-4",
-        // Tinted row: halve nested tints (pill, citations) so stacked washes keep AA.
-        status === "contradicted" && "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)] [--tint:5%]",
+        "grid gap-2 rounded-lg py-3 pl-4 pr-3 sm:grid-cols-[1fr_auto] sm:items-start sm:gap-4",
+        // Tinted row: halve nested tints (pill, citations) so stacked washes keep AA. Others sit on a plate.
+        status === "contradicted" ? "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)] [--tint:5%]" : "plate",
         animate && "motion-stagger",
         className,
       )}
-      style={{ ["--i" as string]: index, boxShadow: `inset 3px 0 0 0 ${bar}` }}
+      style={{ ["--i" as string]: index }}
+      data-status={status}
     >
       <div className="min-w-0">
         <p className="text-body font-medium text-ink text-pretty">&ldquo;{claim}&rdquo;</p>
