@@ -111,7 +111,7 @@ describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
   it("ranks Judge B first via Judge A from the real loaders", () => {
     const { targets, ranked } = rankForLumen();
     expect(targets).toEqual([SEED_IDS.lumen, SEED_IDS.glow].sort());
-    expect(ranked.selected.map((r) => r.insiderId)).toEqual([SEED_IDS.judgeB, SEED_IDS.insiderOnTime, SEED_IDS.insiderLate]);
+    expect(ranked.selected.map((r) => r.insiderId)).toEqual([SEED_IDS.judgeB, SEED_IDS.insiderStall, SEED_IDS.insiderLate]);
     expect(ranked.selected[0].mutualId).toBe(SEED_IDS.judgeA);
     expect(ranked.selected[0].path.hopCount).toBeLessThanOrEqual(3);
     expect(new Set(ranked.selected.map((r) => r.firstHop)).size).toBe(ranked.selected.length);

@@ -90,6 +90,7 @@ The user wants the **demo** to be not too complicated, smooth and straightforwar
 - Seed data: invented names only. No real people, brands or emails.
 - Secrets live in `.env.local` only. Never print, log or commit a key. `.env.example` lists names with empty values.
 - Mobile pages (`/f`, `/a`, `/join`) must work one-handed on a 375px phone over a tunnel.
+- **Projector target is 1920×1080** (user, 2026-12-05). Design and review the board for 1920×1080 first; 1440×900 must look good; 1280×720 only must not break (compact or inner scroll is fine).
 - Never cut F3–F10. Cut order if behind: F16 → F13/F14 → F15 → F12.
 
 ## Commands (once scaffolded)
