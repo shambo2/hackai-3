@@ -42,8 +42,8 @@ The HackAI brief asked for a tool to reach people through those you already know
 2. **Find insiders from evidence.** [NAME] looks for creators in the network with records that tie them to the brand, such as invoices, email threads, partnership posts and past answers. It scores each insider by evidence strength and recency.
 3. **Find the warm path.** For each insider it finds the strongest path from you, up to 3 hops, through ties like shared buyers, email contacts, shared communities, phone contacts or meeting in person. The board shows the paths ranked and says why each one was picked.
 4. **One-tap ask.** The mutual gets a link on their phone and taps Forward. The insider gets one required question (a rate band) and taps Send. Contact, days to pay and red flags are optional. No sign-up. If a route goes quiet, it reroutes to the next-best insider on its own.
-5. **Cited brief.** Answers become talking points, and every line cites an answer or a record. In the demo: ask for $1,800 (cited to a Lumen invoice for 1 reel + 3 stories), start with Dana on Lumen's brand partnerships team, avoid routing the deal through Glow Agency because it paid one creator 97 days late, and ask for net-30 or 50% upfront. Lines the check removes show struck through on the board. It also drafts the intro request through the mutual.
-6. **Offer red flags.** Paste the offer you received. It splits the offer into claims and checks each one. In the demo offer, "official partner", "net-15" and the "$149 refundable starter-kit fee" come back contradicted, with the reason and the source for each.
+5. **Cited brief.** Answers become talking points, and every line cites an answer or a record. The demo runs on real model output, cached beforehand. For the default one-tap answer the brief says to ask for $1,500–$2,000 for one paid reel (Lumen paid $1,500 for a reel booked directly), get net-45 in writing, and pitch Lumen's brand partnerships team directly (cited to a past email thread). It flags a conflict: Lumen paid a direct invoice in 58 days under net-60, while Glow Agency took 97 days and three reminders. The opener reads "Judge A suggested I reach out about creating a paid reel for Lumen Skincare." Code drops any line without a citation before it is stored; in this run every line had one. It also drafts the intro request through the mutual.
+6. **Offer red flags.** Paste the offer you received. It splits the offer into claims and checks each one. The demo offer splits into 8 claims. The "$149 refundable starter-kit fee" (Lumen says it never charges creators) and "net-15" come back contradicted. The rest, including "official creator partner" and the look-alike reply domain, come back unverified. Each claim shows its reason and sources.
 7. **Your buyers (optional).** At `/connect` a creator uploads a customer export as CSV. The server hashes each email with HMAC-SHA256 and a secret salt as it reads the file, stores only the hashes, and counts overlaps with other creators' hashed lists. Three or more shared buyers add a tie to the network, and the board shows it live; a later upload that drops below 3 removes it again. The sample list gives "You and Ravi Menon share 15 buyers". The other creators' lists are seeded.
 
 A "what the AI did" strip on the board lists each step (read the brand, matched records, wrote questions, drafted the brief, dropped uncited lines, checked the offer) and labels it as a live model call, cached model output, a demo fixture, or a check done by code.
@@ -55,7 +55,7 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 - **App:** Next.js 16 (App Router) with React 19 and TypeScript in strict mode, styled with Tailwind CSS v4. Pages: a start page, a live board, two phone pages (`/f` for the mutual, `/a` for the insider), a shareable brief, a QR join page, the buyer upload at `/connect` and a presenter `/admin`.
 - **Data:** SQLite through better-sqlite3, with versioned migrations and a seed script. Every action is an event in an `events` table. The board folds those events into its state and receives new ones over Server-Sent Events, so a run can be replayed exactly.
 - **Deterministic core:** insider scoring, Dijkstra path finding over (person, hop count) with a 3-hop limit, route ranking, rerouting, and the grounding check are pure TypeScript functions with unit tests. The LLM never decides who gets asked or whether a line is shown.
-- **AI:** six structured calls through OpenRouter using the OpenAI SDK: read the target, match evidence, write the questions, write the brief, check the offer, draft the intro. Every call has a zod schema, a schema-repair retry, and a cache keyed by a hash of its input. The defaults are `openai/gpt-6.2-sol` for the brief, offer check and intro, and `openai/gpt-6-luna` for the three short calls. `DEMO_MODE` serves the cache and then fixtures, with no network calls, so the demo survives bad venue Wi-Fi.
+- **AI:** six structured calls through OpenRouter using the OpenAI SDK: read the target, match evidence, write the questions, write the brief, check the offer, draft the intro. Every call has a zod schema, a schema-repair retry, and a cache keyed by a hash of its input. The defaults are `openai/gpt-6.2-sol` for the brief, offer check and intro, and `openai/gpt-6-luna` for the three short calls. `DEMO_MODE` serves the cache and then fixtures, with no network calls, so the demo survives bad venue Wi-Fi. For the demo I warm the cache with real model output beforehand, so every AI step on the board reads "cached"; the fixtures only fill in when no key is set.
 - **Grounding, twice:** brief lines are checked against the IDs that belong to this check before they are stored, and a database trigger rejects any row with no citations.
 - **Phones:** the judges' phone pages go through a Cloudflare Quick Tunnel. Quick Tunnels don't carry Server-Sent Events, so the board stays on localhost and the phones only poll and post.
 - **Tests:** 556 Vitest tests in 58 files, including one that drives the whole demo timeline through the real API routes, plus two Playwright tests on a production build: one plays the full run with two phone contexts, the other uploads the sample buyer list and checks the board gets the new tie with no email address shown.
@@ -63,7 +63,7 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 
 ## Challenges we ran into
 
-- **Showing that the AI is doing work.** My first full run read well but gave no sign of where a model was involved. I added the "what the AI did" strip, labelled each step with its source (live, cached, demo or code), and made the grounding check visible: removed lines show struck through, and demo mode plants one unsourced line so the check has something to remove on stage.
+- **Showing that the AI is doing work.** My first full run read well but gave no sign of where a model was involved. I added the "what the AI did" strip, labelled each step with its source (live, cached, demo or code), and made the grounding check visible: the strip says "Every line cited" or how many lines code dropped, and dropped lines show struck through.
 - **The insider's one tap.** At first the required question was "Would you work with them again?", which gave the brief nothing to say about money. I made the rate band the only required tap, so one tap from the insider feeds the "ask for" line.
 - **Privacy inside the demo.** An early board showed the insider's invoice amount before they had answered, and showed it to the mutual. Amounts now stay hidden until the insider's own answer arrives, the mutual only sees the type and recency of the evidence, and the model's match reasons are scrubbed of amounts and emails.
 - **Live updates over a tunnel.** Cloudflare Quick Tunnels returned headers but no events on the SSE stream. I kept the board on localhost and made the phone pages work by polling.
@@ -72,14 +72,13 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 ## Accomplishments that we're proud of
 
 - The whole flow runs end to end with two people's phones in the loop, and a Playwright test proves it on a production build.
-- Every line in the brief must cite a source, and code removes any line that doesn't. In demo mode a planted unsourced line shows the check removing it.
+- Every line in the brief must cite a source. Code drops any line without one before it is stored, and a database trigger rejects uncited rows as a second guard.
 - Buyer lists are compared by hash: the server keeps HMAC-SHA256 hashes and overlap counts, never the raw emails.
 - The offer check pulls apart a realistic scam offer claim by claim, using what insiders said.
 - The phone pages take one or two taps, need no account, and work one-handed on a 375 px screen.
 
 ## What we learned
 
-- Grounding is easier to trust when people watch the check remove a line on screen than when they read how it works.
 - Source labels keep the demo from overclaiming: when no model ran, the strip reads "AI (demo):" and each step's card says "Demo", and the only way to make it say "Cached" is to run the real model and save its output.
 - Cutting the insider's form to one required tap (the rate band) made the demo faster and gave the brief its "ask for" line.
 - A separate review agent that scores the product like a judge found gaps I was too close to see, such as the privacy leak to the mutual.
@@ -112,7 +111,7 @@ cloudflare-tunnel
 claude-code
 ```
 
-Models: `openai/gpt-6.2-sol`, `openai/gpt-6-luna` (via OpenRouter; defaults in `src/lib/llm/config.ts`). If you switch models in `.env.local` before recording, update this line.
+Models, via OpenRouter: `openai/gpt-6.2-sol` (quality: brief, offer check, intro) and `openai/gpt-6-luna` (fast: target, evidence matching, questions). Defaults are in `src/lib/llm/config.ts`. If you switch models in `.env.local` before recording, update this line.
 
 ---
 

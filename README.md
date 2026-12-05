@@ -44,13 +44,13 @@ The HackAI brief asks for four things. Here is how each one looks in the app:
       |                  A route that goes quiet reroutes to the next-best insider.
       v
  cited brief             "Ask for $1,800" [invoice] [answer]
-      |                  lines with no source are removed (demo mode plants one to show it)
+      |                  code drops any line with no source
       v
  offer red flags         paste the offer: each claim is marked contradicted,
                          consistent or unverified, with its source
 ```
 
-In the demo run, three insiders are found for Lumen Skincare. Judge A (the mutual) forwards the ask, and Judge B (the insider) taps "$1,500-$2,000" and Send. One background route stalls and reroutes to another creator, and a seeded insider reports that Glow Agency paid her 97 days late. The brief then says to ask for $1,800 (cited to a Lumen invoice for 1 reel + 3 stories), start with Dana on Lumen's brand partnerships team (cited to an email thread), avoid routing the deal through Glow Agency, and ask for net-30 or 50% upfront. A pasted offer with a $149 "starter-kit fee" and net-15 terms comes back with three claims contradicted.
+In the demo run, three insiders are found for Lumen Skincare. Judge A (the mutual) forwards the ask, and Judge B (the insider) taps "$1,500-$2,000" and Send. One background route stalls and reroutes to another creator, and a seeded insider reports that Glow Agency paid her 97 days late. With the warmed cache (real model output), the brief says to ask for $1,500–$2,000 for one paid reel, get net-45 in writing, and pitch Lumen's brand partnerships team directly (cited to an email thread). It flags the conflict: Lumen paid a direct invoice in 58 days under net-60, while Glow Agency took 97 days and three reminders. The opener names Judge A. Every line is cited, so nothing is dropped. A pasted offer with a $149 "starter-kit fee" and net-15 terms splits into 8 claims; those two come back contradicted and the rest unverified.
 
 The board updates live over Server-Sent Events. The two phone pages (`/f` for the mutual, `/a` for the insider) work one-handed at 375 px and need no sign-up: judges scan a QR code and tap.
 
@@ -78,7 +78,7 @@ The model does language work. Anything that decides who gets asked, in what orde
 
 The board has a "what the AI did" strip that lists each step and its source: **Live** (a model call just now), **Cached** (real model output saved earlier), **Demo** (a fixture, no model), or **Checked by code**.
 
-Every LLM call is cached by a hash of its input. In `DEMO_MODE` the app never calls the network: it serves the cache first, then fixtures in `src/lib/llm/demo-fixtures/`. An optional local Ollama endpoint can act as a fallback when OpenRouter fails.
+Every LLM call is cached by a hash of its input. In `DEMO_MODE` the app never calls the network: it serves the cache first, then fixtures in `src/lib/llm/demo-fixtures/`. `.\scripts\demo\warm.ps1` fills the cache with real model output before a demo, so every AI step reads Cached. The fixtures are the no-key fallback; the brief fixture plants one unsourced line so the grounding check has something to drop. An optional local Ollama endpoint can act as a fallback when OpenRouter fails.
 
 ## Your buyers (CSV upload)
 
@@ -183,7 +183,7 @@ Every event (insider found, route forwarded, stalled, answered, brief item) is s
 - Tailwind CSS v4
 - SQLite via better-sqlite3
 - zod
-- OpenRouter through the OpenAI SDK (`openai/gpt-6.2-sol`, `openai/gpt-6-luna`)
+- OpenRouter through the OpenAI SDK: `openai/gpt-6.2-sol` for quality (brief, offer check, intro) and `openai/gpt-6-luna` for fast calls (target, evidence matching, questions)
 - react-force-graph-2d (network map)
 - Floating UI (citation popovers)
 - Vitest and Playwright
