@@ -148,6 +148,26 @@ describe("restoreNames", () => {
     });
   });
 
+  it("a token right after a greeting gets the first name; the full name elsewhere", () => {
+    const aliases = judgeAliases({ a: "Priya Shah", b: "Marcus Lee" });
+    const out = restoreNames(
+      {
+        subject: "Quick forward to Judge B?",
+        body: "Hi Judge A, could you forward this to Judge B? Judge B has worked with them. hey Judge B! Dear Judge A. Hello Judge B.",
+        other: "Hi there Judge A. Thanks Judge A. Ohi Judge B.",
+      },
+      aliases,
+      { addressed: A },
+    );
+    expect(out.subject).toBe("Quick forward to Marcus Lee?");
+    expect(out.body).toBe(
+      "Hi Priya, could you forward this to Marcus Lee? Marcus Lee has worked with them. hey Marcus! Dear Priya. Hello Marcus.",
+    );
+    expect(out.other).toBe("Hi there Priya Shah. Thanks Priya Shah. Ohi Marcus Lee.");
+    // An unrenamed judge keeps the whole token after a greeting.
+    expect(restoreNames({ t: "Hi Judge A, ask Judge B" }, judgeAliases({ b: "Marcus Lee" })).t).toBe("Hi Judge A, ask Marcus Lee");
+  });
+
   it("leaves a bare first word alone when nobody is addressed", () => {
     const aliases = judgeAliases({ a: "Priya Shah", b: "Marcus Lee" });
     expect(restoreNames({ t: "Hi Judge, ask Judge B" }, aliases)).toEqual({ t: "Hi Judge, ask Marcus Lee" });

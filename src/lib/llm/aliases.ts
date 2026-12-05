@@ -13,6 +13,8 @@
  *    name that contains token text ("Judge Bea") is never replaced twice.
  *  - Tokens match only on word boundaries. A bare first word of a token ("Hi Judge,") maps
  *    to the first name of the person the text addresses (see `restoreNames` `addressed`).
+ *  - A token right after a greeting word (Hi/Hey/Hello/Dear) gets the first name only:
+ *    "Hi Judge A," -> "Hi Priya,". Elsewhere the full name: "forward this to Marcus Lee".
  *  - An empty name falls back to the token itself (no alias, nothing to restore).
  */
 import type BetterSqlite3 from "better-sqlite3";
@@ -101,7 +103,12 @@ const firstWord = (s: string) => s.trim().split(/\s+/)[0] ?? s;
 interface Pattern {
   text: string;
   replacement: string;
+  /** Used instead of `replacement` right after a greeting ("Hi Judge A," -> "Hi Priya,"). */
+  afterGreeting?: string;
 }
+
+/** A greeting word, then spaces, at the end of the text before a token. */
+const GREETING_BEFORE = /(?:^|[^\p{L}\p{N}_])(?:hi|hey|hello|dear)[ \t ]+$/iu;
 
 /** Literal, single-pass, word-bounded replace. Longest pattern wins at each position. */
 function replaceAll(text: string, patterns: readonly Pattern[]): string {
@@ -111,7 +118,9 @@ function replaceAll(text: string, patterns: readonly Pattern[]): string {
     if (!isWordChar(text[i - 1])) {
       for (const p of patterns) {
         if (text.startsWith(p.text, i) && !isWordChar(text[i + p.text.length])) {
-          out += p.replacement;
+          out += p.afterGreeting !== undefined && GREETING_BEFORE.test(text.slice(Math.max(0, i - 12), i))
+            ? p.afterGreeting
+            : p.replacement;
           i += p.text.length;
           continue outer;
         }
@@ -134,7 +143,10 @@ export function restoreNames<T>(value: T, aliases: readonly NameAlias[], opts: R
   if (!hasActiveAlias(aliases)) return value;
   // Every token is a pattern (unchanged ones map to themselves) so a bare-first-word rule
   // can never eat the start of "Judge A" when only Judge B was renamed.
-  const patterns: Pattern[] = aliases.map((a) => ({ text: a.token, replacement: a.name }));
+  // After a greeting a renamed judge gets their first name only ("Hi Priya,"), like "I'm Riley".
+  const patterns: Pattern[] = aliases.map((a) =>
+    a.name === a.token ? { text: a.token, replacement: a.name } : { text: a.token, replacement: a.name, afterGreeting: firstWord(a.name) },
+  );
   const addressed = opts.addressed ? aliases.find((a) => a.token === opts.addressed) : undefined;
   if (addressed) {
     const bare = firstWord(addressed.token);
