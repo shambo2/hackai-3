@@ -22,7 +22,7 @@ import {
 } from "@/lib/db/queries";
 import { loadAllEvidenceInputs, loadBrandInputs, loadTargetBrandIds, loadTieInputs } from "@/lib/db/graph-input";
 import { expandBrandIds, findPaths, groundBrief, insiderScores, rankRoutes } from "@/lib/graph";
-import { configureLlm, resetLlmRuntime, MemoryLlmCache, synthesizeBrief, DEMO_IDS } from "@/lib/llm";
+import { configureLlm, resetLlmRuntime, MemoryLlmCache, synthesizeBrief, DEMO_IDS, DEMO_UNSOURCED_ID } from "@/lib/llm";
 import type { AnswerForLlm, EvidenceForLlm } from "@/lib/llm";
 import { TEST_CONFIG } from "@/lib/llm/test-helpers";
 
@@ -86,6 +86,13 @@ function evidenceForLlm(): EvidenceForLlm[] {
   }));
 }
 
+/** The one line the DEMO_MODE brief drafts with no real source (grounding must remove it). */
+function expectExactlyOneUnsourcedLine(items: { citations: string[] }[]) {
+  const unsourced = items.filter((i) => i.citations.includes(DEMO_UNSOURCED_ID));
+  expect(unsourced).toHaveLength(1);
+  expect(unsourced[0].citations).toEqual([DEMO_UNSOURCED_ID]);
+}
+
 function newLumenCheck(): string {
   return insertCheck(db, { requesterId: SEED_IDS.requester, brandId: SEED_IDS.lumen, goal: "paid reel deal" }).id;
 }
@@ -110,7 +117,7 @@ describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
     expect(new Set(ranked.selected.map((r) => r.firstHop)).size).toBe(ranked.selected.length);
   });
 
-  it("before Judge B answers: only lines citing the not-yet-existing ans_judgeB are dropped", async () => {
+  it("before Judge B answers: only the unsourced line and lines citing the not-yet-existing ans_judgeB are dropped", async () => {
     const items = await synthesizeBrief(answersForLlm(), evidenceForLlm(), {
       brand: "Lumen Skincare",
       goal: "paid reel deal",
@@ -118,19 +125,26 @@ describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
     });
     expect(items.length).toBeGreaterThan(0);
     for (const it of items) expect(it.citations.length).toBeGreaterThan(0);
+    expectExactlyOneUnsourcedLine(items);
 
     const citable = listCitableIdsForCheck(db, newLumenCheck());
     expect(citable.has(DEMO_IDS.answers.judgeB)).toBe(false);
+    expect(citable.has(DEMO_UNSOURCED_ID)).toBe(false);
     const { kept, dropped } = groundBrief(items, citable);
 
-    // Every dropped line was dropped only because of ans_judgeB.
-    for (const d of dropped) {
-      expect(d.reason).toBe("unknown_citation");
-      expect(d.unknownIds).toEqual([DEMO_IDS.answers.judgeB]);
-    }
-    // Every line that does not cite ans_judgeB survives, unchanged and in order.
-    const notJudgeB = items.filter((i) => !i.citations.includes(DEMO_IDS.answers.judgeB));
-    expect(kept).toEqual(notJudgeB);
+    // Every drop is unknown_citation. Exactly one is the unsourced line; every other drop is
+    // only because of ans_judgeB (one drop per ans_judgeB line).
+    for (const d of dropped) expect(d.reason).toBe("unknown_citation");
+    const byIds = dropped.map((d) => d.unknownIds);
+    expect(byIds.filter((ids) => ids.includes(DEMO_UNSOURCED_ID))).toEqual([[DEMO_UNSOURCED_ID]]);
+    const judgeBLines = items.filter((i) => i.citations.includes(DEMO_IDS.answers.judgeB));
+    expect(byIds.filter((ids) => !ids.includes(DEMO_UNSOURCED_ID))).toEqual(judgeBLines.map(() => [DEMO_IDS.answers.judgeB]));
+    expect(dropped).toHaveLength(judgeBLines.length + 1);
+    // Every other line survives, unchanged and in order.
+    const expectedKept = items.filter(
+      (i) => !i.citations.includes(DEMO_IDS.answers.judgeB) && !i.citations.includes(DEMO_UNSOURCED_ID),
+    );
+    expect(kept).toEqual(expectedKept);
     expect(kept.length).toBeGreaterThanOrEqual(1);
     // The contradiction evidence (agency paid 97 days late) is still in the brief.
     expect(kept.some((i) => i.citations.includes(DEMO_IDS.answers.seedLate))).toBe(true);
@@ -150,9 +164,12 @@ describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
     expect(liveId).not.toBe(DEMO_IDS.answers.judgeB);
 
     const items = await synthesizeBrief(answersForLlm(), evidenceForLlm(), { brand: "Lumen Skincare", mutualName: "Judge A" });
+    expectExactlyOneUnsourcedLine(items);
     const { kept, dropped } = groundBrief(items, listCitableIdsForCheck(db, checkId));
-    expect(dropped).toEqual([]);
-    expect(kept).toHaveLength(items.length);
+    // Only the deliberately unsourced line is removed; every other line is kept unchanged.
+    expect(dropped).toHaveLength(1);
+    expect(dropped[0]).toMatchObject({ reason: "unknown_citation", unknownIds: [DEMO_UNSOURCED_ID] });
+    expect(kept).toEqual(items.filter((i) => !i.citations.includes(DEMO_UNSOURCED_ID)));
     expect(kept.some((i) => i.citations.includes(liveId))).toBe(true);
     expect(kept.flatMap((i) => i.citations)).not.toContain(DEMO_IDS.answers.judgeB);
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -169,8 +186,12 @@ describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
       note: null,
     });
     const items = await synthesizeBrief(answersForLlm(), evidenceForLlm(), { brand: "Lumen Skincare", mutualName: "Judge A" });
+    expectExactlyOneUnsourcedLine(items);
     const { kept, dropped } = groundBrief(items, listCitableIdsForCheck(db, checkId));
-    expect(dropped.map((d) => d.unknownIds)).toEqual([]);
+    expect(dropped).toHaveLength(1);
+    expect(dropped[0]).toMatchObject({ reason: "unknown_citation", unknownIds: [DEMO_UNSOURCED_ID] });
+    expect(kept).toEqual(items.filter((i) => !i.citations.includes(DEMO_UNSOURCED_ID)));
     expect(kept.some((i) => i.citations.includes(liveId))).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
