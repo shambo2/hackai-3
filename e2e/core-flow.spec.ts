@@ -247,6 +247,8 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
 
   // AI strip after the brief: drafted, then code dropped the uncited line; the detail is struck through.
   await expect(aiStrip.getByText(/^Drafted \d+ lines?$/)).toBeVisible();
+  // Honesty: in DEMO_MODE every model step is a template, so the row says "(demo)" once, at the end.
+  await expect(aiStrip.getByText("(demo)", { exact: true })).toHaveCount(1);
   const dropStep = aiStrip.getByRole("button", { name: "Dropped 1 line with no source" });
   await expect(dropStep).toBeVisible();
   await dropStep.click();
