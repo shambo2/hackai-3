@@ -22,7 +22,7 @@ export function briefPage(db: Db, checkId: string, now: Date = new Date()): Brie
     goal: snap.check.goal,
     requesterName: snap.check.requester.name,
     createdAt: snap.check.createdAt,
-    brief: { ready: snap.brief.ready, items: snap.brief.ready ? items : [], droppedCount: snap.brief.droppedCount },
+    brief: { ready: snap.brief.ready, items: snap.brief.ready ? items : [], droppedCount: snap.brief.droppedCount, dropped: snap.brief.dropped },
     offerFlags: snap.offerFlags,
     intro:
       introRoute && introRoute.intro && introRoute.mutualName

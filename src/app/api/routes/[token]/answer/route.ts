@@ -10,9 +10,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
     const db = initServer();
     const { token } = await ctx.params;
     if (!validParam(token, 64)) return errorResponse("not_found", "Link not found.");
+    // Token first: a bad or dead link is 404 whatever the body says.
+    const r = resolvePhoneToken(db, token, "insider");
     const body = await parseBody(req, AnswerRequestSchema);
     if (!body.ok) return body.response;
-    const r = resolvePhoneToken(db, token, "insider");
     if (r.kind === "waiting") return errorResponse("conflict", "There is no question for you yet.");
     const res = submitAnswer(db, r.route, body.data, { live: true });
     return json(res satisfies AnswerResponse);

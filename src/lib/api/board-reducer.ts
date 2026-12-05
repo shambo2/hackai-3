@@ -44,8 +44,9 @@ export function snapshotFromCreated(e: BoardEventOf<"check.created">): BoardSnap
     insiders: [],
     routes: [],
     answers: [],
-    brief: { ready: false, items: [], droppedCount: 0 },
+    brief: { ready: false, items: [], droppedCount: 0, dropped: [] },
     offerFlags: [],
+    aiSteps: [],
     lastEventId: e.id,
   };
 }
@@ -142,13 +143,19 @@ export function applyEvent(snapshot: BoardSnapshot | null, event: BoardEvent): B
       return { ...s, brief: { ...s.brief, items: upsert(s.brief.items, event.payload.item) } };
 
     case "brief.ready":
-      return { ...s, brief: { ...s.brief, ready: true, droppedCount: event.payload.droppedCount } };
+      return {
+        ...s,
+        brief: { ...s.brief, ready: true, droppedCount: event.payload.droppedCount, dropped: event.payload.dropped ?? [] },
+      };
 
     case "offer.submitted":
       return { ...s, check: { ...s.check, offerText: event.payload.offerText }, offerFlags: [] };
 
     case "offer.flag":
       return { ...s, offerFlags: upsert(s.offerFlags, event.payload.flag) };
+
+    case "ai.step":
+      return { ...s, aiSteps: upsert(s.aiSteps, event.payload.step).slice(-40) };
 
     default: {
       const never: never = event;

@@ -108,7 +108,8 @@ describe("request/response schemas round-trip realistic demo bodies", () => {
       again: "yes",
       note: "Paid $1,800, net-60. Ask for Dana, not the agency.",
     });
-    roundTrip(AnswerRequestSchema, { again: "unsure" });
+    roundTrip(AnswerRequestSchema, { rateRange: "$1,500-$2,000" }); // the one required tap
+    roundTrip(AnswerRequestSchema, { rateRange: "Under $500", contact: "Not sure", again: "unsure" });
     roundTrip(AnswerResponseSchema, { answerId: "ans_judgeB", status: "answered" });
   });
 
@@ -176,10 +177,11 @@ describe("validation", () => {
     expect(JoinRequestSchema.safeParse({ slot: "C", name: "Sam" }).success).toBe(false);
     expect(JoinRequestSchema.safeParse({ slot: "A" }).success).toBe(true); // name optional; server defaults to Judge A
 
-    const note = AnswerRequestSchema.safeParse({ again: "yes", note: "n".repeat(FIELD_CAPS.note + 1) });
+    const note = AnswerRequestSchema.safeParse({ rateRange: "$2,000+", note: "n".repeat(FIELD_CAPS.note + 1) });
     expect(apiErrorFromZod(note.error!).error).toMatchObject({ code: "field_too_long", field: "note" });
-    expect(AnswerRequestSchema.safeParse({ rateRange: "$1,500-$2,000" }).success).toBe(false); // again required
-    expect(AnswerRequestSchema.safeParse({ again: "maybe" }).success).toBe(false);
+    expect(AnswerRequestSchema.safeParse({ again: "yes" }).success).toBe(false); // rateRange required
+    expect(AnswerRequestSchema.safeParse({ rateRange: "   " }).success).toBe(false);
+    expect(AnswerRequestSchema.safeParse({ rateRange: "$2,000+", again: "maybe" }).success).toBe(false);
     expect(ForwardRequestSchema.safeParse({ token: "x" }).success).toBe(false);
     expect(AdminReplayRequestSchema.safeParse({ checkId: "c", speed: 0 }).success).toBe(false);
   });

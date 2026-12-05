@@ -244,7 +244,8 @@ export interface NewAnswer {
   /** One-tap label, stored verbatim (e.g. "46-75 days (net-60)"). */
   daysToPayLabel?: string | null;
   contact?: string | null;
-  again: AgainValue;
+  /** Optional since migration 5. */
+  again?: AgainValue | null;
   redFlags?: string | null;
   note?: string | null;
   createdAt?: string;
@@ -267,7 +268,7 @@ export function insertAnswer(db: Db, a: NewAnswer): AnswerRow {
     rate_range: a.rateRange ?? null,
     days_to_pay: a.daysToPay ?? parseDaysToPayOption(a.daysToPayLabel),
     contact: a.contact ?? null,
-    again: a.again,
+    again: a.again ?? null,
     red_flags: a.redFlags ?? null,
     note: a.note ?? null,
     created_at: a.createdAt ?? new Date().toISOString(),

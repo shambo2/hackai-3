@@ -176,10 +176,10 @@ export async function triggerAnswer(db: Db, checkId: string, who: "judge_b" | "l
     db,
     route,
     {
-      rateRange: a.rateRange ?? undefined,
+      rateRange: a.rateRange ?? "Not sure",
       daysToPay: a.daysToPayLabel ?? undefined,
       contact: a.contact ?? undefined,
-      again: a.again,
+      again: a.again ?? undefined,
       redFlags: a.redFlags ?? undefined,
       note: a.note ?? undefined,
     },

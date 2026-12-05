@@ -13,7 +13,7 @@ import { currentVersion, MIGRATIONS } from "./migrations";
 import { openDb } from "./open";
 import { resetAndSeed, seedDatabase } from "./seed";
 import { SEED_IDS } from "./seed-data";
-import { insertCheck } from "./queries";
+import { insertAnswer, insertCheck, insertRoute } from "./queries";
 
 const COUNTED = ["creators", "brands", "evidence", "ties", "checks", "routes", "answers", "brief_items"] as const;
 
@@ -122,6 +122,32 @@ describe("migration 3 on an existing v2 database", () => {
       // Twice in a row, as a demo reset would.
       resetAndSeed(db);
       expect(triggers(db)).toHaveLength(2);
+    } finally {
+      db.close();
+    }
+  });
+});
+
+describe("migration 5 (answers.again optional) on an existing v2 database", () => {
+  it("keeps every answer, allows a null again, still rejects an unknown value", () => {
+    buildV2();
+    const db = openDb(file);
+    try {
+      const seeded = db.prepare("SELECT id, again, rate_range, note FROM answers ORDER BY id").all();
+      expect(seeded.length).toBeGreaterThan(0);
+      const cols = db.prepare("PRAGMA table_info(answers)").all() as { name: string; notnull: number }[];
+      expect(cols.find((c) => c.name === "again")!.notnull).toBe(0);
+      expect(cols.map((c) => c.name)).toContain("days_to_pay_label");
+      const checkId = insertCheck(db, { requesterId: SEED_IDS.requester, brandId: SEED_IDS.lumen, goal: "paid reel deal" }).id;
+      const route = insertRoute(db, { checkId, insiderId: SEED_IDS.judgeB, path: [SEED_IDS.requester, SEED_IDS.judgeA, SEED_IDS.judgeB], score: 1, deadlineAt: null });
+      const row = insertAnswer(db, { routeId: route.id, rateRange: "$2,000+" });
+      expect(row.again).toBeNull();
+      expect(db.prepare("SELECT again FROM answers WHERE id = ?").pluck().get(row.id)).toBeNull();
+      expect(() =>
+        db.prepare("INSERT INTO answers (id, route_id, again, created_at) VALUES ('ans_bad', ?, 'maybe', 'x')").run(route.id),
+      ).toThrow(/CHECK/);
+      // Seeded answers survived the table rebuild unchanged.
+      expect(db.prepare("SELECT id, again, rate_range, note FROM answers WHERE id <> ? ORDER BY id").all(row.id)).toEqual(seeded);
     } finally {
       db.close();
     }

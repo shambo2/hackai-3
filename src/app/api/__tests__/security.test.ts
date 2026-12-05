@@ -61,7 +61,7 @@ describe("presenter session", () => {
     await expectError(await session(postReq("/api/admin/session", {})), 401, "unauthorized");
     const res = await session(postReq("/api/admin/session", {}, adminHeaders));
     const set = res.headers.get("set-cookie")!;
-    expect(set).toMatch(/^witness_presenter=v2\./);
+    expect(set).toMatch(/^presenter_session=v2\./);
     expect(set).toContain("HttpOnly");
     expect(set).toContain("SameSite=Strict");
     expect(set).toContain("Path=/");
@@ -117,9 +117,9 @@ describe("judge slots and the active check", () => {
     expect(fresh.token).not.toBe(squat.token);
     await createCheck(postReq("/api/checks", LUMEN, presenter));
     await expectError(await insiderPage(getReq(""), ctx({ token: squat.token })), 404, "not_found");
-    await expectError(await answer(postReq("", { again: "yes" }), ctx({ token: squat.token })), 404, "not_found");
+    await expectError(await answer(postReq("", { rateRange: "$2,000+" }), ctx({ token: squat.token })), 404, "not_found");
     expect(await body(await insiderPage(getReq(""), ctx({ token: fresh.token })))).toMatchObject({ state: "open", you: { name: "Priya" } });
-    expect((await answer(postReq("", { again: "yes" }), ctx({ token: fresh.token }))).status).toBe(200);
+    expect((await answer(postReq("", { rateRange: "$2,000+" }), ctx({ token: fresh.token }))).status).toBe(200);
   });
 
   it("name is optional (defaults to Judge A/B); an old token is 404 after reset", async () => {

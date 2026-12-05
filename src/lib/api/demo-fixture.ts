@@ -93,8 +93,25 @@ const chip = (c: Partial<EvidenceChip> & Pick<EvidenceChip, "id" | "type" | "det
   lastAt: at(-40 * 86400),
   amountUsd: null,
   daysToPay: null,
+  redacted: false,
   ...c,
 });
+
+/** Before the insider answers (privacy): type + brand + recency only. */
+const REDACTED_DETAIL: Record<EvidenceChip["type"], string> = {
+  invoice: "Invoice to",
+  email: "Email thread with",
+  post: "Post for",
+  answer: "Answer about",
+};
+const redact = (c: EvidenceChip): EvidenceChip => ({
+  ...c,
+  detail: `${REDACTED_DETAIL[c.type]} ${c.brandName}`,
+  amountUsd: null,
+  daysToPay: null,
+  redacted: true,
+});
+const redacted = <T extends { evidence: EvidenceChip[] }>(i: T): T => ({ ...i, evidence: i.evidence.map(redact) });
 
 const insiders = {
   judgeB: {
@@ -284,20 +301,75 @@ export const DEMO_EVENTS: BoardEvent[] = [
     },
     graph: { nodes: DEMO_NODES, links: DEMO_LINKS },
   }),
-  ev(1, "insider.found", { insider: insiders.judgeB }),
-  ev(1, "insider.found", { insider: insiders.noor }),
-  ev(1, "insider.found", { insider: insiders.tessa }),
+  ev(0, "ai.step", {
+    step: {
+      id: "ai_parse",
+      step: "parseTarget",
+      source: "cache",
+      summary: "Read “Lumen Skincare” as lumenskincare.example (skincare brand), agency Glow Agency",
+      details: [],
+      at: at(0),
+    },
+  }),
+  ev(1, "ai.step", {
+    step: {
+      id: "ai_match",
+      step: "matchEvidence",
+      source: "cache",
+      summary: "Matched 4 of 5 records to Lumen Skincare or Glow Agency",
+      details: [
+        { text: "Invoice to Lumen Skincare for 1 reel + 3 stories", reason: "Refers to Lumen Skincare by name." },
+        { text: "Invoice to Glow Agency for a Lumen campaign post", reason: "Glow Agency runs Lumen Skincare's creator deals." },
+        { text: "Email thread with brand partnerships", reason: "The sender domain is lumenskincare.example." },
+        { text: "Sponsored reel tagged #lumenpartner", reason: "The tag names Lumen." },
+      ],
+      at: at(1),
+    },
+  }),
+  ev(1, "insider.found", { insider: redacted(insiders.judgeB) }),
+  ev(1, "insider.found", { insider: redacted(insiders.noor) }),
+  ev(1, "insider.found", { insider: redacted(insiders.tessa) }),
   ev(2, "route.ranked", { route: DEMO_ROUTES.judgeB }),
   ev(2, "route.ranked", { route: DEMO_ROUTES.noor }),
   ev(2, "route.ranked", { route: DEMO_ROUTES.tessa }),
   ev(2, "check.status", { status: "running", stage: "waiting_for_answers" }),
   ev(55, "route.forwarded", { routeId: "rt_demo_judgeb", deadlineAt: null }),
+  ev(62, "ai.step", {
+    step: {
+      id: "ai_questions",
+      step: "designQuestions",
+      source: "cache",
+      summary: "Wrote 4 one-tap questions for Judge B",
+      details: [
+        { text: "What did Lumen pay per reel?", reason: null },
+        { text: "Who should Riley ask for?", reason: null },
+        { text: "How long did they take to pay?", reason: null },
+        { text: "Would you work with them again?", reason: null },
+      ],
+      at: at(62),
+    },
+  }),
   ev(80, "route.answered", { routeId: "rt_demo_judgeb", answer: DEMO_ANSWERS.judgeB }),
+  ev(80, "insider.found", { insider: insiders.judgeB }),
   ev(100, "route.stalled", { routeId: "rt_demo_noor", reason: "timeout", answer: null }),
-  ev(100, "insider.found", { insider: insiders.dev }),
+  ev(100, "insider.found", { insider: redacted(insiders.dev) }),
   ev(100, "route.rerouted", { routeId: "rt_demo_noor", newRoute: DEMO_ROUTES.dev }),
   ev(110, "route.answered", { routeId: "rt_demo_tessa", answer: DEMO_ANSWERS.late }),
+  ev(110, "insider.found", { insider: insiders.tessa }),
   ev(114, "check.status", { status: "running", stage: "writing_brief" }),
+  ev(117, "ai.step", {
+    step: { id: "ai_brief", step: "synthesizeBrief", source: "cache", summary: "Drafted 4 brief lines from 3 answers and 4 records", details: [], at: at(117) },
+  }),
+  ev(117, "ai.step", {
+    step: {
+      id: "ai_grounding",
+      step: "grounding",
+      source: "code",
+      summary: "Removed 1 line with no source",
+      details: [{ text: "Lumen usually pays bonuses for reels over 50K views.", reason: "No source" }],
+      at: at(117),
+    },
+  }),
   ev(118, "brief.item", {
     item: {
       id: "bi_demo_1",
@@ -326,7 +398,11 @@ export const DEMO_EVENTS: BoardEvent[] = [
     },
   }),
   ev(119, "intro.drafted", { routeId: "rt_demo_judgeb", intro: INTRO }),
-  ev(119, "brief.ready", { itemCount: 3, droppedCount: 1 }),
+  ev(119, "brief.ready", {
+    itemCount: 3,
+    droppedCount: 1,
+    dropped: [{ kind: "ask_for", text: "Lumen usually pays bonuses for reels over 50K views.", reason: "no_source" }],
+  }),
   ev(119, "check.status", { status: "complete", stage: "done" }),
   ev(150, "offer.submitted", { offerText: "Lumen partnership! $3,000 per reel. Pay a $49 onboarding fee at lumen-skincare-partners.example." }),
   ev(153, "offer.flag", {
@@ -336,6 +412,16 @@ export const DEMO_EVENTS: BoardEvent[] = [
       status: "contradicted",
       reason: "Lumen says it never charges creators fees.",
       citations: [{ id: "pf_lumen_no_fees", kind: "post", excerpt: "We never charge creators fees." }],
+    },
+  }),
+  ev(153, "ai.step", {
+    step: {
+      id: "ai_offer_1",
+      step: "checkOffer",
+      source: "cache",
+      summary: "Checked 1 claim in the offer",
+      details: [{ text: "A $49 onboarding fee", reason: "Contradicted: Lumen says it never charges creators fees." }],
+      at: at(153),
     },
   }),
 ];
@@ -356,7 +442,7 @@ export const DEMO_MUTUAL_PAGE: MutualPage = {
   insider: { name: "Judge B", handle: "judge.b.demo", niche: "beauty", followers: 38000 },
   brand: { name: "Lumen Skincare" },
   goal: "paid reel deal",
-  why: "Judge B invoiced Lumen Skincare $1,800 for a reel this fall.",
+  why: "Judge B sent Lumen Skincare an invoice 40 days ago.",
   intro: INTRO,
 };
 
@@ -369,8 +455,8 @@ export const DEMO_INSIDER_PAGE: InsiderPage = {
   goal: "paid reel deal",
   questions: [
     { id: "rate", field: "rate_range", label: "What did Lumen pay per reel?", options: ["Under $500", "$500-$1,500", "$1,500-$2,000", "$2,000+"] },
-    { id: "pay", field: "days_to_pay", label: "How long did they take to pay?", options: ["Under 30 days", "30-45 days", "46-75 days (net-60)", "75+ days"] },
     { id: "who", field: "contact", label: "Who should Riley ask for?", options: ["Dana, brand partnerships", "Glow Agency talent desk", "Not sure"] },
+    { id: "pay", field: "days_to_pay", label: "How long did they take to pay?", options: ["Under 30 days", "30-45 days", "46-75 days (net-60)", "75+ days"] },
     { id: "again", field: "again", label: "Would you work with them again?", options: ["yes", "no", "unsure"] },
   ],
   noteMax: 1000,

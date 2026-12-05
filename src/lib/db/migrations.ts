@@ -167,6 +167,31 @@ END;
     name: "app_state",
     sql: `CREATE TABLE app_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
   },
+  {
+    // Block 3: "Would you work with them again?" is optional on /a (the one required tap is the
+    // rate). answers.again becomes nullable; the CHECK on its values stays. SQLite cannot drop
+    // NOT NULL in place, so rebuild the table (nothing has a foreign key to answers).
+    version: 5,
+    name: "answers_again_optional",
+    sql: `
+CREATE TABLE answers_v5 (
+  id                TEXT PRIMARY KEY,
+  route_id          TEXT NOT NULL UNIQUE REFERENCES routes(id) ON DELETE CASCADE,
+  rate_range        TEXT,
+  days_to_pay       INTEGER CHECK (days_to_pay IS NULL OR days_to_pay >= 0),
+  contact           TEXT,
+  again             TEXT CHECK (again IS NULL OR again IN ('yes','no','unsure')),
+  red_flags         TEXT,
+  note              TEXT,
+  created_at        TEXT NOT NULL,
+  days_to_pay_label TEXT
+);
+INSERT INTO answers_v5 (id, route_id, rate_range, days_to_pay, contact, again, red_flags, note, created_at, days_to_pay_label)
+  SELECT id, route_id, rate_range, days_to_pay, contact, again, red_flags, note, created_at, days_to_pay_label FROM answers;
+DROP TABLE answers;
+ALTER TABLE answers_v5 RENAME TO answers;
+`,
+  },
 ];
 
 /** All tables, in an order that is safe to DROP with foreign keys on. */

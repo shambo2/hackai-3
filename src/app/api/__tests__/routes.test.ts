@@ -195,8 +195,10 @@ describe("POST /api/routes/[token]/answer", () => {
   it("stores labels verbatim, rejects a double answer with 409, validates input", async () => {
     const { routes } = await newCheck();
     const jb = by(routes, SEED_IDS.judgeB);
-    await expectError(await answer(postReq("", { again: "maybe" }), ctx({ token: jb.token_insider })), 400, "invalid_input", "again");
-    await expectError(await answer(postReq("", { again: "yes", note: "n".repeat(5000) }), ctx({ token: jb.token_insider })), 400, "field_too_long", "note");
+    await expectError(await answer(postReq("", { rateRange: "$2,000+", again: "maybe" }), ctx({ token: jb.token_insider })), 400, "invalid_input", "again");
+    await expectError(await answer(postReq("", { again: "yes" }), ctx({ token: jb.token_insider })), 400, "invalid_input", "rateRange");
+    await expectError(await answer(postReq("", { rateRange: "$2,000+", note: "n".repeat(5000) }), ctx({ token: jb.token_insider })), 400, "field_too_long", "note");
+    await expectError(await answer(postReq("", { again: "yes" }), ctx({ token: BAD_TOKEN })), 404, "not_found"); // token before body
     await expectError(await answer(postReq("", REHEARSED_TAPS), ctx({ token: BAD_TOKEN })), 404, "not_found");
     await expectError(await answer(postReq("", REHEARSED_TAPS), ctx({ token: jb.token_mutual })), 404, "not_found");
 
@@ -210,11 +212,24 @@ describe("POST /api/routes/[token]/answer", () => {
   it("again 'unsure' stalls the route and starts the next-ranked one", async () => {
     const { checkId, routes } = await newCheck();
     const tessa = by(routes, SEED_IDS.insiderLate);
-    const res = await answer(postReq("", { again: "unsure" }), ctx({ token: tessa.token_insider }));
+    const res = await answer(postReq("", { rateRange: "Under $500", again: "unsure" }), ctx({ token: tessa.token_insider }));
     expect(await body(res)).toMatchObject({ status: "rerouted" });
     const stalled = JSON.parse(env.db.prepare("SELECT payload_json FROM events WHERE type = 'route.stalled'").pluck().get() as string);
     expect(stalled).toMatchObject({ routeId: tessa.id, reason: "unsure", answer: { again: "unsure", live: true } });
     expect(listRoutesForCheck(env.db, checkId)).toHaveLength(4);
+  });
+
+  it("one tap: the rate alone answers the route; `again` is stored as null and left out of the event", async () => {
+    const { checkId, routes } = await newCheck();
+    const jb = by(routes, SEED_IDS.judgeB);
+    const res = await answer(postReq("", { rateRange: "$1,500-$2,000" }), ctx({ token: jb.token_insider }));
+    expect(await body(res)).toEqual({ answerId: "ans_judgeB", status: "answered" });
+    expect(env.db.prepare("SELECT again FROM answers WHERE id = 'ans_judgeB'").pluck().get()).toBeNull();
+    const snap = BoardSnapshotSchema.parse(await body(await getCheck(getReq(""), ctx({ id: checkId }))));
+    const a = snap.answers.find((x) => x.id === "ans_judgeB")!;
+    expect(a.rateRange).toBe("$1,500-$2,000");
+    expect("again" in a).toBe(false);
+    expect(snap.routes.find((r) => r.insiderId === SEED_IDS.judgeB)!.status).toBe("answered");
   });
 });
 
@@ -290,7 +305,7 @@ describe("offer and brief page", () => {
     const { checkId } = await newCheck();
     await expectError(await briefGet(getReq(""), ctx({ id: "chk_nope" })), 404, "not_found");
     const before = BriefPageSchema.parse(await body(await briefGet(getReq(""), ctx({ id: checkId }))));
-    expect(before.brief).toEqual({ ready: false, items: [], droppedCount: 0 });
+    expect(before.brief).toEqual({ ready: false, items: [], droppedCount: 0, dropped: [] });
 
     const built = await adminBuildBrief(postReq("", { checkId }, adminHeaders));
     expect(built.status).toBe(200);

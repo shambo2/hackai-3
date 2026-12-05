@@ -86,18 +86,33 @@ export function normalisedScores(scores: readonly InsiderScore[]): Map<string, n
   return new Map(scores.filter((s) => s.score > 0).map((s) => [s.creatorId, max > 0 ? clip01(s.score / max) : 0]));
 }
 
-function evidenceChip(e: EvidenceRow, brandNames: Map<string, string>, now: Date): EvidenceChip {
-  return {
+/** Generic, private-safe line per evidence type ("Invoice to Lumen Skincare"). */
+const REDACTED_DETAIL: Record<EvidenceRow["type"], (brand: string) => string> = {
+  invoice: (b) => `Invoice to ${b}`,
+  email: (b) => `Email thread with ${b}`,
+  post: (b) => `Post for ${b}`,
+  answer: (b) => `Answer about ${b}`,
+};
+
+/**
+ * Evidence chip. Privacy (Block 3): unless `reveal`, only type, brand and recency leave the
+ * server: no amount, no days-to-pay, no raw detail (which can name contacts or terms).
+ * `reveal` is true only once this insider's own answer has arrived.
+ */
+function evidenceChip(e: EvidenceRow, brandNames: Map<string, string>, now: Date, reveal: boolean): EvidenceChip {
+  const brandName = clip(brandNames.get(e.brand_id) ?? "Unknown", CAP.brandName) || "Unknown";
+  const base = {
     id: e.id,
     type: e.type,
     brandId: e.brand_id,
-    brandName: clip(brandNames.get(e.brand_id) ?? "Unknown", CAP.brandName) || "Unknown",
-    detail: clip(e.detail, CAP.evidenceDetail) || e.type,
+    brandName,
     lastAt: e.last_at,
     score: clip01(e.weight * decayFactor(ageInDays(e.last_at, now))),
-    amountUsd: e.amount_usd,
-    daysToPay: e.days_to_pay,
   };
+  if (!reveal) {
+    return { ...base, detail: clip(REDACTED_DETAIL[e.type](brandName), CAP.evidenceDetail), amountUsd: null, daysToPay: null, redacted: true };
+  }
+  return { ...base, detail: clip(e.detail, CAP.evidenceDetail) || e.type, amountUsd: e.amount_usd, daysToPay: e.days_to_pay, redacted: false };
 }
 
 export interface InsiderContext {
@@ -107,15 +122,18 @@ export interface InsiderContext {
   now: Date;
 }
 
-/** Insider card (InsiderSchema) for one creator in this target's family, or null if no evidence. */
-export function insiderView(db: Db, creatorId: string, ctx: InsiderContext): Insider | null {
+/**
+ * Insider card (InsiderSchema) for one creator in this target's family, or null if no evidence.
+ * Chips are redacted unless `opts.reveal` (their answer is in; see evidenceChip).
+ */
+export function insiderView(db: Db, creatorId: string, ctx: InsiderContext, opts: { reveal?: boolean } = {}): Insider | null {
   const c = getCreator(db, creatorId);
   if (!c) return null;
   const brandNames = new Map(listBrands(db).map((b) => [b.id, b.name]));
   const family = new Set(ctx.familyIds);
   const evidence = listAllEvidence(db)
     .filter((e) => e.creator_id === creatorId && family.has(e.brand_id))
-    .map((e) => evidenceChip(e, brandNames, ctx.now))
+    .map((e) => evidenceChip(e, brandNames, ctx.now, opts.reveal === true))
     .sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1))
     .slice(0, 20);
   if (evidence.length === 0) return null;
@@ -231,7 +249,7 @@ export function answerView(db: Db, a: AnswerRow, route: RouteRow, opts: { live: 
     daysToPay: a.days_to_pay,
     daysToPayLabel: clipText(a.days_to_pay_label, CAP.daysToPayLabel),
     contact: clipText(a.contact, CAP.contact),
-    again: a.again,
+    ...(a.again ? { again: a.again } : {}),
     redFlags: clipText(a.red_flags, CAP.redFlags),
     note: clipText(a.note, CAP.note),
     createdAt: opts.createdAt ?? a.created_at,
@@ -249,7 +267,7 @@ function answerExcerpt(a: AnswerRow): string {
   if (a.note?.trim()) return a.note.trim();
   const parts = [a.rate_range, a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} d` : null), a.contact]
     .filter((x): x is string => Boolean(x && x.trim()));
-  parts.push(`would work again: ${a.again}`);
+  if (a.again) parts.push(`would work again: ${a.again}`);
   return parts.join(" · ");
 }
 
@@ -323,8 +341,19 @@ export function insiderContext(db: Db, brandId: string, now: Date): InsiderConte
   return { scores, normalised: normalisedScores(scores), familyIds, now };
 }
 
-/** One plain sentence: why this insider (the /f page). */
-export function whySentence(db: Db, insiderId: string, brandId: string): string {
+/** "40 days ago" / "yesterday" / "recently" from an ISO date. */
+function agoPhrase(iso: string, now: Date): string {
+  const days = Math.floor(ageInDays(iso, now));
+  if (!Number.isFinite(days) || days < 1) return "recently";
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}
+
+/**
+ * One plain sentence: why this insider (the /f page). Privacy (Block 3): type + recency only,
+ * never an amount, payment terms or a contact name; the mutual sees this before the insider
+ * has agreed to share anything.
+ */
+export function whySentence(db: Db, insiderId: string, brandId: string, now: Date = new Date()): string {
   const insider = creatorName(db, insiderId);
   const brand = getBrand(db, brandId);
   const brandName = brand?.name ?? "this brand";
@@ -334,10 +363,9 @@ export function whySentence(db: Db, insiderId: string, brandId: string): string 
     .sort((a, b) => b.weight - a.weight || (a.last_at < b.last_at ? 1 : -1))[0];
   if (!best) return clip(`${insider} has worked with ${brandName}.`, 300);
   const via = best.brand_id === brandId ? brandName : (getBrand(db, best.brand_id)?.name ?? brandName);
-  if (best.type === "invoice" && best.amount_usd != null) {
-    return clip(`${insider} invoiced ${via} $${Math.round(best.amount_usd).toLocaleString("en-US")} for a paid post.`, 300);
-  }
-  if (best.type === "email") return clip(`${insider} has emailed with ${via}'s partnerships team.`, 300);
-  if (best.type === "post") return clip(`${insider} posted a paid partnership with ${via}.`, 300);
+  const ago = agoPhrase(best.last_at, now);
+  if (best.type === "invoice") return clip(`${insider} sent ${via} an invoice ${ago}.`, 300);
+  if (best.type === "email") return clip(`${insider} emailed with ${via} ${ago}.`, 300);
+  if (best.type === "post") return clip(`${insider} posted for ${via} ${ago}.`, 300);
   return clip(`${insider} has worked with ${via}.`, 300);
 }

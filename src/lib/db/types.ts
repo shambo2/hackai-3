@@ -111,7 +111,8 @@ export interface AnswerRow {
   /** Parsed day count (parseDaysToPayOption) or an exact number. */
   days_to_pay: number | null;
   contact: string | null;
-  again: AgainValue;
+  /** Null when the insider skipped "work with them again?" (optional since migration 5). */
+  again: AgainValue | null;
   red_flags: string | null;
   note: string | null;
   created_at: string;
