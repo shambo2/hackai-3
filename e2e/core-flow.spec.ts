@@ -316,7 +316,8 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
     throw new Error(`Replay golden did not open a new board. Admin said: ${await adminResult.textContent().catch(() => "?")}\n${String(e)}`);
   });
   // The replayed board reaches the same story: reroute, late answer, brief with citations.
-  await expect(admin.getByText("Your brief is ready")).toBeVisible({ timeout: 60_000 });
+  // Heading, not getByText: the sr-only live region can say "Your brief is ready: N talking points." at the same moment.
+  await expect(admin.getByRole("heading", { name: "Your brief is ready" })).toBeVisible({ timeout: 60_000 });
   await expect(admin.getByText("Trying Dev Arora through Owen Takahashi instead.")).toBeVisible();
   await expect(admin.locator("#ans_seed_late")).toContainText("97");
   // The replay includes the offer check. At the close (desktop), the brief stays on screen as a

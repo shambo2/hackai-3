@@ -3,7 +3,8 @@
  *
  * Presenter unlocks /admin -> starts a Lumen check (the board is open and live) -> follows the
  * home link to /connect -> "Use sample list". /connect shows "You and Ravi Menon share 15
- * buyers"; the open board receives tie.added over SSE without a reload, and the snapshot has
+ * buyers"; the open board receives tie.added over SSE without a reload, shows a visible "New
+ * connection" news row (Ravi Menon, 15 buyers), and the snapshot has
  * the new shared_buyers link. No email address appears anywhere on /connect or the board.
  * Ends with a demo reset so the next spec starts from the plain seed.
  */
@@ -122,6 +123,13 @@ test("F14 connect: sample list -> Ravi Menon shares 15 buyers, live tie.added on
   expect(ravi.payload.sharedCount).toBe(15);
   expect(ravi.payload.link?.tieType).toBe("shared_buyers");
   expect(beforeLinks).not.toContain(ravi.payload.link!.id);
+  // Visible on the board: a "New connection" news row naming Ravi Menon and 15 buyers.
+  const news = board.getByRole("feed", { name: "Answers and updates, newest first" });
+  const tieRow = news.getByRole("article").filter({ hasText: "New connection" }).filter({ hasText: "Ravi Menon" });
+  await expect(tieRow).toHaveCount(1);
+  await expect(tieRow).toBeVisible();
+  await expect(tieRow).toBeInViewport();
+  await expect(tieRow).toContainText("15 buyers");
   // Same document: the tie came over the open stream, not a reload.
   expect(await board.evaluate(() => (window as unknown as { __sameDoc?: boolean }).__sameDoc)).toBe(true);
   await expect(board.getByText("Live", { exact: true }).first()).toBeVisible();
