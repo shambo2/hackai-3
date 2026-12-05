@@ -80,7 +80,7 @@ A judge route never times out, so a slow judge is never rerouted away. Exactly o
 - [ ] `.\scripts\demo\start-demo.ps1` (or `-DemoMode on` if venue internet is weak). All lines PASS.
 - [ ] `/admin` on localhost: enter the secret once (sets the presenter cookie for this browser, ~12 h).
 - [ ] One full run on two real phones through the tunnel (see "Two-phone rehearsal"). **After a good rehearsal: `.\scripts\demo\golden.ps1 -Save`.** `golden.ps1 -Info` shows the saved run. It survives reset.
-- [ ] **Re-save the golden run after the first rehearsal on this build.** Golden runs saved before Block 3 contain dollar amounts the board now hides; the server rejects replaying them with a 409. `golden.ps1 -Info` shows `savedAt`: it must be newer than the build.
+- [ ] **Re-save the golden run after this merge (old runs fail with 409)**, i.e. after the first clean rehearsal on this build. Golden runs saved before Block 3 contain dollar amounts the board now hides; the server rejects replaying them with a 409. `golden.ps1 -Info` shows `savedAt`: it must be newer than the build.
 - [ ] Screen recording of a full run exists and plays offline (see "Screen recording").
 
 ### T-15 min
@@ -114,7 +114,7 @@ Planned clock: check created ~0:50, so t0 + 100 s stall lands ~2:30. Fallbacks a
 | 1:00–1:45 Board | "Three people in my network have actually worked with Lumen. Here's the evidence for each: invoices, storefront overlap, recency. And here's the warmest path to each one, through people I know." | Point at evidence chips, then the lit paths on the map. | 3 insiders, routes ranked. Judge A's phone flips from waiting to the forward screen within 2 s. | Board empty or broken → `/admin` Replay the golden run (speed 1) and keep narrating. |
 | 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. Judge B's taps are in "Judge B's taps" below. | Forward lights the route. Judge B's answer card shows **"$1,500-$2,000"** and, if tapped, **"Dana, brand partnerships"**. No $1,800 and no net-60 on the card: the $1,800 arrives in the brief, cited to the invoice. | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): the full rehearsed answer (band, "46-75 days (net-60)", Dana, would work again), warmed too. Phone can't load → same button, say "and here's the answer coming in." |
 | 2:30–3:00 Stall + reroute | "Not everyone answers. This route went quiet, so it moved on to the next-best path by itself. And another creator just added: the agency paid her 97 days late." | Point at the stalled route turning grey and the new route lighting up; then the new answer card. | route.stalled at ~2:30, "Stalled" for 2.5 s, then rerouted; late answer ~2:40. | Nothing stalled by 2:35 → `/admin` Stall. No 97-days card by 2:45 → `/admin` Trigger answer (late). |
-| 3:00–3:30 Brief | "So before I reply to Lumen, I get this: what they pay, how late, who to ask for. Every line cites who said it. Anything the model can't cite gets dropped. And it drafted the intro through [Judge A]." | Point at the "$1,800" line and its citation mark (hover: the Lumen invoice), the struck-through "removed: no source" line, then the intro. | brief.ready ~2:50–3:00. Lines in "What the brief shows" below. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
+| 3:00–3:30 Brief | "So before I reply to Lumen, I get this: what they pay, how late, who to ask for. Every line cites who said it. And it drafted the intro through [Judge A]." Then **one** grounding line, picked by the brief's source (see "Grounding line at 3:00" below). | Point at the "$1,800" line and its citation mark (hover: the Lumen invoice). Tap the **"Drafted N lines"** step in the AI strip to see its source (Demo / Cached / Live), then follow "Grounding line at 3:00". Then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
 | 3:30–4:00 Offer + close | "And when an offer looks too good —" paste the scam-ish offer "— it checks each claim against what insiders said." … "Reach anyone through the people who've been there." | Paste the exact text from "Offer text to paste" below into "Paste an offer", submit. Then stop. | 6 claims, contradicted first (official partner, net-15, $149 fee), then unverified ($2,500, Dana's approval, 24 h). | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
 
 Total budget 3:50. If you're at 3:40 before the offer, skip it and close.
@@ -127,9 +127,17 @@ Total budget 3:50. If you're at 3:40 before the offer, skip it and close.
 - The cache is warmed for exactly these variants (`REHEARSED_ANSWER_VARIANTS` in `src/lib/llm/warm.ts`): rate only; rate + Dana; and the full answer (/admin Trigger answer). A typed note or other taps change the model input and miss the warmed cache.
 - The board's answer card shows what was tapped: "$1,500-$2,000", plus "Dana, brand partnerships" if tapped. It only shows a single dollar figure when the note quotes one, so with taps only you will **not** see "$1,800, net-60" on the card. Don't say it.
 
-### What the brief shows (DEMO_MODE fixture, rate + Dana taps)
+### Grounding line at 3:00 (depends on the brief's source)
 
-From `src/lib/llm/demo-fixtures/synthesizeBrief.json` via `buildDemoBrief` (`src/lib/llm/demo.ts`). A cached or live model keeps the same facts and citations, in its own words.
+Before 3:00, tap the **"Drafted N lines"** step in the AI strip; its card shows the source. The step after it reads either "Dropped N lines with no source" or "Every line cited".
+
+- **(a) Demo** (DEMO_MODE fixture, no model call): say "Every line has to cite a source; here's the check removing one that doesn't." Point at the struck-through line. Never say the model made it up: the fixture plants that line.
+- **(b) Cached or Live, and a line was dropped**: this is a real catch. Only here may you say "the model drafted this without a source, and code removed it."
+- **(c) Cached or Live, nothing dropped** (the strip says "Every line cited"): point at "Every line cited" and skip the struck-through line. There isn't one.
+
+### What the brief shows (DEMO_MODE only: fixture, rate + Dana taps)
+
+**DEMO_MODE only.** From `src/lib/llm/demo-fixtures/synthesizeBrief.json` via `buildDemoBrief` (`src/lib/llm/demo.ts`). A cached or live brief keeps the same facts and citations in its own words, and has no planted line 5.
 
 1. "Ask for $1,800 for one reel; Lumen paid that on a recent invoice, and two insiders reported $1,500-$2,000 per reel." Cites Judge B's answer, the Lumen invoice (`ev_lumen_invoice_1`, the source of $1,800) and the seeded on-time insider.
 2. "Ask for Dana on Lumen's brand partnerships team. An insider named her as the right contact." Cites Judge B and the Dana email thread. (Rate only: "Lumen's brand partnerships team (dana@lumenskincare.example) shows up in a past email thread; start there.")
@@ -139,7 +147,7 @@ From `src/lib/llm/demo-fixtures/synthesizeBrief.json` via `buildDemoBrief` (`src
 6. "Avoid routing the deal through Glow Agency; it paid one creator 97 days after the invoice."
 7. "Open with: [Judge A] suggested I reach out about a paid reel for Lumen's next launch." Plus the drafted intro through Judge A.
 
-Line 5 is planted: the DEMO_MODE brief always drafts it so the grounding check visibly removes it. Only call it a caught hallucination if the AI strip says cached or live for the brief step. Under DEMO_MODE say: "Every line has to cite a source; here's the check removing one that doesn't."
+Line 5 exists only in DEMO_MODE: the fixture plants it so the grounding check has something to remove. It never appears in a Cached or Live brief, so never call it a model hallucination. Use case (a) of "Grounding line at 3:00".
 
 ### Offer text to paste
 
