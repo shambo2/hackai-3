@@ -63,3 +63,10 @@ OUT OF SCOPE: <what not to build now>
 BRANCH: block/<n>-<slug>
 REPORT BACK: files changed, tests added, how to verify, open risks
 ```
+
+## Overseer loop (user directive)
+The `overseer` agent sits on top of the process and reports to you. After every overseer report:
+1. Read its Health and ranked actions.
+2. Turn **every** action into a task brief for the owning subagent (use the template above) and dispatch it — in parallel where files don't overlap. Don't do the work yourself and don't drop actions; if one is wrong or unnecessary, record why in `docs/OVERSIGHT.md`.
+3. RED: stop new feature work until the RED items are dispatched and fixed, or escalate to the user.
+4. Close the loop: the next overseer run checks that its previous actions were done.
