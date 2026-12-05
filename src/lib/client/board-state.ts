@@ -29,6 +29,14 @@ export interface BoardState {
   applied: number;
   /** Route id -> server time it stalled, for stalls seen over the stream (orders the news column). */
   stalls: Readonly<Record<string, string>>;
+  /** Link id -> the latest shared-buyers tie seen over the stream (F14), for the news column. */
+  ties: Readonly<Record<string, TieNews>>;
+}
+
+/** A tie that arrived live: server time and the sentence the board shows. */
+export interface TieNews {
+  at: string;
+  text: string;
 }
 
 export type BoardAction =
@@ -46,7 +54,14 @@ export const initialBoardState: BoardState = {
   notice: null,
   applied: 0,
   stalls: {},
+  ties: {},
 };
+
+/** "You and Ravi Menon share 15 buyers" -> "you and Ravi Menon share 15 buyers" (mid-sentence). */
+function midSentence(label: string): string {
+  const l = label.trim().replace(/\.+$/, "");
+  return /^You /.test(l) ? `y${l.slice(1)}` : l;
+}
 
 function routeById(s: BoardSnapshot, id: string) {
   return s.routes.find((r) => r.id === id);
@@ -83,6 +98,10 @@ export function describeEvent(event: BoardEvent, after: BoardSnapshot): string |
       return `Your brief is ready: ${event.payload.itemCount} talking points.`;
     case "offer.flag":
       return event.payload.flag.status === "contradicted" ? `Red flag: ${event.payload.flag.claim}.` : null;
+    case "tie.added": {
+      const line = midSentence(event.payload.label);
+      return event.payload.change === "updated" ? `Connection updated: ${line}.` : `New connection: ${line}.`;
+    }
     default:
       return null;
   }
@@ -103,7 +122,7 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         const added = action.snapshot.answers.filter((a) => !known.has(a.id)).map((a) => a.id);
         if (added.length) fresh = [...fresh, ...added];
       } else if (cur) {
-        return { ...state, snapshot: action.snapshot, fresh: [], stalls: {}, error: null };
+        return { ...state, snapshot: action.snapshot, fresh: [], stalls: {}, ties: {}, error: null };
       }
       return { ...state, snapshot: action.snapshot, fresh, error: null };
     }
@@ -125,6 +144,8 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
       if ((ev.type === "route.stalled" || ev.type === "route.rerouted") && !stalls[ev.payload.routeId]) {
         stalls = { ...stalls, [ev.payload.routeId]: ev.ts };
       }
+      let ties = state.ties;
+      if (ev.type === "tie.added" && text) ties = { ...ties, [ev.payload.link.id]: { at: ev.ts, text } };
       return {
         ...state,
         snapshot: after,
@@ -133,6 +154,7 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         notice,
         applied: state.applied + 1,
         stalls,
+        ties,
       };
     }
     case "conn":

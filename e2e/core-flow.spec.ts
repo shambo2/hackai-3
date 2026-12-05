@@ -282,7 +282,7 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   expect(await sharePoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
 
   // ---------------------------------------------------------------- offer box: red flags
-  await board.getByRole("button", { name: "Got an offer? Paste it to check it" }).click();
+  await board.getByRole("button", { name: "Paste an offer" }).click();
   await board.getByLabel("Paste the offer you got").fill(OFFER);
   await board.getByRole("button", { name: "Check this offer" }).click();
   const claims = board.getByRole("list", { name: "Claims in the offer" });

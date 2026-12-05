@@ -15,7 +15,7 @@ export function joinBody(slot: JudgeSlot, name: string): JoinRequest {
 
 export const SLOT_COPY: Record<JudgeSlot, { title: string; role: string; does: string }> = {
   A: { title: "Judge A", role: "You pass it on", does: "You'll get one question to pass on to a friend. One tap." },
-  B: { title: "Judge B", role: "You answer", does: "You'll get a few quick questions about a brand. A few taps." },
+  B: { title: "Judge B", role: "You answer", does: "You'll get one quick question about a brand. One tap, then Send." },
 };
 
 export interface SavedJoin {

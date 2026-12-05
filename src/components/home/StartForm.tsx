@@ -43,7 +43,7 @@ export function StartForm() {
     } catch (err) {
       setBusy(false);
       if (needsPresenterUnlock(err)) setLocked(true);
-      else if (isApiError(err, "not_found")) setErrors({ brand: "We don't know that brand yet. Try another name." });
+      else if (isApiError(err, "not_found")) setErrors({ brand: err.message });
       else if (isApiError(err) && err.field === "goal") setErrors({ goal: err.message });
       else if (isApiError(err) && err.field === "brand") setErrors({ brand: err.message });
       else setFailure(plainError(err));
@@ -86,7 +86,7 @@ export function StartForm() {
         Find insiders
       </Button>
       <p className="text-center text-caption">
-        <Link href="/connect" className="text-ink-subtle underline underline-offset-2 hover:text-ink">
+        <Link href="/connect" className="inline-flex min-h-11 items-center text-ink-subtle underline underline-offset-2 hover:text-ink">
           Where does your network come from?
         </Link>
       </p>

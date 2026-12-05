@@ -217,7 +217,7 @@ function Controls({ secret, onLock }: { secret: string; onLock: () => void }) {
               <dt className="text-ink-muted">AI output</dt>
               <dd className="text-ink">{checkId ? <AiSourceLine key={checkId} checkId={checkId} /> : <span className="text-ink-subtle">No check yet</span>}</dd>
               <dt className="text-ink-muted">Demo mode</dt>
-              <dd className="font-semibold text-ink">{state.demoMode ? "On (cached answers only)" : "Off (live model)"}</dd>
+              <dd className="font-semibold text-ink">{state.demoMode ? "On (cache, then demo templates; no model calls)" : "Off (live model)"}</dd>
               <dt className="text-ink-muted">Judges</dt>
               <dd className="flex flex-wrap gap-x-4 gap-y-1 text-ink">
                 {(["A", "B"] as const).map((slot) => {

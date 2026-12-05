@@ -64,7 +64,7 @@ export function MutualView({ token }: { token: string }) {
         </div>
       }
     >
-      <PhoneHeadline sub={`${d.requester.name} wants to know what ${d.brand.name} pays for a ${d.goal}.`}>
+      <PhoneHeadline sub={`${d.requester.name} is weighing a ${d.goal} with ${d.brand.name} and wants to know what they pay.`}>
         Can you pass this to {d.insider.name}?
       </PhoneHeadline>
       <Card tone="sunken" className="flex flex-col gap-3">

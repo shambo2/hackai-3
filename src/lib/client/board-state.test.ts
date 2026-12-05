@@ -100,6 +100,32 @@ describe("boardReducer", () => {
     expect(describeEvent(forwarded, applyEvents(null, DEMO_EVENTS)!)).toBe("Judge A forwarded your ask to Judge B.");
   });
 
+  it("says a live tie out loud and keeps it for the news column (F14)", () => {
+    const full = fold(DEMO_EVENTS);
+    const last = full.snapshot!.lastEventId;
+    const tie: BoardEvent = {
+      id: last + 1,
+      checkId: DEMO_CHECK_ID,
+      ts: "2026-12-06T15:04:00.000Z",
+      type: "tie.added",
+      payload: {
+        link: { id: "tie_sb_cr_18_cr_you", source: "cr_18", target: "cr_you", kind: "tie", tieType: "shared_buyers", weight: 0.72 },
+        change: "added",
+        sharedCount: 15,
+        label: "You and Ravi Menon share 15 buyers",
+      },
+    };
+    const s = boardReducer(full, { type: "event", event: tie });
+    expect(s.announcement).toBe("New connection: you and Ravi Menon share 15 buyers.");
+    expect(s.ties).toEqual({ tie_sb_cr_18_cr_you: { at: tie.ts, text: "New connection: you and Ravi Menon share 15 buyers." } });
+    expect(boardReducer(s, { type: "event", event: tie })).toBe(s); // duplicate id: ignored
+    const updated: BoardEvent = { ...tie, id: last + 2, ts: "2026-12-06T15:05:00.000Z", payload: { ...tie.payload, change: "updated", sharedCount: 18, label: "You and Ravi Menon share 18 buyers" } };
+    const s2 = boardReducer(s, { type: "event", event: updated });
+    expect(s2.announcement).toBe("Connection updated: you and Ravi Menon share 18 buyers.");
+    expect(Object.keys(s2.ties)).toEqual(["tie_sb_cr_18_cr_you"]);
+    expect(s2.ties.tie_sb_cr_18_cr_you.at).toBe(updated.ts);
+  });
+
   it("tracks connection state and fatal errors", () => {
     let s = boardReducer(initialBoardState, { type: "conn", conn: "live" });
     expect(s.conn).toBe("live");

@@ -76,12 +76,14 @@ export function ConnectView() {
   const matches = result?.matches.map(matchLine) ?? [];
   const skipped = result ? skippedLine(result) : null;
   const below = result ? belowThresholdLine(result) : null;
+  // Once there is something to see, the board link is the next step and the upload steps back.
+  const boardNext = result !== null && typeof checkId === "string";
 
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
         <h1 className="font-serif text-display font-normal leading-tight text-balance">Where your network comes from</h1>
-        <p className="text-body text-ink-muted text-pretty">
+        <p className="text-lead text-ink-muted text-pretty">
           Add your customer list. We hash every email on arrival and only compare counts. No one sees your buyers.
         </p>
       </header>
@@ -99,6 +101,7 @@ export function ConnectView() {
         />
         <Button
           type="button"
+          variant={boardNext ? "secondary" : "primary"}
           size="tap"
           iconStart="users"
           loading={busy === "file"}
@@ -157,24 +160,24 @@ export function ConnectView() {
             <ul className="flex flex-col divide-y divide-line" aria-label="Creators you share buyers with">
               {matches.map((m) => (
                 <li key={m.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-                  <p className="min-w-0 text-body text-ink text-pretty">
+                  <p className="min-w-0 text-lead text-ink text-pretty">
                     {m.sentence}
                   </p>
-                  <Chip size="sm" fit color={TONE_COLOR[m.tone]} icon={TONE_ICON[m.tone]}>
+                  <Chip fit color={TONE_COLOR[m.tone]} icon={TONE_ICON[m.tone]}>
                     {m.status}
                   </Chip>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-body text-ink-muted">No creator shares enough of your buyers to connect yet.</p>
+            <p className="text-lead text-ink-muted text-pretty">No creator shares enough of your buyers to connect yet.</p>
           )}
           {below ? <p className="-mt-3 text-caption text-ink-subtle">{below}</p> : null}
 
           {checkId ? (
             <Link
               href={`/check/${encodeURIComponent(checkId)}`}
-              className={buttonClasses({ variant: "secondary", size: "lg", fullWidth: true })}
+              className={buttonClasses({ variant: "primary", size: "tap" })}
             >
               See it on the board
               <Icon name="arrowRight" />
@@ -191,7 +194,7 @@ export function ConnectView() {
       ) : null}
 
       <p className="text-caption text-ink-subtle">
-        <Link href="/" className="underline underline-offset-2 hover:text-ink">
+        <Link href="/" className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-ink">
           Back to start
         </Link>
       </p>

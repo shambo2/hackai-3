@@ -69,7 +69,7 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed }: OfferBoxPro
   if (!open) {
     return (
       <Button variant="secondary" iconStart="shield" onClick={() => setOpen(true)}>
-        Got an offer? Paste it to check it
+        Paste an offer
       </Button>
     );
   }

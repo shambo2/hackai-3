@@ -51,7 +51,7 @@ const PLAIN: Record<ClientErrorCode, string> = {
   unauthorized: "That admin secret didn't work.",
   payload_too_large: "That's too long to send.",
   unsupported_media_type: "That couldn't be sent. Reload the page and try again.",
-  llm_unavailable: "Our assistant is busy right now. Try again in a moment.",
+  llm_unavailable: "The AI step didn't finish. Try again in a moment.",
   unavailable: "Busy right now, trying again…",
   internal: "Something went wrong on our side. Try again in a moment.",
   rate_limited: "That's a lot of tries in a row. Wait a few seconds and try again.",
@@ -115,7 +115,7 @@ async function toError(res: Response): Promise<ApiRequestError> {
     // Not JSON (proxy page, tunnel error): fall back to the plain message.
   }
   // Server messages are plain by contract; keep a guard so a stray stack never reaches the screen.
-  if (!message || looksTechnical(message) || code === "internal" || code === "llm_unavailable" || code === "rate_limited" || code === "unavailable") message = PLAIN[code];
+  if (!message || looksTechnical(message) || code === "internal" || code === "rate_limited" || code === "unavailable") message = PLAIN[code];
   return new ApiRequestError(code, message, res.status, field);
 }
 
