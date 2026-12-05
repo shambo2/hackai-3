@@ -1,5 +1,5 @@
 <div align="center">
-  <!-- TODO header image: add ./docs/images/header.png (the final glass UI board, 1920x1080 crop), then uncomment:
+  <!-- TODO(screenshot): docs/images/header.png (the final glass UI board, 1920x1080 crop). Uncomment once the file exists:
   <img src="./docs/images/header.png" alt="[NAME]: reach any brand through the creators who've already worked with it" width="100%"/>
   -->
   <!-- The product name is not final. Replace every [NAME] in this file once it is picked.
@@ -33,7 +33,7 @@ Big creators have managers who know what a brand pays, how slowly it pays and wh
 - **The AI shows its work.** A "what the AI did" strip lists each model step ("Read the brand → Matched N records → …"), and each step's card says whether it came from a live call, cached model output, a demo fixture or a check done by code.
 - **Works for brands with no reviews.** The evidence is what creators in your network already hold, so a brand with no public reviews can still be checked.
 
-<!-- TODO image: add ./docs/images/board.png (the board mid-run: map with lit paths, routes, answer cards), then uncomment:
+<!-- TODO(screenshot): docs/images/board.png (the board mid-run: map with lit paths, routes, answer cards). Uncomment once the file exists:
 <div align="center">
   <img src="./docs/images/board.png" alt="The live board: insiders, warm paths and answers" width="800"/>
 </div>
@@ -69,7 +69,7 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Warm paths** | Strongest path from you to each insider, up to 3 hops, through shared buyers, email contacts, shared communities, phone contacts or meeting in person |
 | **Why this path** | Each route says why it was picked, ranked across insider and path |
 
-<!-- TODO image: ./docs/images/paths.png
+<!-- TODO(screenshot): docs/images/paths.png. Uncomment once the file exists:
 <div align="center">
   <img src="./docs/images/paths.png" alt="Warm paths to three insiders" width="800"/>
 </div>
@@ -84,7 +84,7 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Join by QR** (`/join`) | No account. A first name is optional (blank becomes "Judge A" or "Judge B"), and the drafted intro greets the mutual by first name. |
 | **Reroute** | A route that goes quiet moves to the next-best insider on its own |
 
-<!-- TODO image: ./docs/images/phones.png
+<!-- TODO(screenshot): docs/images/phones.png. Uncomment once the file exists:
 <div align="center">
   <img src="./docs/images/phones.png" alt="The mutual's and the insider's phone pages" width="800"/>
 </div>
@@ -100,7 +100,7 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Intro request** | A drafted request that goes through the mutual |
 | **Share** | A read-only brief page at `/brief/[id]` |
 
-<!-- TODO image: ./docs/images/brief.png
+<!-- TODO(screenshot): docs/images/brief.png. Uncomment once the file exists:
 <div align="center">
   <img src="./docs/images/brief.png" alt="The cited brief with a citation popover" width="800"/>
 </div>
@@ -114,7 +114,7 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Sources** | Insider answers and seeded public facts (for example, Lumen says it never charges creators a fee) |
 | **No overclaiming** | A claim whose citations don't exist becomes "unverified" |
 
-<!-- TODO image: ./docs/images/offer.png
+<!-- TODO(screenshot): docs/images/offer.png. Uncomment once the file exists:
 <div align="center">
   <img src="./docs/images/offer.png" alt="Offer check with two contradicted claims" width="800"/>
 </div>
@@ -129,7 +129,7 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Counts only** | The page says "Emails are hashed as they arrive. Only the counts are shown." The sample list gives "You and Ravi Menon share 15 buyers". |
 | **Live tie** | 3 or more shared buyers add a tie, weighted by the count, and the board shows it live. A later upload below 3 removes it again. The other creators' buyer lists are seeded. |
 
-<!-- TODO image: ./docs/images/connect.png
+<!-- TODO(screenshot): docs/images/connect.png. Uncomment once the file exists:
 <div align="center">
   <img src="./docs/images/connect.png" alt="Buyer upload with a new shared-buyers connection" width="800"/>
 </div>
