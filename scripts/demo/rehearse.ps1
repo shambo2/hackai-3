@@ -18,10 +18,10 @@ $beats = @(
   @{ t = 30;  cue = 'Lumen Skincare + "paid reel deal" typed, Start pressed' },
   @{ t = 60;  cue = 'Board up: 3 insiders + paths on the map' },
   @{ t = 105; cue = 'Judge A tapped Forward' },
-  @{ t = 140; cue = 'Judge B answer on the board ($1,800, net-60, Dana)' },
+  @{ t = 140; cue = 'Judge B answer card on the board ($1,500-$2,000 + Dana)' },
   @{ t = 150; cue = 'Route stalled + rerouted' },
   @{ t = 165; cue = '"Agency paid 97 days late" on the board' },
-  @{ t = 180; cue = 'Brief shown, intro through Judge A' },
+  @{ t = 180; cue = 'Brief shown ($1,800 cited to the invoice), intro through Judge A' },
   @{ t = 210; cue = 'Offer pasted, red flags lit' },
   @{ t = 235; cue = 'Closing line done' }
 )
