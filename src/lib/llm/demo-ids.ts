@@ -1,0 +1,62 @@
+/**
+ * Placeholder ids used by the DEMO_MODE fixtures. backend-data's seed should
+ * create rows with exactly these ids (answers / evidence / public facts) so
+ * fixture citations survive the deterministic grounding check (F9).
+ *
+ * If a seeded id differs, DEMO_MODE tries to remap the placeholder to an input
+ * row by content (see `placeholders` in demo-fixtures/*.json), e.g. the live
+ * Judge B answer is found by its "Dana" contact. Unmapped placeholders are kept
+ * as-is and the grounding check will drop those lines.
+ *
+ * Invented data only: no real brands, people or domains (.example TLD).
+ */
+export const DEMO_IDS = {
+  answers: {
+    /** Judge B (live insider): rate $1,500-$2,000 ($1,800), 46-75 days (net-60), contact "Dana", again yes. */
+    judgeB: "ans_judgeB",
+    /** Seeded insider who dealt with Glow Agency: paid 97 days late, again no. */
+    seedLate: "ans_seed_late",
+    /** Seeded insider who dealt with Lumen directly: $1,500-$2,000, 30-45 days, again yes. */
+    seedOk: "ans_seed_ok",
+  },
+  evidence: {
+    /** Invoice: Lumen Skincare paid $1,800 for one reel, 58 days to pay. */
+    lumenInvoice: "ev_lumen_invoice_1",
+    /** Invoice: Glow Agency (for Lumen) paid 97 days after invoice. */
+    glowInvoiceLate: "ev_glow_invoice_1",
+    /** Email thread with dana@lumenskincare.example (brand partnerships). */
+    lumenEmail: "ev_lumen_email_1",
+    /** Paid-partnership post tagged with Lumen Skincare. */
+    lumenPost: "ev_lumen_post_1",
+  },
+  publicFacts: {
+    /** "lumen-skincare-partners.example was registered 9 days ago." */
+    offerDomainAge: "pf_offer_domain_age",
+    /** "Lumen Skincare's official site is lumenskincare.example." */
+    lumenDomain: "pf_lumen_domain",
+    /** "Lumen Skincare creator FAQ: we never charge creators fees." */
+    lumenNoFees: "pf_lumen_no_fees",
+  },
+} as const;
+
+/** Every placeholder id the fixtures may cite. */
+export const DEMO_CITATION_IDS: readonly string[] = [
+  ...Object.values(DEMO_IDS.answers),
+  ...Object.values(DEMO_IDS.evidence),
+  ...Object.values(DEMO_IDS.publicFacts),
+];
+
+/** Rehearsed demo entities (invented). */
+export const DEMO_ENTITIES = {
+  brand: { name: "Lumen Skincare", domain: "lumenskincare.example", kind: "brand", category: "skincare" },
+  agency: { name: "Glow Agency", domain: "glowagency.example", kind: "agency", category: "influencer agency" },
+  contactName: "Dana",
+  goal: "paid reel deal",
+} as const;
+
+/** The rehearsed scam-ish offer pasted in the last demo beat (F12). */
+export const DEMO_OFFER_TEXT =
+  "Hi! I'm Kara from Glow Agency, the official creator partner for Lumen Skincare. " +
+  "We'd love you for a paid reel: $2,500, paid net-15. To lock your spot, send a $149 refundable " +
+  "starter-kit fee today. Dana on the Lumen team approved you personally, but this offer expires in 24 hours. " +
+  "Reply to kara@lumen-skincare-partners.example";

@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "llm:warm": "tsx src/lib/llm/warm-cli.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

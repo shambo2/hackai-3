@@ -1,0 +1,56 @@
+{
+  "entries": [
+    {
+      "matchAll": ["starter"],
+      "matchAny": ["lumen", "glow"],
+      "placeholders": [
+        { "id": "ans_judgeB", "pool": "answers", "matchAny": ["dana"] },
+        { "id": "ans_seed_late", "pool": "answers", "matchAny": ["97"] },
+        { "id": "ans_seed_ok", "pool": "answers", "matchAny": ["1,500", "1500"] },
+        { "id": "pf_offer_domain_age", "pool": "publicFacts", "matchAny": ["skincare-partners"] },
+        { "id": "pf_lumen_no_fees", "pool": "publicFacts", "matchAny": ["never charge", "no fee"] },
+        { "id": "pf_lumen_domain", "pool": "publicFacts", "matchAny": ["lumenskincare.example", "official site"] }
+      ],
+      "output": {
+        "claims": [
+          {
+            "claim": "Sender is Lumen's official partner, writing from lumen-skincare-partners.example",
+            "status": "contradicted",
+            "citations": ["pf_lumen_domain", "pf_offer_domain_age"],
+            "reason": "Lumen's real site is lumenskincare.example, and the sender's domain was registered 9 days ago."
+          },
+          {
+            "claim": "Pays $2,500 for one reel",
+            "status": "unverified",
+            "citations": ["ans_judgeB", "ans_seed_ok"],
+            "reason": "Above the $1,800 insiders were paid; get it in writing from Lumen itself."
+          },
+          {
+            "claim": "Paid net-15",
+            "status": "contradicted",
+            "citations": ["ans_judgeB", "ans_seed_late"],
+            "reason": "Insiders were paid on net-60, and Glow Agency paid one creator 97 days late."
+          },
+          {
+            "claim": "A $149 starter-kit fee is required upfront",
+            "status": "contradicted",
+            "citations": ["pf_lumen_no_fees"],
+            "reason": "Lumen says it never charges creators; paying first is a known scam pattern."
+          },
+          {
+            "claim": "Dana on the Lumen team approved you personally",
+            "status": "unverified",
+            "citations": ["ans_judgeB"],
+            "reason": "Dana is the right contact per an insider; confirm with her directly, not by replying."
+          },
+          {
+            "claim": "The offer expires in 24 hours",
+            "status": "unverified",
+            "citations": [],
+            "reason": "Nothing confirms it; tight deadlines are a common pressure tactic in fake offers."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,326 @@
+/**
+ * The structured-call engine shared by all 6 calls:
+ *   validate input -> cache -> (DEMO_MODE: fixture or demo_miss) ->
+ *   provider (timeout + retry on 429/5xx/timeout/network) -> JSON + zod ->
+ *   one schema-repair retry -> optional Ollama fallback -> cache write.
+ */
+import { z } from "zod";
+import { cacheKey, MemoryLlmCache, type LlmCache } from "./cache";
+import {
+  createOllamaTransport,
+  createOpenRouterTransport,
+  TransportError,
+  type ChatMessage,
+  type ChatTransport,
+  type ChatUsage,
+} from "./client";
+import { readLlmConfig, type LlmConfig } from "./config";
+import { LlmError } from "./errors";
+import { consoleLlmLogger, type LlmLogger } from "./logger";
+import type { PromptDef } from "./prompts/shared";
+
+export type CallName =
+  | "parseTarget"
+  | "designQuestions"
+  | "matchEvidence"
+  | "synthesizeBrief"
+  | "checkOffer"
+  | "draftIntro";
+
+export interface CallSpec<I, O> {
+  name: CallName;
+  tier: "quality" | "fast";
+  prompt: PromptDef<I>;
+  inputSchema: z.ZodType<I>;
+  outputSchema: z.ZodType<O>;
+  /** Input-dependent checks (e.g. ids must exist). Return a problem string to trigger repair. */
+  validate?: (output: O, input: I) => string | null;
+  /** DEMO_MODE fixture resolver; undefined result = miss. */
+  demo: (input: I) => unknown;
+}
+
+export interface LlmRuntime {
+  cache: LlmCache;
+  logger: LlmLogger;
+  /** Override env config (tests, scripts). */
+  config?: LlmConfig;
+  /** Override transports (tests). When unset they are built from config. */
+  transports?: { primary?: ChatTransport; fallback?: ChatTransport };
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
+}
+
+const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+function defaultRuntime(): LlmRuntime {
+  return { cache: new MemoryLlmCache(), logger: consoleLlmLogger, sleep: realSleep, now: () => Date.now() };
+}
+
+let runtime: LlmRuntime = defaultRuntime();
+
+/** Patch the runtime, e.g. `configureLlm({ cache: new SqliteLlmCache(db) })` at server start. */
+export function configureLlm(patch: Partial<LlmRuntime>): void {
+  runtime = { ...runtime, ...patch };
+}
+
+/** Restore defaults (fresh in-memory cache, env config, real transports). */
+export function resetLlmRuntime(): void {
+  runtime = defaultRuntime();
+}
+
+export function getLlmRuntime(): Readonly<LlmRuntime> {
+  return runtime;
+}
+
+const jsonSchemaCache = new WeakMap<object, Record<string, unknown>>();
+
+function toJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  let js = jsonSchemaCache.get(schema);
+  if (!js) {
+    js = z.toJSONSchema(schema, { unrepresentable: "any" }) as Record<string, unknown>;
+    delete js.$schema;
+    jsonSchemaCache.set(schema, js);
+  }
+  return js;
+}
+
+/** Strip optional ```json fences and surrounding prose before JSON.parse. */
+export function extractJson(content: string): unknown {
+  let t = content.trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence?.[1]) t = fence[1].trim();
+  if (!t.startsWith("{") && !t.startsWith("[")) {
+    const start = t.indexOf("{");
+    const end = t.lastIndexOf("}");
+    if (start >= 0 && end > start) t = t.slice(start, end + 1);
+  }
+  return JSON.parse(t) as unknown;
+}
+
+function summarizeIssues(err: z.ZodError): string {
+  return err.issues
+    .slice(0, 10)
+    .map((i) => `- ${i.path.length ? i.path.join(".") : "(root)"}: ${i.message}`)
+    .join("\n");
+}
+
+type CheckResult<O> = { ok: true; value: O } | { ok: false; problems: string };
+
+function checkOutput<I, O>(spec: CallSpec<I, O>, raw: unknown, input: I): CheckResult<O> {
+  const parsed = spec.outputSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, problems: summarizeIssues(parsed.error) };
+  const extra = spec.validate?.(parsed.data, input) ?? null;
+  if (extra) return { ok: false, problems: `- ${extra}` };
+  return { ok: true, value: parsed.data };
+}
+
+function transportToLlmError(err: TransportError, call: string): LlmError {
+  switch (err.kind) {
+    case "timeout":
+      return new LlmError("timeout", `${call}: model did not answer in time`, { call });
+    case "rate_limit":
+      return new LlmError("rate_limited", `${call}: rate limited by provider`, { call, status: err.status });
+    default:
+      return new LlmError("upstream", `${call}: provider error (${err.kind}${err.status ? ` ${err.status}` : ""})`, {
+        call,
+        status: err.status,
+      });
+  }
+}
+
+async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const ctrl = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      ctrl.abort();
+      reject(new TransportError("timeout", "request timed out"));
+    }, ms);
+  });
+  try {
+    return await Promise.race([run(ctrl.signal), timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+interface Attempt {
+  content: string;
+  usage?: ChatUsage;
+}
+
+async function chatWithRetry(
+  rt: LlmRuntime,
+  cfg: LlmConfig,
+  transport: ChatTransport,
+  model: string,
+  spec: CallSpec<unknown, unknown>,
+  messages: ChatMessage[],
+  keyPrefix: string,
+): Promise<Attempt> {
+  const attempts = 1 + cfg.retries;
+  let last: TransportError | undefined;
+  for (let i = 0; i < attempts; i++) {
+    const started = rt.now();
+    try {
+      return await withTimeout(
+        (signal) =>
+          transport.chat({
+            model,
+            messages,
+            schemaName: spec.name,
+            jsonSchema: toJsonSchema(spec.outputSchema),
+            timeoutMs: cfg.timeoutMs,
+            signal,
+          }),
+        cfg.timeoutMs,
+      );
+    } catch (err) {
+      last = err instanceof TransportError ? err : new TransportError("network", "transport failure");
+      const willRetry = last.retryable && i < attempts - 1;
+      rt.logger({
+        call: spec.name,
+        model,
+        provider: transport.provider,
+        keyPrefix,
+        latencyMs: rt.now() - started,
+        cacheHit: false,
+        outcome: willRetry ? "retry" : "error",
+        errorCode: last.kind,
+      });
+      if (!willRetry) break;
+      const backoff = last.kind === "rate_limit" ? 1500 * (i + 1) : 400 * (i + 1);
+      await rt.sleep(backoff);
+    }
+  }
+  throw transportToLlmError(last ?? new TransportError("network", "no attempt"), spec.name);
+}
+
+async function callProvider<I, O>(
+  rt: LlmRuntime,
+  cfg: LlmConfig,
+  transport: ChatTransport,
+  spec: CallSpec<I, O>,
+  input: I,
+  keyPrefix: string,
+): Promise<O> {
+  const model = transport.modelFor(spec.tier, cfg);
+  const messages: ChatMessage[] = [
+    { role: "system", content: spec.prompt.system },
+    { role: "user", content: spec.prompt.user(input) },
+  ];
+  const genericSpec = spec as unknown as CallSpec<unknown, unknown>;
+  for (let repair = 0; repair < 2; repair++) {
+    const started = rt.now();
+    const res = await chatWithRetry(rt, cfg, transport, model, genericSpec, messages, keyPrefix);
+    let check: CheckResult<O>;
+    try {
+      check = checkOutput(spec, extractJson(res.content), input);
+    } catch {
+      check = { ok: false, problems: "- (root): reply was not valid JSON" };
+    }
+    rt.logger({
+      call: spec.name,
+      model,
+      provider: transport.provider,
+      keyPrefix,
+      latencyMs: rt.now() - started,
+      cacheHit: false,
+      outcome: check.ok ? "ok" : repair === 0 ? "repair" : "error",
+      errorCode: check.ok ? undefined : "schema",
+      promptTokens: res.usage?.promptTokens,
+      completionTokens: res.usage?.completionTokens,
+    });
+    if (check.ok) return check.value;
+    if (repair === 0) {
+      messages.push(
+        { role: "assistant", content: res.content },
+        {
+          role: "user",
+          content: [
+            "Your reply did not match the required JSON schema. Problems:",
+            check.problems,
+            "Reply again with only the corrected JSON object. Keep everything that was already correct.",
+          ].join("\n"),
+        },
+      );
+    }
+  }
+  throw new LlmError("schema", `${spec.name}: model output failed validation after one repair retry`, {
+    call: spec.name,
+  });
+}
+
+/** Run one structured call. Returns the validated (wrapped) output object. */
+export async function runStructured<I, O>(spec: CallSpec<I, O>, rawInput: unknown): Promise<O> {
+  const rt = runtime;
+  const parsedInput = spec.inputSchema.safeParse(rawInput);
+  if (!parsedInput.success) {
+    throw new LlmError("invalid_input", `${spec.name}: invalid input\n${summarizeIssues(parsedInput.error)}`, {
+      call: spec.name,
+    });
+  }
+  const input = parsedInput.data;
+  const cfg = rt.config ?? readLlmConfig();
+  const model = spec.tier === "fast" ? cfg.modelFast : cfg.model;
+  const key = cacheKey(spec.name, model, spec.prompt.version, input);
+  const keyPrefix = key.slice(0, 10);
+  const started = rt.now();
+
+  // 1. cache (works in DEMO_MODE too: `llm:warm` pre-fills it with real model output)
+  const cached = await rt.cache.get(key);
+  if (cached !== undefined) {
+    const check = checkOutput(spec, cached, input);
+    if (check.ok) {
+      rt.logger({ call: spec.name, model, provider: "cache", keyPrefix, latencyMs: rt.now() - started, cacheHit: true, outcome: "ok" });
+      return check.value;
+    }
+  }
+
+  // 2. DEMO_MODE: fixtures only, never the network
+  if (cfg.demoMode) {
+    const fx = spec.demo(input);
+    const check = fx === undefined ? undefined : checkOutput(spec, fx, input);
+    if (!check || !check.ok) {
+      rt.logger({
+        call: spec.name, model, provider: "demo", keyPrefix, latencyMs: rt.now() - started, cacheHit: false,
+        outcome: "error", errorCode: check ? "demo_fixture_invalid" : "demo_miss",
+      });
+      throw new LlmError(
+        "demo_miss",
+        check
+          ? `${spec.name}: demo fixture failed validation\n${check.problems}`
+          : `${spec.name}: DEMO_MODE is on and there is no cached output or fixture for this input`,
+        { call: spec.name },
+      );
+    }
+    rt.logger({ call: spec.name, model, provider: "demo", keyPrefix, latencyMs: rt.now() - started, cacheHit: false, outcome: "ok" });
+    return check.value;
+  }
+
+  // 3. network: OpenRouter, then optional Ollama fallback
+  const primary = rt.transports?.primary ?? (cfg.apiKey ? createOpenRouterTransport(cfg) : undefined);
+  const fallback = rt.transports?.fallback ?? createOllamaTransport(cfg);
+  if (!primary && !fallback) createOpenRouterTransport(cfg); // throws LlmError("config") naming the variable
+
+  let lastErr: unknown;
+  if (primary) {
+    try {
+      const out = await callProvider(rt, cfg, primary, spec, input, keyPrefix);
+      await rt.cache.set(key, out, { call: spec.name, model });
+      return out;
+    } catch (err) {
+      lastErr = err;
+      if (!fallback) throw err;
+    }
+  }
+  if (fallback) {
+    try {
+      // Fallback output is not cached under the primary model's key.
+      return await callProvider(rt, cfg, fallback, spec, input, keyPrefix);
+    } catch (err) {
+      throw lastErr ?? err;
+    }
+  }
+  throw lastErr;
+}

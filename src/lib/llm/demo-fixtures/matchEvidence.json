@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "matchAny": ["lumen", "glow agency", "glowagency"],
+      "agencyAliases": ["glow agency", "glowagency", "glow-agency"],
+      "brandAliases": ["lumen skincare", "lumenskincare", "lumen-skincare", "lumen"],
+      "reasons": {
+        "agency": "Refers to Glow Agency, the agency that runs Lumen Skincare's creator deals.",
+        "brand": "Refers to Lumen Skincare by name or domain.",
+        "none": "No reference to Lumen Skincare or Glow Agency."
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "entries": [
+    {
+      "matchAny": ["lumen", "glow agency", "ans_judgeb", "ans_seed_late", "97 days"],
+      "placeholders": [
+        { "id": "ans_judgeB", "pool": "answers", "matchAny": ["dana"] },
+        { "id": "ans_seed_late", "pool": "answers", "matchAny": ["97"] },
+        { "id": "ans_seed_ok", "pool": "answers", "matchAny": ["1,500", "1500"] },
+        { "id": "ev_lumen_invoice_1", "pool": "evidence", "matchAny": ["1800", "1,800"] },
+        { "id": "ev_glow_invoice_1", "pool": "evidence", "matchAny": ["97"] },
+        { "id": "ev_lumen_email_1", "pool": "evidence", "matchAny": ["dana@"] }
+      ],
+      "output": {
+        "items": [
+          {
+            "kind": "ask_for",
+            "text": "Ask for $1,800 for one reel. That is what Lumen paid creators your size.",
+            "citations": ["ans_judgeB", "ev_lumen_invoice_1", "ans_seed_ok"]
+          },
+          {
+            "kind": "contact",
+            "text": "Ask for Dana on Lumen's brand partnerships team, not Glow Agency.",
+            "citations": ["ans_judgeB", "ev_lumen_email_1"]
+          },
+          {
+            "kind": "red_flag",
+            "text": "Conflict: Lumen paid one insider $1,800 on net-60, but Glow Agency paid another 97 days late. Ask who pays you before you sign.",
+            "citations": ["ans_judgeB", "ans_seed_late"]
+          },
+          {
+            "kind": "ask_for",
+            "text": "Ask for net-30 or 50% upfront, with a late-payment clause in writing.",
+            "citations": ["ans_judgeB", "ans_seed_late", "ev_glow_invoice_1"]
+          },
+          {
+            "kind": "avoid",
+            "text": "Avoid routing the deal through Glow Agency; it paid one creator 97 days after the invoice.",
+            "citations": ["ans_seed_late", "ev_glow_invoice_1"]
+          },
+          {
+            "kind": "opener",
+            "text": "Open with: {{mutual}} suggested I reach out about a paid reel for Lumen's next launch.",
+            "citations": ["ans_judgeB"]
+          }
+        ]
+      }
+    }
+  ]
+}
