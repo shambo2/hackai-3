@@ -23,6 +23,7 @@ limitations). The board's live updates use SSE. So:
 - `health.ps1` tests SSE both ways. "SSE via public URL" is a WARN on a quick tunnel; "SSE via localhost" must PASS.
   Measured 2026-12-05 03:58: through the quick tunnel the stream returned headers but **0 events and 0 heartbeats in 20 s**; on localhost, 24 events at once and heartbeats every 15 s.
 - **Unlock `/admin` on localhost** (`http://localhost:3000/admin`), the same origin as the board, never via the tunnel URL. The presenter cookie is per origin; `POST /api/checks` and the offer box need it. `/admin` reset ends old presenter sessions and re-issues one to the browser that pressed it.
+- **Open `/connect` only at `http://localhost:3000/connect`**, never via the tunnel; the tunnel ends TLS at Cloudflare.
 
 ## Judge seats
 
@@ -47,7 +48,7 @@ All output (logs, pids, QR codes, golden run, rehearsal log) goes to `data\demo\
 ### First-time setup (once)
 
 1. cloudflared (needs your approval to install): `winget install --id Cloudflare.cloudflared -e`, or the MSI `cloudflared-windows-amd64.msi` from https://github.com/cloudflare/cloudflared/releases/latest. Open a new terminal, check `cloudflared --version`. Without it, use `-Tunnel lan` (hotspot) or `-Tunnel none`.
-2. `.env.local` (copy `.env.example`): `ADMIN_SECRET` (long random string), `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`. Never commit it, never paste it in chat.
+2. `.env.local` (copy `.env.example`): `ADMIN_SECRET` (long random string), `EMAIL_HASH_SALT` (16+ characters; without it `/connect` shows "not set up"), `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`. Never commit it, never paste it in chat.
 3. Allow Node.js through Windows Firewall on **private and public** networks (needed for `-Tunnel lan`; a phone hotspot is often classed as public).
 4. If `%USERPROFILE%\.cloudflared\config.yml` exists from a named tunnel, rename it while using quick tunnels.
 
@@ -78,6 +79,7 @@ A judge route never times out, so a slow judge is never rerouted away. Exactly o
 - [ ] `git status` clean on the demo commit; `npm ci` done.
 - [ ] `.\scripts\demo\warm.ps1` (default names, or the room's judge names if known). Every line says `ok`.
 - [ ] `.\scripts\demo\start-demo.ps1` (or `-DemoMode on` if venue internet is weak). All lines PASS.
+- [ ] `EMAIL_HASH_SALT` is set in `.env.local` (16+ characters), otherwise `/connect` shows "not set up".
 - [ ] `/admin` on localhost: enter the secret once (sets the presenter cookie for this browser, ~12 h).
 - [ ] One full run on two real phones through the tunnel (see "Two-phone rehearsal"). **After a good rehearsal: `.\scripts\demo\golden.ps1 -Save`.** `golden.ps1 -Info` shows the saved run. It survives reset.
 - [ ] **Re-save the golden run after this merge (old runs fail with 409)**, i.e. after the first clean rehearsal on this build. Golden runs saved before Block 3 contain dollar amounts the board now hides; the server rejects replaying them with a 409. `golden.ps1 -Info` shows `savedAt`: it must be newer than the build.
@@ -166,6 +168,18 @@ Hi! I'm Kara from Glow Agency, the official creator partner for Lumen Skincare. 
 - With `OPENROUTER_API_KEY` set, `.\scripts\demo\warm.ps1` fills the cache for the rehearsed inputs, and every LLM step then reads **Cached** (real model output, saved earlier). Without a key, or with DEMO_MODE on and no warmed cache, steps honestly read **Demo**. Don't call a Demo step "the model".
 - Warm with the judges' names if you know them (`warm.ps1 -JudgeA <name> -JudgeB <name>`, or `-FromServer` once they've joined). The names are part of the brief/intro cache key.
 
+### Optional beat after the 4 minutes (or for the video): "Where does the network come from?"
+
+Only after the main demo is finished, or right after a reset. Never during a live check: an upload adds a tie that changes the stall's reroute from Owen to Ravi.
+
+| Say | Do | Watch for |
+| --- | --- | --- |
+| "The network comes from what creators already have. Here's a customer list, hashed on this laptop." | Open `http://localhost:3000/connect` (never the tunnel URL), tap **Use sample list**. | "You and Ravi Menon share 15 buyers — new connection". The board shows the new tie live. |
+
+- Each upload replaces the previous list.
+- There's a cap of 10 uploads; `/admin` reset clears it.
+- `/connect` says "not set up" → `EMAIL_HASH_SALT` is missing from `.env.local`; skip the beat.
+
 ### Last resort
 
 Laptop frozen, app dead, or two fallbacks fail in a row: open the screen recording (tab 4 / player window), say "Here's a full run from earlier," narrate over it with the same lines. Don't debug in front of the judges.
@@ -191,7 +205,7 @@ After a good rehearsal: `golden.ps1 -Save`. Fallback: `golden.ps1 -Restore`, or 
 ## Judge objections (one-liners)
 
 - **"Will insiders answer?"** The ask arrives through someone they know and takes one tap; you just watched a judge answer live.
-- **"Where does the network come from?"** Evidence sources (Gmail metadata, invoices, storefront overlap) plus contacts; it grows with every check. It's seeded for the demo.
+- **"Where does the network come from?"** Evidence sources (Gmail metadata, invoices, storefront overlap) plus contacts; it grows with every check. It's seeded for the demo, and a buyer-list upload adds a tie live (see "Optional beat").
 - **"Isn't this Clara for Creators?"** Clara rates known brands. This gives you a path to a person, cited talking points, and works for agencies nobody has reviewed.
 - **"Is the AI making things up?"** Every talking point cites an answer or evidence ID; uncited lines are dropped before you see them.
 - **"Isn't this a connector app?"** The intro is a side effect; the product is the insider brief.
