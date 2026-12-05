@@ -5,7 +5,7 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 | Block | Planned | Status | Gates (qa / ui / sec / judge) | Merged |
 | --- | --- | --- | --- | --- |
 | 0 Agents, repo, CI, merge gate | Sat | done | — | yes |
-| 1 Scaffold, schema, seed, .gitignore | Sat 1–3 AM | merging | qa PASS / ui PASS (r2) / sec PASS / — | |
+| 1 Scaffold, schema, seed, .gitignore | Sat 1–3 AM | merging | qa PASS@0394850 / ui PASS@0394850 / sec PASS@a7c9b9b / — | |
 | 2 Scoring, path finding, ranking | Sat 3–6 AM | built (in block 1 branch) | qa PASS | |
 | 3 OpenRouter client, calls 1–4, cache | Sat 9 AM–12 PM | built, all 6 calls (in block 1 branch) | qa PASS | |
 | 4 Board UI, graph, SSE | Sat 12–4 PM | todo | | |
@@ -32,3 +32,6 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 - Board status/chip label colours at 6.0–6.8:1; bump lightness to ≥7:1 for the projector.
 - 1-hop routes: badge row leaves an empty band; centre badge on the line or tighten the gap.
 - Wrapped citation marks: 44px hit areas overlap by a few px (passes WCAG 2.5.8).
+- Demo must run `next build && next start` (never `next dev`) behind the tunnel; /dev/ui is only gated in production builds.
+- Warm with the names judges actually type at join; never commit warmed DBs.
+- Block 9/10: SHA-pin gitleaks-action and claude-code-action.
