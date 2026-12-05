@@ -44,3 +44,19 @@ export function nodeRoles(s: BoardSnapshot): Map<string, NodeRole> {
 export function pathKey(routes: readonly Route[]): string {
   return routes.map((r) => `${r.id}:${r.status}`).join("|");
 }
+
+/**
+ * Nodes that always carry a name on the map: you, the target brand, insiders found, and everyone
+ * on a path that is not closed. People only on a closed (rerouted) path go quiet.
+ */
+export function namedNodes(s: BoardSnapshot): Set<string> {
+  const out = new Set<string>([s.target.id]);
+  for (const n of s.graph.nodes) if (n.kind === "you") out.add(n.id);
+  const closedOnly = (id: string) => {
+    const on = s.routes.filter((r) => r.insiderId === id);
+    return on.length > 0 && on.every((r) => r.status === "rerouted");
+  };
+  for (const i of s.insiders) if (!closedOnly(i.id)) out.add(i.id);
+  for (const r of s.routes) if (r.status !== "rerouted") for (const h of r.hops) out.add(h.id);
+  return out;
+}

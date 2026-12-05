@@ -13,10 +13,32 @@ import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { board, ease, graph, motion, prefersReducedMotion } from "@/components/ui";
 import type { BoardSnapshot, GraphLink, GraphNode, RouteStatus } from "@/lib/api/contracts";
-import { nodeRoles, pathKey, pathLinks, type NodeRole, type PathLink } from "./graph-style";
+import { namedNodes, nodeRoles, pathKey, pathLinks, type NodeRole, type PathLink } from "./graph-style";
 
 type N = NodeObject<GraphNode>;
 type L = LinkObject<GraphNode, GraphLink>;
+
+/** Room around the fitted graph for labels (px). */
+const FIT_PADDING = 72;
+/** Layout ticks computed before the first paint; the map never moves after that. */
+const WARMUP_TICKS = 300;
+
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+interface LabelSpot {
+  x: number;
+  y: number;
+  align: CanvasTextAlign;
+  baseline: CanvasTextBaseline;
+  box: Box;
+}
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+/** Area of `a` outside `v`. */
+const outside = (a: Box, v: Box) => (a.x1 - a.x0) * (a.y1 - a.y0) - overlap(a, v);
 
 const endId = (end: L["source"]) => (typeof end === "object" && end ? String((end as N).id) : String(end));
 
@@ -49,15 +71,19 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
 
   // Deep copy: react-force-graph mutates nodes (x, y, vx...) and links (source -> object).
   const { nodes, links } = snapshot.graph;
+  // Rebuild (and re-layout) only when the set of people or ties changes, never on status changes.
+  const shape = `${nodes.map((n) => n.id).join(",")}|${links.map((l) => l.id).join(",")}`;
+  const [stable, setStable] = useState({ shape, nodes, links });
+  if (stable.shape !== shape) setStable({ shape, nodes, links });
   const data = useMemo(() => {
-    const ns: N[] = nodes.map((n) => ({ ...n }));
+    const ns: N[] = stable.nodes.map((n) => ({ ...n }));
     const you = ns.find((n) => n.kind === "you");
     if (you) {
       you.fx = 0;
       you.fy = 0;
     }
-    return { nodes: ns, links: links.map((l) => ({ ...l })) as L[] };
-  }, [nodes, links]);
+    return { nodes: ns, links: stable.links.map((l) => ({ ...l })) as L[] };
+  }, [stable]);
 
   // Live styling state, read by the canvas callbacks each frame.
   const routes = snapshot.routes;
@@ -65,20 +91,32 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
   const paths = useMemo(() => pathLinks(routes), [routes]);
   const roles = useMemo(() => nodeRoles(snapshot), [snapshot]);
   const lit = useMemo(() => new Set(snapshot.graph.highlight.nodeIds), [snapshot.graph.highlight.nodeIds]);
-  const style = useRef({ paths, roles, lit, hover, litAt: new Map<string, number>(), reduced: false, font: "system-ui, sans-serif" });
+  const named = useMemo(() => namedNodes(snapshot), [snapshot]);
+  const style = useRef({
+    paths,
+    roles,
+    lit,
+    hover,
+    litAt: new Map<string, number>(),
+    reduced: false,
+    font: "system-ui, sans-serif",
+    labels: new Map<string, LabelSpot>(),
+    named,
+  });
   useEffect(() => {
     const s = style.current;
     s.paths = paths;
     s.roles = roles;
     s.lit = lit;
     s.hover = hover;
+    s.named = named;
     s.reduced = prefersReducedMotion();
     // Start the draw-in for links that just joined a path (staggered by hop).
     const now = performance.now();
     for (const [id, p] of paths) {
       if (!s.litAt.has(id)) s.litAt.set(id, now + p.hop * motion.duration.path * 0.6);
     }
-  }, [paths, roles, lit, hover]);
+  }, [paths, roles, lit, hover, named]);
 
   useEffect(() => {
     // next/font exposes the generated family name as a CSS variable on <html>.
@@ -97,11 +135,22 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     return () => ro.disconnect();
   }, []);
 
+  // The panel changes size only when the board changes phase (map narrows, paths step aside):
+  // refit once, after the resize settles.
+  // Small height changes (a caption wrapping in the paths list) do not refit, so the map holds still.
+  const fittedSize = useRef<{ w: number; h: number } | null>(null);
   useEffect(() => {
-    if (fitted.current) fgRef.current?.zoomToFit(300, 60);
+    if (!fitted.current || !size) return;
+    const prev = fittedSize.current;
+    if (prev && prev.w === size.w && Math.abs(prev.h - size.h) / prev.h < 0.2) return;
+    const t = setTimeout(() => {
+      fittedSize.current = size;
+      fgRef.current?.zoomToFit(motion.duration.path, FIT_PADDING);
+    }, 120);
+    return () => clearTimeout(t);
   }, [size]);
 
-  // Spread the layout a little; set once the graph exists, before it settles.
+  // Spread the layout a little; set once per graph, before the (synchronous) warm-up.
   const tuned = useRef<unknown>(null);
   useEffect(() => {
     const fg = fgRef.current;
@@ -109,18 +158,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     tuned.current = data;
     fg.d3Force("charge")?.strength?.(-240);
     fg.d3Force("link")?.distance?.(60);
-    fg.d3ReheatSimulation();
   });
-
-  // Belt and braces: fit again shortly after mount, in case onEngineStop fired before sizing.
-  useEffect(() => {
-    if (!size) return;
-    const t = setTimeout(() => {
-      fitted.current = true;
-      fgRef.current?.zoomToFit(400, 60);
-    }, 1800);
-    return () => clearTimeout(t);
-  }, [data, size]);
 
   // Particles only on the in-flight (forwarded) route. The accessor identity changes with
   // the route statuses so the library rebuilds its particles without touching the layout.
@@ -175,6 +213,79 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     ctx.restore();
   };
 
+  const labelFor = (n: N, role: NodeRole) => (role === "you" ? `${n.name} (you)` : String(n.name));
+  // Names only for the story: you, the brand, and the people on paths still in play.
+  // Everyone else (a closed path, a related brand) is named on hover, so labels never pile up.
+  const showsLabel = (id: string, scale: number) =>
+    style.current.named.has(id) || style.current.hover === id || scale >= graph.label.minZoomForContext;
+
+  /** Before each frame: put every visible label where it collides least (below, above, right, left). */
+  const placeLabels = (ctx: CanvasRenderingContext2D, scale: number) => {
+    const s = style.current;
+    const m = ctx.getTransform();
+    if (!m.a || !m.d) return;
+    const view = { x0: -m.e / m.a, y0: -m.f / m.d, x1: (ctx.canvas.width - m.e) / m.a, y1: (ctx.canvas.height - m.f) / m.d };
+    const size = graph.label.size / scale;
+    const gap = graph.label.offsetY / scale;
+    ctx.save();
+    ctx.font = `600 ${size}px ${s.font}`;
+    const items = data.nodes
+      .filter((n) => n.x !== undefined && n.y !== undefined)
+      .map((n) => {
+        const id = String(n.id);
+        const role = s.roles.get(id) ?? "context";
+        const onPath = s.lit.has(id);
+        return { n, id, role, onPath, r: radius(role, onPath) };
+      });
+    const obstacles: Box[] = items.map(({ n, r }) => ({ x0: n.x! - r, y0: n.y! - r, x1: n.x! + r, y1: n.y! + r }));
+    // Candidate spots per label: below, above, right, left (preferred in that order).
+    const cands: { id: string; spots: LabelSpot[] }[] = [];
+    for (const it of items) {
+      if (!showsLabel(it.id, scale)) continue;
+      const w = ctx.measureText(labelFor(it.n, it.role)).width;
+      const { x, y } = it.n as { x: number; y: number };
+      const d = it.r + gap;
+      cands.push({
+        id: it.id,
+        spots: [
+          { x, y: y + d, align: "center", baseline: "top", box: { x0: x - w / 2, y0: y + d, x1: x + w / 2, y1: y + d + size } },
+          { x, y: y - d, align: "center", baseline: "bottom", box: { x0: x - w / 2, y0: y - d - size, x1: x + w / 2, y1: y - d } },
+          { x: x + d, y, align: "left", baseline: "middle", box: { x0: x + d, y0: y - size / 2, x1: x + d + w, y1: y + size / 2 } },
+          { x: x - d, y, align: "right", baseline: "middle", box: { x0: x - d - w, y0: y - size / 2, x1: x - d, y1: y + size / 2 } },
+        ],
+      });
+    }
+    // Greedy rounds: each label moves to its cheapest spot given every other label's current spot.
+    const pick = cands.map(() => 0);
+    const tiny = size * size * 0.01; // a slight preference for the earlier spot
+    for (let round = 0; round < 4; round++) {
+      let moved = false;
+      cands.forEach((c, i) => {
+        let best = pick[i];
+        let bestCost = Infinity;
+        c.spots.forEach((spot, k) => {
+          let cost = outside(spot.box, view) * 4 + k * tiny;
+          for (const o of obstacles) cost += overlap(spot.box, o);
+          cands.forEach((other, j) => {
+            if (j !== i) cost += overlap(spot.box, other.spots[pick[j]].box);
+          });
+          if (cost < bestCost) {
+            best = k;
+            bestCost = cost;
+          }
+        });
+        if (best !== pick[i]) {
+          pick[i] = best;
+          moved = true;
+        }
+      });
+      if (!moved) break;
+    }
+    const labels = new Map<string, LabelSpot>(cands.map((c, i) => [c.id, c.spots[pick[i]]]));
+    ctx.restore();
+    s.labels = labels;
+  };
+
   const radius = (role: NodeRole, onPath: boolean) => {
     const r = graph.node.radius;
     if (role === "you") return r.requester;
@@ -221,22 +332,23 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
       ctx.stroke();
     }
     // Everyone on any route keeps a name (a stalled path stays readable, in the muted colour).
-    const showLabel = onPath || role !== "context" || s.hover === id || scale >= graph.label.minZoomForContext;
-    if (showLabel) {
+    if (showsLabel(id, scale)) {
       const size = graph.label.size / scale;
       ctx.font = `600 ${size}px ${s.font}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      const label = role === "you" ? `${n.name} (you)` : String(n.name);
-      const y = n.y + r + graph.label.offsetY / scale;
+      const spot = s.labels.get(id);
+      ctx.textAlign = spot?.align ?? "center";
+      ctx.textBaseline = spot?.baseline ?? "top";
+      const label = labelFor(n, role);
+      const lx = spot?.x ?? n.x;
+      const ly = spot?.y ?? n.y + r + graph.label.offsetY / scale;
       // Named people never fade their text; dimming uses the muted ink instead.
       if (role !== "context") ctx.globalAlpha = 1;
       ctx.lineJoin = "round";
       ctx.lineWidth = graph.label.haloWidth / scale;
       ctx.strokeStyle = graph.label.haloColor;
-      ctx.strokeText(label, n.x, y);
+      ctx.strokeText(label, lx, ly);
       ctx.fillStyle = visible ? graph.label.color : graph.label.mutedColor;
-      ctx.fillText(label, n.x, y);
+      ctx.fillText(label, lx, ly);
     }
     ctx.restore();
   };
@@ -270,15 +382,18 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
           onNodeHover={(n) => setHover(n ? String(n.id) : null)}
           enableNodeDrag={false}
           autoPauseRedraw={false}
-          cooldownTicks={80}
-          warmupTicks={40}
+          warmupTicks={WARMUP_TICKS}
+          cooldownTicks={0}
           minZoom={0.5}
           maxZoom={4}
           onEngineStop={() => {
-            // The layout is frozen once the engine stops; fit it to the panel.
+            // The layout is computed before the first paint and frozen; fit it once, without animation.
+            if (fitted.current) return;
             fitted.current = true;
-            fgRef.current?.zoomToFit(400, 60);
+            fittedSize.current = size;
+            fgRef.current?.zoomToFit(0, FIT_PADDING);
           }}
+          onRenderFramePre={placeLabels}
         />
       ) : (
         <div className="absolute inset-0" style={{ background: board.bg }} />

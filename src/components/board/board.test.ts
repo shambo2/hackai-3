@@ -45,3 +45,17 @@ describe("map styling", () => {
     expect(roles.get("br_lumen")).toBe("brand");
   });
 });
+
+describe("namedNodes", () => {
+  it("names you, the brand and people on open paths; not a closed (rerouted) path", async () => {
+    const { namedNodes } = await import("./graph-style");
+    const names = namedNodes(full);
+    expect(names.has(full.target.id)).toBe(true);
+    expect(names.has("cr_you")).toBe(true);
+    const noor = full.routes.find((r) => r.id === "rt_demo_noor")!;
+    const insider = noor.hops[noor.hops.length - 1].id;
+    expect(names.has(insider)).toBe(false);
+    const dev = full.routes.find((r) => r.id === "rt_demo_dev")!;
+    for (const h of dev.hops) expect(names.has(h.id)).toBe(true);
+  });
+});

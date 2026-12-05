@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Button,
   Card,
+  Disclosure,
+  EmptyState,
   ErrorState,
   Icon,
   LiveIndicator,
@@ -14,17 +15,18 @@ import {
   SkeletonText,
   StatusPill,
   Theme,
-  Toast,
-  ToastViewport,
   buttonClasses,
+  cn,
   type LiveState,
 } from "@/components/ui";
 import type { BoardSnapshot, OfferFlag, RouteStatus } from "@/lib/api/contracts";
 import type { ConnState } from "@/lib/client/board-state";
+import { indexSources } from "@/lib/client/citations";
 import { activeRoutes, stageHeadline, stageSubline } from "@/lib/client/format";
 import { useBoardStream, useNow } from "@/lib/client/hooks";
+import { newsEntries } from "@/lib/client/news";
 import { BriefList, FlagList } from "@/components/brief/BriefList";
-import { FeedPanelBody } from "./FeedPanel";
+import { NewsFeed } from "./FeedPanel";
 import { GraphMapLazy } from "./GraphMapLazy";
 import { OfferBox } from "./OfferBox";
 import { RoutesPanelBody, RoutesSkeleton } from "./RoutesPanel";
@@ -42,9 +44,17 @@ const liveLabel: Record<ConnState, string> = {
   offline: "Offline",
 };
 
-/** Board grid: map on the left (7 of 12), two stacked panels on the right. Fills the viewport; panels scroll inside. */
-const GRID =
-  "grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] min-[1680px]:gap-6";
+/**
+ * Board layout (lg+): the page never scrolls and no panel shows a scrollbar.
+ * - Before any news: map 7/12 on the left, the warm paths (with "why") on the right.
+ * - Once news arrives: the map shrinks to 5/12 with the paths under it; the right 7/12 is
+ *   one news column, newest first (offer check, brief, then answers and reroutes).
+ * - When the brief is ready the paths step aside and the map takes the left column.
+ * The news column is newest-first, so anything that runs past the bottom is old news.
+ */
+const GRID = "grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] min-[1680px]:gap-6";
+/** Hidden-scrollbar column: wheel and focus still reach old items, nothing looks scrollable. */
+const NEWS_COL = "flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden min-[1680px]:gap-6";
 
 export function Board({ checkId }: { checkId: string }) {
   const state = useBoardStream(checkId);
@@ -74,42 +84,75 @@ export function Board({ checkId }: { checkId: string }) {
     }
     return <BoardLoading message={error ? error.message : null} />;
   }
-  return <LiveBoard checkId={checkId} snapshot={snapshot} conn={conn} fresh={state.fresh} announcement={state.announcement} notice={state.notice} />;
+  return (
+    <LiveBoard
+      checkId={checkId}
+      snapshot={snapshot}
+      conn={conn}
+      fresh={state.fresh}
+      announcement={state.announcement}
+      stalls={state.stalls}
+    />
+  );
 }
 
 function BoardShell({ children }: { children: React.ReactNode }) {
   return (
-    <Theme theme="board" root className="flex h-dvh min-h-[40rem] flex-col gap-4 overflow-hidden px-4 py-4 lg:px-8 lg:py-5 min-[1680px]:gap-6 min-[1680px]:px-12 min-[1680px]:py-8">
+    <Theme
+      theme="board"
+      root
+      className="flex min-h-dvh flex-col gap-4 px-4 py-4 lg:h-dvh lg:overflow-hidden lg:px-8 lg:py-5 min-[1680px]:gap-6 min-[1680px]:px-12 min-[1680px]:py-8"
+    >
       {children}
     </Theme>
+  );
+}
+
+/** Fixed height: eyebrow, one-line headline, one-line subline. The map below never moves. */
+function Header({ eyebrow, headline, subline, aside }: { eyebrow: React.ReactNode; headline: React.ReactNode; subline: React.ReactNode; aside: React.ReactNode }) {
+  return (
+    <header className="flex shrink-0 items-start justify-between gap-x-6 gap-y-2">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">{eyebrow}</p>
+        <h1 className="mt-1 line-clamp-1 text-display font-semibold leading-tight text-ink">{headline}</h1>
+        <p className="mt-1 line-clamp-1 text-body text-ink-muted">{subline}</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-4">{aside}</div>
+    </header>
   );
 }
 
 function BoardLoading({ message }: { message: string | null }) {
   return (
     <BoardShell>
-      <header className="flex items-start justify-between gap-6" aria-busy>
+      <div aria-busy className="flex shrink-0 items-start justify-between gap-6">
         <div className="flex w-full max-w-3xl flex-col gap-3">
           <Skeleton shape="text" width="16rem" />
           <Skeleton shape="text" width="70%" className="h-12" />
         </div>
         <LiveIndicator state="connecting" label={message ? "Reconnecting" : "Connecting"} />
-      </header>
+      </div>
       {message ? <ErrorState layout="inline" title="Still trying to reach the board" description={message} /> : null}
       <div className={GRID}>
-        <Card padding="none" className="relative min-h-[24rem] overflow-hidden lg:col-span-7">
+        <Card padding="none" className="relative h-80 overflow-hidden lg:col-span-7 lg:h-auto">
           <Skeleton className="absolute inset-0 rounded-none" />
         </Card>
         <div className="flex min-h-0 flex-col gap-4 lg:col-span-5">
           <Panel title="Warm paths" headingId="routes-loading">
             <RoutesSkeleton />
           </Panel>
-          <Panel title="Answers" headingId="answers-loading">
-            <SkeletonText lines={3} />
-          </Panel>
         </div>
       </div>
     </BoardShell>
+  );
+}
+
+function DoneIndicator() {
+  return (
+    <span role="status" className="inline-flex items-center gap-2 text-caption font-semibold uppercase tracking-[0.1em] text-success">
+      <Icon name="check" className="shrink-0" />
+      Done
+    </span>
   );
 }
 
@@ -119,60 +162,89 @@ interface LiveBoardProps {
   conn: ConnState;
   fresh: readonly string[];
   announcement: string | null;
-  notice: { id: number; text: string } | null;
+  stalls: Readonly<Record<string, string>>;
 }
 
-function LiveBoard({ checkId, snapshot, conn, fresh, announcement, notice }: LiveBoardProps) {
+function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: LiveBoardProps) {
   const now = useNow(1000);
   const { check, target, brief } = snapshot;
   const briefStarted = check.stage === "writing_brief" || check.stage === "done" || brief.items.length > 0;
 
-  // The brief replaces the routes panel when it starts; the offer check replaces the feed.
-  // One small toggle lets the presenter look back without moving anything else.
-  const [topView, setTopView] = useState<"auto" | "routes" | "brief">("auto");
-  const showBrief = topView === "brief" || (topView === "auto" && briefStarted);
-
   const [offerState, setOfferState] = useState<{ checking: boolean; text: string | null; flags: OfferFlag[] }>({ checking: false, text: null, flags: [] });
   const flags = snapshot.offerFlags.length ? snapshot.offerFlags : offerState.flags;
+  const offerText = offerState.text ?? check.offerText;
   const hasOffer = offerState.checking || flags.length > 0 || check.offerText !== null;
-  const [bottomView, setBottomView] = useState<"auto" | "answers" | "offer">("auto");
-  const showOffer = bottomView === "offer" || (bottomView === "auto" && hasOffer);
+  // The paste box stays mounted while checking (so a failure can show its message), gone once flags exist.
+  const showOfferBox = flags.length === 0 && check.offerText === null;
 
+  const news = useMemo(() => newsEntries(snapshot, stalls), [snapshot, stalls]);
+  const sources = useMemo(() => indexSources(brief.items, flags), [brief.items, flags]);
   const anchors = useMemo(() => new Set(snapshot.answers.map((a) => a.id)), [snapshot.answers]);
   const live = activeRoutes(snapshot);
   const statuses = [...new Set(snapshot.routes.map((r) => r.status))] as RouteStatus[];
 
-  // Reroute toast: visible for a few seconds, top right, never covering the map's centre.
-  const [hiddenToast, setHiddenToast] = useState<number | null>(null);
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setHiddenToast(notice.id), 6000);
-    return () => clearTimeout(t);
-  }, [notice]);
-  const toastVisible = notice !== null && hiddenToast !== notice.id;
-
+  const hasNews = news.length > 0 || briefStarted || hasOffer;
+  // Paths stay on screen until the brief is ready.
+  const showPaths = !brief.ready;
   const intro = snapshot.routes.find((r) => r.intro && r.status !== "rerouted");
+
+  // Newest on top, always in view: when something new lands at the top, bring the column back up.
+  const newsCol = useRef<HTMLDivElement>(null);
+  const top = hasOffer ? "offer" : briefStarted ? "brief" : (news[0]?.key ?? "none");
+  const topKey = `${top}:${flags.length}:${brief.ready}`;
+  useEffect(() => {
+    newsCol.current?.scrollTo({ top: 0 });
+  }, [topKey]);
+
+  const map = (
+    <Card
+      as="section"
+      padding="none"
+      aria-labelledby="map-h"
+      className={cn("relative h-80 shrink-0 overflow-hidden lg:h-auto lg:min-h-64 lg:flex-1")}
+    >
+      <h2 id="map-h" className="sr-only">
+        Network map
+      </h2>
+      <p className="sr-only">
+        {`You, ${snapshot.graph.nodes.length - 1} people and brands. ${live.length} warm paths are lit: `}
+        {live.map((r) => r.hops.map((h) => h.name).join(" to ")).join("; ")}.
+      </p>
+      <GraphMapLazy snapshot={snapshot} />
+      {statuses.length ? (
+        <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-2" aria-hidden>
+          {statuses.map((s) => (
+            <StatusPill key={s} status={s} size="sm" />
+          ))}
+        </div>
+      ) : null}
+    </Card>
+  );
 
   return (
     <BoardShell>
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0 max-w-[60rem]">
-          <p className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
+      <Header
+        eyebrow={
+          <>
             {target.name}
             {target.kind === "agency" ? " (agency)" : ""} · {check.goal}
-          </p>
-          <h1 className="mt-1 text-display font-semibold leading-tight text-ink text-balance">{stageHeadline(snapshot)}</h1>
-          <p className="mt-1 text-body text-ink-muted text-pretty">{stageSubline(snapshot)}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-4">
-          {brief.ready ? (
-            <Link href={`/brief/${encodeURIComponent(checkId)}`} className={buttonClasses({ variant: "secondary", size: "md" })} target="_blank" rel="noopener">
-              Share brief <Icon name="arrowRight" />
-            </Link>
-          ) : null}
-          <LiveIndicator state={liveState[conn]} label={liveLabel[conn]} />
-        </div>
-      </header>
+          </>
+        }
+        headline={stageHeadline(snapshot)}
+        subline={stageSubline(snapshot)}
+        aside={
+          brief.ready ? (
+            <>
+              <DoneIndicator />
+              <Link href={`/brief/${encodeURIComponent(checkId)}`} className={buttonClasses({ variant: "primary", size: "md" })} target="_blank" rel="noopener">
+                Share brief <Icon name="arrowRight" />
+              </Link>
+            </>
+          ) : (
+            <LiveIndicator state={liveState[conn]} label={liveLabel[conn]} />
+          )
+        }
+      />
       {check.stage === "failed" ? (
         <ErrorState
           layout="inline"
@@ -187,136 +259,97 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, notice }: Liv
       ) : null}
 
       <div className={GRID}>
-        <Card as="section" padding="none" aria-labelledby="map-h" className="relative min-h-[24rem] overflow-hidden lg:col-span-7">
-          <h2 id="map-h" className="sr-only">
-            Network map
-          </h2>
-          <p className="sr-only">
-            {`You, ${snapshot.graph.nodes.length - 1} people and brands. ${live.length} warm paths are lit: `}
-            {live.map((r) => r.hops.map((h) => h.name).join(" to ")).join("; ")}.
-          </p>
-          <GraphMapLazy snapshot={snapshot} />
-          {statuses.length ? (
-            <div className="pointer-events-none absolute bottom-4 left-4 flex flex-wrap gap-2" aria-hidden>
-              {statuses.map((s) => (
-                <StatusPill key={s} status={s} size="sm" />
-              ))}
-            </div>
+        {/* Left: the network. Big until there is news, then a narrower map with the paths under it. */}
+        <div className={cn("flex min-h-0 min-w-0 flex-col gap-4 min-[1680px]:gap-6", hasNews ? "lg:col-span-5" : "lg:col-span-7")}>
+          {map}
+          {hasNews && showPaths ? (
+            <Card as="section" padding="sm" aria-labelledby="routes-h" className="flex shrink-0 flex-col gap-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="routes-h" className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
+                  Warm paths
+                </h2>
+                <span className="tabular text-caption text-ink-subtle">{live.length} live</span>
+              </div>
+              <RoutesPanelBody snapshot={snapshot} now={now} variant="compact" />
+            </Card>
           ) : null}
-        </Card>
+        </div>
 
-        <div className="grid min-h-0 grid-rows-[minmax(0,3fr)_minmax(0,2fr)] gap-4 lg:col-span-5 min-[1680px]:gap-6">
-          {showBrief ? (
-            <Panel
-              tone="focus"
-              title={brief.ready ? "Your brief" : "Writing your brief…"}
-              headingId="brief-h"
-              className="overflow-y-auto overflow-x-hidden"
-              aside={
-                <Button variant="ghost" size="sm" onClick={() => setTopView("routes")}>
-                  See paths
-                </Button>
-              }
-            >
-              <div className="flex flex-col gap-5">
-                <BriefList brief={brief} anchors={anchors} />
-                {intro?.intro ? (
-                  <Card tone="sunken" as="section" aria-labelledby="intro-h" className="flex flex-col gap-2">
-                    <p id="intro-h" className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
-                      Intro request{intro.mutualName ? ` · through ${intro.mutualName}` : ""}
-                    </p>
-                    <p className="text-body font-semibold text-ink">{intro.intro.subject}</p>
-                    <p className="whitespace-pre-line text-caption text-ink-muted text-pretty">{intro.intro.body}</p>
-                  </Card>
-                ) : null}
-                {brief.ready ? (
-                  <OfferBox
-                    checkId={checkId}
-                    onChecking={(text) => {
-                      setOfferState({ checking: true, text, flags: [] });
-                      setBottomView("auto");
-                    }}
-                    onFlags={(f) => setOfferState((s) => ({ ...s, checking: false, flags: f }))}
-                    onFailed={() => setOfferState((s) => ({ ...s, checking: false }))}
-                  />
+        {/* Right: before news, the paths and why; after, one news column, newest on top. */}
+        <div ref={newsCol} className={cn(NEWS_COL, hasNews ? "lg:col-span-7" : "lg:col-span-5")}>
+          {!hasNews ? (
+            <Panel title="Warm paths" headingId="routes-h" className="shrink-0" aside={<span className="tabular text-caption text-ink-subtle">{live.length} live</span>}>
+              <div className="flex flex-col gap-4">
+                <RoutesPanelBody snapshot={snapshot} now={now} variant="detailed" />
+                {snapshot.routes.length ? (
+                  <p className="flex items-center gap-2 border-t border-line pt-3 text-caption text-ink-muted">
+                    <Icon name="inbox" className="shrink-0" />
+                    Answers show up here the moment someone taps Send.
+                  </p>
                 ) : null}
               </div>
             </Panel>
-          ) : (
-            <Panel
-              title="Warm paths"
-              headingId="routes-h"
-              className="overflow-y-auto overflow-x-hidden"
-              aside={
-                briefStarted ? (
-                  <Button variant="ghost" size="sm" onClick={() => setTopView("brief")}>
-                    See brief
-                  </Button>
-                ) : (
-                  <span className="tabular text-caption text-ink-subtle">{live.length} live</span>
-                )
-              }
-            >
-              <RoutesPanelBody snapshot={snapshot} now={now} />
-            </Panel>
-          )}
+          ) : null}
 
-          {showOffer ? (
-            <Panel
-              title="Offer check"
-              headingId="offer-h"
-              className="overflow-y-auto overflow-x-hidden"
-              aside={
-                <Button variant="ghost" size="sm" onClick={() => setBottomView("answers")}>
-                  See answers
-                </Button>
-              }
-            >
-              <div className="flex flex-col gap-3">
-                {(offerState.text ?? check.offerText) ? (
-                  <p className="line-clamp-2 text-caption text-ink-muted" title={offerState.text ?? check.offerText ?? undefined}>
-                    &ldquo;{offerState.text ?? check.offerText}&rdquo;
-                  </p>
-                ) : null}
+          {hasOffer ? (
+            <Panel tone="focus" title="Offer check" headingId="offer-h" className="shrink-0">
+              <div className="flex flex-col gap-3" aria-live="polite">
+                {offerText ? <p className="text-caption text-ink-muted text-pretty">&ldquo;{offerText}&rdquo;</p> : null}
                 {flags.length ? (
-                  <FlagList flags={flags} anchors={anchors} />
+                  <FlagList flags={flags} anchors={anchors} sources={sources} />
                 ) : offerState.checking ? (
                   <div aria-busy className="flex flex-col gap-3">
                     <p className="text-caption text-ink-muted">Checking each claim against what insiders said…</p>
-                    <SkeletonText lines={3} />
+                    <SkeletonText lines={2} />
                   </div>
                 ) : (
                   <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
                 )}
               </div>
             </Panel>
-          ) : (
-            <Panel
-              title="Answers"
-              headingId="answers-h"
-              className="overflow-y-auto overflow-x-hidden"
-              aside={
-                hasOffer ? (
-                  <Button variant="ghost" size="sm" onClick={() => setBottomView("offer")}>
-                    See offer check
-                  </Button>
-                ) : snapshot.answers.length ? (
-                  <span className="tabular text-caption text-ink-subtle">{snapshot.answers.length} in</span>
-                ) : null
-              }
-            >
-              <FeedPanelBody answers={snapshot.answers} fresh={fresh} now={now} />
+          ) : null}
+
+          {briefStarted ? (
+            <Panel tone={hasOffer ? undefined : "focus"} title={brief.ready ? "Your brief" : "Writing your brief…"} headingId="brief-h" className="shrink-0">
+              <div className="flex flex-col gap-4" aria-live="polite">
+                <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={1} />
+                {brief.ready && (intro?.intro || showOfferBox) ? (
+                  <div className="flex flex-wrap items-start gap-3">
+                    {showOfferBox ? (
+                      <OfferBox
+                        checkId={checkId}
+                        onChecking={(text) => setOfferState({ checking: true, text, flags: [] })}
+                        onFlags={(f) => setOfferState((s) => ({ ...s, checking: false, flags: f }))}
+                        onFailed={() => setOfferState((s) => ({ ...s, checking: false, text: null }))}
+                      />
+                    ) : null}
+                    {intro?.intro ? (
+                      <Disclosure className="min-w-0 flex-1" summary={`Intro request${intro.mutualName ? ` through ${intro.mutualName}` : ""}`}>
+                        <p className="text-body font-semibold text-ink">{intro.intro.subject}</p>
+                        <p className="mt-1 whitespace-pre-line text-caption text-ink-muted text-pretty">{intro.intro.body}</p>
+                      </Disclosure>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </Panel>
-          )}
+          ) : null}
+
+          {hasNews ? (
+            <Panel title="Answers" headingId="answers-h" className="shrink-0" aside={snapshot.answers.length ? <span className="tabular text-caption text-ink-subtle">{snapshot.answers.length} in</span> : null}>
+              <div aria-live="polite">
+                {news.length ? (
+                  <NewsFeed entries={news} fresh={fresh} now={now} />
+                ) : (
+                  <EmptyState size="sm" icon="inbox" title="No answers yet" description="Answers show up here the moment an insider taps Send." />
+                )}
+              </div>
+            </Panel>
+          ) : null}
         </div>
       </div>
 
       <LiveRegion message={announcement ?? ""} />
-      <ToastViewport placement="top-right">
-        {toastVisible ? (
-          <Toast tone="info" icon="rerouted" title="Trying another path" description={notice.text} onDismiss={() => setHiddenToast(notice.id)} />
-        ) : null}
-      </ToastViewport>
     </BoardShell>
   );
 }

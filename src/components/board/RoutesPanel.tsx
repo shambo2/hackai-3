@@ -60,8 +60,12 @@ export function routeName(r: Route): string {
  * Warm paths as compact rows: status pill, who, one plain caption (wraps, never cut).
  * `detailed` adds "why this path": the tie types/weights along it and the insider's evidence.
  */
-export function RoutesPanelBody({ snapshot, now, detailed = false }: { snapshot: BoardSnapshot; now: number; detailed?: boolean }) {
-  const routes = orderRoutes(snapshot.routes);
+export function RoutesPanelBody({ snapshot, now, variant = "full" }: { snapshot: BoardSnapshot; now: number; variant?: "detailed" | "full" | "compact" }) {
+  const detailed = variant === "detailed";
+  const compact = variant === "compact";
+  const all = orderRoutes(snapshot.routes);
+  // Compact (beside the news): a closed path is already told in the news column.
+  const routes = compact ? all.filter((r) => r.status !== "rerouted") : all;
   if (routes.length === 0) {
     if (snapshot.check.stage === "finding_insiders") return <RoutesSkeleton />;
     return (
@@ -84,15 +88,16 @@ export function RoutesPanelBody({ snapshot, now, detailed = false }: { snapshot:
           <li
             key={r.id}
             data-status={r.status}
-            className={cn("flex min-w-0 flex-col gap-1.5 py-3 first:pt-0 last:pb-0", r.replacesRouteId && "motion-stagger")}
+            className={cn("flex min-w-0 flex-col gap-1.5 first:pt-0 last:pb-0", compact ? "py-2" : "py-3", r.replacesRouteId && "motion-stagger")}
           >
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <StatusPill status={r.status} size="sm" live={r.status === "forwarded"} />
               <span className={cn("min-w-0 text-body font-semibold text-pretty", r.status === "rerouted" ? "text-ink-muted" : "text-ink")}>
                 {routeName(r)}
               </span>
+              {compact ? <span className="tabular min-w-0 text-caption text-ink-muted text-pretty">{routeCaption(r, all, now)}</span> : null}
             </div>
-            <p className="tabular min-w-0 text-caption text-ink-muted text-pretty">{routeCaption(r, routes, now)}</p>
+            {compact ? null : <p className="tabular min-w-0 text-caption text-ink-muted text-pretty">{routeCaption(r, all, now)}</p>}
             {ties.length || chips.length ? (
               <div className="flex min-w-0 flex-wrap gap-2" aria-label={`Why ${r.insiderName}`}>
                 {ties.map((h) => (
