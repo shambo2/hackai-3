@@ -146,10 +146,10 @@ export function BriefView({ checkId }: { checkId: string }) {
               <li key={s.id} id={s.id} className="scroll-mt-6 rounded-md border border-line bg-surface p-4 target:border-focus">
                 <p className="flex flex-wrap items-baseline gap-x-3 text-caption">
                   <span className="tabular font-semibold text-ink">{i + 1}.</span>
-                  <span className="font-semibold text-ink">{evidenceLabel[s.kind]}</span>
+                  <span className="font-semibold text-ink">{s.label ?? s.id}</span>
+                  <span className="text-ink-muted">{evidenceLabel[s.kind]}</span>
                   {s.author ? <span className="text-ink-muted">{s.author}</span> : null}
                   {s.when ? <span className="text-ink-subtle">{s.when}</span> : null}
-                  <span className="ml-auto font-mono text-micro text-ink-subtle">{s.id}</span>
                 </p>
                 {s.excerpt ? <p className="mt-1 font-serif text-lead leading-snug text-ink">&ldquo;{s.excerpt}&rdquo;</p> : null}
               </li>

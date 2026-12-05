@@ -27,22 +27,13 @@ export interface BoardState {
   notice: { id: number; text: string } | null;
   /** Events folded so far (for tests and the debug overlay). */
   applied: number;
-  /**
-   * Routes that stalled while this page watched: server time (orders the news column) and
-   * client receive time (drives the 2-3 s "Stalled" beat before the new path draws).
-   */
-  stalls: Readonly<Record<string, StallSeen>>;
-}
-
-export interface StallSeen {
-  ts: string;
-  /** Client ms when the event arrived; null when unknown (no hold). */
-  seenAt: number | null;
+  /** Route id -> server time it stalled, for stalls seen over the stream (orders the news column). */
+  stalls: Readonly<Record<string, string>>;
 }
 
 export type BoardAction =
   | { type: "snapshot"; snapshot: BoardSnapshot }
-  | { type: "event"; event: BoardEvent; receivedAt?: number }
+  | { type: "event"; event: BoardEvent }
   | { type: "conn"; conn: ConnState }
   | { type: "error"; error: BoardError | null };
 
@@ -132,7 +123,7 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
       let stalls = state.stalls;
       const ev = action.event;
       if ((ev.type === "route.stalled" || ev.type === "route.rerouted") && !stalls[ev.payload.routeId]) {
-        stalls = { ...stalls, [ev.payload.routeId]: { ts: ev.ts, seenAt: action.receivedAt ?? null } };
+        stalls = { ...stalls, [ev.payload.routeId]: ev.ts };
       }
       return {
         ...state,

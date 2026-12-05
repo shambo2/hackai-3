@@ -1,8 +1,8 @@
 "use client";
 
-import { EmptyState, EvidenceChip, PathTrail, Skeleton, StatusPill, cn } from "@/components/ui";
+import { EmptyState, EvidenceChip, Skeleton, StatusPill, TieBadge, cn } from "@/components/ui";
 import type { BoardSnapshot, Route } from "@/lib/api/contracts";
-import { ageDays, countdown, hopRole } from "@/lib/client/format";
+import { ageDays, countdown } from "@/lib/client/format";
 
 /** Rank order, with each reroute replacement right after the route it replaced. */
 export function orderRoutes(routes: readonly Route[]): Route[] {
@@ -51,7 +51,16 @@ export function routeCaption(r: Route, routes: readonly Route[], now: number): s
   return text;
 }
 
-export function RoutesPanelBody({ snapshot, now }: { snapshot: BoardSnapshot; now: number }) {
+/** "Judge B via Judge A" (or just the insider for a direct tie). */
+export function routeName(r: Route): string {
+  return r.mutualName ? `${r.insiderName} via ${r.mutualName}` : r.insiderName;
+}
+
+/**
+ * Warm paths as compact rows: status pill, who, one plain caption (wraps, never cut).
+ * `detailed` adds "why this path": the tie types/weights along it and the insider's evidence.
+ */
+export function RoutesPanelBody({ snapshot, now, detailed = false }: { snapshot: BoardSnapshot; now: number; detailed?: boolean }) {
   const routes = orderRoutes(snapshot.routes);
   if (routes.length === 0) {
     if (snapshot.check.stage === "finding_insiders") return <RoutesSkeleton />;
@@ -67,36 +76,28 @@ export function RoutesPanelBody({ snapshot, now }: { snapshot: BoardSnapshot; no
   return (
     <ol className="flex flex-col divide-y divide-line" aria-label="Warm paths, best first">
       {routes.map((r) => {
-        const closed = r.status === "rerouted";
-        if (closed) {
-          // A replaced route collapses to one line: the hand-off, not the detail.
-          return (
-            <li key={r.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-3">
-              <StatusPill status="rerouted" size="sm" />
-              <span className="min-w-0 truncate text-caption text-ink-muted" title={routeCaption(r, routes, now)}>
-                {r.insiderName}
-                {r.mutualName ? ` via ${r.mutualName}` : ""} · {routeCaption(r, routes, now)}
-              </span>
-            </li>
-          );
-        }
+        const open = r.status === "pending" || r.status === "forwarded";
         const insider = snapshot.insiders.find((i) => i.id === r.insiderId);
-        const chips = (insider?.evidence ?? []).slice(0, 2);
+        const chips = detailed && open ? (insider?.evidence ?? []).slice(0, 2) : [];
+        const ties = detailed && open ? r.hops.filter((h) => h.tie) : [];
         return (
-          <li key={r.id} className={cn("flex min-w-0 flex-col gap-3 py-4 first:pt-0", r.replacesRouteId && "motion-stagger")}>
-            <PathTrail
-              hops={r.hops.map((h) => ({
-                id: h.id,
-                name: h.name,
-                role: hopRole(h.role),
-                tie: h.tie ?? undefined,
-                tieWeight: h.tieWeight ?? undefined,
-              }))}
-              status={r.status}
-              caption={routeCaption(r, routes, now)}
-            />
-            {chips.length && (r.status === "pending" || r.status === "forwarded") ? (
+          <li
+            key={r.id}
+            data-status={r.status}
+            className={cn("flex min-w-0 flex-col gap-1.5 py-3 first:pt-0 last:pb-0", r.replacesRouteId && "motion-stagger")}
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <StatusPill status={r.status} size="sm" live={r.status === "forwarded"} />
+              <span className={cn("min-w-0 text-body font-semibold text-pretty", r.status === "rerouted" ? "text-ink-muted" : "text-ink")}>
+                {routeName(r)}
+              </span>
+            </div>
+            <p className="tabular min-w-0 text-caption text-ink-muted text-pretty">{routeCaption(r, routes, now)}</p>
+            {ties.length || chips.length ? (
               <div className="flex min-w-0 flex-wrap gap-2" aria-label={`Why ${r.insiderName}`}>
+                {ties.map((h) => (
+                  <TieBadge key={h.id} type={h.tie!} weight={h.tieWeight ?? undefined} size="sm" fit />
+                ))}
                 {chips.map((c) => (
                   <EvidenceChip
                     key={c.id}
@@ -118,17 +119,14 @@ export function RoutesPanelBody({ snapshot, now }: { snapshot: BoardSnapshot; no
 
 export function RoutesSkeleton() {
   return (
-    <div aria-hidden className="flex flex-col gap-6">
+    <div aria-hidden className="flex flex-col gap-5">
       {[0, 1, 2].map((i) => (
-        <div key={i} className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-4">
-            <Skeleton shape="circle" width={36} height={36} />
-            <Skeleton shape="text" width="30%" />
-            <Skeleton shape="circle" width={36} height={36} />
-            <Skeleton shape="text" width="30%" />
-            <Skeleton shape="circle" width={36} height={36} />
+        <div key={i} className="flex flex-col gap-2">
+          <div className="flex items-center gap-3">
+            <Skeleton shape="pill" width="6rem" height={28} />
+            <Skeleton shape="text" width="40%" />
           </div>
-          <Skeleton shape="pill" width="9rem" height={28} />
+          <Skeleton shape="text" width="70%" />
         </div>
       ))}
     </div>

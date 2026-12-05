@@ -22,6 +22,7 @@ import type {
   MutualPage,
   OfferResponse,
 } from "@/lib/api/contracts";
+import { DEMO_TIMING } from "@/lib/api/contracts";
 import {
   DEMO_ADMIN_STATE,
   DEMO_CHECK_ID,
@@ -52,14 +53,18 @@ export async function getCheck(id: string): Promise<BoardSnapshot> {
   return snap;
 }
 
-/** Events after `afterId`, each with the delay (ms) to wait before it. Gaps compressed to 0.25-2.5 s. */
+/**
+ * Events after `afterId`, each with the delay (ms) to wait before it. Gaps compressed to 0.25-2.5 s;
+ * a reroute waits the server's DEMO_REROUTE_GAP_MS after its stall, like the real demo.
+ */
 export function fixtureTimeline(afterId: number): { delay: number; event: BoardEvent }[] {
   const out: { delay: number; event: BoardEvent }[] = [];
   let prev = DEMO_EVENTS.find((e) => e.id === afterId)?.ts ?? DEMO_EVENTS[0].ts;
   for (const e of DEMO_EVENTS) {
     if (e.id <= afterId) continue;
     const gap = (Date.parse(e.ts) - Date.parse(prev)) / 6;
-    out.push({ delay: Math.max(250, Math.min(2500, gap)), event: e });
+    const delay = e.type === "route.rerouted" ? DEMO_TIMING.rerouteGap.defaultMs : Math.max(250, Math.min(2500, gap));
+    out.push({ delay, event: e });
     prev = e.ts;
   }
   return out;
@@ -150,13 +155,17 @@ export async function adminReplay(checkId: string) {
   await wait(300);
   return { checkId, eventCount: DEMO_EVENTS.length, durationMs: 153_000 };
 }
+export async function adminGoldenSave(checkId: string) {
+  await wait(300);
+  return { checkId, eventCount: DEMO_EVENTS.length, durationMs: 153_000, savedAt: new Date().toISOString() };
+}
 export async function adminTrigger(who: "judge_b" | "late") {
   await wait(300);
   return who === "late" ? { routeId: "rt_demo_tessa", answerId: "ans_seed_late" } : { routeId: "rt_demo_judgeb", answerId: "ans_judgeB" };
 }
 export async function adminStall() {
   await wait(300);
-  return { routeId: "rt_demo_noor", nextRouteId: "rt_demo_dev" };
+  return { routeId: "rt_demo_noor", nextRouteId: null, rerouteAt: new Date(Date.now() + DEMO_TIMING.rerouteGap.defaultMs).toISOString() };
 }
 export async function adminBuildBrief() {
   await wait(300);

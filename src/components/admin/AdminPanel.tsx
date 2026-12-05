@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { BRAND } from "@/config/brand";
 import { Button, Card, ErrorState, Panel, SectionHeader, Select, Skeleton, StatusPill, TextField, Theme, buttonClasses } from "@/components/ui";
@@ -117,9 +118,10 @@ function Unlock({ onUnlock }: { onUnlock: (secret: string) => void }) {
   );
 }
 
-type Action = "reset" | "replay" | "judge_b" | "late" | "stall" | "brief" | "demo";
+type Action = "reset" | "replay" | "golden_save" | "golden_replay" | "judge_b" | "late" | "stall" | "brief" | "demo";
 
 function Controls({ secret, onLock }: { secret: string; onLock: () => void }) {
+  const router = useRouter();
   const now = useNow(1000);
   const [state, setState] = useState<AdminStateResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -281,7 +283,13 @@ function Controls({ secret, onLock }: { secret: string; onLock: () => void }) {
                 "stall",
                 async () => {
                   const r = await admin.stall(secret, checkId!);
-                  return { text: r.nextRouteId ? "Route stalled; the next path started." : "Route stalled; no other path left." };
+                  return {
+                    text: r.rerouteAt
+                      ? "Route stalled; next path in about 2 s."
+                      : r.nextRouteId
+                        ? "Route stalled; the next path started."
+                        : "Route stalled; no other path left.",
+                  };
                 },
                 true,
               )
@@ -323,11 +331,38 @@ function Controls({ secret, onLock }: { secret: string; onLock: () => void }) {
               onClick={() =>
                 run("replay", async () => {
                   const r = await admin.replay(secret, checkId!, speed);
+                  router.push(`/check/${encodeURIComponent(r.checkId)}`);
                   return { text: `Replaying ${r.eventCount} events (${Math.round(r.durationMs / 1000)} s).`, href: `/check/${encodeURIComponent(r.checkId)}` };
                 })
               }
             >
               Replay latest check
+            </Button>
+            <Button
+              variant="secondary"
+              loading={busy === "golden_replay"}
+              onClick={() =>
+                run("golden_replay", async () => {
+                  const r = await admin.replayGolden(secret, speed);
+                  router.push(`/check/${encodeURIComponent(r.checkId)}`);
+                  return { text: `Replaying the golden run: ${r.eventCount} events (${Math.round(r.durationMs / 1000)} s).`, href: `/check/${encodeURIComponent(r.checkId)}` };
+                })
+              }
+            >
+              Replay golden
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={needCheck}
+              loading={busy === "golden_save"}
+              onClick={() =>
+                run("golden_save", async () => {
+                  const r = await admin.saveGolden(secret, checkId!);
+                  return { text: `Saved as golden: ${r.eventCount} events (${Math.round(r.durationMs / 1000)} s).` };
+                })
+              }
+            >
+              Save as golden
             </Button>
           </div>
         </Panel>

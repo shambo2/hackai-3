@@ -13,6 +13,7 @@ import {
   type AdminBuildBriefResponse,
   type AdminDemoModeResponse,
   type AdminOkResponse,
+  type AdminGoldenSaveResponse,
   type AdminReplayResponse,
   type AdminStallResponse,
   type AdminStateResponse,
@@ -253,6 +254,14 @@ export const admin = {
     USE_FIXTURE
       ? fixture.adminReplay(checkId)
       : requestJson(API_PATHS.adminReplay, { adminSecret: secret, body: { checkId, speed } }),
+  replayGolden: (secret: string, speed: number): Promise<AdminReplayResponse> =>
+    USE_FIXTURE
+      ? fixture.adminReplay("demo-golden")
+      : requestJson(API_PATHS.adminReplay, { adminSecret: secret, body: { source: "golden", speed } }),
+  saveGolden: (secret: string, checkId: string): Promise<AdminGoldenSaveResponse> =>
+    USE_FIXTURE
+      ? fixture.adminGoldenSave(checkId)
+      : requestJson(API_PATHS.adminGoldenSave, { adminSecret: secret, body: { checkId } }),
   triggerAnswer: (secret: string, checkId: string, who: "judge_b" | "late"): Promise<AdminTriggerAnswerResponse> =>
     USE_FIXTURE
       ? fixture.adminTrigger(who)
