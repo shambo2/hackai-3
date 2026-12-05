@@ -45,3 +45,6 @@ Gates: qa <PASS@sha|missing> · ui <PASS@sha|n/a|missing> · security <PASS@sha|
 VERDICT: APPROVE
 ```
 The last line is exactly `VERDICT: APPROVE` or `VERDICT: REQUEST_CHANGES`, nothing after it. Any blocking issue means `REQUEST_CHANGES`. When unsure whether something is blocking for a demo-critical path (F3–F10), treat it as blocking.
+
+## Unslop (user directive)
+All user-facing text follows the `unslop` skill (C:\Users\prodb\.claude\skills\unslop\SKILL.md and references/word-lists.md); see CLAUDE.md "Unslop all user-facing text". Read it before writing or reviewing copy.
