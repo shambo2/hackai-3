@@ -278,6 +278,21 @@ describe("phone pages and join", () => {
     expect((await body<{ ready: boolean }>(await joinStatus(getReq(""), ctx({ token: tok })))).ready).toBe(true);
     await expectError(await joinStatus(getReq(""), ctx({ token: BAD_TOKEN })), 404, "not_found");
   });
+
+  it("POST /api/join rejects a name that belongs to someone else (name masking needs one person per name)", async () => {
+    for (const [slot, name] of [["B", "Judge A"], ["A", " judge b "], ["A", "Maya Lindqvist"], ["B", "NOOR HADDAD"], ["A", "Riley Moreau"]] as const) {
+      const res = await join(postReq("/api/join", { slot, name }));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: { code: "invalid_input", message: "Please use a different name.", field: "name" } });
+    }
+    // Rejected joins claim nothing.
+    expect(env.db.prepare("SELECT COUNT(*) FROM creators WHERE token IS NOT NULL").pluck().get()).toBe(0);
+    // The slot's own default name is fine (blank name on /join sends "Judge A").
+    expect((await body<{ name: string }>(await join(postReq("/api/join", { slot: "A", name: "Judge A" })))).name).toBe("Judge A");
+    // A name another judge just took is taken too.
+    await body(await join(postReq("/api/join", { slot: "B", name: "Sam" }, presenter)));
+    await expectError(await join(postReq("/api/join", { slot: "A", name: "sam" }, presenter)), 400, "invalid_input", "name");
+  });
 });
 
 // ---------------------------------------------------------------- offer + brief page

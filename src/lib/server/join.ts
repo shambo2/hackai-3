@@ -9,12 +9,35 @@ import type { JoinRequest, JoinResponse, JoinStatusResponse, JudgeSlot } from "@
 import { isOpen } from "@/lib/graph";
 import type { Db } from "@/lib/db/open";
 import { newToken } from "@/lib/db/ids";
-import { getCreator, getCreatorByToken, renameCreator, setCreatorToken } from "@/lib/db/queries";
-import { conflict, notFound } from "./errors";
+import { getCreator, getCreatorByToken, listCreators, renameCreator, setCreatorToken } from "@/lib/db/queries";
+import { buildSeedData } from "@/lib/db/seed-data";
+import { ApiFailure, conflict, notFound } from "./errors";
 import { activeRouteForJudge, SLOT_CREATOR, slotOfCreator, TOKEN_RE } from "./phone";
 
 function pageUrl(slot: JudgeSlot, token: string): string {
   return `${slot === "A" ? "/f" : "/a"}/${token}`;
+}
+
+const nameKey = (s: string) => s.trim().toLowerCase();
+
+/** Seeded creator names by id (fixed; computed once). */
+let seedNames: ReadonlyMap<string, string> | null = null;
+function seededCreatorNames(): ReadonlyMap<string, string> {
+  seedNames ??= new Map(buildSeedData().creators.map((c) => [c.id, nameKey(c.name)]));
+  return seedNames;
+}
+
+/**
+ * Name masking maps each person's name to one token, so a judge may not take a name that
+ * belongs to someone else: any seeded creator name (incl. "Judge A"/"Judge B") or any
+ * current creator name, case-insensitive and trimmed. The slot's own seeded name is
+ * allowed ("Judge A" for slot A is the blank-name default: same person).
+ */
+function assertNameFree(db: Db, slotCreatorId: string, name: string): void {
+  const key = nameKey(name);
+  const seeded = [...seededCreatorNames()].some(([id, n]) => id !== slotCreatorId && n === key);
+  const current = listCreators(db).some((c) => c.id !== slotCreatorId && nameKey(c.name) === key);
+  if (seeded || current) throw new ApiFailure("invalid_input", "Please use a different name.", "name");
 }
 
 export function joinSlot(db: Db, req: JoinRequest, opts: { override?: boolean } = {}): JoinResponse {
@@ -24,6 +47,7 @@ export function joinSlot(db: Db, req: JoinRequest, opts: { override?: boolean } 
     if (!judge) throw notFound("Judge slot");
     if (judge.token && !opts.override) throw conflict("That seat is taken.");
     const name = req.name?.trim() || `Judge ${req.slot}`;
+    assertNameFree(db, id, name);
     renameCreator(db, id, name); // FieldTooLongError -> 400
     // A presenter override always rotates the token, so a squatter's link stops working.
     let token = judge.token;
