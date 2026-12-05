@@ -49,6 +49,23 @@ const FORBIDDEN_LOCAL = [
   path.join(SRC, "lib", "llm", "config.ts"),
   path.join(SRC, "lib", "llm", "engine.ts"),
 ];
+/**
+ * Exact-file exceptions inside a forbidden directory. Audited client-safe (QA, Block 2):
+ * - lib/db/field-caps.ts imports only `type { z }` from zod and @/lib/llm/schemas
+ *   (zod + the import-free @/lib/api/enums).
+ * - lib/db/types.ts imports only @/lib/api/enums (import-free consts) plus type-only imports.
+ * Allowlisted files are NOT a free pass: the scanner still walks their imports, so if
+ * either ever pulls in db/index, connection, better-sqlite3, etc. this test fails again.
+ * Add nothing here without re-auditing; everything else under lib/db stays forbidden.
+ */
+const ALLOWED_LOCAL = new Set([
+  path.join(SRC, "lib", "db", "field-caps.ts"),
+  path.join(SRC, "lib", "db", "types.ts"),
+]);
+function isForbidden(target: string): boolean {
+  if (ALLOWED_LOCAL.has(target)) return false;
+  return FORBIDDEN_LOCAL.some((f) => (f.endsWith(path.sep) ? target.startsWith(f) : target === f));
+}
 const FORBIDDEN_PKG = /^(server-only|better-sqlite3|openai|node:|fs$|path$|crypto$)/;
 
 /** Returns every forbidden reach from `entry`, as "a -> b -> target". */
@@ -68,7 +85,7 @@ function violations(entry: string): string[] {
       }
       const target = resolveLocal(file, spec);
       if (!target) continue;
-      if (FORBIDDEN_LOCAL.some((f) => (f.endsWith(path.sep) ? target.startsWith(f) : target === f))) {
+      if (isForbidden(target)) {
         bad.push([...here, path.relative(SRC, target)].join(" -> "));
         continue;
       }
@@ -87,6 +104,22 @@ describe("server-only boundary", () => {
 
   it("the scanner does detect a server reach (positive control)", () => {
     expect(violations(path.join(SRC, "lib", "llm", "warm.ts")).length).toBeGreaterThan(0);
+  });
+
+  it("the allowlist is exact: other lib/db modules stay forbidden, allowlisted ones are still walked", () => {
+    for (const f of ALLOWED_LOCAL) expect(fs.existsSync(f), f).toBe(true);
+    // contracts.ts reaches both allowlisted files and must be clean.
+    expect(violations(path.join(SRC, "lib", "api", "contracts.ts"))).toEqual([]);
+    // Every other lib/db module is still forbidden; only the two exact files pass.
+    const db = (f: string) => path.join(SRC, "lib", "db", f);
+    for (const f of ["index.ts", "queries.ts", "connection.ts", "open.ts", "seed.ts", "migrations.ts", "graph-input.ts"]) {
+      expect(isForbidden(db(f)), f).toBe(true);
+    }
+    expect(isForbidden(db("types.ts"))).toBe(false);
+    expect(isForbidden(db("field-caps.ts"))).toBe(false);
+    // Walk-through: types.ts and field-caps.ts are traversed (their own imports are scanned).
+    expect(violations(db("types.ts"))).toEqual([]);
+    expect(violations(db("field-caps.ts"))).toEqual([]);
   });
 
   it.each(clientFiles.map((f) => [path.relative(SRC, f), f]))("%s imports no server module", (_rel, file) => {
