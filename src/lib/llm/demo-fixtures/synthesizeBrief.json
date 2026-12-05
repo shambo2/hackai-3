@@ -3,46 +3,51 @@
     {
       "matchAny": ["lumen", "glow agency", "ans_judgeb", "ans_seed_late", "97 days"],
       "placeholders": [
-        { "id": "ans_judgeB", "pool": "answers", "matchAny": ["dana"] },
+        { "id": "ans_judgeB", "pool": "answers", "live": true, "matchAny": ["dana"] },
         { "id": "ans_seed_late", "pool": "answers", "matchAny": ["97"] },
         { "id": "ans_seed_ok", "pool": "answers", "matchAny": ["1,500", "1500"] },
         { "id": "ev_lumen_invoice_1", "pool": "evidence", "matchAny": ["1800", "1,800"] },
         { "id": "ev_glow_invoice_1", "pool": "evidence", "matchAny": ["97"] },
         { "id": "ev_lumen_email_1", "pool": "evidence", "matchAny": ["dana@"] }
       ],
-      "output": {
-        "items": [
-          {
-            "kind": "ask_for",
-            "text": "Ask for $1,800 for one reel. That is what Lumen paid creators your size.",
-            "citations": ["ans_judgeB", "ev_lumen_invoice_1", "ans_seed_ok"]
-          },
-          {
-            "kind": "contact",
-            "text": "Ask for Dana on Lumen's brand partnerships team, not Glow Agency.",
-            "citations": ["ans_judgeB", "ev_lumen_email_1"]
-          },
-          {
-            "kind": "red_flag",
-            "text": "Conflict: Lumen paid one insider $1,800 on net-60, but Glow Agency paid another 97 days late. Ask who pays you before you sign.",
-            "citations": ["ans_judgeB", "ans_seed_late"]
-          },
-          {
-            "kind": "ask_for",
-            "text": "Ask for net-30 or 50% upfront, with a late-payment clause in writing.",
-            "citations": ["ans_judgeB", "ans_seed_late", "ev_glow_invoice_1"]
-          },
-          {
-            "kind": "avoid",
-            "text": "Avoid routing the deal through Glow Agency; it paid one creator 97 days after the invoice.",
-            "citations": ["ans_seed_late", "ev_glow_invoice_1"]
-          },
-          {
-            "kind": "opener",
-            "text": "Open with: {{mutual}} suggested I reach out about a paid reel for Lumen's next launch.",
-            "citations": ["ans_judgeB"]
-          }
-        ]
+      "scriptedLive": {
+        "id": "ans_judgeB",
+        "rateRange": "$1,500-$2,000",
+        "daysToPay": "46-75 days (net-60)",
+        "contact": "Dana, brand partnerships",
+        "again": "yes",
+        "redFlags": "None",
+        "note": "Paid $1,800, net-60, ask for Dana not the agency"
+      },
+      "templates": {
+        "rate": {
+          "same": "Ask for $1,800 for one reel; Lumen paid that on a recent invoice, and two insiders reported {{seedRate}} per reel.",
+          "other": "Ask for $1,800 for one reel; Lumen paid that on a recent invoice. One insider reported {{rate}}, another {{seedRate}} per reel.",
+          "none": "Ask for $1,800 for one reel; Lumen paid that on a recent invoice, and an insider reported {{seedRate}} per reel."
+        },
+        "contact": {
+          "dana": "Ask for Dana on Lumen's brand partnerships team{{notAgency}}. An insider named her as the right contact.",
+          "agency": "An insider says to go through Glow Agency. If you do, get Lumen to confirm payment terms in writing.",
+          "affiliate": "An insider says Lumen books creators through an affiliate platform. Ask which platform pays you, and when.",
+          "unsure": "An insider was not sure who to contact. Lumen's brand partnerships team (dana@lumenskincare.example) shows up in a past email thread.",
+          "other": "An insider says to ask for: {{contact}}."
+        },
+        "conflict": {
+          "yes": "Conflict: one insider {{paidClause}}would work with Lumen again, but Glow Agency paid another 97 days late. Ask who pays you before you sign.",
+          "unsure": "Mixed signals: one insider {{paidClause}}is unsure about working with Lumen again, and Glow Agency paid another 97 days late. Ask who pays you before you sign.",
+          "no": "Red flag: one insider {{paidClause}}would not work with Lumen again, and Glow Agency paid another 97 days late. Ask who pays you before you sign.",
+          "unknownWithDays": "Conflict: one insider was paid {{days}}, but Glow Agency paid another 97 days late. Ask who pays you before you sign.",
+          "unknown": "Glow Agency paid one insider 97 days late. Ask who pays you before you sign."
+        },
+        "terms": "Ask for net-30 or 50% upfront, with a late-payment clause in writing.",
+        "avoid": "Avoid routing the deal through Glow Agency; it paid one creator 97 days after the invoice.",
+        "redFlag": {
+          "late": "An insider flagged late payment. Put a due date and a late fee in the contract.",
+          "scope": "An insider flagged scope creep. List every deliverable in the contract.",
+          "usage": "An insider says Lumen asked for usage rights for free. Price usage rights separately.",
+          "other": "An insider flagged: {{redFlags}}."
+        },
+        "opener": "Open with: {{mutual}} suggested I reach out about a paid reel for Lumen's next launch."
       }
     }
   ]

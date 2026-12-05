@@ -52,6 +52,10 @@ export const AnswerForLlmSchema = z.object({
   note: z.string().trim().max(1000).nullish(),
   /** Which entity the insider dealt with, if known. */
   dealtWith: z.string().trim().max(120).nullish(),
+  /** True for an answer given live in this check (e.g. Judge B), false/omitted for seeded or
+   *  background answers. DEMO_MODE uses it to fill the brief/offer templates from the live
+   *  answer; the model just sees it as data. */
+  live: z.boolean().nullish(),
 });
 export type AnswerForLlm = z.infer<typeof AnswerForLlmSchema>;
 
@@ -186,6 +190,10 @@ export const BriefContextSchema = z.object({
   goal: z.string().trim().max(300).nullish(),
   /** Name of the mutual the intro goes through; the opener should name them. */
   mutualName: z.string().trim().max(120).nullish(),
+  /** Ids (from `answers`) given live in this check, i.e. not seed-owned. Same meaning as
+   *  `answers[].live`; either is enough. When present (even empty), DEMO_MODE trusts it and
+   *  skips its content-based guess for the live insider answer. */
+  liveAnswerIds: z.array(id).max(30).optional(),
 });
 export type BriefContext = z.infer<typeof BriefContextSchema>;
 

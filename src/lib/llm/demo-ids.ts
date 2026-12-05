@@ -3,16 +3,18 @@
  * create rows with exactly these ids (answers / evidence / public facts) so
  * fixture citations survive the deterministic grounding check (F9).
  *
- * If a seeded id differs, DEMO_MODE tries to remap the placeholder to an input
- * row by content (see `placeholders` in demo-fixtures/*.json), e.g. the live
- * Judge B answer is found by its "Dana" contact. Unmapped placeholders are kept
- * as-is and the grounding check will drop those lines.
+ * The live insider answer (Judge B) is resolved in this order: exact id `ans_judgeB`;
+ * an answer flagged `live: true` or listed in `context.liveAnswerIds` (preferred; the API
+ * route passes both); a "dana" keyword match; then the newest unclaimed answer. The
+ * brief/offer templates are then filled from that answer's actual fields (rate, days to
+ * pay, contact, again, red flags, note), so any one-tap combination stays grounded.
+ * Placeholders that resolve to nothing are kept as-is and grounding drops those lines.
  *
  * Invented data only: no real brands, people or domains (.example TLD).
  */
 export const DEMO_IDS = {
   answers: {
-    /** Judge B (live insider): rate $1,500-$2,000 ($1,800), 46-75 days (net-60), contact "Dana", again yes. */
+    /** Judge B (live insider). Scripted taps: $1,500-$2,000, 46-75 days (net-60), "Dana, brand partnerships", again yes. */
     judgeB: "ans_judgeB",
     /** Seeded insider who dealt with Glow Agency: paid 97 days late, again no. */
     seedLate: "ans_seed_late",

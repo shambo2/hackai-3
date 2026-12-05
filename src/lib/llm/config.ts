@@ -1,3 +1,4 @@
+import "server-only";
 /**
  * LLM configuration, read lazily from env at call time (never at import time,
  * so `next build` works without a key). The API key value is never logged or

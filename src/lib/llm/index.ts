@@ -1,3 +1,4 @@
+import "server-only";
 /**
  * Public API of the LLM layer (server-only: uses node:crypto and the OpenAI SDK).
  * Client components should import types/schemas from "@/lib/llm/schemas" instead.

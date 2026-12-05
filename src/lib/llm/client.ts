@@ -1,3 +1,4 @@
+import "server-only";
 /**
  * Chat transport: a thin interface over an OpenAI-compatible chat endpoint
  * (OpenRouter primary, optional Ollama fallback). Tests inject a mock transport;
