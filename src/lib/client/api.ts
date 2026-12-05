@@ -37,9 +37,10 @@ import * as fixture from "./fixture";
 /** Development-only: serve every call from the demo fixture. */
 export const USE_FIXTURE = process.env.NEXT_PUBLIC_USE_FIXTURE === "1";
 
+/** Codes the client understands: the contract's, plus a dropped connection. */
+export type ClientErrorCode = ApiErrorCode | "network";
+
 /** Plain-words fallback per error code, used when the server gave no usable message. */
-/** Codes the client understands: the contract's, plus rate limiting and a dropped connection. */
-export type ClientErrorCode = ApiErrorCode | "rate_limited" | "network";
 
 const PLAIN: Record<ClientErrorCode, string> = {
   invalid_input: "Something in the form needs another look.",
@@ -47,7 +48,10 @@ const PLAIN: Record<ClientErrorCode, string> = {
   not_found: "We couldn't find that.",
   conflict: "That's already been done.",
   unauthorized: "That admin secret didn't work.",
+  payload_too_large: "That's too long to send.",
+  unsupported_media_type: "That couldn't be sent. Reload the page and try again.",
   llm_unavailable: "Our assistant is busy right now. Try again in a moment.",
+  unavailable: "Busy right now, trying again…",
   internal: "Something went wrong on our side. Try again in a moment.",
   rate_limited: "That's a lot of tries in a row. Wait a few seconds and try again.",
   network: "Can't reach the server. Check the connection and try again.",
@@ -90,9 +94,15 @@ async function toError(res: Response): Promise<ApiRequestError> {
         ? "unauthorized"
         : res.status === 409
           ? "conflict"
-          : res.status === 429
-            ? "rate_limited"
-            : "internal";
+          : res.status === 413
+            ? "payload_too_large"
+            : res.status === 415
+              ? "unsupported_media_type"
+              : res.status === 429
+                ? "rate_limited"
+                : res.status === 503
+                  ? "unavailable"
+                  : "internal";
   let message = "";
   let field: string | undefined;
   try {
@@ -104,7 +114,7 @@ async function toError(res: Response): Promise<ApiRequestError> {
     // Not JSON (proxy page, tunnel error): fall back to the plain message.
   }
   // Server messages are plain by contract; keep a guard so a stray stack never reaches the screen.
-  if (!message || looksTechnical(message) || code === "internal" || code === "llm_unavailable" || code === "rate_limited") message = PLAIN[code];
+  if (!message || looksTechnical(message) || code === "internal" || code === "llm_unavailable" || code === "rate_limited" || code === "unavailable") message = PLAIN[code];
   return new ApiRequestError(code, message, res.status, field);
 }
 
@@ -200,9 +210,6 @@ export function getJoinStatus(token: string): Promise<JoinStatusResponse> {
 
 // ---------------------------------------------------------------- admin
 
-/** Same-origin path that turns the admin secret into the httpOnly presenter cookie. */
-export const ADMIN_SESSION_PATH = "/api/admin/session";
-
 /** A 401 on a presenter action (start a check, paste an offer): unlock /admin first. */
 export function needsPresenterUnlock(e: unknown): boolean {
   return isApiError(e, "unauthorized");
@@ -211,7 +218,7 @@ export function needsPresenterUnlock(e: unknown): boolean {
 export const admin = {
   /** Sets the presenter cookie so `/` and the offer box work without the secret. */
   session: (secret: string): Promise<unknown> =>
-    USE_FIXTURE ? fixture.ok() : requestJson(ADMIN_SESSION_PATH, { adminSecret: secret, method: "POST" }),
+    USE_FIXTURE ? fixture.ok() : requestJson(API_PATHS.adminSession, { adminSecret: secret, method: "POST" }),
   state: (secret: string): Promise<AdminStateResponse> =>
     USE_FIXTURE ? fixture.adminState() : requestJson(API_PATHS.adminState, { adminSecret: secret }),
   reset: (secret: string): Promise<AdminOkResponse> =>

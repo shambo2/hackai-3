@@ -125,7 +125,7 @@ export async function joinSlot(body: JoinRequest): Promise<JoinResponse> {
   await wait(400);
   const token = FIXTURE_TOKENS[body.slot];
   joinedAt[token] = Date.now();
-  return { slot: body.slot, name: body.name, token, url: `/${body.slot === "A" ? "f" : "a"}/${token}` };
+  return { slot: body.slot, name: body.name || `Judge ${body.slot}`, token, url: `/${body.slot === "A" ? "f" : "a"}/${token}` };
 }
 
 export async function getJoinStatus(token: string): Promise<JoinStatusResponse> {

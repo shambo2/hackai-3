@@ -110,6 +110,9 @@ function Unlock({ onUnlock }: { onUnlock: (secret: string) => void }) {
           Unlock
         </Button>
       </form>
+      <p className="text-caption text-ink-muted">
+        Presenting through the tunnel? Open this page on the tunnel address, so the board there can start checks.
+      </p>
     </Card>
   );
 }
