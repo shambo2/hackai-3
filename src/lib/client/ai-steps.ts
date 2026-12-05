@@ -1,6 +1,6 @@
 /**
- * "What the AI did" strip: short plain-word labels for each ai.step, in pipeline order, and
- * an honest source label. Pure; unit-tested.
+ * "What the AI did" strip (board and /admin): short plain-word labels for each ai.step, in
+ * pipeline order, and honest source words for each step's popover card. Pure; unit-tested.
  */
 import type { AiStep, AiStepName, AiStepSource } from "@/lib/api/contracts";
 
@@ -33,7 +33,9 @@ function recordNoun(s: AiStep): [string, string] {
 
 /**
  * One short label per step for the strip. `short` is the narrow-projector form (below 1400 px)
- * that keeps the whole row on one line at 1280 even with a "(demo)" tag.
+ * that keeps the whole row on one line at 1280 even with a "(demo)" tag. The board's strip
+ * keeps the full "Drafted N lines" at every width (it fits at 1280), so only the other steps
+ * use their short form there.
  */
 export function aiStepLabel(s: AiStep, short = false): string {
   const n = count(s);
@@ -47,6 +49,7 @@ export function aiStepLabel(s: AiStep, short = false): string {
     case "designQuestions":
       return `Wrote ${plural(n, "question")}`;
     case "synthesizeBrief":
+      // The strip shows the full label at every width (see above); the short form is not on screen.
       return short ? `Drafted ${n}` : `Drafted ${plural(n, "line")}`;
     case "grounding":
       // Only the listed lines count: the summary also mentions how many were kept.
@@ -57,7 +60,7 @@ export function aiStepLabel(s: AiStep, short = false): string {
   }
 }
 
-/** Where a step's output came from, in plain words (detail card, tooltip and /admin). */
+/** Where a step's output came from, in plain words (the step's popover card on the board and /admin). */
 export const AI_SOURCE_DETAIL: Record<AiStepSource, string> = {
   model: "Live: the model ran just now.",
   cache: "Cached: real model output, saved earlier.",
@@ -100,7 +103,7 @@ export function isDemoOnly(steps: readonly AiStep[]): boolean {
 
 /**
  * Mixed sources: the brief step says "(demo)" right after itself when it fell back to a demo
- * template. When every step is demo, only the row-end tag shows (never both).
+ * template. When every step is demo, only the strip's own label says so ("AI (demo):"), never both.
  */
 export function showsStepDemoTag(step: AiStep, steps: readonly AiStep[]): boolean {
   return step.step === "synthesizeBrief" && step.source === "demo" && !isDemoOnly(steps);

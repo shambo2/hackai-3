@@ -192,11 +192,27 @@ DROP TABLE answers;
 ALTER TABLE answers_v5 RENAME TO answers;
 `,
   },
+  {
+    // F14: hashed buyer lists. Only HMAC-SHA256(EMAIL_HASH_SALT, lower(trim(email))) as 64
+    // lowercase hex is stored; raw emails never reach the DB. One row per (creator, buyer).
+    version: 6,
+    name: "customers",
+    sql: `
+CREATE TABLE customers (
+  creator_id TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE,
+  email_hash TEXT NOT NULL CHECK (length(email_hash) = 64 AND email_hash NOT GLOB '*[^0-9a-f]*'),
+  first_seen TEXT NOT NULL,
+  PRIMARY KEY (creator_id, email_hash)
+) WITHOUT ROWID;
+CREATE INDEX idx_customers_hash ON customers(email_hash, creator_id);
+`,
+  },
 ];
 
 /** All tables, in an order that is safe to DROP with foreign keys on. */
 export const TABLES_DROP_ORDER = [
   "app_state",
+  "customers",
   "events",
   "brief_items",
   "answers",

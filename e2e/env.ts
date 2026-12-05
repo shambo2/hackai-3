@@ -14,3 +14,6 @@ export const E2E_TIMERS = {
   JUDGE_ROUTE_TIMEOUT_MS: 0,
   SCHEDULER_TICK_MS: 250,
 } as const;
+
+/** Test-only HMAC key for F14 buyer hashing (16+ chars); never a real secret. */
+export const E2E_EMAIL_HASH_SALT = process.env.E2E_EMAIL_HASH_SALT ?? "e2e-only-email-salt-0123456789";

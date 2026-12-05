@@ -282,7 +282,7 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   expect(await sharePoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
 
   // ---------------------------------------------------------------- offer box: red flags
-  await board.getByRole("button", { name: "Got an offer? Paste it to check it" }).click();
+  await board.getByRole("button", { name: "Paste an offer" }).click();
   await board.getByLabel("Paste the offer you got").fill(OFFER);
   await board.getByRole("button", { name: "Check this offer" }).click();
   const claims = board.getByRole("list", { name: "Claims in the offer" });
@@ -316,7 +316,8 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
     throw new Error(`Replay golden did not open a new board. Admin said: ${await adminResult.textContent().catch(() => "?")}\n${String(e)}`);
   });
   // The replayed board reaches the same story: reroute, late answer, brief with citations.
-  await expect(admin.getByText("Your brief is ready")).toBeVisible({ timeout: 60_000 });
+  // Heading, not getByText: the sr-only live region can say "Your brief is ready: N talking points." at the same moment.
+  await expect(admin.getByRole("heading", { name: "Your brief is ready" })).toBeVisible({ timeout: 60_000 });
   await expect(admin.getByText("Trying Dev Arora through Owen Takahashi instead.")).toBeVisible();
   await expect(admin.locator("#ans_seed_late")).toContainText("97");
   // The replay includes the offer check. At the close (desktop), the brief stays on screen as a

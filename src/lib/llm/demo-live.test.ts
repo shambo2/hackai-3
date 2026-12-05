@@ -210,7 +210,7 @@ describe("DEMO_MODE brief: every designQuestions option combination", () => {
       for (const i of items) expect(i.text).not.toMatch(/\{\{|\}\}|undefined|null/);
 
       // Her rate line always cites her answer.
-      const rate = items.find((i) => i.kind === "ask_for" && /\$1,800 for one reel/.test(i.text));
+      const rate = items.find((i) => i.kind === "ask_for" && /\$1,800; Lumen paid that on a recent invoice for 1 reel \+ 3 stories/.test(i.text));
       expect(rate?.citations).toContain(liveId);
 
       // The 97-days conflict is always there; with no `again` it never says she would (not) work with them again.

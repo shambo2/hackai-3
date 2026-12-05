@@ -8,6 +8,8 @@ interface Counters {
   offers: Map<string, number>;
   /** Offer-check attempts per check, successful or not; never given back. */
   attempts?: Map<string, number>;
+  /** Buyer uploads (F14) in this process. */
+  uploads?: number;
 }
 const g = globalThis as unknown as { __appLimits?: Counters };
 const counters = (): Counters => (g.__appLimits ??= { checks: 0, offers: new Map() });
@@ -47,10 +49,22 @@ export function releaseOfferSlot(checkId: string): void {
   else c.offers.set(checkId, n - 1);
 }
 
-/** Admin reset: per-check offer counts restart (the per-process check cap does not). */
+/** Admin reset: per-check offer counts and the buyer-upload count restart (the per-process check cap does not). */
 export function resetOfferLimits(): void {
   counters().offers.clear();
+  counters().uploads = 0; // buyer uploads (F14): rehearsals restart without a server restart
   counters().attempts?.clear();
+}
+
+/** Buyer uploads (CSV or sample) one server process accepts (defence in depth; 429 above). */
+export const BUYER_UPLOADS_PER_PROCESS = 10;
+
+/** Count one buyer upload; 429 once the process cap is reached. */
+export function takeUploadSlot(): void {
+  const c = counters();
+  const n = c.uploads ?? 0;
+  if (n >= BUYER_UPLOADS_PER_PROCESS) throw new ApiFailure("rate_limited", "Too many uploads on this server. Restart it to continue.");
+  c.uploads = n + 1;
 }
 
 /** Tests only. */

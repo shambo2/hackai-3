@@ -42,3 +42,6 @@ Restrained palette, generous spacing, one focal point per screen. No stock gradi
 
 ## Report back
 Files changed, tests added (render/snapshot tests for primitives), how to verify (`npm run dev` → `/dev/ui`), open risks (contrast on the venue projector, graph canvas performance).
+
+## Unslop (user directive)
+All user-facing text follows the `unslop` skill (C:\Users\prodb\.claude\skills\unslop\SKILL.md and references/word-lists.md); see CLAUDE.md "Unslop all user-facing text". Read it before writing or reviewing copy.

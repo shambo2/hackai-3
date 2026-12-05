@@ -30,8 +30,8 @@ export interface BriefItemProps {
   /** Global source number per citation (matches a Sources list); defaults to 1..n per line. */
   citationNumbers?: readonly (number | string)[];
   /**
-   * "compact": one line (~36 px) for the board's close, beside the offer check: kind icon and
-   * label, the line truncated (tap to read it whole), citations on the right. Default "full".
+   * "compact": up to two lines for the board's close, beside the offer check: kind icon and
+   * label, the line (wraps to 2, tap to read it whole), citations on the right. Default "full".
    */
   density?: "full" | "compact";
   className?: string;
@@ -55,7 +55,7 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
             title={typeof children === "string" ? children : undefined}
             className="flex min-h-9 cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden"
           >
-            <span className="min-w-0 truncate text-body text-ink group-open:whitespace-normal">{children}</span>
+            <span className="min-w-0 line-clamp-2 text-body leading-snug text-ink group-open:line-clamp-none">{children}</span>
           </summary>
         </details>
         <span className="flex min-h-9 shrink-0 items-center">{marks}</span>
@@ -112,12 +112,40 @@ export interface FlagRowProps {
   /** Global source number per citation; defaults to 1..n per row. */
   citationNumbers?: readonly (number | string)[];
   /**
-   * "compact": one line (~40 px) for the board's close: status pill, then for a contradicted
-   * claim its reason (why), otherwise the claim, truncated; tap for the full text; citations on
+   * "compact": for the board's close: status pill, then for a contradicted claim a topic tag and
+   * its reason ("Sender · Lumen's real site is…", wraps to 2 lines), otherwise the claim on one
+   * line; tap for the full text; citations on
    * the right. Default "full".
    */
   density?: "full" | "compact";
+  /** Compact contradicted rows: the topic shown before the reason; defaults to claimTag(claim). */
+  tag?: string;
   className?: string;
+}
+
+/** Topic words for a claim, checked in order (fee before rate: "$149 fee" is a fee, not a rate). */
+const CLAIM_TAGS: readonly [RegExp, string][] = [
+  [/\b(sender|domain|official|partner|writing from|e-?mailed from|on behalf)\b/i, "Sender"],
+  [/\b(fee|upfront|up-front|deposit|starter[- ]?kit|pay (us|first))\b/i, "Upfront fee"],
+  [/\bnet[\s-]?\d+|\bpaid (with)?in\b|\bpayment terms\b|\bdays? to pay\b/i, "Pay terms"],
+  [/\$\s?\d|\bper (reel|post|video|story)\b|\brate\b|\bpays?\b/i, "Rate"],
+  [/\bapprov|\bpersonally\b|\bselected\b|\bhand-?picked\b/i, "Approval"],
+  [/\bexpires?\b|\bdeadline\b|\b\d+\s?(hours?|hrs?)\b|\btoday\b|\burgent/i, "Deadline"],
+  [/\bexclusiv/i, "Exclusivity"],
+  [/\b(usage|rights|whitelist)/i, "Usage rights"],
+];
+
+/**
+ * A 2-3 word topic for a claim ("Sender", "Upfront fee", "Pay terms"), so a compact row that
+ * leads with the reason still says what it is about. Display only; falls back to the claim's
+ * first two words. Pure; unit-tested.
+ */
+export function claimTag(claim: string): string {
+  const hit = CLAIM_TAGS.find(([re]) => re.test(claim));
+  if (hit) return hit[1];
+  const words = claim.replace(/^(the|a|an)\s+/i, "").split(/\s+/).filter(Boolean).slice(0, 2).join(" ");
+  const short = words.length > 18 ? `${words.slice(0, 17)}…` : words;
+  return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
 /** Claim order for every offer panel: what to worry about first. */
@@ -129,12 +157,13 @@ export function sortClaims<T extends { status: ClaimStatus }>(flags: readonly T[
 }
 
 /** One checked claim in the red-flags panel. */
-export function FlagRow({ claim, status, reason, citations = [], index = 0, animate = true, citationNumbers, density = "full", className }: FlagRowProps) {
+export function FlagRow({ claim, status, reason, citations = [], index = 0, animate = true, citationNumbers, density = "full", tag: claimTagProp, className }: FlagRowProps) {
   const bar = `var(--claim-${status})`;
   if (density === "compact") {
     const title = [typeof claim === "string" ? `“${claim}”` : null, claimStatusLabel[status], typeof reason === "string" ? reason : null].filter(Boolean).join(" · ");
     // A contradicted claim leads with WHY (the reason); the claim itself is one tap away.
     const leadWithReason = status === "contradicted" && reason;
+    const tag = leadWithReason ? (claimTagProp ?? (typeof claim === "string" ? claimTag(claim) : null)) : null;
     return (
       <li
         className={cn(
@@ -154,7 +183,16 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
         <details className="group min-w-0 flex-1">
           <summary title={title || undefined} className="flex min-h-9 cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden">
             {leadWithReason ? (
-              <span className="min-w-0 truncate text-body text-ink group-open:whitespace-normal">{reason}</span>
+              <span className="min-w-0 line-clamp-2 text-body leading-snug text-ink group-open:line-clamp-none">
+                {/* "Sender · Lumen's real site is…": the topic first, so the reason never reads out of context. */}
+                {tag ? (
+                  <>
+                    <span className="font-semibold">{tag}</span>
+                    <span className="text-ink-muted"> · </span>
+                  </>
+                ) : null}
+                {reason}
+              </span>
             ) : (
               <span className="min-w-0 truncate text-body font-medium text-ink group-open:whitespace-normal">&ldquo;{claim}&rdquo;</span>
             )}

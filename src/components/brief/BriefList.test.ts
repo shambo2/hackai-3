@@ -28,4 +28,14 @@ describe("BriefList removed lines", () => {
     expect(out).toContain("Ask for $1,800");
     expect(out).not.toContain(REMOVED_LINE_LABEL);
   });
+
+  it("compact with showRemoved (1920 x 1080 close) adds one struck line, not the full list", () => {
+    const out = renderToStaticMarkup(h(BriefList, { brief, animate: false, density: "compact", showRemoved: true }));
+    expect(out).toContain('aria-label="Removed line"');
+    expect(out.match(/<s /g)?.length).toBe(1);
+    expect(out).toContain("Lumen pays bonuses");
+    expect(out).not.toContain("Lumen loves you");
+    expect(out).toContain(">no source<");
+    expect(out).not.toContain("Lines removed because they had no source");
+  });
 });

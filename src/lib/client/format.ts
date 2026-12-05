@@ -49,9 +49,9 @@ export function stageSubline(s: BoardSnapshot): string {
     case "waiting_for_answers":
       return "Each ask goes through someone they know. One tap to answer.";
     case "writing_brief":
-      return "Every talking point will cite an answer or a receipt.";
+      return "Every talking point will cite an answer or a record.";
     case "done":
-      return "Every line is backed by an answer or a receipt.";
+      return "Every line cites an answer or a record.";
     case "failed":
       return "Something went wrong on our side. Start a new check to try again.";
   }

@@ -12,7 +12,7 @@ I could not run a reliable web search from this machine (search engines returned
 
 | Name | Meaning | Obvious conflicts |
 | --- | --- | --- |
-| **Been There** (top pick) | Ask the people who have been there. Matches the demo's closing line, "Reach anyone through the people who've been there." | "been" is a travel-map app for countries you've visited; different word and space. I know of no creator or brand-deal product with this name. Domain likely needs a suffix (e.g. `.app`). |
+| **Been There** (top pick) | Ask the people who have been there. (The demo used to close on "Reach anyone through the people who've been there." It now closes on the tagline, so this tie is weaker.) | "been" is a travel-map app for countries you've visited; different word and space. I know of no creator or brand-deal product with this name. Domain likely needs a suffix (e.g. `.app`). |
 | **Two Hops** (top pick) | Someone two hops away has already worked with that brand (the PRD's own line). Names the mechanism and sounds like a product. | None known in the creator space. "Two" is a B2B payments company; different name. Paths go up to 3 hops, which nobody will mind. |
 | Asked Around | What a creator says after using it: "I asked around, they pay net-60." | None known. It's a common phrase, so it's hard to search for and hard to own. |
 | Mutuals | The mutual friend who forwards the ask; creators already use the word. | The word is common slang and likely used by small social or dating apps; unverified. Weak fit for the insider brief, which is the main output. |
@@ -29,5 +29,5 @@ I could not run a reliable web search from this machine (search engines returned
 
 ## Top 2
 
-1. **Been There.** It's the clearest of the seven, it ties to the closing line of the demo, and I found no creator-space conflict.
+1. **Been There.** It's the clearest of the seven, and I found no creator-space conflict.
 2. **Two Hops.** It's distinctive and easy to search, and it describes how the product finds people.

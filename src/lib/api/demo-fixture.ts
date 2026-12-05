@@ -123,7 +123,7 @@ const insiders = {
     followers: 38000,
     score: 1,
     evidence: [
-      chip({ id: "ev_lumen_invoice_1", type: "invoice", detail: "$1,800 · paid in 58 d", score: 0.86, amountUsd: 1800, daysToPay: 58 }),
+      chip({ id: "ev_lumen_invoice_1", type: "invoice", detail: "$1,800 · paid in 58 days", score: 0.86, amountUsd: 1800, daysToPay: 58 }),
       chip({ id: "ev_lumen_email_1", type: "email", detail: "11 emails with Lumen partnerships", score: 0.84, lastAt: at(-18 * 86400) }),
     ],
   },
@@ -134,7 +134,7 @@ const insiders = {
     niche: "beauty" as const,
     followers: 54200,
     score: 0.36,
-    evidence: [chip({ id: "ev_03", type: "invoice", detail: "$1,500 · paid in 44 d", score: 0.56, amountUsd: 1500, daysToPay: 44, lastAt: at(-150 * 86400) })],
+    evidence: [chip({ id: "ev_03", type: "invoice", detail: "$1,500 · paid in 44 days", score: 0.56, amountUsd: 1500, daysToPay: 44, lastAt: at(-150 * 86400) })],
   },
   tessa: {
     id: "cr_02",
@@ -144,7 +144,7 @@ const insiders = {
     followers: 22800,
     score: 0.31,
     evidence: [
-      chip({ id: "ev_glow_invoice_1", type: "invoice", brandId: "br_glow", brandName: "Glow Agency", detail: "$1,000 · paid in 97 d", score: 0.69, amountUsd: 1000, daysToPay: 97, lastAt: at(-95 * 86400) }),
+      chip({ id: "ev_glow_invoice_1", type: "invoice", brandId: "br_glow", brandName: "Glow Agency", detail: "$1,000 · paid in 97 days", score: 0.69, amountUsd: 1000, daysToPay: 97, lastAt: at(-95 * 86400) }),
     ],
   },
   dev: {
@@ -154,7 +154,7 @@ const insiders = {
     niche: "fitness" as const,
     followers: 31000,
     score: 0.12,
-    evidence: [chip({ id: "ev_09", type: "invoice", detail: "$700 · paid in 30 d", score: 0.13, amountUsd: 700, daysToPay: 30, lastAt: at(-480 * 86400) })],
+    evidence: [chip({ id: "ev_09", type: "invoice", detail: "$700 · paid in 30 days", score: 0.13, amountUsd: 700, daysToPay: 30, lastAt: at(-480 * 86400) })],
   },
 };
 
@@ -278,7 +278,7 @@ function ev<K extends EventType>(sec: number, type: K, payload: EventPayloads[K]
 
 const INTRO = {
   subject: "Quick intro: Riley to Judge B (Lumen Skincare)",
-  body: "Hi Judge A, could you introduce me to Judge B? I'm pricing a paid reel with Lumen Skincare and would value ten minutes of their experience. Thanks, Riley",
+  body: "Hi Judge A, could you introduce me to Judge B? I'm pricing a paid reel with Lumen Skincare and would value ten minutes of their time. Thanks, Riley",
 };
 
 /** created -> insiders -> routes -> forwarded -> answered -> stalled -> rerouted -> late answer -> brief -> ready -> offer. */
@@ -435,10 +435,10 @@ export const DEMO_EVENTS: BoardEvent[] = [
     item: {
       id: "bi_demo_1",
       kind: "ask_for",
-      text: "Ask for $1,800 for one reel; Lumen has paid that recently.",
+      text: "Ask for $1,800; Lumen paid that on a recent invoice for 1 reel + 3 stories.",
       citations: [
         { id: "ans_judgeB", kind: "answer", author: "Judge B (insider)", excerpt: "Paid $1,800, net-60.", when: "just now" },
-        { id: "ev_lumen_invoice_1", kind: "invoice", author: "Judge B", excerpt: "$1,800 · paid in 58 d", when: "40 d ago" },
+        { id: "ev_lumen_invoice_1", kind: "invoice", author: "Judge B", excerpt: "Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60", when: "40 d ago" },
       ],
     },
   }),

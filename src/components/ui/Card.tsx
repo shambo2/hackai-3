@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { HTMLAttributes, ReactNode, Ref } from "react";
 import { cn } from "./cn";
 
 export type CardTone = "default" | "raised" | "sunken" | "focus";
@@ -15,13 +15,16 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
   tone?: CardTone;
   padding?: "none" | "sm" | "md" | "lg";
   as?: "div" | "section" | "article" | "li" | "aside";
+  ref?: Ref<HTMLElement>;
 }
 
 const pads = { none: "", sm: "p-3", md: "p-4 sm:p-5", lg: "p-6 sm:p-8" };
 
-export function Card({ tone = "default", padding = "md", as: Tag = "div", className, ...rest }: CardProps) {
+export function Card({ tone = "default", padding = "md", as: Tag = "div", className, ref, ...rest }: CardProps) {
   return (
     <Tag
+      // One ref type for every tag the card can render as.
+      ref={ref as Ref<never>}
       className={cn("rounded-lg", tones[tone], pads[padding], className)}
       {...rest}
     />

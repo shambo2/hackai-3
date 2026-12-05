@@ -16,6 +16,7 @@ export const EVENT_TYPES = [
   "offer.submitted",
   "offer.flag",
   "ai.step",
+  "tie.added",
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];

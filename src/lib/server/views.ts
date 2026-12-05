@@ -265,7 +265,7 @@ function whenLabel(iso: string, now: Date): string {
 
 function answerExcerpt(a: AnswerRow): string {
   if (a.note?.trim()) return a.note.trim();
-  const parts = [a.rate_range, a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} d` : null), a.contact]
+  const parts = [a.rate_range, a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} days` : null), a.contact]
     .filter((x): x is string => Boolean(x && x.trim()));
   if (a.again) parts.push(`would work again: ${a.again}`);
   return parts.join(" · ");
@@ -280,7 +280,7 @@ function shortName(name: string): string {
 
 const EVIDENCE_LABEL: Record<string, (brand: string) => string> = {
   invoice: (b) => `Invoice to ${b}`,
-  email: (b) => `Email with ${b}`,
+  email: (b) => `Email thread with ${b}`,
   post: (b) => `Post for ${b}`,
 };
 
@@ -301,8 +301,29 @@ export function citationLabel(db: Db, id: string, publicFacts: readonly PublicFa
   return null;
 }
 
+function hasAnsweredOnCheck(db: Db, checkId: string | null, creatorId: string): boolean {
+  if (!checkId) return false;
+  return Boolean(db.prepare("SELECT 1 FROM answers a JOIN routes r ON r.id = a.route_id WHERE r.check_id = ? AND r.insider_id = ? LIMIT 1").get(checkId, creatorId));
+}
+
+/**
+ * Citation excerpt for an evidence row. Until that insider has answered on this check (same rule as
+ * evidenceChip's `reveal` on that board) it is the generic redacted line ("Email thread with Lumen
+ * Skincare"): no contacts, terms or amounts. After: the full detail; an invoice also shows its amount,
+ * e.g. "Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60".
+ */
+function evidenceExcerpt(db: Db, checkId: string | null, e: EvidenceRow): string {
+  const brandName = getBrand(db, e.brand_id)?.name ?? "the brand";
+  if (!hasAnsweredOnCheck(db, checkId, e.creator_id)) return REDACTED_DETAIL[e.type](brandName);
+  if (e.type !== "invoice" || e.amount_usd == null) return e.detail;
+  const label = REDACTED_DETAIL.invoice(brandName);
+  const amount = `$${Math.round(e.amount_usd).toLocaleString("en-US")}`;
+  const rest = e.detail.startsWith(label) ? e.detail.slice(label.length).replace(/^\s*(for\s+)?/i, "") : e.detail;
+  return [label, amount, rest].filter((x) => x.trim()).join(" · ");
+}
+
 /** Resolve one citation id (answer, evidence, or a public fact) to a CitationSource; null if unknown. */
-export function citationSource(db: Db, id: string, now: Date, publicFacts: readonly PublicFact[] = []): CitationSource | null {
+export function citationSource(db: Db, checkId: string | null, id: string, now: Date, publicFacts: readonly PublicFact[] = []): CitationSource | null {
   const a = getAnswer(db, id);
   if (a) {
     const r = getRoute(db, a.route_id);
@@ -317,17 +338,17 @@ export function citationSource(db: Db, id: string, now: Date, publicFacts: reado
   }
   const e = db.prepare("SELECT * FROM evidence WHERE id = ?").get(id) as EvidenceRow | undefined;
   if (e) {
-    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(e.detail, 500), when: whenLabel(e.last_at, now) };
+    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(evidenceExcerpt(db, checkId, e), 500), when: whenLabel(e.last_at, now) };
   }
   const f = publicFacts.find((p) => p.id === id);
   if (f) return { id, kind: "post", label: citationLabel(db, id, publicFacts) ?? undefined, author: clip(f.source ?? "public source", 200), excerpt: clip(f.fact, 500) };
   return null;
 }
 
-export function citationSources(db: Db, ids: readonly string[], now: Date, publicFacts: readonly PublicFact[] = []): CitationSource[] {
+export function citationSources(db: Db, checkId: string | null, ids: readonly string[], now: Date, publicFacts: readonly PublicFact[] = []): CitationSource[] {
   const out: CitationSource[] = [];
   for (const id of ids) {
-    const c = citationSource(db, id, now, publicFacts);
+    const c = citationSource(db, checkId, id, now, publicFacts);
     if (c && !out.some((x) => x.id === c.id)) out.push(c);
   }
   return out.slice(0, 8);

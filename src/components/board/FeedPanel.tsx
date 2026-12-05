@@ -3,17 +3,37 @@
 import { AnswerCard, Feed, FeedItem } from "@/components/ui";
 import type { Route } from "@/lib/api/contracts";
 import { quotedAmount, relativeTime } from "@/lib/client/format";
-import type { NewsEntry } from "@/lib/client/news";
+import type { BoardNewsEntry } from "@/lib/client/news";
 
 function stallAction(r: Route): string {
   return r.stallReason === "unsure" ? "wasn't sure" : "didn't answer in time";
 }
 
-/** The news column: answers and stalls in one list, newest first (the newest is always on top). */
-export function NewsFeed({ entries, fresh, now }: { entries: readonly NewsEntry[]; fresh: readonly string[]; now: number }) {
+/** A new connection highlights like a fresh answer for this long after it lands. */
+const TIE_FRESH_MS = 5000;
+
+/** The news column: answers, stalls and new connections in one list, newest first (the newest is always on top). */
+export function NewsFeed({ entries, fresh, now }: { entries: readonly BoardNewsEntry[]; fresh: readonly string[]; now: number }) {
   return (
     <Feed label="Answers and updates, newest first">
       {entries.map((e, i) => {
+        if (e.kind === "tie") {
+          // "New connection: you and Ravi Menon share 15 buyers." The row name already says "New connection".
+          const body = e.text.replace(/^new connection:\s*/i, "");
+          return (
+            <FeedItem
+              key={e.key}
+              name="New connection"
+              icon="link"
+              time={relativeTime(new Date(e.at).toISOString(), now)}
+              fresh={now - e.at < TIE_FRESH_MS}
+              index={i + 1}
+              total={entries.length}
+            >
+              <p className="text-body text-ink text-pretty">{body.charAt(0).toUpperCase() + body.slice(1)}</p>
+            </FeedItem>
+          );
+        }
         if (e.kind === "stall") {
           const r = e.route;
           const next = e.next;
@@ -53,7 +73,6 @@ export function NewsFeed({ entries, fresh, now }: { entries: readonly NewsEntry[
             <AnswerCard
               id={a.id}
               // No ids or names in the footer: the row above already says who answered and via whom.
-              answerId=""
               rate={quotedAmount(a.note) ?? a.rateRange ?? undefined}
               daysToPay={a.daysToPay ?? undefined}
               daysToPayLabel={a.daysToPayLabel ?? undefined}

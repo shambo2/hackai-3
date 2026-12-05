@@ -102,7 +102,7 @@ async function runBrief(db: Db, checkId: string, now: () => Date): Promise<Admin
   const ts = now();
   for (const row of kept) {
     const ids = JSON.parse(row.citations_json) as string[];
-    const citations = citationSources(db, ids, ts);
+    const citations = citationSources(db, checkId, ids, ts);
     if (citations.length === 0) {
       droppedLines.push({ kind: row.kind, text: row.text.slice(0, 300), reason: "unknown_source" });
       continue;

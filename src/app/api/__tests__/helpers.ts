@@ -36,6 +36,7 @@ const ENV_KEYS = [
   "OLLAMA_MODEL",
   "LLM_RETRIES",
   "LLM_TIMEOUT_MS",
+  "EMAIL_HASH_SALT",
 ] as const;
 
 export interface TestEnv {

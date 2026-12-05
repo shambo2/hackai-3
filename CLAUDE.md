@@ -50,6 +50,13 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 4. Merge to `main` only via `/merge-main`: local `merge-reviewer` verdict + green GitHub checks (`ci`, `secret-scan`, optional `claude-review`).
 5. End of each build block: `product-judge` scores it; its top 3 gaps feed the next block's plan.
 
+### Unslop all user-facing text (user directive)
+
+Every string a person reads goes through the `unslop` skill (`C:\Users\prodb\.claude\skills\unslop\SKILL.md` + `references/word-lists.md`): page copy, buttons, empty/loading/error states, toasts, the AI strip, brief templates and demo fixtures, phone pages, /admin, README, Devpost, video script, posts.
+- Builders write new copy in unslop's write mode: plain everyday words, the checkable fact over the vague claim, no AI-stock phrases, no staged reveals, no em dashes in UI, no invented facts.
+- `ui-reviewer` and `merge-reviewer` flag slop in UI copy as findings (P0/P1 block, P2 is polish). `launch-writer` runs unslop as the final pass on every public text.
+- Never change meaning, numbers or honesty labels ("(demo)", "removed: no source") to make text read better.
+
 ### Commit often (user directive)
 
 - Builders commit their own work at every step that passes typecheck and its tests, not just at the end. Commit with a pathspec so only your files go in, whatever else is staged: `git commit -m "..." -- <your files>` (add new files first with `git add <file>`). Never `git add -A` or `.`, never a bare `git commit` — other agents share the index. Small, clear messages ending with the Co-Authored-By line. If `index.lock` is busy, wait a few seconds and retry.

@@ -1,9 +1,11 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { Avatar } from "./Avatar";
 import { StatusPill } from "./StatusPill";
 import { Skeleton } from "./Skeleton";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import type { AnswerAgain, RouteStatus } from "@/lib/api/enums";
 
 export interface FeedItemProps {
@@ -11,7 +13,9 @@ export interface FeedItemProps {
   name: string;
   seed?: string;
   /** e.g. "answered via Judge A" */
-  action: ReactNode;
+  action?: ReactNode;
+  /** An event about the network, not a person (a new connection): an icon tile replaces the avatar. */
+  icon?: IconName;
   /** Time label, e.g. "now", "12s". */
   time?: string;
   status?: RouteStatus;
@@ -27,33 +31,42 @@ export interface FeedItemProps {
 }
 
 /** One event in the live feed (answer arriving, route forwarded, stalled). */
-export function FeedItem({ name, seed, action, time, status, children, fresh, index, total, id, className }: FeedItemProps) {
+export function FeedItem({ name, seed, action, icon, time, status, children, fresh, index, total, id, className }: FeedItemProps) {
   return (
     <article
       id={id}
       aria-posinset={index}
       aria-setsize={total}
+      // A newest-first column (useScrollGlide) anchors on items: older ones glide down, not jump.
+      data-glide-anchor=""
       className={cn(
         "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-md px-3 py-3",
         fresh && "motion-arrive",
         className,
       )}
     >
-      <Avatar
-        name={name}
-        seed={seed}
-        size="md"
-        decorative
-        ring={fresh ? "live" : "none"}
-        className={status === "stalled" ? "motion-stall" : undefined}
-      />
+      {icon ? (
+        // Same footprint as the md avatar, so rows keep one rhythm.
+        <span aria-hidden className="tint-bg inline-flex size-9 items-center justify-center rounded-full text-info">
+          <Icon name={icon} />
+        </span>
+      ) : (
+        <Avatar
+          name={name}
+          seed={seed}
+          size="md"
+          decorative
+          ring={fresh ? "live" : "none"}
+          className={status === "stalled" ? "motion-stall" : undefined}
+        />
+      )}
       <div className="min-w-0">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
           <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="min-w-0 max-w-full truncate font-semibold text-ink" title={name}>
               {name}
             </span>
-            <span className="min-w-0 text-ink-muted">{action}</span>
+            {action ? <span className="min-w-0 text-ink-muted">{action}</span> : null}
           </p>
           {time ? <span className="tabular shrink-0 whitespace-nowrap text-caption text-ink-subtle">{time}</span> : null}
         </div>
@@ -114,7 +127,8 @@ export function isLatePayment(daysToPay?: number | null, termsLabel?: string | n
 }
 
 export interface AnswerCardProps {
-  answerId: string;
+  /** Answer id: kept as data-answer-id for tests and debugging, never shown (no raw ids on screen). */
+  answerId?: string;
   /** DOM id so citations can link here (e.g. href="#ans_7"). Must be unique. */
   id?: string;
   rate?: string;
@@ -143,10 +157,12 @@ const againCopy: Record<AnswerAgain, { text: string; color: string }> = {
 export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, contact, again, redFlags, note, author, via, fresh, loading, className }: AnswerCardProps) {
   const late = isLatePayment(daysToPay, daysToPayLabel);
   const terms = parseNetTerms(daysToPayLabel);
-  const meta = [answerId, author].filter(Boolean).join(" · ") + (via ? ` via ${via}` : "");
+  // People, not ids: "Sam Okafor via Judge A". The board's feed row already names them, so it passes neither.
+  const meta = [author, via ? `via ${via}` : null].filter(Boolean).join(" ");
   return (
     <div
       id={id}
+      data-answer-id={answerId || undefined}
       aria-busy={loading || undefined}
       className={cn("@container rounded-md border border-line bg-raised p-4", fresh && "motion-arrive", className)}
     >
@@ -190,9 +206,11 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
             Flag: {redFlags}
           </span>
         ) : null}
-        <span className="ml-auto min-w-0 max-w-full truncate font-mono text-micro text-ink-subtle" title={meta}>
-          {meta}
-        </span>
+        {meta ? (
+          <span className="ml-auto min-w-0 max-w-full truncate text-caption text-ink-muted" title={meta}>
+            {meta}
+          </span>
+        ) : null}
       </div>
     </div>
   );

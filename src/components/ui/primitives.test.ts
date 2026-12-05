@@ -28,6 +28,7 @@ import {
   initials,
   isLatePayment,
   parseNetTerms,
+  claimTag,
 } from "./index";
 import type { BriefItemProps } from "./Brief";
 
@@ -112,6 +113,17 @@ describe("primitives render", () => {
     expect(out).toMatch(/shrink-0 whitespace-nowrap[^"]*">now</);
   });
 
+  it("FeedItem icon (new connection): an icon tile in the avatar's place, no initials, still glides in", () => {
+    const out = html(h(FeedItem, { name: "New connection", icon: "link", time: "now", fresh: true }, "You and Ravi Menon share 15 buyers."));
+    expect(out).toContain("size-9");
+    expect(out).toContain("<svg");
+    expect(out).not.toMatch(/>NC</);
+    expect(out).toContain("motion-arrive");
+    expect(out).toContain("data-glide-anchor");
+    expect(out).toContain("New connection");
+    expect(out).toContain("share 15 buyers");
+  });
+
   it("LiveIndicator: AA text colour, reduced-motion-safe pulse", () => {
     const live = html(h(LiveIndicator, { state: "live" }));
     expect(live).toContain("color:var(--accent-text)");
@@ -148,15 +160,17 @@ describe("primitives render", () => {
     expect(html(h(BriefItem, { ...uncited, citations: undefined as unknown as BriefItemProps["citations"] }))).toBe("");
   });
 
-  it("FlagRow compact: one line, pill first; a contradicted claim leads with its reason, the claim one tap away", () => {
+  it("FlagRow compact: pill first; a contradicted claim leads with its reason (wraps to 2 lines), the claim one tap away", () => {
     const cites = [{ id: "ans_b", kind: "answer" as const, label: "Judge B" }];
     const out = html(h(FlagRow, { claim: "A $149 starter-kit fee is required upfront", status: "contradicted", reason: "Lumen never charges creators.", citations: cites, density: "compact" }));
     expect(out).toContain('data-density="compact"');
     expect(out).toContain("min-h-10");
     expect(out).toMatch(/<summary[^>]*min-h-9/);
     expect(out).toMatch(/title="[^"]*starter-kit fee[^"]*Contradicted[^"]*never charges/);
-    expect(out).toContain("truncate");
-    expect(out).toContain("group-open:whitespace-normal");
+    // The reason wraps to two lines at 1280 x 720 instead of cutting off; open shows it all.
+    expect(out).toContain("line-clamp-2");
+    expect(out).toContain("group-open:line-clamp-none");
+    expect(out).not.toContain("truncate");
     expect(out).not.toContain("opacity");
     // Order: pill, then the reason on the line, then the claim (inside the disclosure), citation last.
     const summaryTag = out.indexOf("<summary");
@@ -169,15 +183,20 @@ describe("primitives render", () => {
     // Other statuses keep the claim on the line.
     const unv = html(h(FlagRow, { claim: "Pays $2,500", status: "unverified", reason: "Insiders said $1,800.", density: "compact" }));
     expect(unv.slice(unv.indexOf("<summary"), unv.indexOf("</summary>"))).toContain("Pays $2,500");
+    // ...on one line, truncated.
+    expect(unv).toContain("truncate");
+    expect(unv).toContain("group-open:whitespace-normal");
   });
 
-  it("BriefItem compact: one line with kind, truncated text and visible citations", () => {
+  it("BriefItem compact: kind, text wrapping to 2 lines (never cut at 1) and visible citations", () => {
     const cites = [{ id: "ans_b", kind: "answer" as const, label: "Judge B" }] as const;
     const out = html(h(BriefItem, { kind: "ask_for", citations: cites, density: "compact", children: "Ask for $1,800 for one reel" }));
     expect(out).toContain('data-density="compact"');
     expect(out).toContain("Ask for");
     expect(out).toContain('title="Ask for $1,800 for one reel"');
-    expect(out).toContain("truncate");
+    expect(out).toContain("line-clamp-2");
+    expect(out).toContain("group-open:line-clamp-none");
+    expect(out).not.toContain("truncate");
     expect(out).toContain("Source");
     expect(html(h(BriefItem, { kind: "ask_for", citations: [] as unknown as typeof cites, density: "compact", children: "x" }))).toBe("");
   });
@@ -339,5 +358,35 @@ describe("primitives render", () => {
   it("Empty and Error states render; error is an alert", () => {
     expect(html(h(EmptyState, { title: "No insiders yet" }))).toContain("No insiders yet");
     expect(html(h(ErrorState, { title: "Lost connection" }))).toContain('role="alert"');
+  });
+
+  it("claimTag names each demo claim in 2-3 words, fee before rate, with a plain fallback", () => {
+    expect(claimTag("Sender is Lumen's official partner, writing from lumen-skincare-partners.example")).toBe("Sender");
+    expect(claimTag("A $149 starter-kit fee is required upfront")).toBe("Upfront fee");
+    expect(claimTag("Paid net-15")).toBe("Pay terms");
+    expect(claimTag("Pays $2,500 for one reel")).toBe("Rate");
+    expect(claimTag("Dana on the Lumen team approved you personally")).toBe("Approval");
+    expect(claimTag("The offer expires in 24 hours")).toBe("Deadline");
+    expect(claimTag("Exclusive for 6 months")).toBe("Exclusivity");
+    expect(claimTag("The brand ships product samples")).toBe("Brand ships");
+  });
+
+  it("compact contradicted claim leads with its topic tag, then the reason; other rows show the claim", () => {
+    const bad = html(h(FlagRow, { claim: "Paid net-15", status: "contradicted", reason: "Insiders were paid in 58 and 97 days.", density: "compact" }));
+    expect(bad).toMatch(/<span class="font-semibold">Pay terms<\/span><span class="text-ink-muted"> · <\/span>Insiders were paid/);
+    expect(html(h(FlagRow, { claim: "x", status: "contradicted", reason: "Why", density: "compact", tag: "Custom" }))).toContain(">Custom<");
+    const unverified = html(h(FlagRow, { claim: "Pays $2,500 for one reel", status: "unverified", reason: "r", density: "compact" }));
+    expect(unverified).not.toContain(">Rate<");
+    expect(html(h(FlagRow, { claim: "Paid net-15", status: "contradicted", reason: "r" }))).not.toContain(">Pay terms<");
+  });
+
+  it("AnswerCard never shows a raw id; the footer names people in the body face", () => {
+    const out = html(h(AnswerCard, { answerId: "ans_judgeB", rate: "$1,800", author: "Sam Okafor", via: "Judge A" }));
+    expect(out).toContain('data-answer-id="ans_judgeB"');
+    expect(out).not.toContain(">ans_judgeB");
+    expect(out).not.toContain("font-mono");
+    expect(out).toContain(">Sam Okafor via Judge A</span>");
+    // No author: no footer meta at all (the board's feed row already says who answered).
+    expect(html(h(AnswerCard, { answerId: "ans_3", rate: "$900" }))).not.toContain('title=""');
   });
 });

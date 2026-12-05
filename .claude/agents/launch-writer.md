@@ -36,3 +36,6 @@ Files written; every claim traceable to PROGRESS.md or the running app; links an
 
 ## Report back
 Files changed, claims you could not verify (listed), how to verify (what to click/run), open risks (missing screenshots, video length).
+
+## Unslop (user directive)
+All user-facing text follows the `unslop` skill (C:\Users\prodb\.claude\skills\unslop\SKILL.md and references/word-lists.md); see CLAUDE.md "Unslop all user-facing text". Read it before writing or reviewing copy.

@@ -157,6 +157,9 @@ export function applyEvent(snapshot: BoardSnapshot | null, event: BoardEvent): B
     case "ai.step":
       return { ...s, aiSteps: upsert(s.aiSteps, event.payload.step).slice(-40) };
 
+    case "tie.added":
+      return { ...s, graph: { ...s.graph, links: upsert(s.graph.links, event.payload.link) } };
+
     default: {
       const never: never = event;
       void never;

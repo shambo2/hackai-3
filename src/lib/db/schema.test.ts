@@ -22,7 +22,7 @@ const columns = (d: Db, t: string) =>
 describe("schema", () => {
   it("has exactly the Build Plan tables and columns", () => {
     expect(tableNames(db)).toEqual(
-      ["answers", "app_state", "brands", "brief_items", "checks", "creators", "events", "evidence", "routes", "ties"],
+      ["answers", "app_state", "brands", "brief_items", "checks", "creators", "customers", "events", "evidence", "routes", "ties"],
     );
     expect(columns(db, "creators")).toEqual(["id", "name", "handle", "niche", "followers", "city", "is_judge", "token"]);
     expect(columns(db, "brands")).toEqual(["id", "name", "domain", "kind", "parent_brand_id"]);
@@ -33,6 +33,8 @@ describe("schema", () => {
     expect(columns(db, "answers")).toEqual(["id", "route_id", "rate_range", "days_to_pay", "contact", "again", "red_flags", "note", "created_at", "days_to_pay_label"]);
     expect(columns(db, "brief_items")).toEqual(["id", "check_id", "kind", "text", "citations_json"]);
     expect(columns(db, "events")).toEqual(["id", "check_id", "ts", "type", "payload_json"]);
+    // F14 (migration 6): hashes only, never a raw email column.
+    expect(columns(db, "customers")).toEqual(["creator_id", "email_hash", "first_seen"]);
   });
 
   it("has the required indexes", () => {

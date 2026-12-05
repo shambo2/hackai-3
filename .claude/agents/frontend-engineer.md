@@ -32,3 +32,6 @@ EventSource to `/api/checks/[id]/stream`; reducer keyed by event id (idempotent,
 
 ## Report back
 Files changed, tests added, how to verify (URLs + steps with seeded data), open risks (graph perf, SSE through the tunnel, small-screen overflow).
+
+## Unslop (user directive)
+All user-facing text follows the `unslop` skill (C:\Users\prodb\.claude\skills\unslop\SKILL.md and references/word-lists.md); see CLAUDE.md "Unslop all user-facing text". Read it before writing or reviewing copy.

@@ -3,7 +3,7 @@
 <!-- The product name is not final. Replace every [NAME] in this file once it is picked.
      In the app, the name lives only in src/config/brand.ts (BRAND.name). -->
 
-**Reach any brand through the creators who've already worked with it, and walk in knowing what they know.**
+**Reach any brand through the creators who've already worked with it.**
 
 Built solo in 40 hours at HackAI 3.0 Toronto (Dec 5–6, 2026).
 
@@ -43,18 +43,18 @@ The HackAI brief asks for four things. Here is how each one looks in the app:
       |                  the insider taps a rate band and Send.
       |                  A route that goes quiet reroutes to the next-best insider.
       v
- cited brief             "Ask for $1,800 for one reel" [invoice] [answer]
-      |                  lines with no source are removed and shown struck through
+ cited brief             "Ask for $1,800" [invoice] [answer]
+      |                  lines with no source are removed (demo mode plants one to show it)
       v
  offer red flags         paste the offer: each claim is marked contradicted,
                          consistent or unverified, with its source
 ```
 
-In the demo run, three insiders are found for Lumen Skincare. Judge A (the mutual) forwards the ask, and Judge B (the insider) taps "$1,500-$2,000" and Send. One background route stalls and reroutes to another creator, and a seeded insider reports that Glow Agency paid her 97 days late. The brief then says to ask for $1,800 (cited to a Lumen invoice), start with Dana on Lumen's brand partnerships team (cited to an email thread), avoid routing the deal through Glow Agency, and ask for net-30 or 50% upfront. A pasted offer with a $149 "starter-kit fee" and net-15 terms comes back with three claims contradicted.
+In the demo run, three insiders are found for Lumen Skincare. Judge A (the mutual) forwards the ask, and Judge B (the insider) taps "$1,500-$2,000" and Send. One background route stalls and reroutes to another creator, and a seeded insider reports that Glow Agency paid her 97 days late. The brief then says to ask for $1,800 (cited to a Lumen invoice for 1 reel + 3 stories), start with Dana on Lumen's brand partnerships team (cited to an email thread), avoid routing the deal through Glow Agency, and ask for net-30 or 50% upfront. A pasted offer with a $149 "starter-kit fee" and net-15 terms comes back with three claims contradicted.
 
-The board updates live over Server-Sent Events. The two phone pages (`/f` for the mutual, `/a` for the insider) work one-handed at 375 px and need no sign-up: scan a QR code, tap, done.
+The board updates live over Server-Sent Events. The two phone pages (`/f` for the mutual, `/a` for the insider) work one-handed at 375 px and need no sign-up: judges scan a QR code and tap.
 
-## Where the AI works, and where it doesn't
+## AI calls and deterministic code
 
 The model does language work. Anything that decides who gets asked, in what order, or whether a line may be shown is plain TypeScript with unit tests.
 
@@ -74,15 +74,23 @@ The model does language work. Anything that decides who gets asked, in what orde
 - Route ranking and rerouting when a route stalls or an insider answers "not sure".
 - Grounding: every brief line must cite an answer or evidence ID that belongs to this check. A line without one is dropped before it is stored, and a database trigger rejects uncited rows as a second guard.
 - Offer claims keep only citations that exist; a claim left with none becomes "unverified".
+- Shared buyers: email hashing, overlap counts and the tie weight for the CSV upload (see below).
 
 The board has a "what the AI did" strip that lists each step and its source: **Live** (a model call just now), **Cached** (real model output saved earlier), **Demo** (a fixture, no model), or **Checked by code**.
 
 Every LLM call is cached by a hash of its input. In `DEMO_MODE` the app never calls the network: it serves the cache first, then fixtures in `src/lib/llm/demo-fixtures/`. An optional local Ollama endpoint can act as a fallback when OpenRouter fails.
 
+## Your buyers (CSV upload)
+
+`/connect` shows where a creator's network can come from. Upload a customer export as CSV ("Add your buyers (CSV)"), or tap **Use sample list**. The file goes to the app's server, which hashes each email with HMAC-SHA256 and a secret salt (`EMAIL_HASH_SALT`) while it parses the file. Only the hashes are stored, and the raw emails are never stored, logged or returned. The server then counts how many of your hashed buyers each other creator also has. At 3 or more shared buyers it adds a `shared_buyers` tie to your network, weighted by the count, and the board shows the new tie live. With the sample list the page reads "You and Ravi Menon share 15 buyers". The other creators' buyer lists are seeded, like the rest of the network.
+
+Limits: 1 MB and 5,000 rows per file. A new list replaces the last one. Without `EMAIL_HASH_SALT` (16+ characters) the page says it isn't set up.
+
 ## Privacy and data
 
 - **The demo network is invented.** 41 creators, 8 brands and agencies, 25 evidence records and 120 ties, all made up. Handles end in `.demo` and emails use `.example` domains. No real people, brands or user data are in this repo.
 - **Amounts stay hidden until the insider answers.** Before then, the board's evidence chips show only the type, brand and recency ("Invoice to Lumen Skincare, 6w"). The mutual's page says why the insider was picked ("sent Lumen Skincare an invoice 40 days ago") and never shows an amount. The model's match reasons are scrubbed of amounts, emails and payment terms.
+- **Buyer emails are hashed on the server.** See "Your buyers" above: only HMAC-SHA256 hashes are stored, and only overlap counts are shown. Open `/connect` on `localhost`, not through the tunnel.
 - **Grounding.** The brief shows only lines that cite a source, and each citation opens the answer or record it points to.
 - **Links and secrets.** Phone links carry 144-bit random tokens. Presenter actions need a signed session cookie unlocked with `ADMIN_SECRET`. API keys live only in `.env.local`, which is gitignored and never logged.
 
@@ -100,6 +108,7 @@ Edit `.env.local`:
 | Variable | Needed for |
 | --- | --- |
 | `ADMIN_SECRET` | Required. Any long random string; you type it once at `/admin`. |
+| `EMAIL_HASH_SALT` | Needed for `/connect`. A random string of 16+ characters. Changing it drops stored buyer hashes. |
 | `DEMO_MODE=true` | Run with no API key: cached output first, then built-in fixtures, no network calls. |
 | `OPENROUTER_API_KEY` | Live model calls (when `DEMO_MODE` is false). |
 | `OPENROUTER_MODEL`, `OPENROUTER_MODEL_FAST` | Optional. Defaults: `openai/gpt-6.2-sol` (brief, offer, intro) and `openai/gpt-6-luna` (target, evidence, questions). |
@@ -112,7 +121,7 @@ npm run dev     # http://localhost:3000
 ```
 
 1. Open `http://localhost:3000/admin` and enter `ADMIN_SECRET`. This unlocks the presenter actions in that browser.
-2. Open `http://localhost:3000/`, type `Lumen Skincare`, keep the goal "paid reel deal", and start.
+2. Open `http://localhost:3000/`, type `Lumen Skincare`, keep the goal "paid reel deal", and click **Find insiders**.
 3. In two other windows (or two phones on the same network), open `/join?slot=a` (the mutual) and `/join?slot=b` (the insider) and tap to join. Do this before step 2 so the phones receive the ask.
 4. Judge A taps Forward. Judge B taps a rate band, then Send. Contact, days to pay and red flags are optional, under "Add details". The stall, reroute, late answer and brief follow on timers, and `/admin` can fire each one by hand.
 
@@ -127,13 +136,13 @@ Quick Tunnels don't carry Server-Sent Events, so the board and `/admin` stay on 
 ## Tests
 
 ```bash
-npm test            # Vitest: 467 tests in 52 files
-npm run e2e         # Playwright: the whole demo on a production build in DEMO_MODE
+npm test            # Vitest: 556 tests in 58 files
+npm run e2e         # Playwright: the whole demo plus the CSV upload, on a production build in DEMO_MODE
 npm run typecheck
 npm run lint
 ```
 
-The unit tests cover scoring, path finding, ranking, rerouting, grounding, the LLM layer (schemas, cache, DEMO_MODE), the event reducer, and the API routes. One of them drives the full demo timeline through the real route handlers. The Playwright test builds the app, seeds a fresh database, and plays the run end to end in two phone contexts and one board: unlock, check, forward, answer, stall and reroute, late answer, brief, offer flags.
+The unit tests cover scoring, path finding, ranking, rerouting, grounding, the LLM layer (schemas, cache, DEMO_MODE), the event reducer, CSV parsing and buyer hashing, and the API routes. One of them drives the full demo timeline through the real route handlers. The first Playwright test builds the app, seeds a fresh database, and plays the run end to end in two phone contexts and one board: unlock, check, forward, answer, stall and reroute, late answer, brief, offer flags. A second Playwright test uploads the sample buyer list at `/connect`, checks that the open board receives the new tie without a reload, and checks that no email address appears on either page.
 
 ## Architecture
 
@@ -146,6 +155,7 @@ src/
     a/[token]/         insider's phone page (one required tap: rate band)
     brief/[id]/        shareable brief with sources
     join/              judge join by QR
+    connect/           buyer CSV upload (hashed shared-buyer ties)
     admin/             presenter controls: reset, replay, stall, trigger answer, DEMO_MODE
     api/               route handlers (zod-validated) + SSE stream
   components/          board, phone, brief, home, admin, ui (design system)
@@ -182,7 +192,7 @@ Every event (insider found, route forwarded, stalled, answered, brief item) is s
 
 ## Not built yet
 
-Real data sources are next: a hashed customer-list (CSV) upload for shared-buyer ties, Gmail metadata, invoices, and a live public-facts web search. Today the network, the evidence and the public facts are all seeded.
+Next: Gmail metadata, invoice imports, and a live public-facts web search. Today the network, the evidence and the public facts are seeded; the CSV upload at `/connect` adds shared-buyer ties to that seeded network.
 
 ## License
 

@@ -147,3 +147,63 @@ Next after these: F14 hashed-CSV upload, so a creator can answer "where does my 
 2. AI invisible: **closed on screen**. The strip has reasons, the struck-through dropped line works, the 6-claim offer plays contradicted first, and the source labels are honest. **Still open:** no key and an empty cache, so the real demo will say "demo".
 3. Projector map: **closed**. No label collisions at 1440×900 or 1280×720, tie strength in words, all 6 claims fit at 1280×720.
 - Others: `/admin` tunnel hint **closed** (string gone). Mono IDs on the answer card **closed**. The blank frame after Forward was not rechecked this round (dev build).
+
+## 2026-12-05 11:45 — After Block 4 (block/4-network-polish @ 778bb7e)
+
+Walked on my own fixture dev server: a `git archive` of 778bb7e in the scratchpad, `NEXT_PUBLIC_USE_FIXTURE=1`, port 3248, stopped afterwards. Only `turbopack.root` was changed in the copy. Route: `/` → "Where does your network come from?" → `/connect` → Use sample list → See it on the board → full run → end state at 1440×900 and 1280×720 → `/join?slot=b` → `/a` and `/f` at 375×812, plus `/connect` at 375 (no horizontal overflow). Unit tests on that copy: 58 files, 556 tests, all pass. The OpenRouter key is still unset. The fixture server skips the real API, SSE and DB, so the real-server path (live `tie.added`, the "AI (demo):" label) is judged from the code and tests.
+
+### Scorecard
+| Criterion | Score | Why |
+| --- | --- | --- |
+| Functionality | 8 (+1) | The full run plays with no dead ends. `/connect` reports "Read 58 rows · 54 buyers · 3 repeats skipped", then "You and Ravi Menon share 15 buyers — new connection", and links to the board. The brief now ends with "Got an offer? Paste it to check it". Still fixture-only on my side, with no model call. |
+| Creativity | 8 (=) | Counts-only buyer overlap that creates a warm path is a smart second network source. The core loop is unchanged. |
+| Requirements | 8 (=) | All four parts of the brief are on screen, and "where do the people come from" now has its own page. |
+| Best Design | 8 (+1) | The close keeps the brief as a three-row card (Ask for / Avoid / Contact) above six tagged claims ("Sender · …", "Pay terms · …", "Upfront fee · …"), with one Share brief and no jumps. Phones are clean (`/a`: rate bands, "Add details (optional)", sticky Send). At 1280×720 the brief lines and claim reasons are truncated, and a focus bracket stays on "Drafted 4 lines" after its popover closes. |
+| Most AI Native | 6 (=) | The strip and its popovers are good ("Matched 4 of 5 records" with reasons; "Checked by code, not the model"). The source text is honest. But with no key the real board heads the strip "AI (demo):". The room is told it's templates, so there's nothing new to score until the cache is warm. |
+| Best for Creators | 8 (+1) | "Add your buyers (CSV)" and "We hash every email … No one sees your buyers" answer "where's my network?" in a way a 10K-follower storefront creator would try tomorrow. |
+| Overall (finalist likelihood) | 7 (=) | Polished and coherent. The single biggest lever left is making the AI label read "cached" or "live"; with that it's an 8. |
+
+### Demo walk
+| Time | Step | works/fallback/broken | Notes |
+| --- | --- | --- | --- |
+| 0:00–0:30 | Hook | works | Start page now has "Where does your network come from?" under the button. It's quiet enough not to distract. |
+| 0:30–1:00 | Pick target | works (fixture); fallback on the real server (demo parse) | 2 actions. |
+| 1:00–1:45 | Insiders + paths | works | "Looking for creators who worked with Lumen Skincare · Checking invoices, emails and paid posts in your network", then the paths. The strip grows step by step. |
+| 1:45–2:30 | Judges | works | `/join` takes 1 tap and goes straight to `/a`. `/a` needs a rate band, then Send. The runbook now scripts these taps exactly and says the card shows the band. |
+| 2:30–3:00 | Stall / reroute / late answer | works (scripted timers) | Unchanged; clear. |
+| 3:00–3:30 | Brief + intro | fallback (demo templates; "AI (demo):" on the real board) | The struck-through uncited line shows while the brief is expanded. In the compact close state it lives only in the strip ("Dropped 1 line with no source"). |
+| 3:30–4:00 | Offer | works (fixture); fallback on the real server | "Got an offer? Paste it to check it" sits next to "Intro request through Judge A". The runbook prints the offer text verbatim. 6 claims, contradicted first, each with a tag and source. |
+| extra | `/connect` | works (fixture) | 2 taps: Use sample list, then See it on the board. Not in the 4-minute script. In fixture mode the board doesn't show the Ravi tie; on the real server it does, via `tie.added` on the active check. |
+
+### Scope F1–F16
+F1–F12 done. **F14 done** (`/connect`, `POST /api/connect/csv` and `/sample`, HMAC-SHA256 with a salt, counts only, overlaps below the threshold hidden). F13 missing (Gmail), F15 partial (seeded public facts), F16 missing. This follows the cut order (F13/F14 can go together; F14 was the cheaper half). No F3–F10 alerts.
+
+### Judge objections
+| Objection | Answer today | Shown on screen? |
+| --- | --- | --- |
+| "Will insiders answer?" | One tap through a friend. | Yes. |
+| "Where does the network come from?" | Your buyer list, hashed, counts only; it adds the Ravi tie. | **Yes, now** (`/connect`), but only if the presenter goes there. |
+| "Isn't this Clara?" | A person, a path, and cited points, for agencies too. | Yes. |
+| "Is the AI making things up?" | Cited lines; code drops the uncited one. | Yes (strip step, plus the struck line when the brief is expanded). |
+| "Connector app?" | The brief is the product. | Yes: the brief stays on top at the close. |
+| "Is any AI running?" | Honestly labelled. | Today it says "AI (demo):". Needs the key. |
+| NEW "You say no one sees my buyers, but your server gets the raw emails." | Hashed on arrival, never stored or shown. | Partly. To claim "never leaves your device", hash in the browser. |
+
+### Top 3 gaps (ranked by score gain per hour)
+1. **Key and a warm cache, so the strip reads "cached" or "live".** Unchanged #1. Moves Most AI Native +1.5 to +2 and Overall +1; est. 1 h after the key. Owners: user (key), llm-engineer (warm with the judge names), demo-ops (walk the real `next start` build and confirm no "(demo)").
+2. **Put `/connect` into the demo story.** Moves Best for Creators +0.5 and makes the "where's the network" answer visible; est. 0.5–1 h. Owners: demo-ops (runbook), frontend-engineer (board callout).
+   - Today it's an extra page reached only from a small link, so the room may never see it.
+   - Either add a 10 s beat before Pick target ("my buyer list just added a path through Ravi") with the board visibly using it (a Ravi path or a "new tie" toast), or rehearse it as the scripted Q&A answer.
+   - Add a runbook line in either case.
+3. **Truncation at 1280×720.** Moves Best Design +0.5; est. 0.5 h. Owners: ui-designer, then frontend-engineer.
+   - The brief's punchlines ("Ask for $1,800 for one reel; Lumen has paid th…") and claim reasons ("Lumen's real site is lumenskincare.ex…") are cut on a 1280-wide projector.
+   - Allow 2 lines, or shorten the copy, for the 3 brief rows and the 3 contradicted claims.
+   - Clear the leftover focus bracket on the strip after a popover closes.
+
+Low: the client fixture's Judge B card still shows "$1,800 · 60d · Dana", while the runbook promises the band. A judge never sees the fixture, but the video script must use the real taps.
+
+### Previous gaps (from ab4059f): closed / still open
+1. Key and a warm cache: **still open** (user action). The labelling is honest: "AI (demo):" when every step is a template.
+2. Runbook taps and offer text: **closed**. "Judge B's taps (say exactly this)", the band on the card, `DEMO_OFFER_TEXT` printed verbatim.
+3. Brief hidden at the close: **closed**. The compact three-row brief stays visible, there is one Share brief, and the claims carry tag and reason (truncated at 1280, see gap 3).
+- F14 "where's my network": **closed** (built and walked).

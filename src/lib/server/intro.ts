@@ -10,7 +10,7 @@ export function fallbackIntro(input: DraftIntroInput): Intro {
   const subject = `Quick intro: ${input.requester.name} to ${input.insider.name}`.slice(0, 100);
   const body =
     `Hi ${input.mutual.name}, could you introduce me to ${input.insider.name}? ` +
-    `I'm working on a ${input.goal} and would value ten minutes of their experience. Thanks, ${input.requester.name}`;
+    `I'm working on a ${input.goal} and would value ten minutes of their time. Thanks, ${input.requester.name}`;
   return { subject, body: body.slice(0, 700) };
 }
 

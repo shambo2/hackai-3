@@ -127,3 +127,53 @@ Actions for the orchestrator (ranked, each with an owner agent):
 5. backend-data + frontend-engineer: Block 4 = F14 with the guardrails above, on `block/4-network-csv`. backend-data does contracts and the hash/match API first. frontend-engineer then works in a worktree. Full gates including security-privacy.
 6. ui-reviewer: on `next start`, recheck the /f blank frame after Forward and the /a Send latency. This was carried over twice; close it in Block 4.
 7. ui-designer → frontend-engineer: Block 9 polish from the PROGRESS backlog (contrast ≥7:1, AI strip popover, contradicted claim tag) once F14 is merged or cut. launch-writer starts the README and Devpost skeleton now, in parallel, with `BRAND.name` as a placeholder.
+
+## 2026-12-05T12:49-05:00 — overseer @ block/4-network-polish 711bb4c (pre-merge, /merge-main step 4)
+Health: GREEN. It can merge once security-privacy confirms a671807 (action 1).
+Schedule: about 20 h ahead. It is Sat 12:49 PM. The Build Plan has Block 8 (Gmail/CSV) at Sun 8–11 AM and video/README/Devpost from Sun 1 PM; both are now done or drafted. There are 27.2 h to the deadline (26.2 h to the 3 PM target). Next milestone: merge Block 4, then Block 5 (final launch docs, which need the name and the key) and Block 6 (rehearsal). No cuts needed. F13 and F16 stay cut, per the cut order.
+Previous actions (10:34 entry):
+1. Security delta on deedf72, then merge Block 3: done (d2357ff).
+2. PROGRESS Block 3 row with rebased SHAs: done. Branch cleanup is only partial: the local `block/2-live-demo` and `block/3-demo-strength-r` are still there. The stale remote is gone.
+3. User asks: all still open. There is no key. `BRAND.name` is "Witness" (src/config/brand.ts:4) and README.md:1 still says "# [NAME]". There is no LICENSE (README.md:199 TODO). build-in-public-01.md:4 says "Nothing here has been posted". There has been no two-phone run.
+4. Planted dropped line: decided as option (a), DEMO_MODE only. DEMO_RUNBOOK.md:144 and :212 cover the cached and live cases. OK.
+5. F14 with guardrails: done. It deviates on purpose by hashing on the server, not in the browser. DECISIONS.md:7 explains why (a salt shipped to the browser would be public). The runbook objection at :215 and video-script.md:73 are honest about it. I accept this. F14 is off the 4-minute path: it is an optional beat after the run (runbook :170–183), with an explicit warning that an upload during a live check changes the reroute from Owen to Ravi. Reset reseeds, so a rehearsal upload can't leak into the real run.
+6. /f blank frame and /a Send latency on `next start`: partly covered. e2e now runs on `next build && next start` (playwright.config webServer) and is 3/3 green. Real-phone latency over the tunnel is still unmeasured, so it is folded into the user's two-phone rehearsal.
+7. Block 9 polish and launch skeleton: done (778bb7e, d92339a; README and Devpost drafted with [NAME]).
+Process: ok, with one gap.
+- typecheck is clean, 562/562 tests in 58 files pass, the tree is clean and pushed, and main holds only squash merges.
+- Gate SHAs against code: there are no code changes after a671807 (2ad3ebe is e2e only, 711bb4c is docs only). qa@a671807 is current. ui@d92339a is valid because a671807 is server-only (views.ts and its test).
+- **Security was not re-confirmed for a671807.** PROGRESS.md:13 says "sec PASS@d92339a + redaction fix a671807", which is not a PASS at that SHA. I read the diff. `evidenceExcerpt` (views.ts:315–323) now returns `REDACTED_DETAIL[type](brand)` for every evidence type until that insider has answered on this check. Full detail, plus the invoice amount, appears only after the answer. This is a strict tightening, with a test (citation-label.test.ts +19). The gate rule still requires security-privacy to confirm its own MEDIUM, as with deedf72 in Block 3.
+- Demo impact of the redaction, which I checked: every record the demo brief cites belongs to someone who has answered by 3:00 (ev_lumen_invoice_1 and ev_lumen_email_1 are Judge B's; ev_glow_invoice_1 is cr_02's, covered by the seeded late answer). Citation popovers therefore still show full sources at the close. If a live or cached brief ever cites a record from someone who hasn't answered, its popover shows only the generic line while the brief text may carry the fact (the LLM input gets full detail, synthesis-input.ts:107). That is the accepted trade-off in DECISIONS.md:9 ("Amounts still show in the brief"). llm-engineer should check it once at warm time.
+- Failure loops: none past 3. Gate findings are fixed or listed in the "Block 4 polish backlog" (PROGRESS.md:66).
+Integration: ok.
+- `tie.added` is defined once (events/types.ts:19, contracts.ts:1028). `ConnectResponse` comes only from contracts.ts and is used by the routes, buyers.ts, client/connect.ts and ConnectView.
+- No client import of db, llm or server. `field-caps` was already imported by StartForm and OfferBox on main; it imports types and llm/schemas only, both client-safe.
+- All three /api/connect routes check `isPresenterRequest`.
+- The deterministic boundary holds: the tie weight curve, the threshold hiding and the reroute recompute are all code.
+- F9 is unchanged this block.
+Demo (simplicity + flow): ok.
+- The judge's post-778bb7e gaps 2 and 3 were addressed after the score: d92339a (two-line close at 1280, new-connection news, strip focus ring) and ad7f2c5 (/connect as the scripted network answer).
+- `/` gained no fields. /connect takes 2 taps.
+- What remains is the "AI (demo):" label on the real board. Only the key fixes it.
+Hygiene: no secrets. warm-cli.test.ts:44 builds a fake key at runtime. `.env.example` is the only env file tracked, and no .db file is committed. Seed data is fictional (`.example` emails, invented names).
+Risks nobody owns:
+- The user's items now gate Blocks 5 and 6, and all are still open:
+  - the key, the only lever left for Most AI Native (6 → about 8);
+  - the name (README [NAME], BRAND "Witness");
+  - LICENSE (a public repo without one reads as unfinished);
+  - post #1;
+  - the two-phone run on `next start` over the tunnel. Phone latency has never been measured.
+- The video script must use the real taps (a rate band, not "$1,800 · 60d · Dana"), as the judge noted (JUDGE_REPORT, Low).
+- With a key, the judge names typed into the warm cache must not be committed (carried over).
+Actions for the orchestrator (ranked, each with an owner agent):
+1. security-privacy: a 5–10 min delta confirm of a671807 against its MEDIUM. Record "sec PASS@a671807" in PROGRESS.md:13. Then run merge-reviewer on origin/main..711bb4c (92 files, +3562/−256), with green CI and secret-scan, and merge.
+2. orchestrator → user, in one message and with times attached:
+   - the OpenRouter key now (needs about 1 h of warming before Block 6);
+   - the name by Sun 11 AM, or launch ships as "Witness";
+   - a LICENSE choice (MIT is the default; launch-writer can add it once the user says yes);
+   - post #1 (the draft is ready);
+   - a 20-min two-phone slot today.
+3. llm-engineer + demo-ops: as soon as the key lands, warm the cache, then walk `next start`. Confirm the strip shows no "(demo)". Confirm the brief's citations point only at records from insiders who answered. Re-run the product-judge (expect AI Native up).
+4. launch-writer: Block 5. Swap in the final name everywhere: README, Devpost, video script, and BRAND.name in one commit. Video taps must match the real /a band flow. Add LICENSE once the user picks one, plus the README screenshot TODO (README.md:10).
+5. demo-ops: Block 6 rehearsal with the user. Two phones, tunnel, timed against the 3:50 budget, then `golden.ps1 -Save`.
+6. orchestrator: after the merge, `git branch -d block/2-live-demo block/3-demo-strength-r block/4-network-polish`.

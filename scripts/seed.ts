@@ -12,6 +12,7 @@ function main(): void {
     const counts = resetAndSeed(db);
     console.log(`Seeded ${file}`);
     console.table(counts);
+    if (counts.customers === 0) console.log("Buyer lists (F14) not hashed: EMAIL_HASH_SALT is not set here. The server builds them on the first upload.");
   } finally {
     db.close();
   }

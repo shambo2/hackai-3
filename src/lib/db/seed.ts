@@ -1,4 +1,5 @@
 import type { Db } from "./connection";
+import { emailHashSalt, seedCustomers } from "./customers";
 import { newToken } from "./ids";
 import { dropAll, migrate } from "./migrations";
 import { buildSeedData, type SeedData } from "./seed-data";
@@ -11,10 +12,17 @@ export interface SeedCounts {
   checks: number;
   routes: number;
   answers: number;
+  /** Hashed seeded buyers (F14); 0 when EMAIL_HASH_SALT is unset (then built on first upload). */
+  customers: number;
+}
+
+export interface SeedOptions {
+  /** Salt for the hashed buyer lists; default EMAIL_HASH_SALT from env. null = skip them. */
+  emailSalt?: string | null;
 }
 
 /** Inserts the demo dataset into an empty, migrated DB in one transaction. */
-export function seedDatabase(db: Db, data: SeedData = buildSeedData()): SeedCounts {
+export function seedDatabase(db: Db, data: SeedData = buildSeedData(), opts: SeedOptions = {}): SeedCounts {
   db.transaction(() => {
     const insCreator = db.prepare(
       `INSERT INTO creators (id, name, handle, niche, followers, city, is_judge, token)
@@ -75,6 +83,9 @@ export function seedDatabase(db: Db, data: SeedData = buildSeedData()): SeedCoun
     for (const a of data.answers) insAnswer.run(a);
   })();
 
+  const salt = opts.emailSalt === undefined ? emailHashSalt() : opts.emailSalt;
+  const customers = salt ? seedCustomers(db, salt, data) : 0;
+
   return {
     creators: data.creators.length,
     brands: data.brands.length,
@@ -83,12 +94,13 @@ export function seedDatabase(db: Db, data: SeedData = buildSeedData()): SeedCoun
     checks: data.checks.length,
     routes: data.routes.length,
     answers: data.answers.length,
+    customers,
   };
 }
 
 /** Drop every table, re-run migrations, seed. Used by `npm run seed` and admin reset. */
-export function resetAndSeed(db: Db): SeedCounts {
+export function resetAndSeed(db: Db, opts: SeedOptions = {}): SeedCounts {
   dropAll(db);
   migrate(db);
-  return seedDatabase(db);
+  return seedDatabase(db, buildSeedData(), opts);
 }

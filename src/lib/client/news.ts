@@ -28,3 +28,20 @@ export function newsEntries(s: BoardSnapshot, stalls: Readonly<Record<string, st
   // Newest first; ties keep answers above the stall they followed.
   return out.sort((a, b) => b.at - a.at || (a.kind === b.kind ? 0 : a.kind === "answer" ? -1 : 1));
 }
+
+/** A shared-buyers tie that arrived live (F14): "New connection: you and Ravi Menon share 15 buyers." */
+export type TieNewsEntry = { kind: "tie"; key: string; at: number; linkId: string; text: string };
+export type BoardNewsEntry = NewsEntry | TieNewsEntry;
+
+/** newsEntries plus the ties seen over the stream, newest first. */
+export function boardNewsEntries(
+  s: BoardSnapshot,
+  stalls: Readonly<Record<string, string>>,
+  ties: Readonly<Record<string, { at: string; text: string }>>,
+): BoardNewsEntry[] {
+  const out: BoardNewsEntry[] = newsEntries(s, stalls);
+  for (const [linkId, tie] of Object.entries(ties)) {
+    out.push({ kind: "tie", key: `tie:${linkId}`, at: t(tie.at), linkId, text: tie.text });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}

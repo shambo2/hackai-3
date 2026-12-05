@@ -30,6 +30,11 @@ import {
   BoardEventSchema,
   BoardSnapshotSchema,
   BriefPageSchema,
+  CONNECT_CSV_MAX_BYTES,
+  CONNECT_CSV_MAX_CHARS,
+  ConnectCsvRequestSchema,
+  ConnectResponseSchema,
+  ConnectSampleRequestSchema,
   CreateCheckRequestSchema,
   CreateCheckResponseSchema,
   DEMO_TIMING,
@@ -194,7 +199,8 @@ describe("events", () => {
 
   it("the demo run covers every event type and each event round-trips", () => {
     const seen = new Set(DEMO_EVENTS.map((e) => e.type));
-    for (const t of EVENT_TYPES) if (t !== "answer.added") expect(seen, t).toContain(t);
+    // answer.added is reserved; tie.added only comes from the optional buyer upload (F14).
+    for (const t of EVENT_TYPES) if (t !== "answer.added" && t !== "tie.added") expect(seen, t).toContain(t);
     for (const e of DEMO_EVENTS) {
       roundTrip(BoardEventSchema, e);
       expect(parseBoardEvent(JSON.stringify(e))).toEqual(e);
@@ -206,6 +212,30 @@ describe("events", () => {
       type: "answer.added",
       payload: { answer: { ...finalBoard.answers[1], routeId: null } },
     });
+  });
+
+  it("tie.added round-trips and adds the link to the map (F14)", () => {
+    const ev = {
+      id: 500,
+      checkId: DEMO_CHECK_ID,
+      ts: "2026-12-06T15:04:00.000Z",
+      type: "tie.added" as const,
+      payload: {
+        link: { id: "tie_sb_cr_18_cr_you", source: "cr_18", target: "cr_you", kind: "tie" as const, tieType: "shared_buyers" as const, weight: 0.84 },
+        change: "added" as const,
+        sharedCount: 18,
+        label: "You and Ravi Menon share 18 buyers",
+      },
+    };
+    roundTrip(BoardEventSchema, ev);
+    expect(parseBoardEvent(JSON.stringify(ev))).toEqual(ev);
+    const after = applyEvents(finalBoard, [ev])!;
+    expect(after.graph.links.filter((l) => l.id === ev.payload.link.id)).toEqual([ev.payload.link]);
+    expect(after.lastEventId).toBe(500);
+    // upsert: the same link again (updated weight) replaces, never duplicates
+    const again = applyEvents(after, [{ ...ev, id: 501, payload: { ...ev.payload, change: "updated" as const, link: { ...ev.payload.link, weight: 0.9 } } }])!;
+    expect(again.graph.links.filter((l) => l.id === ev.payload.link.id).map((l) => l.weight)).toEqual([0.9]);
+    expect(parseBoardEvent(JSON.stringify({ ...ev, payload: { ...ev.payload, sharedCount: 0 } }))).toBeNull();
   });
 
   it("parseBoardEvent drops malformed and unknown events", () => {
@@ -223,6 +253,46 @@ describe("events", () => {
   it("no event or snapshot carries a token", () => {
     const text = JSON.stringify(DEMO_EVENTS) + JSON.stringify(finalBoard);
     expect(text.toLowerCase()).not.toContain("token");
+  });
+});
+
+describe("connect (F14)", () => {
+  it("validates the upload bodies", () => {
+    expect(ConnectCsvRequestSchema.safeParse({ csvText: "email\na@b.example" }).success).toBe(true);
+    expect(ConnectCsvRequestSchema.safeParse({ csvText: "" }).success).toBe(false);
+    expect(ConnectCsvRequestSchema.safeParse({}).success).toBe(false);
+    expect(ConnectCsvRequestSchema.safeParse({ csvText: "x".repeat(CONNECT_CSV_MAX_CHARS + 1) }).success).toBe(false);
+    expect(CONNECT_CSV_MAX_CHARS).toBeLessThan(CONNECT_CSV_MAX_BYTES);
+    expect(ConnectSampleRequestSchema.safeParse({}).success).toBe(true);
+    expect(ConnectSampleRequestSchema.safeParse({ csvText: "x" }).success).toBe(false);
+    expect(API_PATHS.connectCsv).toBe("/api/connect/csv");
+    expect(API_PATHS.connectSample).toBe("/api/connect/sample");
+  });
+
+  it("the response carries counts only", () => {
+    const res = {
+      rows: 60,
+      uniqueEmails: 57,
+      duplicates: 2,
+      invalid: 1,
+      truncated: false,
+      matches: [
+        { creatorId: "cr_18", name: "Ravi Menon", sharedCount: 18, tie: "added", tieId: "tie_sb_cr_18_cr_you", weight: 0.84 },
+        { creatorId: "cr_05", name: "Maya Lindqvist", sharedCount: 14, tie: "unchanged", tieId: "tie_002", weight: 0.72 },
+      ],
+      newTies: 1,
+      updatedTies: 0,
+      belowThreshold: 1,
+    };
+    roundTrip(ConnectResponseSchema, res);
+    expect(ConnectResponseSchema.safeParse({ ...res, matches: [{ ...res.matches[0], sharedCount: 0 }] }).success).toBe(false);
+    expect(ConnectResponseSchema.safeParse({ ...res, matches: [{ ...res.matches[0], tie: "merged" }] }).success).toBe(false);
+    // Below-threshold creators are never listed (no name, no exact small count).
+    expect(ConnectResponseSchema.safeParse({ ...res, matches: [{ ...res.matches[0], sharedCount: 2 }] }).success).toBe(false);
+    expect(ConnectResponseSchema.safeParse({ ...res, matches: [{ ...res.matches[0], tie: "too_few", tieId: null, weight: null }] }).success).toBe(false);
+    const { belowThreshold: _b, ...noBelow } = res;
+    void _b;
+    expect(ConnectResponseSchema.safeParse(noBelow).success).toBe(false);
   });
 });
 
