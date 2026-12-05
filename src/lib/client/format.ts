@@ -1,0 +1,98 @@
+/** Plain-words copy and number formatting for the pages. Pure; unit-tested. */
+import type { BoardSnapshot, CheckStage, Route } from "@/lib/api/contracts";
+
+const ACTIVE: Route["status"][] = ["pending", "forwarded", "answered"];
+
+export function activeRoutes(s: BoardSnapshot): Route[] {
+  return s.routes.filter((r) => ACTIVE.includes(r.status));
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The board's one headline: where the check is, in plain words. */
+export function stageHeadline(s: BoardSnapshot): string {
+  const stage: CheckStage = s.check.stage;
+  const brand = s.target.name;
+  switch (stage) {
+    case "finding_insiders":
+      return s.insiders.length
+        ? `Found ${plural(s.insiders.length, "creator")} who worked with ${brand}`
+        : `Looking for creators who worked with ${brand}`;
+    case "waiting_for_answers": {
+      const answered = s.routes.filter((r) => r.status === "answered").length;
+      const live = activeRoutes(s).length;
+      if (answered) return `${plural(answered, "answer")} in, ${live - answered} still on the way`;
+      return `${plural(s.insiders.length, "insider")}, ${plural(live, "warm path")}`;
+    }
+    case "writing_brief":
+      return "Writing your brief";
+    case "done":
+      return "Your brief is ready";
+    case "failed":
+      return "This check stopped";
+  }
+}
+
+/** Short subline under the headline: the next thing that happens. */
+export function stageSubline(s: BoardSnapshot): string {
+  switch (s.check.stage) {
+    case "finding_insiders":
+      return "Checking invoices, emails and paid posts in your network.";
+    case "waiting_for_answers":
+      return "Each ask goes through someone they know. One tap to answer.";
+    case "writing_brief":
+      return "Every talking point will cite an answer or a receipt.";
+    case "done":
+      return "Every line is backed by an answer or a receipt.";
+    case "failed":
+      return "Something went wrong on our side. Start a new check to try again.";
+  }
+}
+
+/** "now", "12s", "4m", "2h", "3d". Future times read as "now". */
+export function relativeTime(iso: string, now: number): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  const s = Math.max(0, Math.round((now - t) / 1000));
+  if (s < 5) return "now";
+  if (s < 60) return `${s}s`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `${h}h`;
+  return `${Math.round(h / 24)}d`;
+}
+
+/** "0:42" until the deadline; null when past, unparsable, or more than an hour away (not worth a timer). */
+export function countdown(deadlineIso: string | null, now: number): string | null {
+  if (!deadlineIso) return null;
+  const t = Date.parse(deadlineIso);
+  if (Number.isNaN(t)) return null;
+  const s = Math.ceil((t - now) / 1000);
+  if (s <= 0 || s > 3600) return null;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Whole days between an ISO time and now (for evidence age). */
+export function ageDays(iso: string, now: number): number | undefined {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return undefined;
+  return Math.max(0, Math.floor((now - t) / 86_400_000));
+}
+
+/** Short role line under each person on a path, in plain words. */
+export function hopRole(role: "you" | "mutual" | "insider"): string {
+  return role === "you" ? "You" : role === "mutual" ? "Friend" : "Insider";
+}
+
+export function formatDate(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+/** The friendly label for the canonical `again` values. Other labels pass through. */
+export function optionLabel(field: string, option: string): string {
+  if (field !== "again") return option;
+  return option === "yes" ? "Yes" : option === "no" ? "No" : option === "unsure" ? "Not sure" : option;
+}
