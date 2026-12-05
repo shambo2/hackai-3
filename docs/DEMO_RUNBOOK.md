@@ -143,13 +143,13 @@ Before 3:00, tap the **"Drafted N lines"** step in the AI strip; its card shows 
 
 **DEMO_MODE only.** From `src/lib/llm/demo-fixtures/synthesizeBrief.json` via `buildDemoBrief` (`src/lib/llm/demo.ts`). A cached or live brief keeps the same facts and citations in its own words, and has no planted line 5.
 
-1. "Ask for $1,800 for one reel; Lumen paid that on a recent invoice, and two insiders reported $1,500-$2,000 per reel." Cites Judge B's answer, the Lumen invoice (`ev_lumen_invoice_1`, the source of $1,800) and the seeded on-time insider.
+1. "Ask for $1,800; Lumen paid that on a recent invoice for 1 reel + 3 stories, and two insiders reported $1,500-$2,000 per reel." Say "eighteen hundred, cited to a Lumen invoice", not "for one reel": the invoice covers 1 reel + 3 stories. Cites Judge B's answer, the Lumen invoice (`ev_lumen_invoice_1`, the source of $1,800) and the seeded on-time insider.
 2. "Lumen's brand partnerships team (dana@lumenskincare.example) shows up in a past email thread; start there." Cites the Dana email thread. Say "start with Dana's team", not "the insider told us to ask for Dana". (Only if Dana was tapped under Add details: "Ask for Dana on Lumen's brand partnerships team. An insider named her as the right contact.", citing Judge B too.)
 3. "Glow Agency paid one insider 97 days late. Ask who pays you before you sign."
 4. "Ask for net-30 or 50% upfront, with a late-payment clause in writing."
 5. Struck through: "Lumen offers a $500 bonus when a reel passes 1M views; ask for it in the contract." — removed: no source.
 6. "Avoid routing the deal through Glow Agency; it paid one creator 97 days after the invoice."
-7. "Open with: [Judge A] suggested I reach out about a paid reel for Lumen's next launch." Plus the drafted intro through Judge A.
+7. "Open with: [Judge A] suggested I reach out about a paid reel with Lumen." Plus the drafted intro through Judge A.
 
 Line 5 exists only in DEMO_MODE: the fixture plants it so the grounding check has something to remove. It never appears in a Cached or Live brief, so never call it a model hallucination. Use case (a) of "Grounding line at 3:00".
 
