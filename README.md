@@ -21,7 +21,7 @@
 
 **[NAME] finds the creators who have already worked with a brand, the warmest path to each of them through people you know, and turns their one-tap answers into a negotiation brief where every line cites its source.**
 
-> *A creator with 20K followers gets a paid reel offer from Lumen Skincare. [NAME] finds three creators with invoices, emails or posts tying them to Lumen, and a path to each through friends. One judge in the room forwards the ask from a phone; another taps "$1,500-$2,000" and Send. One route goes quiet and reroutes on its own, and a late answer says the agency paid 97 days late. The brief says what to ask for, who to pitch and what to watch for, each line cited. The offer she pasted comes back with two claims contradicted: a $149 starter-kit fee and net-15 terms.*
+> *A creator with 20K followers gets a paid reel offer from Lumen Skincare. [NAME] finds three creators with invoices, emails or posts tying them to Lumen, and a path to each through friends. One judge in the room forwards the ask from a phone; another taps "$1,500-$2,000" and Send. One route goes quiet and reroutes on its own, and a late answer says the agency paid 97 days late. The brief says what to ask for, who to contact and what to watch for, each line cited. The offer she pasted comes back with two claims contradicted: a reply domain registered 9 days ago that isn't Lumen's, and a $149 starter-kit fee.*
 
 Big creators have managers who know what a brand pays, how slowly it pays and which agency is real. Small creators have each other, but they rarely know which friend of a friend has already been paid by that brand. [NAME] finds that person and the friend who can get you to them.
 
@@ -53,8 +53,8 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | 4 | Judge B, the insider, taps **$1,500-$2,000** and **Send**. The answer card shows the band. | One required tap; contact, days to pay and red flags stay optional under "Add details". |
 | 5 | A background route goes quiet. It turns Stalled, then moves to the next-best insider. | Deterministic reroute on a timer, counted from the moment the check is created. |
 | 6 | A seeded insider answers late: Glow Agency paid her 97 days late. | A timed answer, also triggerable from `/admin`. |
-| 7 | The brief arrives line by line: "Ask for $1,500–$2,000 for one paid reel. Lumen paid $1,500 for a reel booked directly." · "Ask for net-45 in writing before you start. Lumen agreed to those terms on a direct reel deal." · "Pitch Lumen's brand partnerships team directly at dana@lumenskincare.example." · "Watch for different payment outcomes: Lumen paid a direct invoice in 58 days under net-60, while Glow Agency paid late, taking 97 days and three reminders." · "Open with: Judge A suggested I reach out about creating a paid reel for Lumen Skincare." | The model writes from the answers and records; code checks every citation. The strip reads "Every line cited". |
-| 8 | Paste the offer. Each claim is checked; two come back contradicted: a $149 starter-kit fee and net-15 terms. The rest are unverified. | The model splits the offer into claims; code keeps only citations that exist, and a claim left with none becomes "unverified". |
+| 7 | The brief arrives line by line: "Ask for $1,500–$2,000 for one reel…" · a stories line that uses the $1,800 Lumen invoice for one reel and three stories as a benchmark · "Contact Lumen's brand partnerships team directly…" · "Ask for net-45 in writing…" · "Watch for different payment outcomes: Lumen paid a direct invoice on time at net-60, while Glow Agency took 97 days and paid only after three reminders." | The model writes from the answers and records; code checks every citation. The strip reads "Every line cited". |
+| 8 | Paste the offer. Each claim is checked; two come back contradicted: the reply domain (registered 9 days ago, not `lumenskincare.example`) and the $149 starter-kit fee (Lumen says it never charges creators). The rest, including $2,500 and net-15, are unverified. | The model splits the offer into claims; code keeps only citations that exist, and a claim left with none becomes "unverified". |
 
 ---
 
@@ -81,7 +81,7 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 |---|---|
 | **The mutual** (`/f`) | One button: Forward |
 | **The insider** (`/a`) | One required question, a rate band, then Send. The rest is optional. |
-| **Join by QR** (`/join`) | No account; names default to "Judge A" and "Judge B" |
+| **Join by QR** (`/join`) | No account. A first name is optional (blank becomes "Judge A" or "Judge B"), and the drafted intro greets the mutual by first name. |
 | **Reroute** | A route that goes quiet moves to the next-best insider on its own |
 
 <!-- TODO image: ./docs/images/phones.png
@@ -94,7 +94,7 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 
 | Feature | Description |
 |---|---|
-| **Talking points** | What to ask for, who to pitch, what to watch for and an opener that names the mutual |
+| **Talking points** | What to ask for, who to contact, which terms to get in writing and what to watch for |
 | **Citations** | Each line's mark opens the answer or record it points to |
 | **Grounding** | Code drops any line without a valid citation; the strip says "Every line cited" or how many lines it dropped |
 | **Intro request** | A drafted request that goes through the mutual |
