@@ -38,3 +38,4 @@ npm-debug.log*
 *.db-wal
 *.db-shm
 data/
+.playwright-mcp/

@@ -1,26 +1,535 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Design tokens. Spec: docs/DESIGN.md. Canvas mirror: src/components/ui/tokens.ts
+ * (keep hex values in sync; src/components/ui/tokens.test.ts checks it).
+ *
+ * Themes are scoped with data-theme:
+ *   (none) / "auto"  light mobile, follows prefers-color-scheme
+ *   "light"          light mobile, forced
+ *   "dark"           dark mobile, forced
+ *   "board"          dark projector board, larger type
+ */
+
+/* ---------- Light (default) ---------- */
+:root,
+[data-theme="light"],
+[data-theme="auto"] {
+  color-scheme: light;
+
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --sunken: #eeece7;
+  --line: #e2dfd8;
+  --line-strong: #80868f;
+  --ink: #15171c;
+  --ink-muted: #4f5663;
+  --ink-subtle: #5f6673;
+  --ink-inverse: #ffffff;
+
+  --accent: #f07a2a;
+  --accent-ink: #1a0d04;
+  --accent-text: #a8460b;
+  --accent-soft: color-mix(in oklab, #f07a2a 14%, transparent);
+  --focus: #1d5fc2;
+
+  --cat-blue: #1d5fc2;
+  --cat-jade: #0b7a4e;
+  --cat-pink: #a63a7f;
+  --cat-lilac: #6448cc;
+  --cat-sand: #8a6410;
+  --cat-cyan: #0a7480;
+  --cat-red: #c0302e;
+  --cat-neutral: #5a6372;
+  --cat-stalled: #656b76;
+
+  --tint: 9%;
+
+  --shadow-1: 0 1px 2px rgb(21 23 28 / 0.06), 0 1px 1px rgb(21 23 28 / 0.04);
+  --shadow-2: 0 4px 12px -2px rgb(21 23 28 / 0.08), 0 2px 4px rgb(21 23 28 / 0.04);
+  --shadow-3: 0 16px 40px -8px rgb(21 23 28 / 0.18), 0 4px 10px rgb(21 23 28 / 0.06);
+  --edge-highlight: inset 0 0 0 1px transparent;
+
+  /* Mobile type scale: 16px floor */
+  --fs-micro: 0.875rem;
+  --fs-caption: 1rem;
+  --fs-body: 1.0625rem;
+  --fs-lead: 1.25rem;
+  --fs-title: 1.625rem;
+  --fs-display: 2.125rem;
+  --fs-hero: 2.75rem;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* ---------- Dark tokens (shared by dark mobile and board) ---------- */
+[data-theme="dark"],
+[data-theme="board"] {
+  color-scheme: dark;
+
+  --bg: #0e1014;
+  --surface: #161920;
+  --raised: #1e222a;
+  --sunken: #0b0d10;
+  --line: #262b34;
+  --line-strong: #5a6475;
+  --ink: #f2f4f7;
+  --ink-muted: #b3bbc8;
+  --ink-subtle: #9098a7;
+  --ink-inverse: #15171c;
+
+  --accent: #ff8f45;
+  --accent-ink: #1a0d04;
+  --accent-text: #ff8f45;
+  --accent-soft: color-mix(in oklab, #ff8f45 16%, transparent);
+  --focus: #7db4ff;
+
+  --cat-blue: #7db4ff;
+  --cat-jade: #4fd69c;
+  --cat-pink: #f29bd4;
+  --cat-lilac: #b9a3ff;
+  --cat-sand: #e6c46b;
+  --cat-cyan: #5ed3de;
+  --cat-red: #ff7b72;
+  --cat-neutral: #a3acbb;
+  --cat-stalled: #8c93a0;
+
+  --tint: 14%;
+
+  --shadow-1: 0 1px 0 rgb(0 0 0 / 0.4);
+  --shadow-2: 0 8px 24px -6px rgb(0 0 0 / 0.55);
+  --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
+  --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]),
+  [data-theme="auto"] {
+    color-scheme: dark;
+    --bg: #0e1014;
+    --surface: #161920;
+    --raised: #1e222a;
+    --sunken: #0b0d10;
+    --line: #262b34;
+    --line-strong: #5a6475;
+    --ink: #f2f4f7;
+    --ink-muted: #b3bbc8;
+    --ink-subtle: #9098a7;
+    --ink-inverse: #15171c;
+    --accent: #ff8f45;
+    --accent-ink: #1a0d04;
+    --accent-text: #ff8f45;
+    --accent-soft: color-mix(in oklab, #ff8f45 16%, transparent);
+    --focus: #7db4ff;
+    --cat-blue: #7db4ff;
+    --cat-jade: #4fd69c;
+    --cat-pink: #f29bd4;
+    --cat-lilac: #b9a3ff;
+    --cat-sand: #e6c46b;
+    --cat-cyan: #5ed3de;
+    --cat-red: #ff7b72;
+    --cat-neutral: #a3acbb;
+    --cat-stalled: #8c93a0;
+    --tint: 14%;
+    --shadow-1: 0 1px 0 rgb(0 0 0 / 0.4);
+    --shadow-2: 0 8px 24px -6px rgb(0 0 0 / 0.55);
+    --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
+    --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ---------- Board: the projector theme (dark, deeper, bigger) ---------- */
+[data-theme="board"] {
+  --bg: #090b0f;
+  --surface: #10131a;
+  --raised: #171b23;
+  --sunken: #06080b;
+  --line: #232833;
+  --ink-subtle: #8c95a5;
+
+  /* Projector type scale: 18px floor, read from 3-5 m */
+  --fs-micro: 1.125rem;
+  --fs-caption: 1.125rem;
+  --fs-body: 1.25rem;
+  --fs-lead: 1.5rem;
+  --fs-title: 2rem;
+  --fs-display: 3rem;
+  --fs-hero: 4.5rem;
+}
+
+@media (min-width: 1680px) {
+  [data-theme="board"] {
+    --fs-caption: 1.25rem;
+    --fs-body: 1.375rem;
+    --fs-lead: 1.75rem;
+    --fs-title: 2.375rem;
+    --fs-display: 3.5rem;
+    --fs-hero: 5.5rem;
+  }
+}
+
+/* ---------- Semantic layers (derived, theme-agnostic) ---------- */
+:root,
+[data-theme] {
+  /* Route status */
+  --route-pending: var(--cat-neutral);
+  --route-forwarded: var(--cat-blue);
+  --route-answered: var(--cat-jade);
+  --route-stalled: var(--cat-stalled);
+  --route-rerouted: var(--cat-cyan);
+  /* Claim status */
+  --claim-consistent: var(--cat-jade);
+  --claim-contradicted: var(--cat-red);
+  --claim-unverified: var(--cat-neutral);
+  /* Evidence type */
+  --evidence-email: var(--cat-blue);
+  --evidence-invoice: var(--cat-jade);
+  --evidence-post: var(--cat-pink);
+  --evidence-answer: var(--cat-lilac);
+  /* Tie type */
+  --tie-shared-buyers: var(--cat-jade);
+  --tie-email: var(--cat-blue);
+  --tie-community: var(--cat-pink);
+  --tie-contact: var(--cat-lilac);
+  --tie-met: var(--cat-sand);
+  /* Feedback */
+  --danger: var(--cat-red);
+  --success: var(--cat-jade);
+  --info: var(--cat-blue);
+
+  /* Motion */
+  --dur-instant: 120ms;
+  --dur-fast: 180ms;
+  --dur-base: 280ms;
+  --dur-slow: 420ms;
+  --dur-path: 600ms;
+  --dur-arrive: 1200ms;
+  --dur-stall: 400ms;
+  --dur-reroute-delay: 250ms;
+  --stagger: 90ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-draw: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@theme inline {
+  --font-sans: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-face), ui-monospace, "Cascadia Mono", monospace;
+  --font-serif: var(--font-serif-face), Georgia, serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-ink-inverse: var(--ink-inverse);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-info: var(--info);
+
+  --color-route-pending: var(--route-pending);
+  --color-route-forwarded: var(--route-forwarded);
+  --color-route-answered: var(--route-answered);
+  --color-route-stalled: var(--route-stalled);
+  --color-route-rerouted: var(--route-rerouted);
+  --color-claim-consistent: var(--claim-consistent);
+  --color-claim-contradicted: var(--claim-contradicted);
+  --color-claim-unverified: var(--claim-unverified);
+  --color-evidence-email: var(--evidence-email);
+  --color-evidence-invoice: var(--evidence-invoice);
+  --color-evidence-post: var(--evidence-post);
+  --color-evidence-answer: var(--evidence-answer);
+  --color-tie-shared-buyers: var(--tie-shared-buyers);
+  --color-tie-email: var(--tie-email);
+  --color-tie-community: var(--tie-community);
+  --color-tie-contact: var(--tie-contact);
+  --color-tie-met: var(--tie-met);
+
+  --text-micro: var(--fs-micro);
+  --text-micro--line-height: 1.35;
+  --text-caption: var(--fs-caption);
+  --text-caption--line-height: 1.4;
+  --text-body: var(--fs-body);
+  --text-body--line-height: 1.5;
+  --text-lead: var(--fs-lead);
+  --text-lead--line-height: 1.35;
+  --text-title: var(--fs-title);
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.015em;
+  --text-display: var(--fs-display);
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.025em;
+  --text-hero: var(--fs-hero);
+  --text-hero--line-height: 1;
+  --text-hero--letter-spacing: -0.035em;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-3: var(--shadow-3);
+
+  --ease-standard: var(--ease-standard);
+  --ease-enter: var(--ease-enter);
+  --ease-exit: var(--ease-exit);
+}
+
+/* ---------- Base ---------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "ss01", "cv11";
+  }
+  /* Board pages paint the whole canvas dark, including overscroll. */
+  body:has([data-theme="board"][data-theme-root]) {
+    background: #090b0f;
+    color-scheme: dark;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+  [data-theme] {
+    color: var(--ink);
+    font-size: var(--fs-body);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum", "lnum";
+}
+
+@utility tint-bg {
+  background-color: color-mix(in oklab, currentColor var(--tint), transparent);
+}
+
+/* ---------- Motion ---------- */
+@keyframes w-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes w-glow {
+  0%,
+  20% {
+    background-color: var(--accent-soft);
+    box-shadow: inset 3px 0 0 0 var(--accent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: inset 3px 0 0 0 transparent;
+  }
+}
+@keyframes w-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes w-draw {
+  from {
+    stroke-dashoffset: var(--path-len, 100);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes w-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes w-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes w-stall {
+  from {
+    filter: saturate(1);
+    opacity: 1;
+  }
+  to {
+    filter: saturate(0.15);
+    opacity: 0.72;
+  }
+}
+@keyframes w-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 60%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@keyframes w-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes w-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes w-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Path connector light-up (HTML): scale along the path, 600 ms per hop,
+   each hop starting 60% into the previous one. Utilities so md: works. */
+@utility motion-grow {
+  animation: w-grow var(--dur-path) var(--ease-draw) both;
+  animation-delay: calc(var(--i, 0) * (var(--dur-path) * 0.6));
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility motion-grow-y {
+  animation: w-grow-y var(--dur-path) var(--ease-draw) both;
+  animation-delay: calc(var(--i, 0) * (var(--dur-path) * 0.6));
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility motion-none {
+  animation: none;
+}
+
+@layer components {
+  /* Answer arriving: slide in, then the warm highlight fades over 1.2 s */
+  .motion-arrive {
+    animation:
+      w-arrive var(--dur-slow) var(--ease-enter) both,
+      w-glow var(--dur-arrive) var(--ease-standard) var(--dur-base) both;
+  }
+  /* Brief lines and list items: stagger by --i */
+  .motion-stagger {
+    animation: w-fade-up var(--dur-slow) var(--ease-enter) both;
+    animation-delay: calc(var(--i, 0) * var(--stagger));
+  }
+  /* SVG path light-up: set pathLength="100" on the stroke */
+  .motion-draw {
+    stroke-dasharray: var(--path-len, 100);
+    animation: w-draw var(--dur-path) var(--ease-draw) both;
+    animation-delay: calc(var(--i, 0) * var(--stagger));
+  }
+  .motion-stall {
+    animation: w-stall var(--dur-stall) var(--ease-standard) both;
+  }
+  .motion-pulse {
+    animation: w-pulse 1.8s var(--ease-standard) infinite;
+  }
+  .motion-spin {
+    animation: w-spin 0.9s linear infinite;
+  }
+  .motion-toast {
+    animation: w-toast-in var(--dur-base) var(--ease-enter) both;
+  }
+  .skeleton {
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        color-mix(in oklab, var(--ink) 7%, transparent) 50%,
+        transparent 100%
+      )
+      color-mix(in oklab, var(--ink) 8%, transparent);
+    background-size: 200% 100%;
+    animation: w-shimmer 1.6s linear infinite;
+  }
+}
+
+/*
+ * Reduced motion: no travel, no loops. Colour/opacity changes stay
+ * (state must still be visible), and finish fast.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-theme] {
+    --dur-path: 1ms;
+    --dur-stall: 1ms;
+    --dur-reroute-delay: 0ms;
+    --stagger: 0ms;
+  }
+  .motion-arrive {
+    animation: w-glow var(--dur-arrive) linear both;
+  }
+  .motion-stagger,
+  .motion-toast {
+    animation: none;
+  }
+  .motion-draw {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  .motion-pulse,
+  .skeleton {
+    animation: none;
+  }
+  .motion-spin {
+    animation-duration: 2.4s;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 1ms !important;
+  }
 }
