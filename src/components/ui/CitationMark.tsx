@@ -100,7 +100,7 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
       aria-label={interactive ? label : undefined}
       {...getFloatingProps()}
     >
-      <div className="motion-toast rounded-md border border-line bg-raised p-3 text-left text-ink shadow-3">
+      <div className="motion-toast rounded-md border border-line-strong bg-overlay p-3 text-left text-ink shadow-3">
         <p className="flex items-center gap-2 text-micro font-semibold leading-tight" style={{ color }}>
           <Icon name={kindIcon[source.kind]} className="shrink-0" />
           {evidenceLabel[source.kind]}

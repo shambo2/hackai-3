@@ -161,6 +161,26 @@ describe("primitives render", () => {
     expect(html(h(PathTrail, { status: "forwarded", hops }))).toContain('title="Alexandria Konstantinopoulou-Whitfield 🌞"');
   });
 
+  it("PathTrail horizontal: centre-to-centre connectors and untruncated tie badges in their own row", () => {
+    const hops = [
+      { id: "a", name: "Ava", tie: "community" as const, tieWeight: 0.72 },
+      { id: "b", name: "Judge A", tie: "shared_buyers" as const, tieWeight: 0.61 },
+      { id: "c", name: "Sam" },
+    ];
+    const out = html(h(PathTrail, { status: "forwarded", orientation: "horizontal", hops }));
+    expect(out).toContain("left:calc(var(--hop) / 2 + 0 * (100% - var(--hop)) / 2)");
+    expect(out).toContain("left:calc(var(--hop) / 2 + 0.5 * (100% - var(--hop)) / 2)");
+    expect(out).toContain("w-max min-w-max");
+    expect(out).not.toMatch(/Community<\/span>[^]*truncate[^"]*">72%/);
+    expect(out).toContain('<span class="whitespace-nowrap @max-[26rem]:sr-only">Community</span><span class="tabular shrink-0">72%</span>');
+  });
+
+  it("PathTrail responsive switches on its own container width", () => {
+    const out = html(h(PathTrail, { status: "answered", hops: [{ id: "a", name: "Ava", tie: "met" }, { id: "b", name: "Sam" }] }));
+    expect(out).toContain("@min-[30rem]:hidden");
+    expect(out).toContain("hidden @min-[30rem]:block");
+  });
+
   it("PathTrail labels the whole path for screen readers", () => {
     const out = html(h(PathTrail, { status: "stalled", hops: [{ id: "a", name: "Ava", tie: "met" }, { id: "b", name: "Sam" }] }));
     expect(out).toContain("Path: Ava to Sam. Status stalled.");

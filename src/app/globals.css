@@ -20,6 +20,7 @@
   --bg: #f6f5f2;
   --surface: #ffffff;
   --raised: #ffffff;
+  --overlay: #ffffff;
   --sunken: #eeece7;
   --line: #e2dfd8;
   --line-strong: #80868f;
@@ -32,17 +33,17 @@
   --accent-ink: #1a0d04;
   --accent-text: #a8460b;
   --accent-soft: color-mix(in oklab, #f07a2a 14%, transparent);
-  --focus: #1d5fc2;
+  --focus: #1b59b8;
 
-  --cat-blue: #1d5fc2;
+  --cat-blue: #1b59b8;
   --cat-jade: #096b44;
   --cat-pink: #a63a7f;
   --cat-lilac: #6448cc;
   --cat-sand: #7f5c0e;
   --cat-cyan: #08687a;
-  --cat-red: #c0302e;
+  --cat-red: #a8282a;
   --cat-neutral: #5a6372;
-  --cat-stalled: #60666f;
+  --cat-stalled: #5e646e;
 
   --tint: 9%;
 
@@ -89,6 +90,7 @@
   --bg: #0e1014;
   --surface: #161920;
   --raised: #1e222a;
+  --overlay: #282d37;
   --sunken: #0b0d10;
   --line: #262b34;
   --line-strong: #5a6475;
@@ -128,6 +130,7 @@
     --bg: #0e1014;
     --surface: #161920;
     --raised: #1e222a;
+    --overlay: #282d37;
     --sunken: #0b0d10;
     --line: #262b34;
     --line-strong: #5a6475;
@@ -162,9 +165,10 @@
   --bg: #090b0f;
   --surface: #10131a;
   --raised: #171b23;
+  --overlay: #222834;
   --sunken: #06080b;
   --line: #232833;
-  --ink-subtle: #8c95a5;
+  --ink-subtle: #a6aebb;
 
   /* Projector type scale: 18px floor, read from 3-5 m */
   --fs-micro: 1.125rem;
@@ -193,7 +197,8 @@
 [data-theme] {
   /* Route status */
   --route-pending: var(--cat-neutral);
-  --route-forwarded: var(--cat-blue);
+  /* Ember family: the forwarded route is the one focal state (pill, line, ring). */
+  --route-forwarded: var(--accent-text);
   --route-answered: var(--cat-jade);
   --route-stalled: var(--cat-stalled);
   --route-rerouted: var(--cat-cyan);
@@ -241,6 +246,7 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
+  --color-overlay: var(--overlay);
   --color-sunken: var(--sunken);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
@@ -393,20 +399,23 @@
     stroke-dashoffset: 0;
   }
 }
+/* Path light-up reveals the line with clip-path (not scale), so dash
+   patterns keep their real length while drawing. The -24px insets leave
+   room for the forwarded glow. */
 @keyframes w-grow {
   from {
-    transform: scaleX(0);
+    clip-path: inset(-24px 100% -24px -24px);
   }
   to {
-    transform: none;
+    clip-path: inset(-24px -24px -24px -24px);
   }
 }
 @keyframes w-grow-y {
   from {
-    transform: scaleY(0);
+    clip-path: inset(-24px -24px 100% -24px);
   }
   to {
-    transform: none;
+    clip-path: inset(-24px -24px -24px -24px);
   }
 }
 @keyframes w-stall {
@@ -452,7 +461,7 @@
   }
 }
 
-/* Path connector light-up (HTML): scale along the path, 600 ms per hop,
+/* Path connector light-up (HTML): wipe along the path, 600 ms per hop,
    each hop starting 60% into the previous one. Utilities so md: works. */
 @utility motion-grow {
   animation: w-grow var(--dur-path) var(--ease-draw) both;

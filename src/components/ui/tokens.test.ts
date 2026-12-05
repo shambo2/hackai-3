@@ -83,9 +83,45 @@ describe("design tokens", () => {
     expect(contrast(board.inkMuted, over(board.cat.red, 0.07, board.surface))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("stacked tints inside a contradicted row (7 % wash, nested --tint 5 %) keep 4.5:1", () => {
+    const nested = 0.05;
+    for (const bg of [light.bg, light.surface]) {
+      const row = over(light.cat.red, 0.07, bg);
+      for (const [name, fg] of Object.entries({ ...light.cat, accentText: light.accentText }))
+        expect(contrast(fg, over(fg, nested, row)), `light ${name} in red row over ${bg}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(light.inkMuted, row)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const bg of [board.bg, board.surface, board.raised]) {
+      const row = over(board.cat.red, 0.07, bg);
+      for (const [name, fg] of Object.entries(board.cat))
+        expect(contrast(fg, over(fg, nested, row)), `board ${name} in red row over ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("board secondary text reaches 7:1 for the projector", () => {
+    for (const bg of [board.bg, board.surface, board.raised]) {
+      expect(contrast(board.inkSubtle, bg), `ink-subtle on ${bg}`).toBeGreaterThanOrEqual(7);
+      expect(contrast(board.inkMuted, bg), `ink-muted on ${bg}`).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it("avatar initials (ink on a 24 % hue fill) reach 7:1", () => {
+    for (const hue of ["blue", "jade", "pink", "lilac", "sand", "cyan"] as const) {
+      expect(contrast(board.ink, over(board.cat[hue], 0.24, board.raised)), `board ${hue}`).toBeGreaterThanOrEqual(7);
+      expect(contrast(light.ink, over(light.cat[hue], 0.24, light.surface)), `light ${hue}`).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it("the popover overlay separates from raised and keeps text contrast", () => {
+    expect(css).toContain(`--overlay: ${board.overlay}`);
+    expect(contrast(board.overlay, board.raised)).toBeGreaterThan(1.1);
+    expect(contrast(board.ink, board.overlay)).toBeGreaterThanOrEqual(7);
+    expect(contrast(board.inkSubtle, board.overlay)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("never fades text with opacity (only disabled controls and decorative avatars/lines/meters)", () => {
     const dir = path.resolve(__dirname);
-    const allowed = [/disabled:opacity-45/, /has-\[:disabled\]:opacity-50/, /replaced && "opacity-60"/, /opacity: s <= steps \? 1 : 0\.5/];
+    const allowed = [/disabled:opacity-45/, /has-\[:disabled\]:opacity-50/, /status === "rerouted" && "opacity-60"/, /opacity: s <= steps \? 1 : 0\.5/];
     for (const f of readdirSync(dir).filter((n) => n.endsWith(".tsx"))) {
       const src = readFileSync(path.join(dir, f), "utf8");
       for (const line of src.split(String.fromCharCode(10)).filter((l) => /opacity/.test(l)))

@@ -17,11 +17,13 @@ export const board = {
   bg: "#090b0f",
   surface: "#10131a",
   raised: "#171b23",
+  /** Popovers: one step above raised so they separate on a projector. */
+  overlay: "#222834",
   line: "#232833",
   lineStrong: "#5a6475",
   ink: "#f2f4f7",
   inkMuted: "#b3bbc8",
-  inkSubtle: "#8c95a5",
+  inkSubtle: "#a6aebb",
   accent: "#ff8f45",
   accentInk: "#1a0d04",
   cat: {
@@ -46,21 +48,21 @@ export const light = {
   accent: "#f07a2a",
   accentText: "#a8460b",
   cat: {
-    blue: "#1d5fc2",
+    blue: "#1b59b8",
     jade: "#096b44",
     pink: "#a63a7f",
     lilac: "#6448cc",
     sand: "#7f5c0e",
     cyan: "#08687a",
-    red: "#c0302e",
+    red: "#a8282a",
     neutral: "#5a6372",
-    stalled: "#60666f",
+    stalled: "#5e646e",
   },
 } as const;
 
 export const routeStatusColor: Record<RouteStatus, string> = {
   pending: board.cat.neutral,
-  forwarded: board.cat.blue,
+  forwarded: board.accent,
   answered: board.cat.jade,
   stalled: board.cat.stalled,
   rerouted: board.cat.cyan,

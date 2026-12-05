@@ -89,7 +89,8 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
     <li
       className={cn(
         "grid gap-2 rounded-md py-3 pl-4 pr-3 sm:grid-cols-[1fr_auto] sm:items-start sm:gap-4",
-        status === "contradicted" && "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)]",
+        // Tinted row: halve nested tints (pill, citations) so stacked washes keep AA.
+        status === "contradicted" && "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)] [--tint:5%]",
         animate && "motion-stagger",
         className,
       )}

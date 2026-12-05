@@ -53,39 +53,40 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 | --- | --- | --- | --- | --- |
 | `bg` | `#090b0f` | `#0e1014` | `#f6f5f2` | Page |
 | `surface` | `#10131a` | `#161920` | `#ffffff` | Cards, panels |
-| `raised` | `#171b23` | `#1e222a` | `#ffffff` | Nested cards, popovers |
+| `raised` | `#171b23` | `#1e222a` | `#ffffff` | Nested cards (AnswerCard) |
+| `overlay` | `#222834` | `#282d37` | `#ffffff` | Popovers (CitationMark): one step above `raised`, with a `line-strong` border, so a popover separates from the card under it on a projector |
 | `sunken` | `#06080b` | `#0b0d10` | `#eeece7` | Wells, inputs |
 | `line` | `#232833` | `#262b34` | `#e2dfd8` | Hairlines (decorative) |
 | `line-strong` | `#5a6475` | `#5a6475` | `#80868f` | Control borders, graph node strokes (≥ 3:1) |
 | `ink` | `#f2f4f7` | `#f2f4f7` | `#15171c` | Primary text |
 | `ink-muted` | `#b3bbc8` | `#b3bbc8` | `#4f5663` | Secondary text |
-| `ink-subtle` | `#8c95a5` | `#9098a7` | `#5f6673` | Meta, labels (still ≥ 4.5:1) |
+| `ink-subtle` | `#a6aebb` | `#9098a7` | `#5f6673` | Meta, labels. Board ≥ 7:1 on bg/surface/raised for the projector; elsewhere ≥ 4.5:1 |
 | `accent` | `#ff8f45` | `#ff8f45` | `#f07a2a` | **Live / warm path only.** Fill with `accent-ink` text |
 | `accent-ink` | `#1a0d04` | | | Text on accent fill (6.8-8.4:1) |
 | `accent-text` | `#ff8f45` | | `#a8460b` | Accent as text on light |
 | `accent-soft` | ember 14-16 % | | | Selected rows, arrival glow |
-| `focus` | `#7db4ff` | | `#1d5fc2` | Focus ring |
+| `focus` | `#7db4ff` | | `#1b59b8` | Focus ring |
 
 ### Categorical hues (base for all semantic colours)
 
 | `--cat-*` | Board/dark | Light |
 | --- | --- | --- |
-| blue | `#7db4ff` | `#1d5fc2` |
+| blue | `#7db4ff` | `#1b59b8` |
 | jade | `#4fd69c` | `#096b44` |
 | pink | `#f29bd4` | `#a63a7f` |
 | lilac | `#b9a3ff` | `#6448cc` |
 | sand | `#e6c46b` | `#7f5c0e` |
 | cyan | `#5ed3de` | `#08687a` |
-| red | `#ff7b72` | `#c0302e` |
+| red | `#ff7b72` | `#a8282a` |
 | neutral | `#a3acbb` | `#5a6372` |
-| stalled | `#8c93a0` | `#60666f` |
+| stalled | `#8c93a0` | `#5e646e` |
 
 ### Semantic mappings
 
 | Group | Token → hue | Icon | Shape cue |
 | --- | --- | --- | --- |
 | Route `pending` | `route-pending` → neutral | dashed circle | path 2.5 px ember at 60 %, **no glow** |
-| Route `forwarded` | `route-forwarded` → blue | arrow | path ember 6 px with glow (the only glowing line), pill pulses |
+| Route `forwarded` | `route-forwarded` → `accent-text` (ember family) | arrow | path ember 6 px with glow (the only glowing line), ember pill that pulses, ember ring on the insider: one colour for the focal state |
 | Route `answered` | `route-answered` → jade | check-circle | path solid jade 5 px |
 | Route `stalled` | `route-stalled` → stalled grey | pause | path 4 px grey, **[10, 8] dashes**; dashed pill. Pill, names and caption stay full strength; only avatars and the line desaturate (no opacity on text) |
 | Route `rerouted` | `route-rerouted` → cyan | detour arrow | dotted 3 px path; line and avatars at 60 % (decorative only), text full strength |
@@ -98,7 +99,7 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 
 Colours repeat across groups on purpose (invoice and answered are both jade: money arrived). They never meet in one component without an icon and a label.
 
-**Contrast (tested in `src/components/ui/tokens.test.ts`):** every text colour ≥ 4.5:1 on `bg`, `surface` and `raised` in board and light; **every hue ≥ 4.5:1 on its own `tint-bg` pill** (light `--tint` 9 %, board 14 %, composited over each surface); red on the 7 % contradicted-row wash; `line-strong` and stalled strokes ≥ 3:1; accent fill text 6.8:1+. A source scan fails the build if `opacity` is applied anywhere except disabled controls and decorative avatars/lines/meters. Ember (`accent`) is 2.6:1 on light, so ember **text** always uses `accent-text` (`LiveIndicator` does).
+**Contrast (tested in `src/components/ui/tokens.test.ts`):** every text colour ≥ 4.5:1 on `bg`, `surface` and `raised` in board and light; **every hue ≥ 4.5:1 on its own `tint-bg` pill** (light `--tint` 9 %, board 14 %, composited over each surface); **stacked tints**: a contradicted `FlagRow` washes 7 % red and sets `[--tint:5%]` so the pill and citations nested inside it stay ≥ 4.5:1 (every hue tested on 5 % over the red row); board `ink-subtle`/`ink-muted` ≥ 7:1; avatar initials (ink on a 24 % hue fill) ≥ 7:1; popover `overlay` text; `line-strong` and stalled strokes ≥ 3:1; accent fill text 6.8:1+. A source scan fails the build if `opacity` is applied anywhere except disabled controls and decorative avatars/lines/meters. Ember (`accent`) is 2.6:1 on light, so ember **text** always uses `accent-text` (`LiveIndicator` does).
 
 ## Type
 
@@ -127,7 +128,7 @@ The mobile scale is set explicitly on `[data-theme="light"]`, `"dark"` and `"aut
 
 - **Spacing:** Tailwind 4 px grid. Board panels `p-5`, gaps `gap-6`; page gutters `px-12` at 1920, `px-8` at 1280, `px-4` on phones. Mobile vertical rhythm `gap-5`.
 - **Radius:** `rounded-xs` 4 (citation marks), `rounded-sm` 6 (chips), `rounded-md` 10 (inputs, small cards), `rounded-lg` 14 (cards, panels, tap buttons), `rounded-xl` 20, `rounded-full` (pills, avatars).
-- **Elevation:** on dark, elevation is a lighter surface (`surface` → `raised`) plus a hairline; shadows are only for floating layers. `shadow-1` resting cards, `shadow-2` raised/focal, `shadow-3` popovers and toasts.
+- **Elevation:** on dark, elevation is a lighter surface (`surface` → `raised`) plus a hairline; shadows are only for floating layers. `shadow-1` resting cards, `shadow-2` raised/focal, `shadow-3` popovers and toasts. Popovers sit on `bg-overlay` with a `line-strong` border.
 - **Focal card:** `Card tone="focus"` (ember hairline). One per screen.
 
 ## Motion
@@ -136,7 +137,7 @@ All durations are CSS variables (`--dur-*`) and exported in `motion` from `@/com
 
 | Moment | Class / token | Spec |
 | --- | --- | --- |
-| Path lights up | `motion-grow` (HTML), `motion-draw` (SVG with `pathLength="100"`), canvas: `--dur-path` | 600 ms per hop, `ease-draw (0.65,0,0.35,1)`; each hop starts 60 % into the previous (`--i`). Glow only when forwarded. |
+| Path lights up | `motion-grow` (HTML), `motion-draw` (SVG with `pathLength="100"`), canvas: `--dur-path` | 600 ms per hop, `ease-draw (0.65,0,0.35,1)`; each hop starts 60 % into the previous (`--i`). Reveals with `clip-path: inset()`, never `scale`, so dashes keep their real length while drawing. Glow only when forwarded. |
 | Answer arrives | `motion-arrive` (FeedItem/AnswerCard `fresh`) | Slide up 14 px + fade, 420 ms `ease-enter`; then ember tint + 3 px ember left bar fade out over 1200 ms. Avatar gets the live ring. |
 | Route stalls | `motion-stall` (avatars and line only) | 400 ms to 10 % saturation, **no opacity change**; path becomes 4 px grey [10, 8] dashes, pill turns dashed "Stalled" at full `--route-stalled`. |
 | Reroute | — | Stalled path stays dashed, then after `--dur-reroute-delay` (250 ms) the new path draws in ember (`motion-grow`). The old route's pill becomes "Rerouted" (cyan, full strength); its dotted line and avatars drop to 60 %. |
@@ -176,9 +177,9 @@ Server-component safe unless marked *client*.
 | `EvidenceChip` | `type`, `ageDays`, `score 0..1`, `detail`, `evidenceId`, `size` | strength meter (4 bars) |
 | `TieBadge` | `type`, `weight`, `size` | label truncates (title holds the full text), weight never does (`Chip trailing`) |
 | `StatusPill` | `status` (route) or `kind="claim"` + `status`, `size`, `label`, `live` | all 5 route + 3 claim states |
-| `Avatar` | `name`, `seed`, `size: sm/md/lg/xl`, `ring: none/live/you`, `decorative` | deterministic hue from FNV hash |
+| `Avatar` | `name`, `seed`, `size: sm/md/lg/xl`, `ring: none/live/you`, `decorative` | deterministic hue from FNV hash, shown as a 24 % fill + hairline; initials in `ink` (≥ 7:1) |
 | `CitationMark` *client* | `source: {id, kind, author?, excerpt?, when?, href?}`, `index` | Floating UI. Tap/click/Enter opens; a second explicit tap closes; mouse hover (pointerType mouse only, `safePolygon`) and keyboard focus-visible preview; outside pointerdown or Escape closes. Card is portalled to `<body>` (never trapped under later panels), copies the trigger's `data-theme`, flips/shifts inside a 12 px gutter, always `font-sans not-italic`. Hit area ≥ 44 × 44 px; digits `--fs-cite`. `role="dialog"` when `href` is set, else `tooltip`. |
-| `PathTrail` | `hops[] {id,name,role,tie,tieWeight}`, `status`, `orientation: responsive/horizontal/vertical`, `animate`, `caption` | all 5 route states. The figure is an `@container`: horizontal hops are 6.5 rem, 8.5 rem once the trail is ≥ 40 rem wide (names like "Maya Lindqvist" fit on the 1920 board). Names truncate with `title`. Under 40 rem a 3-hop trail truncates tie labels to icon + "C…" + weight; give the routes panel ≥ 40 rem (≈ 7 of 12 cols at 1280) or use `orientation="vertical"` there. |
+| `PathTrail` | `hops[] {id,name,role,tie,tieWeight}`, `status`, `orientation: responsive/horizontal/vertical`, `animate`, `caption` | all 5 route states. The figure is an `@container`. **responsive** = stacked below a 30 rem trail width, horizontal above (container, not viewport). **Horizontal:** hops spread `justify-between` in `--hop`-wide columns (5 / 6.5 / 9.5 rem at < 22 / ≥ 22 / ≥ 40 rem); connectors are drawn centre to centre, absolutely, behind the avatars, so they never detach; tie badges get their own row under the names, centred between the two hops they join, sized to content (**the tie label never truncates on the board**); with 3+ links the badges alternate between two rows. Below a 26 rem trail the badge shows icon + weight and keeps the label for screen readers and in `title`. Names truncate with `title`. **Vertical:** hop, line + badge, hop. |
 | `Feed`, `FeedItem`, `FeedItemSkeleton` | `name`, `action`, `time`, `status`, `fresh`, `children` | fresh, stalled, loading |
 | `AnswerCard` | `answerId`, `id?`, `rate`, `daysToPay`, `contact`, `again`, `redFlags`, `note`, `author`, `via`, `fresh`, `loading` | late pay (> 45 d) turns red **and** prints an alert icon + "late"; numbers never truncate |
 | `BriefItem`, `BriefItemSkeleton` | `kind`, `citations[]` (required, F9), `index`, `animate` | |
@@ -248,7 +249,7 @@ Same grid with `px-8 gap-4`, map `col-span-7`, right column scrolls internally (
 - WCAG 2.2 AA: text ≥ 4.5:1, large text and graph strokes ≥ 3:1 (tested).
 - Targets: ≥ 44 × 44 px on mobile; one-tap actions 56 px. `Button size="sm"` and `CitationMark` carry a centred `::after` hit area of at least 44 × 44 px. On mobile themes use `size="md"` (44 px box) for Retry and other secondary actions; `sm` is for the board only.
 - Never colour alone: every status is icon + word + colour, stalled is also dashed.
-- Focus: `--focus-width` 3 px `focus` ring, `--focus-offset` 2 px, in px (never em), never removed. (Headed Chrome on a 125 % Windows display reports these as 2.4/1.6 px because it snaps to device pixels; the CSS is 3/2.)
+- Focus: `--focus-width` 3 px `focus` ring, `--focus-offset` 2 px, in px (never em), never removed. (The Playwright browser used for review reports any 3 px outline as 2.4 px, and 2 px as 1.6 px, even for a plain inline `outline: 3px`. That is a quirk of that browser, not of these tokens or display scaling; the CSS is 3 / 2 px.)
 - Live updates: wrap the feed in `Feed` (`role="feed"`), announce arrivals with `LiveRegion` ("Sam answered: $1,800, net-60"); toasts sit in `ToastViewport` (polite).
 - Reduced motion respected everywhere (see Motion).
 - Avatars next to a printed name are `decorative`.

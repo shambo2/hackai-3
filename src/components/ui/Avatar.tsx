@@ -64,8 +64,9 @@ export function Avatar({ name, seed, size = "md", ring = "none", decorative, cla
         className,
       )}
       style={{
-        color: `var(--cat-${hue})`,
-        background: `color-mix(in oklab, var(--cat-${hue}) 18%, var(--raised))`,
+        // Initials in ink (>= 7:1 for the projector); the hue lives in the fill and hairline.
+        color: "var(--ink)",
+        background: `color-mix(in srgb, var(--cat-${hue}) 24%, var(--raised))`,
         boxShadow: `inset 0 0 0 1px color-mix(in oklab, var(--cat-${hue}) 40%, transparent)`,
         ...style,
       }}

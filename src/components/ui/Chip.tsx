@@ -17,14 +17,19 @@ export interface ChipProps extends HTMLAttributes<HTMLSpanElement> {
   children: ReactNode;
   /** Never truncated (a number, a weight). The label truncates first. */
   trailing?: ReactNode;
+  /** Size to content (w-max): the label never truncates. */
+  fit?: boolean;
+  /** Extra classes on the label span (e.g. container-query hiding). */
+  labelClassName?: string;
 }
 
 /** Generic chip. Colour comes from a semantic token, never ad hoc. */
-export function Chip({ color = "var(--ink-muted)", icon, size = "md", variant = "tint", className, style, children, trailing, ...rest }: ChipProps) {
+export function Chip({ color = "var(--ink-muted)", icon, size = "md", variant = "tint", className, style, children, trailing, fit, labelClassName, ...rest }: ChipProps) {
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-sm font-medium leading-none whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-sm font-medium leading-none whitespace-nowrap",
+        fit ? "w-max min-w-max" : "max-w-full",
         size === "sm" ? "h-7 px-2 text-micro" : "h-8 px-2.5 text-caption",
         variant === "tint"
           ? "tint-bg"
@@ -35,7 +40,7 @@ export function Chip({ color = "var(--ink-muted)", icon, size = "md", variant = 
       {...rest}
     >
       {icon ? <Icon name={icon} className="shrink-0" /> : null}
-      <span className="min-w-0 truncate">{children}</span>
+      <span className={cn(fit ? "whitespace-nowrap" : "min-w-0 truncate", labelClassName)}>{children}</span>
       {trailing !== undefined && trailing !== null ? <span className="tabular shrink-0">{trailing}</span> : null}
     </span>
   );
@@ -135,10 +140,14 @@ export interface TieBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, "ch
   /** Tie weight 0..1, shown as a percentage. */
   weight?: number;
   size?: "sm" | "md";
+  /** Size to content; the label never truncates (board path trails). */
+  fit?: boolean;
+  /** Classes for the label span, e.g. hide it in a very narrow container. */
+  labelClassName?: string;
 }
 
 /** Tie type label for path hops and the graph legend. */
-export function TieBadge({ type, weight, size = "sm", ...rest }: TieBadgeProps) {
+export function TieBadge({ type, weight, size = "sm", fit, labelClassName, ...rest }: TieBadgeProps) {
   return (
     <Chip
       color={`var(--tie-${type.replace("_", "-")})`}
@@ -147,6 +156,8 @@ export function TieBadge({ type, weight, size = "sm", ...rest }: TieBadgeProps) 
       variant="outline"
       title={weight !== undefined ? `${tieLabel[type]} ${Math.round(weight * 100)}%` : tieLabel[type]}
       trailing={weight !== undefined ? `${Math.round(weight * 100)}%` : undefined}
+      fit={fit}
+      labelClassName={labelClassName}
       {...rest}
     >
       {tieLabel[type]}
