@@ -44,3 +44,10 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 - /admin tunnel hint contradicts the runbook (board + /admin stay on localhost) (frontend).
 - Security LOWs: session epoch resets on restart (backend-data); rebuild from the final sha before demo (demo-ops).
 - Block 9 polish: CLS 0.4 from intended phase changes (reserve brief slot), headline count wording after reroute, legend "Pending" at end, mono ids in AnswerCard footer, exact $ figure when quoted.
+
+## Resume point (usage limit hit, 2026-12-05)
+
+- Branch `block/3-demo-strength`, last commit d1b2d55, pushed. Block 1 (#1) and Block 2 (#2) are merged to main.
+- Uncommitted, unverified ui-designer work in progress: Board.tsx, useMediaQuery.ts, DESIGN.md. The goal: once the offer check starts, collapse the brief at ALL sizes; compact claim rows under 1000 px height; all 6 claims visible at 1280/1440/1920. Resume it (SendMessage to the ui-designer agent), or verify and commit it.
+- Then: freeze → QA (full suite + e2e ×3), ui-reviewer, security delta, product-judge re-score (was 6/10), overseer → /merge-main.
+- Needs the user: OPENROUTER_API_KEY (+ OPENROUTER_MODEL) in .env.local, then `npm run demo:warm`; pick a product name; Build-in-Public post #1; a two-phone rehearsal.
