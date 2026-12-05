@@ -117,8 +117,8 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(board.getByRole("list", { name: "Warm paths, best first" })).toBeVisible({ timeout: 30_000 });
   await expect(board.getByText("Live", { exact: true }).first()).toBeVisible();
 
-  // AI strip ("AI:", accessible name "AI what it did") is on the board from the start, with at least one step.
-  const aiStrip = board.getByRole("region", { name: /^AI:? what it did$/ });
+  // AI strip ("AI:", or "AI (demo):" when every step is a demo template) is on the board from the start, with at least one step.
+  const aiStrip = board.getByRole("region", { name: /^AI( \(demo\))?:? what it did$/ });
   await expect(aiStrip).toBeVisible();
   await expect(aiStrip.getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
   await expect(aiStrip.getByText("Read the brand")).toBeVisible();
@@ -339,7 +339,7 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   const fullPoints = admin.getByRole("list", { name: "Talking points" });
   await expect(fullPoints).toHaveCount(1);
   expect(await fullPoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
-  await expect(admin.getByRole("region", { name: /^AI:? what it did$/ }).getByRole("button", { name: "Dropped 1 line with no source" })).toBeVisible();
+  await expect(admin.getByRole("region", { name: /^AI( \(demo\))?:? what it did$/ }).getByRole("button", { name: "Dropped 1 line with no source" })).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);
 
   await anon.dispose();

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AiStep } from "@/lib/api/contracts";
+import { DEMO_EVENTS } from "@/lib/api/demo-fixture";
+import { withAiSource } from "./fixture";
 import { aiSourceSummary, aiStepLabel, isDemoOnly, orderedSteps, sharedSource, showsStepDemoTag } from "./ai-steps";
 
 const at = "2026-12-06T15:00:00.000Z";
@@ -75,5 +77,32 @@ describe("showsStepDemoTag (brief fell back to demo)", () => {
     expect(isDemoOnly(allDemo)).toBe(true);
     const cachedBrief = step({ step: "synthesizeBrief", source: "cache" });
     expect(showsStepDemoTag(cachedBrief, [step({ step: "parseTarget", source: "demo" }), cachedBrief])).toBe(false);
+  });
+});
+
+describe("short labels (below 1400 px, one line at 1280)", () => {
+  it("shortens the long steps", () => {
+    expect(aiStepLabel(step({ step: "parseTarget" }), true)).toBe("Read brand");
+    expect(aiStepLabel(step({ step: "synthesizeBrief", summary: "Drafted 7 lines" }), true)).toBe("Drafted 7");
+    expect(aiStepLabel(step({ step: "grounding", source: "code", details: [d("x", "No source")] }), true)).toBe("Dropped 1 unsourced");
+    expect(aiStepLabel(step({ step: "grounding", source: "code" }), true)).toBe("All cited");
+  });
+});
+
+describe("fixture ?aiSource hook", () => {
+  const sources = (mode: Parameters<typeof withAiSource>[1]) =>
+    withAiSource(DEMO_EVENTS, mode).flatMap((e) => (e.type === "ai.step" ? [[e.payload.step.step, e.payload.step.source]] : []));
+  it("demo turns every model step into a demo template; code stays code", () => {
+    const s = sources("demo");
+    expect(s.filter(([n]) => n !== "grounding").every(([, src]) => src === "demo")).toBe(true);
+    expect(s.find(([n]) => n === "grounding")?.[1]).toBe("code");
+  });
+  it("demo-brief changes only the brief step", () => {
+    const s = sources("demo-brief");
+    expect(s.find(([n]) => n === "synthesizeBrief")?.[1]).toBe("demo");
+    expect(s.find(([n]) => n === "parseTarget")?.[1]).toBe("cache");
+  });
+  it("no mode leaves the fixture alone", () => {
+    expect(withAiSource(DEMO_EVENTS, null)).toEqual(DEMO_EVENTS);
   });
 });

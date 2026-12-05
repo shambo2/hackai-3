@@ -12,6 +12,7 @@ import { AI_SOURCE_DETAIL, aiStepLabel, isDemoOnly, orderedSteps, showsStepDemoT
  */
 export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
   const ordered = useMemo(() => orderedSteps(steps), [steps]);
+  const demoOnly = isDemoOnly(ordered);
   const [openId, setOpenId] = useState<string | null>(null);
   const open = ordered.find((s) => s.id === openId) ?? null;
 
@@ -27,15 +28,17 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
   // The row keeps its height from the first paint, so the map under it never moves.
   // The source (live, cached, demo, code) is honest but lives in each step's card, not in the headline row.
   return (
-    <section aria-labelledby="ai-h" className="relative flex min-h-8 shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
-      <h2 id="ai-h" className="text-caption font-semibold text-ink-subtle">
-        AI<span aria-hidden>:</span>
+    // Never wraps: below 1400 px the labels shorten; anything still too long is clipped, not wrapped.
+    <section aria-labelledby="ai-h" className="relative flex min-h-8 shrink-0 flex-nowrap items-center gap-2 max-[1399px]:gap-1.5">
+      {/* Honesty: when every step is a demo template the label says so ("AI (demo):"). Cached and live stay in the cards. */}
+      <h2 id="ai-h" className="shrink-0 whitespace-nowrap text-caption font-semibold text-ink-subtle">
+        AI{demoOnly ? " (demo)" : ""}<span aria-hidden>:</span>
         <span className="sr-only"> what it did</span>
       </h2>
       {ordered.length ? (
-        <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-caption" aria-live="polite">
+        <ol className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden text-caption max-[1399px]:gap-0.5" aria-live="polite">
           {ordered.map((s, i) => (
-            <li key={s.step} className="flex items-center gap-1">
+            <li key={s.step} className="flex shrink-0 items-center gap-1 whitespace-nowrap max-[1399px]:gap-0.5">
               {i > 0 ? <Icon name="arrowRight" className="shrink-0 text-ink-subtle" aria-hidden /> : null}
               <button
                 type="button"
@@ -48,7 +51,8 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
                   openId === s.id && "bg-sunken",
                 )}
               >
-                {aiStepLabel(s)}
+                <span className="max-[1399px]:hidden">{aiStepLabel(s)}</span>
+                <span className="hidden max-[1399px]:inline">{aiStepLabel(s, true)}</span>
               </button>
               {showsStepDemoTag(s, ordered) ? <span className="text-caption text-ink-subtle">(demo)</span> : null}
             </li>
@@ -57,8 +61,6 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
       ) : (
         <span className="text-caption text-ink-subtle">Starting…</span>
       )}
-      {/* Honesty: templates never pass for live AI on the projector. Cached and live stay in the cards. */}
-      {isDemoOnly(ordered) ? <span className="text-caption text-ink-subtle">(demo)</span> : null}
 
       {open ? (
         <Card id="ai-detail" tone="raised" padding="sm" className="absolute left-0 top-full z-20 mt-2 w-[min(36rem,100%)]">

@@ -31,12 +31,15 @@ function recordNoun(s: AiStep): [string, string] {
   return kind ? [kind, `${kind}s`] : ["record", "records"];
 }
 
-/** One short label per step for the strip. */
-export function aiStepLabel(s: AiStep): string {
+/**
+ * One short label per step for the strip. `short` is the narrow-projector form (below 1400 px)
+ * that keeps the whole row on one line at 1280 even with a "(demo)" tag.
+ */
+export function aiStepLabel(s: AiStep, short = false): string {
   const n = count(s);
   switch (s.step) {
     case "parseTarget":
-      return "Read the brand";
+      return short ? "Read brand" : "Read the brand";
     case "matchEvidence": {
       const [one, many] = recordNoun(s);
       return `Matched ${plural(n, one, many)}`;
@@ -44,10 +47,11 @@ export function aiStepLabel(s: AiStep): string {
     case "designQuestions":
       return `Wrote ${plural(n, "question")}`;
     case "synthesizeBrief":
-      return `Drafted ${plural(n, "line")}`;
+      return short ? `Drafted ${n}` : `Drafted ${plural(n, "line")}`;
     case "grounding":
       // Only the listed lines count: the summary also mentions how many were kept.
-      return s.details.length ? `Dropped ${plural(s.details.length, "line")} with no source` : "Every line cited";
+      if (!s.details.length) return short ? "All cited" : "Every line cited";
+      return short ? `Dropped ${s.details.length} unsourced` : `Dropped ${plural(s.details.length, "line")} with no source`;
     case "checkOffer":
       return `Checked ${plural(n, "claim")}`;
   }
