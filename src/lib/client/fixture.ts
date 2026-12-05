@@ -222,6 +222,7 @@ export async function connectBuyers(): Promise<ConnectResponse> {
     belowThreshold: 3,
     newTies: 1,
     updatedTies: 0,
+    removedTies: 1,
   };
 }
 

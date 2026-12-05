@@ -7,6 +7,7 @@ import { Button, Card, Chip, ErrorState, Icon, LiveRegion, buttonClasses } from 
 import {
   CSV_ACCEPT,
   belowThresholdLine,
+  removedLine,
   connectErrorMessage,
   getActiveCheck,
   matchLine,
@@ -76,6 +77,7 @@ export function ConnectView() {
   const matches = result?.matches.map(matchLine) ?? [];
   const skipped = result ? skippedLine(result) : null;
   const below = result ? belowThresholdLine(result) : null;
+  const removed = result ? removedLine(result) : null;
   // Once there is something to see, the board link is the next step and the upload steps back.
   const boardNext = result !== null && typeof checkId === "string";
 
@@ -173,6 +175,7 @@ export function ConnectView() {
             <p className="text-lead text-ink-muted text-pretty">No creator shares enough of your buyers to connect yet.</p>
           )}
           {below ? <p className="-mt-3 text-caption text-ink-subtle">{below}</p> : null}
+          {removed ? <p className="-mt-3 text-caption text-ink-subtle">{removed}</p> : null}
 
           {checkId ? (
             <Link
