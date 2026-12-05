@@ -10,6 +10,8 @@
 // - dealtWith: brand name of the insider's strongest evidence row in the brand family
 //   (weight desc, last_at desc, id); null when the insider has none.
 // - evidence: every evidence row for the brand family, ORDER BY id, max 60.
+// - every text field is trimmed and clipped to FIELD_CAPS (derived from the LLM schemas),
+//   so one over-long legacy row can never make a later brief input fail validation.
 // - context.mutualName: mutual (path[1]) of the best answered route, else the best open
 //   route, else the best route; null when that route is direct.
 //
@@ -26,6 +28,7 @@ import type {
   PublicFact,
   SynthesizeBriefInput,
 } from "@/lib/llm/schemas";
+import { clipText, FIELD_CAPS as CAP } from "@/lib/db/field-caps";
 import { newId } from "@/lib/db/ids";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import {
@@ -38,6 +41,7 @@ import {
   listAnswersForBrands,
   listAnswersForCheck,
   listBrands,
+  listCitableIdsForCheck,
   listEvidenceForBrands,
   listRoutesForCheck,
 } from "@/lib/db/queries";
@@ -93,16 +97,16 @@ function dealtWithFor(insiderId: string, familyEvidence: readonly EvidenceRow[],
             ? -1
             : 1,
     )[0];
-  return best ? (brandNames.get(best.brand_id) ?? null) : null;
+  return best ? clipText(brandNames.get(best.brand_id), CAP.brandName) : null;
 }
 
 function toEvidenceForLlm(db: Db, e: EvidenceRow, brandNames: Map<string, string>): EvidenceForLlm {
   return {
     id: e.id,
     type: e.type,
-    detail: e.detail,
-    creatorName: getCreator(db, e.creator_id)?.name ?? null,
-    brandName: brandNames.get(e.brand_id) ?? null,
+    detail: clipText(e.detail, CAP.evidenceDetail) ?? "",
+    creatorName: clipText(getCreator(db, e.creator_id)?.name, CAP.personName),
+    brandName: clipText(brandNames.get(e.brand_id), CAP.brandName),
     amountUsd: e.amount_usd,
     daysToPay: e.days_to_pay,
     date: e.last_at.slice(0, 10),
@@ -147,13 +151,13 @@ function collectAnswers(db: Db, checkId: string, brandId: string): AnswerSet {
     const insiderId = insiderOf.get(a.id) ?? "";
     return {
       id: a.id,
-      insiderName: getCreator(db, insiderId)?.name ?? null,
-      rateRange: a.rate_range,
-      daysToPay: a.days_to_pay_label ?? a.days_to_pay,
-      contact: a.contact,
+      insiderName: clipText(getCreator(db, insiderId)?.name, CAP.personName),
+      rateRange: clipText(a.rate_range, CAP.rateRange),
+      daysToPay: clipText(a.days_to_pay_label, CAP.daysToPayLabel) ?? a.days_to_pay,
+      contact: clipText(a.contact, CAP.contact),
       again: a.again,
-      redFlags: a.red_flags,
-      note: a.note,
+      redFlags: clipText(a.red_flags, CAP.redFlags),
+      note: clipText(a.note, CAP.note),
       dealtWith: dealtWithFor(insiderId, familyEvidence, brandNames),
       live: liveIds.has(a.id),
     };
@@ -172,9 +176,9 @@ export function buildSynthesisInput(db: Db, checkId: string): Required<Synthesiz
   const route = primaryRoute(db, checkId);
   const mutualId = route ? mutualIdOf(route) : null;
   const context: BriefContext = {
-    brand: brand?.name ?? null,
-    goal: check.goal,
-    mutualName: mutualId ? (getCreator(db, mutualId)?.name ?? null) : null,
+    brand: clipText(brand?.name, CAP.brandName),
+    goal: clipText(check.goal, CAP.goal),
+    mutualName: mutualId ? clipText(getCreator(db, mutualId)?.name, CAP.personName) : null,
     liveAnswerIds,
   };
   return { answers, evidence, context };
@@ -195,6 +199,19 @@ export function publicFactsForBrand(db: Db, brandId: string): PublicFact[] {
 }
 
 /**
+ * IDs an offer-check claim may cite (F12/F15 grounding): everything listCitableIdsForCheck
+ * allows plus the public-fact ids buildCheckOfferInput passes by default (publicFactsForBrand).
+ * Pass `publicFacts` if the route gave checkOffer a different list.
+ */
+export function listCitableIdsForOfferCheck(db: Db, checkId: string, publicFacts?: readonly PublicFact[]): Set<string> {
+  const ids = listCitableIdsForCheck(db, checkId);
+  const check = getCheck(db, checkId);
+  if (!check) return ids;
+  for (const f of publicFacts ?? publicFactsForBrand(db, check.brand_id)) ids.add(f.id);
+  return ids;
+}
+
+/**
  * Input for checkOffer(offerText, answers, publicFacts). offerText defaults to the
  * check's offer_text; publicFacts default to publicFactsForBrand. Null when the check
  * is unknown or there is no offer text.
@@ -206,7 +223,7 @@ export function buildCheckOfferInput(
 ): CheckOfferInput | null {
   const check = getCheck(db, checkId);
   if (!check) return null;
-  const offerText = (opts.offerText ?? check.offer_text)?.trim();
+  const offerText = clipText(opts.offerText ?? check.offer_text, CAP.offerText);
   if (!offerText) return null;
   const { answers } = collectAnswers(db, checkId, check.brand_id);
   return { offerText, answers, publicFacts: opts.publicFacts ?? publicFactsForBrand(db, check.brand_id) };
@@ -228,10 +245,10 @@ export function buildDraftIntroInput(db: Db, routeId: string): DraftIntroInput |
   const brand = getBrand(db, check.brand_id);
   if (!requester || !mutual || !insider || !brand) return null;
   return {
-    requester: { name: requester.name, niche: requester.niche },
-    mutual: { name: mutual.name },
-    insider: { name: insider.name },
-    goal: `${check.goal} with ${brand.name}`,
+    requester: { name: clipText(requester.name, CAP.personName)!, niche: clipText(requester.niche, CAP.niche) },
+    mutual: { name: clipText(mutual.name, CAP.personName)! },
+    insider: { name: clipText(insider.name, CAP.personName)! },
+    goal: clipText(`${check.goal} with ${brand.name}`, CAP.goal)!,
   };
 }
 

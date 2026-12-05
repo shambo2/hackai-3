@@ -1,5 +1,6 @@
 import type { Db } from "./connection";
 import { parseDaysToPayOption } from "./answer-options";
+import { assertMaxLength } from "./field-caps";
 import { newId, newToken } from "./ids";
 import type {
   AgainValue,
@@ -37,7 +38,9 @@ export function listJudgeCreators(db: Db): CreatorRow[] {
 }
 
 /** Renames a creator (judge join sets the judge's display name). */
+/** Throws FieldTooLongError when the name exceeds FIELD_CAPS.personName. */
 export function renameCreator(db: Db, id: string, name: string): boolean {
+  assertMaxLength("personName", name);
   return db.prepare("UPDATE creators SET name = ? WHERE id = ?").run(name, id).changes === 1;
 }
 
@@ -102,7 +105,10 @@ export interface NewCheck {
   id?: string;
 }
 
+/** Throws FieldTooLongError when goal or offerText exceed their caps. */
 export function insertCheck(db: Db, c: NewCheck): CheckRow {
+  assertMaxLength("goal", c.goal);
+  assertMaxLength("offerText", c.offerText);
   const row: CheckRow = {
     id: c.id ?? newId("chk"),
     requester_id: c.requesterId,
@@ -227,8 +233,16 @@ export interface NewAnswer {
   id?: string;
 }
 
-/** Throws (UNIQUE constraint) if the route already has an answer. */
+/**
+ * Throws (UNIQUE constraint) if the route already has an answer, and FieldTooLongError
+ * (before touching the DB) if any free-text field exceeds its FIELD_CAPS entry.
+ */
 export function insertAnswer(db: Db, a: NewAnswer): AnswerRow {
+  assertMaxLength("rateRange", a.rateRange);
+  assertMaxLength("daysToPayLabel", a.daysToPayLabel);
+  assertMaxLength("contact", a.contact);
+  assertMaxLength("redFlags", a.redFlags);
+  assertMaxLength("note", a.note);
   const row: AnswerRow = {
     id: a.id ?? newId("ans"),
     route_id: a.routeId,
