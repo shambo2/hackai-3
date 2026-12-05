@@ -30,8 +30,14 @@ export const SEED_IDS = {
   lumen: "br_lumen",
   glow: "br_glow",
   backgroundCheck: "chk_seed_bg",
-  /** Seeded insider whose background answer is positive (Lumen direct, paid ~on time). */
-  insiderOnTime: "cr_01",
+  /**
+   * Seeded creator whose background answer is positive (Lumen direct, paid ~on time).
+   * Amara is on no live route (no Lumen evidence rows, so never a ranked insider, mutual
+   * or reroute replacement): the brief can cite her without contradicting the board.
+   */
+  insiderOnTime: "cr_15",
+  /** Live demo insider whose route stalls and reroutes (Noor via Maya). */
+  insiderStall: "cr_01",
   /** Seeded insider whose background answer contradicts: agency paid 97 days late. */
   insiderLate: "cr_02",
 } as const;
@@ -197,7 +203,7 @@ const HAND_TIES: TieSpec[] = [
   ["cr_07", "cr_03", "email", 0.45, "Emailed 12 times this year"],
   ["cr_09", "cr_04", "community", 0.35, "Same Sunday run club"],
   ["cr_08", "cr_04", "met", 0.4, "Train at the same Leslieville gym"],
-  // Background check paths (Ines asked about Lumen a month ago).
+  // Background check paths (Ines asked about Lumen a month ago; Amara answered direct).
   ["cr_10", "cr_15", "met", 0.6, "Met at a Toronto beauty meetup"],
   ["cr_15", "cr_01", "community", 0.55, "Both in the Toronto Beauty Collabs Slack"],
   ["cr_10", "cr_23", "email", 0.5, "Emailed 6 times since June"],
@@ -401,7 +407,7 @@ export function buildSeedData(): SeedData {
   ];
 
   const routes: SeedRoute[] = [
-    { id: "rt_seed_bg_1", check_id: SEED_IDS.backgroundCheck, insider_id: SEED_IDS.insiderOnTime, path: ["cr_10", "cr_15", "cr_01"], score: 0.62, status: "answered" },
+    { id: "rt_seed_bg_1", check_id: SEED_IDS.backgroundCheck, insider_id: SEED_IDS.insiderOnTime, path: ["cr_10", "cr_15"], score: 0.6, status: "answered" },
     { id: "rt_seed_bg_2", check_id: SEED_IDS.backgroundCheck, insider_id: SEED_IDS.insiderLate, path: ["cr_10", "cr_23", "cr_02"], score: 0.48, status: "answered" },
   ];
 

@@ -4,8 +4,9 @@
  *   npx tsx --conditions=react-server src/lib/llm/warm-cli.ts [--db path/to/app.db] [--judge-a "Name"] [--judge-b "Name"]
  *
  * Inputs are built from a fresh seeded in-memory DB (see warm.ts), never from --db;
- * --db only receives the llm_cache rows. Pass the judges' join names so the warmed
- * synthesizeBrief/checkOffer/draftIntro keys match the live demo.
+ * --db only receives the llm_cache rows. --judge-a/--judge-b are optional and no longer
+ * needed: judge names are swapped for "Judge A"/"Judge B" before hashing (aliases.ts), so a
+ * default warm is hit whatever names the judges join with.
  *
  * `--conditions=react-server` lets the `server-only` guards (llm/config.ts, client.ts)
  * resolve to their no-op export outside Next; plain `tsx` throws on them.

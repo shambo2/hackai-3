@@ -39,7 +39,7 @@ limitations). The board's live updates use SSE. So:
 | `scripts\demo\stop-demo.ps1` | Stops the server and the tunnel it started. |
 | `scripts\demo\qr.ps1` | Regenerates `data\demo\qr\judge-a.png`, `judge-b.png` and `index.html` (both codes, full screen) for `<url>/join?slot=a` and `?slot=b`. `-Lan` uses the laptop's LAN IP; `-Open` opens the page. |
 | `scripts\demo\health.ps1` | GETs `/`, `/join?slot=a`, `/join?slot=b`, `/admin`, the admin API (401 without the secret, 200 with it), the join-status poll route and the latest check, through the public URL with latency; then holds the SSE stream open for 20 s via the public URL and via localhost. PASS / FAIL / WARN per line. Changes nothing. |
-| `scripts\demo\warm.ps1` | `npm run llm:warm` with the judges' names (`-JudgeA`, `-JudgeB`, or `-FromServer` to use the names typed at /join). Needs `OPENROUTER_API_KEY`. |
+| `scripts\demo\warm.ps1` | Wraps `npm run llm:warm` and counts the ok calls (expect 12). Needs `OPENROUTER_API_KEY`. Run it only after a model, prompt or seed change. Judge names don't matter: they are masked before hashing. |
 | `scripts\demo\golden.ps1` | `-Save` stores the active check's events as the golden run (`POST /api/admin/golden/save`, file `data\demo\golden.json`; `-CheckId` to pick another). `-Restore [-Speed 2]` replays it into a new check (`POST /api/admin/replay {source: golden}`) and prints `/check/<id>`. `-Info` shows what's saved. Survives reset; no restart. |
 | `scripts\demo\rehearse.ps1` | Rehearsal timer: shows each cue, you press Enter as it happens, prints the slip, logs splits to `data\demo\rehearsal-log.csv`. |
 
@@ -77,7 +77,7 @@ A judge route never times out, so a slow judge is never rerouted away. Exactly o
 - [ ] Windows: Focus assist / Do not disturb on, notifications off, Teams/Discord/Slack quit, OneDrive sync paused, Windows Update paused, power plan "Best performance", screen sleep off.
 - [ ] Phone hotspot tested: laptop connects, hotspot name and password on a sticky note. Phone charged.
 - [ ] `git status` clean on the demo commit; `npm ci` done.
-- [ ] `.\scripts\demo\warm.ps1` (default names, or the room's judge names if known). It must end with **12 ok**. Any change to the model, a prompt, the judges' names, Judge B's taps or the seed means re-warm and check for 12 ok again.
+- [ ] Cache warmed for this build: `.\scripts\demo\warm.ps1` ended with **12 ok**. Re-warm only after a change to the model, a prompt, Judge B's taps or the seed. Judge names don't matter (masked before hashing).
 - [ ] `.\scripts\demo\start-demo.ps1 -DemoMode on`: DEMO_MODE on, serving the warmed cache (real model output). All lines PASS. Keep DEMO_MODE on for the demo: live calls take 4–7 s for the brief and 6–8 s for the offer check.
 - [ ] `EMAIL_HASH_SALT` is set in `.env.local` (16+ characters), otherwise `/connect` shows "not set up".
 - [ ] `/admin` on localhost: enter the secret once (sets the presenter cookie for this browser, ~12 h).
@@ -103,7 +103,6 @@ A judge route never times out, so a slow judge is never rerouted away. Exactly o
 
 - [ ] QR tab on screen. "Two volunteers: scan the left code if you'll pass a message along, the right one if you'll answer a question. Type your first name."
 - [ ] `/admin` shows both judges joined. If not: hand them the backup printout, or read the short URL aloud.
-- [ ] **Right after they join: `.\scripts\demo\warm.ps1 -FromServer`** (about 55 s, ends with 12 ok). Without it the brief, the offer check and the intro fall back to "(demo)", and the intro says "Hi Judge,".
 - [ ] Switch to tab 1. Stopwatch ready. Breathe.
 
 ## The 4-minute script
@@ -117,8 +116,8 @@ Planned clock: check created ~0:50, so t0 + 100 s stall lands ~2:30. Fallbacks a
 | 1:00–1:45 Board | "Three people in my network have actually worked with Lumen. Here's the evidence for each: invoices, email threads and paid posts, and how recent they are. And here's the warmest path to each one, through people I know." | Point at evidence chips, then the lit paths on the map. | 3 insiders, routes ranked. Judge A's phone flips from waiting to the forward screen within 2 s. | Board empty or broken → `/admin` Replay the golden run (speed 1) and keep narrating. |
 | 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. Judge B's taps are in "Judge B's taps" below. | Forward lights the route. Judge B's answer card shows **"$1,500-$2,000"** (default taps: rate band, then Send). No $1,800 and no net-60 on the card: the $1,800 arrives in the brief, cited to the invoice. | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): the full rehearsed answer, warmed too. Phone can't load → same button, say "and here's the answer coming in." |
 | 2:30–3:00 Stall + reroute | "Not everyone answers. This route went quiet, so it moved on to the next-best path by itself. And another creator just added: the agency paid her 97 days late." | Point at the stalled route turning grey and the new route lighting up; then the new answer card. | route.stalled at ~2:30, "Stalled" for 2.5 s, then rerouted; late answer ~2:40. | Nothing stalled by 2:35 → `/admin` Stall. No 97-days card by 2:45 → `/admin` Trigger answer (late). |
-| 3:00–3:30 Brief | "So before I reply to Lumen, I get this: $1,500 to $2,000, and the conflict: the brand paid direct on net-60, the agency took 97 days. Every line cites an answer or a record. And it drafted the intro through [Judge A]." Then **one** grounding line, picked by the brief's source (see "Grounding line at 3:00" below). | Point at the rate line, then the red-flag line and its citation mark (hover: the Lumen invoice, whose excerpt shows $1,800). Tap the **"Drafted N lines"** step in the AI strip to see its source (Demo / Cached / Live), then follow "Grounding line at 3:00". Then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
-| 3:30–4:00 Offer + close | "And when an offer looks too good," [paste the offer] "it checks each claim against what insiders said." … Close: "Reach any brand through the creators who've already worked with it." | Paste the exact text from "Offer text to paste" below after tapping **Paste an offer** (until that UI change lands the button reads "Got an offer? Paste it to check it"), then submit. Then stop. | It checks each claim; two contradicted: the **$149 starter-kit fee** (cited to Lumen's no-fees fact) and **net-15**. Lead with those two. The look-alike domain is only "unverified"; don't call it fake. | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
+| 3:00–3:30 Brief | "So before I reply to Lumen, I get this: $1,500 to $2,000, and the conflict: the brand paid direct on net-60, the agency took 97 days. Every line cites an answer or a record. And it drafted the intro through [Judge A]." (The intro opens "Hi <Judge A's first name>,".) Then **one** grounding line, picked by the brief's source (see "Grounding line at 3:00" below). | Point at the rate line, then the payment-outcomes line (Lumen on time at net-60, Glow Agency 97 days) and its citation mark (hover: the Lumen invoice). Tap the **"Drafted N lines"** step in the AI strip to see its source (Demo / Cached / Live), then follow "Grounding line at 3:00". Then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
+| 3:30–4:00 Offer + close | "And when an offer looks too good," [paste the offer] "it checks each claim against what insiders said." … Close: "Reach any brand through the creators who've already worked with it." | Paste the exact text from "Offer text to paste" below after tapping **Paste an offer**, then submit. Then stop. | Two contradicted: the **look-alike reply domain** (kara@lumen-skincare-partners.example, registered 9 days ago; Lumen's real domain is lumenskincare.example) and the **$149 starter-kit fee** (Lumen never charges creators). Say: "Two red flags: the reply address isn't Lumen's real domain, and Lumen never charges creators a fee." net-15 and $2,500 show as Unverified ("get it in writing"); don't call them false. | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
 
 Total budget 3:50. If you're at 3:40 before the offer, skip it and close.
 
@@ -144,13 +143,15 @@ With the warmed cache the strip says **Cached** and "Every line cited": use **(c
 
 The warmed `data/app.db` holds real model output; every model step reads Cached. For the default rate-only tap the brief says:
 
-1. "Ask for $1,500–$2,000 for one paid reel. Lumen paid $1,500 for a reel booked directly."
-2. "Ask for net-45 in writing before you start. Lumen agreed to those terms on a direct reel deal."
-3. "Pitch Lumen's brand partnerships team directly at dana@lumenskincare.example."
-4. "Watch for different payment outcomes: Lumen paid a direct invoice in 58 days under net-60, while Glow Agency paid late, taking 97 days and three reminders." It cites the Lumen invoice, whose excerpt shows $1,800.
-5. "Open with: Judge A suggested I reach out about creating a paid reel for Lumen Skincare."
+1. "Ask for $1,500–$2,000 for one reel. Lumen paid $1,500 for a standalone reel."
+2. "If Lumen wants stories too, price them into the package. Use the $1,800 invoice for one reel and three stories as a benchmark."
+3. "Contact Lumen's brand partnerships team directly at dana@lumenskincare.example."
+4. "Ask for net-45 in writing. Lumen has agreed to net-45 on a direct deal, though another direct deal was net-60."
+5. "Watch for different payment outcomes: Lumen paid a direct invoice on time at net-60, while Glow Agency took 97 days and paid only after three reminders."
 
-These are the default path (rate-only tap). The `/admin` Trigger answer fallback brief words these lines slightly differently; same facts.
+The brief has no opener line; the intro through Judge A is drafted separately and starts "Hi <first name>,". Warmed with judges "Priya Shah" and "Marcus Lee", but names are masked before hashing, so any names hit the same cache.
+
+These are the default path (rate-only tap). Noor's route stalls with no contradiction; the on-time background answer belongs to Amara Nwosu. The `/admin` Trigger answer fallback brief words these lines slightly differently; same facts.
 
 No line is struck through: the strip says "Every line cited" (case (c) above). Spoken line: "$1,500 to $2,000, and the conflict: the brand paid direct on net-60, the agency took 97 days."
 
@@ -166,7 +167,7 @@ These lines change whenever someone re-warms. Re-warm before the final script lo
 4. "Ask for net-30 or 50% upfront, with a late-payment clause in writing."
 5. Struck through: "Lumen offers a $500 bonus when a reel passes 1M views; ask for it in the contract." — removed: no source.
 6. "Avoid routing the deal through Glow Agency; it paid one creator 97 days after the invoice."
-7. "Open with: [Judge A] suggested I reach out about a paid reel with Lumen." Plus the drafted intro through Judge A.
+7. (Fixture only) "Open with: [Judge A] suggested I reach out about a paid reel with Lumen." The warmed brief has no opener line.
 
 Line 5 exists only in DEMO_MODE: the fixture plants it so the grounding check has something to remove. It never appears in a Cached or Live brief, so never call it a model hallucination. Use case (a) of "Grounding line at 3:00".
 
@@ -178,7 +179,7 @@ Paste exactly this (`DEMO_OFFER_TEXT` in `src/lib/llm/demo-ids.ts`). DEMO_MODE a
 Hi! I'm Kara from Glow Agency, the official creator partner for Lumen Skincare. We'd love you for a paid reel: $2,500, paid net-15. To lock your spot, send a $149 refundable starter-kit fee today. Dana on the Lumen team approved you personally, but this offer expires in 24 hours. Reply to kara@lumen-skincare-partners.example
 ```
 
-The offer check (warmed) checks each claim; two contradicted: the $149 fee (cited to Lumen's no-fees fact) and net-15. Lead with those two. The look-alike domain is only "unverified". Don't quote a claim count: it differs between the default path and the /admin fallback.
+The offer check (warmed) checks each claim; two contradicted: the look-alike reply domain (kara@lumen-skincare-partners.example, registered 9 days ago; the official domain is lumenskincare.example) and the $149 fee (Lumen never charges creators). net-15 and $2,500 are Unverified ("get it in writing"). Spoken line: "Two red flags: the reply address isn't Lumen's real domain, and Lumen never charges creators a fee." Don't quote a claim count: it differs between the default path and the /admin fallback.
 
 Rehearsal only: in fixture mode (`NEXT_PUBLIC_USE_FIXTURE=1`) the offer auto-submits at about 20 s, so "Paste an offer" is clickable only briefly. The real server doesn't do this.
 
@@ -186,8 +187,7 @@ Rehearsal only: in fixture mode (`NEXT_PUBLIC_USE_FIXTURE=1`) the offer auto-sub
 
 - One row under the board header, in plain words ("Read the brand → Matched 4 records → …").
 - The source of each step (Live, Cached, Demo, or Checked by code) is in the card that opens when you tap the step, and in `/admin`; the row itself doesn't show it. Before the demo, tap each step once or glance at `/admin` to confirm.
-- `data/app.db` is warmed with real model output, so with DEMO_MODE on every model step reads **Cached**. A cache miss (new judge names, other taps, a different offer text) falls back to **Demo**: re-warm (`warm.ps1`, check for 12 ok). Don't call a Demo step "the model".
-- Warm with the judges' names if you know them (`warm.ps1 -JudgeA <name> -JudgeB <name>`, or `-FromServer` once they've joined). The names are part of the brief/intro cache key.
+- `data/app.db` is warmed with real model output, so with DEMO_MODE on every model step reads **Cached**. A cache miss (other taps, a different offer text, or a model, prompt or seed change) falls back to **Demo**: re-warm (`warm.ps1`, check for 12 ok). Judge names never cause a miss. Don't call a Demo step "the model".
 
 ### Optional 10-second beat after the 4 minutes: "Where does the network come from?"
 
@@ -266,7 +266,7 @@ Do this at least once before judging. Record the timings in the rehearsal log.
   - Watch the stall, the reroute, the 97-days card and the brief.
   - Paste the offer text verbatim.
 - [ ] Check on the phones: the join → waiting → ask flip comes within 2 s of Find insiders; one-handed at phone width; Send answers within 2 s.
-- [ ] Check on the board: the answer card shows the band; every model step reads Cached and the strip says "Every line cited"; the red-flag line cites the invoice ($1,800 in its excerpt); offer check: two contradicted, the $149 fee and net-15.
+- [ ] Check on the board: the answer card shows the band; every model step reads Cached and the strip says "Every line cited"; the payment-outcomes line cites the invoice; offer check: two contradicted, the look-alike reply domain and the $149 fee; net-15 and $2,500 Unverified.
 - [ ] If it was clean, `.\scripts\demo\golden.ps1 -Save`.
 - [ ] Copy the total, the worst slip and the phone models/browsers into the rehearsal log below.
 
@@ -293,4 +293,4 @@ Target: total ≤ 3:50, no slip over 10 s.
 - Quick tunnels: no SSE (board stays on localhost), 200 in-flight request limit, no uptime guarantee, new URL on every start. Keep the hotspot + `-Tunnel lan` path rehearsed.
 - Phone browsers: iOS Safari and Android Chrome on the venue network, with mobile data as backup; the join page must work at 375 px one-handed.
 - Projector: unknown resolution and adapter; test at 1280×720 and bring both HDMI and USB-C adapters.
-- Warmed cache keys use the judges' names; names typed differently at /join fall back to fixtures under DEMO_MODE.
+- Warmed cache keys don't depend on judge names (masked before hashing). A model, prompt, seed or tap change still needs a re-warm, or steps fall back to Demo.

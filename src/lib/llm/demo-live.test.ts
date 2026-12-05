@@ -116,7 +116,7 @@ function expectBriefFollowsAnswer(items: BriefItem[], live: AnswerForLlm, citabl
   const flagLines = items.filter((i) => i.kind === "red_flag" && i !== conflict);
   expect(flagLines).toHaveLength(live.redFlags && live.redFlags !== "None" ? 1 : 0);
 
-  expect(items.find((i) => i.kind === "opener")?.text).toContain("Judge A");
+  expect(items.some((i) => (i.kind as string) === "opener")).toBe(false);
   for (const i of items) expect(i.text).not.toMatch(/\{\{|\}\}/);
 }
 
@@ -229,7 +229,8 @@ describe("DEMO_MODE brief: every designQuestions option combination", () => {
       }
       // Lines citing her answer only when they use something she said.
       if (!live.daysToPay) expect(items.find((i) => /net-30 or 50% upfront/.test(i.text))?.citations).not.toContain(liveId);
-      expect(text).toContain("Judge A");
+      // No opener line (synthesizeBrief@3): the brief does not name the mutual.
+      expect(text).not.toContain("Judge A");
 
       const offer = buildCheckOfferInput(db, checkId, { offerText: DEMO_OFFER_TEXT }) as NonNullable<ReturnType<typeof buildCheckOfferInput>>;
       const claims = await checkOffer(offer.offerText, offer.answers, offer.publicFacts);
@@ -292,7 +293,8 @@ describe("DEMO_MODE checkOffer follows the live answer", () => {
             const live: AnswerForLlm = { id: liveId, rateRange, daysToPay, contact, again, live: true };
             const claims = await checkOffer(offerText, [...answers, live], publicFacts);
             for (const c of claims) for (const id of c.citations) expect(known).toContain(id);
-            expect(claims.filter((c) => c.status === "contradicted").length).toBeGreaterThanOrEqual(3);
+            expect(claims.filter((c) => c.status === "contradicted")).toHaveLength(2);
+            expect(claims.find((c) => c.claim.includes("net-15"))?.status).toBe("unverified");
             const approval = claims.find((c) => c.claim.startsWith("Dana"));
             expect(approval?.citations.includes(liveId)).toBe(contact.startsWith("Dana"));
             const rate = claims.find((c) => c.claim.includes("$2,500"));

@@ -13,7 +13,9 @@
 // - every text field is trimmed and clipped to FIELD_CAPS (derived from the LLM schemas),
 //   so one over-long legacy row can never make a later brief input fail validation.
 // - context.mutualName: mutual (path[1]) of the best answered route, else the best open
-//   route, else the best route; null when that route is direct.
+//   route, else the best route; null when that route is direct. Kept as context only:
+//   synthesizeBrief@3 writes no opener line, so the brief never names the mutual (the
+//   intro through the mutual is draftIntro's job). Still part of the cache key.
 //
 // No `server-only` guard: warm-cli (tsx, outside Next) imports this.
 import type { Db } from "@/lib/db/open";
@@ -75,7 +77,7 @@ function mutualIdOf(route: RouteRow): string | null {
   return p.length >= 3 ? p[1] : null;
 }
 
-/** Route whose mutual the brief opener should name (see header). */
+/** Route whose mutual goes in context.mutualName (see header). */
 export function primaryRoute(db: Db, checkId: string): RouteRow | undefined {
   const routes = listRoutesForCheck(db, checkId); // score desc, id
   return (

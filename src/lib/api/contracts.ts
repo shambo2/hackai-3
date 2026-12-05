@@ -1044,6 +1044,13 @@ export const EVENT_PAYLOAD_SCHEMAS = {
    * No count and no name: below the minimum nothing is counted individually.
    */
   "tie.removed": z.object({ linkId: Id }),
+  /**
+   * A person on this board changed their display name (a judge joined or re-joined after the
+   * check started, or the presenter overrode a seat). The reducer swaps the name everywhere
+   * the snapshot holds it: map node, insider, route names and hops, answer author/via.
+   * Names only; never a token.
+   */
+  "person.renamed": z.object({ creatorId: Id, name: Name.max(JOIN_NAME_MAX) }),
 } as const satisfies Record<EventType, z.ZodType>;
 
 export type EventPayloads = { [K in EventType]: z.infer<(typeof EVENT_PAYLOAD_SCHEMAS)[K]> };

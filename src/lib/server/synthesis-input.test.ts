@@ -52,7 +52,7 @@ describe("createCheckWithRoutes", () => {
   it("inserts the check and the 3 selected routes (Judge B first, via Judge A) with DEMO_TIMING deadlines", () => {
     const { check, routes, ranking } = lumenCheck();
     expect(check).toMatchObject({ requester_id: SEED_IDS.requester, brand_id: SEED_IDS.lumen, status: "running" });
-    expect(routes.map((r) => r.insider_id)).toEqual([SEED_IDS.judgeB, SEED_IDS.insiderOnTime, SEED_IDS.insiderLate]);
+    expect(routes.map((r) => r.insider_id)).toEqual([SEED_IDS.judgeB, SEED_IDS.insiderStall, SEED_IDS.insiderLate]);
     expect(JSON.parse(routes[0].path_json)).toEqual([SEED_IDS.requester, SEED_IDS.judgeA, SEED_IDS.judgeB]);
     // Judge route: no deadline; Noor (stall target): t0 + 100 s; Tessa (late answer): none.
     const stall = new Date(Date.parse(DEMO_NOW) + 100_000).toISOString();
@@ -78,8 +78,8 @@ describe("answers: days_to_pay_label", () => {
 
 describe("answerIdForInsider", () => {
   it("gives Judge B the fixed demo id once, then random ids; others always random", () => {
-    expect(answerIdForInsider(db, SEED_IDS.insiderOnTime)).toMatch(/^ans_/);
-    expect(answerIdForInsider(db, SEED_IDS.insiderOnTime)).not.toBe(DEMO_IDS.answers.judgeB);
+    expect(answerIdForInsider(db, SEED_IDS.insiderStall)).toMatch(/^ans_/);
+    expect(answerIdForInsider(db, SEED_IDS.insiderStall)).not.toBe(DEMO_IDS.answers.judgeB);
     const { check } = lumenCheck();
     expect(judgeBAnswers(check.id).id).toBe(DEMO_IDS.answers.judgeB);
     expect(answerIdForInsider(db, SEED_IDS.judgeB)).not.toBe(DEMO_IDS.answers.judgeB);
@@ -130,7 +130,7 @@ describe("buildSynthesisInput", () => {
     judgeBAnswers(check.id);
     const input = buildSynthesisInput(db, check.id)!;
     const [ok, late, live] = input.answers;
-    expect(ok).toMatchObject({ id: DEMO_IDS.answers.seedOk, insiderName: "Noor Haddad", daysToPay: 42, dealtWith: "Lumen Skincare", live: false });
+    expect(ok).toMatchObject({ id: DEMO_IDS.answers.seedOk, insiderName: "Amara Nwosu", daysToPay: 42, dealtWith: null, live: false });
     expect(late).toMatchObject({ id: DEMO_IDS.answers.seedLate, insiderName: "Tessa Okafor", daysToPay: 97, dealtWith: "Glow Agency", again: "no" });
     expect(live).toMatchObject({
       id: DEMO_IDS.answers.judgeB,

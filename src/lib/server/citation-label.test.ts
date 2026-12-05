@@ -21,6 +21,7 @@ const NOW = new Date("2026-12-06T15:00:50.000Z");
 describe("citationLabel", () => {
   it("names answers by the insider's first name and evidence by type and brand", () => {
     expect(citationLabel(db, "ans_seed_late")).toBe("Tessa's answer");
+    expect(citationLabel(db, "ans_seed_ok")).toBe("Amara's answer");
     expect(citationLabel(db, "ev_lumen_invoice_1")).toBe("Invoice to Lumen Skincare");
     expect(citationLabel(db, "ev_lumen_email_1")).toBe("Email thread with Lumen Skincare");
     expect(citationLabel(db, "ev_lumen_post_1")).toBe("Post for Lumen Skincare");
@@ -68,9 +69,11 @@ describe("invoice citation excerpt", () => {
   });
 
   it("a seeded background answer on another check does not reveal the amount in a new check", () => {
-    // cr_01 answered on the seeded background check; ev_03 is their $1,500 Lumen invoice.
-    expect(excerpt(SEED_IDS.backgroundCheck, "ev_03")).toMatch(/\$1,500/);
+    // Tessa answered on the seeded background check; ev_glow_invoice_1 is her $1,000 Glow invoice.
+    expect(excerpt(SEED_IDS.backgroundCheck, "ev_glow_invoice_1")).toMatch(/\$1,000/);
     const fresh = insertCheck(db, { requesterId: "cr_you", brandId: "br_lumen", goal: "paid reel" });
-    expect(excerpt(fresh.id, "ev_03")).not.toMatch(/\$/);
+    expect(excerpt(fresh.id, "ev_glow_invoice_1")).not.toMatch(/\$/);
+    // Noor (live stall insider) never answered anywhere, so her invoice stays redacted.
+    expect(excerpt(SEED_IDS.backgroundCheck, "ev_03")).not.toMatch(/\$/);
   });
 });

@@ -52,10 +52,15 @@ describe("DEMO_MODE", () => {
     const conflict = brief.find((i) => i.kind === "red_flag");
     expect(conflict?.text).toMatch(/97 days/);
     expect(conflict?.citations).toEqual(expect.arrayContaining([DEMO_IDS.answers.judgeB, DEMO_IDS.answers.seedLate]));
-    expect(brief.find((i) => i.kind === "opener")?.text).toContain("Judge A");
+    expect(brief.some((i) => (i.kind as string) === "opener")).toBe(false);
 
     const claims = await checkOffer(DEMO_OFFER_TEXT, REHEARSED_ANSWERS, REHEARSED_PUBLIC_FACTS);
-    expect(claims.filter((c) => c.status === "contradicted").length).toBeGreaterThanOrEqual(3);
+    // Only direct conflicts: the look-alike domain and the fee. Better pay or terms stay unverified.
+    expect(claims.filter((c) => c.status === "contradicted").map((c) => c.claim)).toEqual([
+      expect.stringContaining("lumen-skincare-partners.example"),
+      expect.stringContaining("$149"),
+    ]);
+    expect(claims.find((c) => c.claim.includes("net-15"))?.status).toBe("unverified");
 
     const intro = await draftIntro(
       REHEARSED_PEOPLE.requester,
@@ -90,7 +95,7 @@ describe("DEMO_MODE", () => {
     const brief = await synthesizeBrief(live, [], { brand: "Lumen Skincare", mutualName: "Ana Ruiz" });
     const conflict = brief.find((i) => i.kind === "red_flag");
     expect(conflict?.citations).toEqual(["ans_x7Kq", "ans_9pLm"]);
-    expect(brief.find((i) => i.kind === "opener")?.text).toContain("Ana Ruiz");
+    expect(brief.some((i) => (i.kind as string) === "opener")).toBe(false);
   });
 
   it("unknown input returns a typed demo_miss error, not a hang or a network call", async () => {

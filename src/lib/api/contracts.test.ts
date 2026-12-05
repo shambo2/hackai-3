@@ -200,7 +200,7 @@ describe("events", () => {
   it("the demo run covers every event type and each event round-trips", () => {
     const seen = new Set(DEMO_EVENTS.map((e) => e.type));
     // answer.added is reserved; tie.added only comes from the optional buyer upload (F14).
-    for (const t of EVENT_TYPES) if (t !== "answer.added" && t !== "tie.added" && t !== "tie.removed") expect(seen, t).toContain(t);
+    for (const t of EVENT_TYPES) if (t !== "answer.added" && t !== "tie.added" && t !== "tie.removed" && t !== "person.renamed") expect(seen, t).toContain(t);
     for (const e of DEMO_EVENTS) {
       roundTrip(BoardEventSchema, e);
       expect(parseBoardEvent(JSON.stringify(e))).toEqual(e);

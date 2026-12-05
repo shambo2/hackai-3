@@ -207,3 +207,76 @@ Low: the client fixture's Judge B card still shows "$1,800 · 60d · Dana", whil
 2. Runbook taps and offer text: **closed**. "Judge B's taps (say exactly this)", the band on the card, `DEMO_OFFER_TEXT` printed verbatim.
 3. Brief hidden at the close: **closed**. The compact three-row brief stays visible, there is one Share brief, and the claims carry tag and reason (truncated at 1280, see gap 3).
 - F14 "where's my network": **closed** (built and walked).
+
+## 2026-12-05 16:06 — After Block 5 (main @ e6a53b5, judged on the real demo path)
+
+First walk on the **real** demo path, not fixtures.
+- Setup: a `git archive` of e6a53b5 in the scratchpad, plus copies of `data/app.db` (13 warmed `llm_cache` rows) and `.env.local`. The key was never printed. The `.env.local` copy and the whole scratch tree were deleted afterwards.
+- Server: `next build && next start` on port 3260 with `DEMO_MODE=true`, so the cache was used and nothing was spent on the API. A throwaway `ADMIN_SECRET` overrode the real one, and `turbopack.root` was widened so the linked node_modules resolves.
+- Flow:
+  1. Unlocked `/admin` and pressed Reset (seats freed, "Fresh seed loaded").
+  2. Joined Judge A and Judge B at 375×812, each in its own browser context.
+  3. Created the Lumen check from `/`.
+  4. Judge A tapped Forward. Judge B tapped only "$1,500-$2,000", then Send.
+  5. Let the stall, reroute and late answer play.
+  6. Read the brief at 1440×900 and 1280×720, then pasted `DEMO_OFFER_TEXT`.
+  7. Ran the `/connect` sample upload against the active check.
+- Unit tests on the copy: 60 files, 580 tests, all pass.
+- Not scored: the pending glass redesign.
+
+### Scorecard
+| Criterion | Score | Why |
+| --- | --- | --- |
+| Functionality | 9 (+1) | The real flow ran end to end with no hiccups or fallbacks. The board was up in under 1 s. Live updates reached the board, phones polled through, the stall/reroute/late-answer timers fired by themselves, and the brief, offer check and live "New connection" tie all landed. Minus: the answer card shows "—" for untapped fields. |
+| Creativity | 8 (=) | Same strong loop. The real model adds texture: "Read 'Lumen Skincare' as Lumen Skincare (skincare brand), agency Glow Agency"; 5 model-written rate bands; a 7-claim offer split. |
+| Requirements | 8 (=) | All four parts are on screen with real output: rate, terms, contact, red flag, an opener naming Judge A, and an intro through Judge A. Credibility nick: the brief cites "Noor's answer" while the board just said "Noor Haddad didn't answer in time". It's a seeded past answer, but the room will read it as a contradiction. |
+| Best Design | 7 (−1) | The real-data map is busier than the fixture. At 1280×720, "You" / "Lumen Skincare" and "Judge A" / "Judge B" / "Lumen Skincare" / "Owen Takahashi" stack close; the rerouted line runs over the You→Kofi line. At the close, 1280×720 shows 4 of 7 claims. The answer card shows two empty "—" fields after a rate-only tap. Phones and `/connect` stay clean. (The glass redesign is not scored.) |
+| Most AI Native | 8 (+2) | All six steps came from real cached model output. The events table shows parseTarget, matchEvidence, designQuestions, synthesizeBrief and checkOffer as `cache`, and grounding as `code`. The strip reads "Read the brand → Matched 6 records → Wrote 5 questions → Drafted 5 lines → Every line cited → Checked 7 claims" with no "(demo)". The brief is synthesis, not templates; it reconciles direct net-60 vs agency 97 days. Minus: the real offer check is weaker than the fixture — see the demo walk. |
+| Best for Creators | 8 (=) | "Ask for $1,500–$2,000 … Ask for net-45 in writing … Pitch … dana@lumenskincare.example" is usable tomorrow. `/connect` says "Emails are hashed as they arrive. Only the counts are shown." |
+| Overall (finalist likelihood) | 8 (+1) | It now holds up as a real AI product on the real path. The remaining risks are credibility details a sharp judge can catch, not missing features. |
+
+### Demo walk (real server, wall clock from Find insiders = t0)
+| Time | Step | works/fallback/broken | Notes |
+| --- | --- | --- | --- |
+| 0:00–0:30 | Hook | works | — |
+| 0:30–1:00 | Pick target | works (cached parse) | "3 insiders, 3 warm paths" in under 1 s. "next path in 1:40" countdown on the stall route. Strip: "Read the brand → Matched 6 records". |
+| 1:00–1:45 | Insiders + paths | works | Chips: "Met in person · strong tie", "Invoice to Lumen Skincare 6w"; no amounts. The 40-node network shows faintly behind the lit paths. |
+| 1:45–2:30 | Judges | works | Judges joined before t0 and waited ("You're in. Waiting for the ask…"). The ask appeared by itself. Judge A: "Why Judge B: Judge B sent Lumen Skincare an invoice 40 days ago", then 1 tap. Judge B: 5 model-written bands, then "Sent. Thanks, Judge B!". Answer on the board at about t0+47 s. Card: "PAID $1,500-$2,000 · DAYS TO PAY — · ASK FOR —". |
+| 2:30–3:00 | Stall → reroute → late answer | works (timers) | At about t0+95 s: "Noor Haddad didn't answer in time · Rerouted · Trying Dev Arora through Owen Takahashi instead." I never caught the "Noor didn't answer, trying another path" headline that the fixture showed; the 2.5 s stalled beat may be too short to see. Dev Arora then stays Pending to the end. |
+| 3:00–3:30 | Brief + intro | works (cached real output) | "Every line cites an answer or a record." 5 lines: ask_for ×2, contact, red_flag, opener. Strip: "Every line cited" (0 dropped, so no struck line; runbook case (c)). Intro begins "Hi Judge, could you forward…" — the unnamed-judge artifact the runbook warns about. |
+| 3:30–4:00 | Offer | works (cached), weaker | "Paste an offer" opens a textarea; "Check this offer" gives 7 claims in about 3 s. Contradicted (2): Pay terms (net-45 vs 97 days), Upfront fee. Unverified (5): the official-partner claim, Kara/the lookalike reply domain, $2,500, Dana's approval, 24 h. The fixture contradicted the sender-domain claim; the real model leaves the lookalike domain "Unverified", and $2,500 vs reported $1,500–$2,000 is also only Unverified. The scam beat now lands on 2 red rows, not 3. |
+| extra | `/connect` | works | "Read 58 rows · 54 buyers. 1 new connection. You and Ravi Menon share 15 buyers". The board feed adds "New connection — You and Ravi Menon share 15 buyers." live. |
+
+### Scope F1–F16
+F1–F12 done. F14 done (now verified on the real server). F13 missing, F15 partial (seeded public facts), F16 missing. No F3–F10 alerts.
+
+### Judge objections
+| Objection | Answer today | Shown on screen? |
+| --- | --- | --- |
+| "Will insiders answer?" | One tap through a friend. | Yes, live. |
+| "Where does the network come from?" | Buyer overlap, hashed, counts only, plus evidence. | Yes via `/connect`, and the board feed now shows the new tie live. Still not a scripted beat. |
+| "Isn't this Clara?" | A person, a path, and cited points, for agencies too. | Yes. |
+| "Is the AI making things up?" | Every line cites an answer or record; code drops uncited lines. | Yes ("Every line cited", citation popovers). Weak spot: the opener "Judge A suggested I reach out…" cites Judge B's "$1,500-$2,000", a citation that doesn't support the line. Grounding checks that the ID exists, not that it supports the line. |
+| "Is any AI running?" | Real model output, cached to save the room's Wi-Fi. | **Yes**: every step says Cached; popover: "Cached: real model output, saved earlier." |
+| NEW "Noor didn't answer, so why does the brief quote Noor?" | A past answer from an earlier check. | No. The citation label "Noor's answer · 29 d ago" is the only hint. |
+| NEW "Why is a fake domain only 'Unverified'?" | The model was cautious. | No. The seeded `pf_offer_domain_age` fact exists, but the real output didn't use it to contradict. |
+
+### Top 3 gaps (ranked by score gain per hour)
+1. **Brief and offer credibility details a judge will catch.** Moves Requirements +0.5, Most AI Native +0.5 and Overall +0.5; est. 1–1.5 h. Owners: backend-data (seed rename), llm-engineer (prompt and re-warm), graph-algorithms (opener grounding rule, if chosen).
+   - The stalled insider (Noor) is also the author of a cited seeded answer. Move that seeded answer to a different invented creator, or make the stall target someone with no prior answer.
+   - The opener cites an unrelated answer. Either let the opener cite the route/intro, or have the prompt drop the citation requirement only for the opener, so a judge clicking [2] doesn't find "$1,500-$2,000".
+   - Re-warm `checkOffer` with the public facts clearly in the input, so the lookalike domain and the $2,500-vs-$1,500–$2,000 claim come back Contradicted. Restore 3+ red rows.
+2. **Name-dependent cache means a live warm in the room.** Protects AI Native +2 from a live failure; est. 1 h. Owners: llm-engineer, demo-ops.
+   - The runbook requires `warm.ps1 -FromServer` (about 55 s, live key, venue Wi-Fi) right after judges type names. Otherwise the brief, offer and intro fall back to "(demo)" and "Hi Judge,".
+   - Make the cached prompts name-independent: placeholder names in the input, real names substituted after the call. Or script "leave the name blank" and fix the fallback greeting to "Hi Judge A,".
+3. **The real-data board at 1280×720.** Moves Best Design +1; est. 1 h. Owners: ui-designer, then frontend-engineer.
+   - Hide untapped fields on the answer card instead of showing "—".
+   - De-collide labels near "You" / "Lumen Skincare" and in the Judge A/B/Owen cluster; real positions differ from the fixture.
+   - Keep all 7 claims visible at the close (one line per claim at 1280, reason on tap).
+   - Give the rerouted path (Dev Arora) an end state other than Pending.
+   - Hold the stalled headline long enough to read.
+
+### Previous gaps (from 778bb7e): closed / still open
+1. Key and warm cache, strip reads Cached: **closed**. All model steps are `cache` on the real server; no "(demo)" anywhere.
+2. `/connect` in the demo story: **half closed**. The board now shows the live "New connection" feed item. **Still open:** it isn't a scripted beat in `DEMO_RUNBOOK.md`; it appears only as a localhost rule and a setup checklist line.
+3. Truncation at 1280×720: **mostly closed** for the brief (rows wrap to 2 lines). The red-flag line and claim reasons still clip, and only 4 of 7 claims are visible at 1280×720.

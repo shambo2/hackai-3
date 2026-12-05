@@ -358,9 +358,6 @@ export function buildDemoBrief(
     items.push({ kind: "red_flag", text: fill(tpl, { redFlags: clip(live.redFlags ?? "", 120) }), citations: [L] });
   }
 
-  // 7. opener through the mutual, leaning on the live answer
-  items.push({ kind: "opener", text: fill(t.opener), citations: [L] });
-
   return items.map((i) => ({ ...i, citations: [...new Set(i.citations)] }));
 }
 
@@ -428,7 +425,8 @@ export function demoCheckOffer(input: CheckOfferInput): unknown {
       : { claim: t.rate.claim, status: "unverified", citations: [seedOk], reason: fill(t.rate.none) },
     {
       claim: t.terms.claim,
-      status: "contradicted",
+      // Past payment times don't contradict a new promise of faster pay (checkOffer@3).
+      status: "unverified",
       citations: days ? [L, seedLate] : [seedLate],
       reason: fill(days ? t.terms.withDays : t.terms.none, { days }),
     },
