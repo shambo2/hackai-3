@@ -64,9 +64,14 @@ const liveLabel: Record<ConnState, string> = {
 const GRID = "grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] min-[1680px]:gap-8";
 /** An offer the stream shows with no flags reads "Nothing to check" only after this long. */
 const OFFER_QUIET_MS = 30_000;
-/** The glass sheet. Blur lives here only: one large static surface, never over the map canvas. */
-/** It hugs its content (lg:self-start) up to the full row, so a quiet moment is a small sheet, not a big empty one. */
-const SHEET = "glass motion-sheet relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl lg:max-h-full lg:self-start";
+/** The stall headline ("Noor didn't answer, trying another path") stays up at least this long. */
+const STALL_HOLD_MS = 4_500;
+/**
+ * The glass sheet: the one large blurred surface (plus the header capsules), never over the map canvas.
+ * It hugs its content (lg:self-start) up to the full row, so a quiet moment is a small slab, not a big empty one.
+ * [--tint:7%]: pills and chips on the glass use a lighter tint so their labels keep 6.2:1 over the field's lights.
+ */
+const SHEET = "glass motion-sheet relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl [--tint:7%] lg:max-h-full lg:self-start";
 /** Hidden-scrollbar column inside the sheet: wheel and focus still reach old items, nothing looks scrollable. */
 const NEWS_COL =
   "flex min-h-0 min-w-0 flex-1 flex-col gap-7 p-5 [--edge-fade:32px] lg:overflow-y-auto lg:scroll-edge lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden min-[1680px]:gap-8 min-[1680px]:p-7";
@@ -126,13 +131,13 @@ function BoardShell({ children }: { children: React.ReactNode }) {
 
 /** Fixed height: context line, one-line headline, one-line subline. The map below never moves. */
 /** `tight`: below 800 px tall at the close, a smaller headline and the subline only for screen readers. */
-function Header({ context, headline, subline, aside, tight = false }: { context: React.ReactNode; headline: React.ReactNode; subline: React.ReactNode; aside: React.ReactNode; tight?: boolean }) {
+function Header({ context, headline, subline, aside, tight = false, quiet = false }: { context: React.ReactNode; headline: React.ReactNode; subline: React.ReactNode; aside: React.ReactNode; tight?: boolean; quiet?: boolean }) {
   return (
     <header className="flex shrink-0 flex-col-reverse items-start justify-between gap-x-6 gap-y-3 lg:flex-row">
       <div className="min-w-0 flex-1">
         <p className="text-caption font-medium text-ink-subtle lg:truncate">{context}</p>
         <h1 className={cn("mt-0.5 text-display font-semibold leading-tight tracking-[-0.03em] text-ink text-balance lg:line-clamp-1", tight && "[@media(max-height:799px)]:text-title")}>{headline}</h1>
-        <p className={cn("mt-1 text-body text-ink-muted text-pretty lg:line-clamp-1", tight && "[@media(max-height:799px)]:sr-only")}>{subline}</p>
+        <p className={cn("mt-1 text-body text-ink-muted text-pretty lg:line-clamp-1", (tight || quiet) && "lg:sr-only")}>{subline}</p>
       </div>
       {/* min-h-11: the Done + Share brief pair is as tall as the live capsule, so the headline never shifts at the close. */}
       <div className="flex min-h-11 shrink-0 items-center gap-3">{aside}</div>
@@ -142,7 +147,7 @@ function Header({ context, headline, subline, aside, tight = false }: { context:
 
 /** Chrome floats: the connection state sits in a small capsule, not on the page. */
 function Capsule({ children }: { children: React.ReactNode }) {
-  return <span className="plate inline-flex h-11 items-center rounded-full px-4">{children}</span>;
+  return <span className="glass inline-flex h-12 items-center gap-2 rounded-full px-5">{children}</span>;
 }
 
 function BoardLoading({ message }: { message: string | null }) {
@@ -230,7 +235,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
     <div className={cn("flex flex-col", closeCompact ? "gap-2" : "gap-3")} aria-live="polite">
       {/* Desktop board: the pasted text shrinks to one line (full text on hover) so all the claims fit without scrolling. */}
       {/* 1280x720 close: the claims already quote the offer, so the pasted text goes (full text on the heading's hover). */}
-      {offerText && !(closeCompact && shortScreen) ? (
+      {offerText && !closeCompact ? (
         <p className="text-caption text-ink-muted text-pretty lg:line-clamp-1" title={offerText}>
           &ldquo;{offerText}&rdquo;
         </p>
@@ -247,6 +252,12 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
       )}
     </div>
   );
+  // A stall is the one beat the room must read: its headline holds for STALL_HOLD_MS before the next one replaces it.
+  const rawHeadline = stageHeadline(snapshot);
+  const stallBeat = check.stage === "waiting_for_answers" && snapshot.routes.some((r) => r.status === "stalled");
+  const [heldStall, setHeldStall] = useState<{ text: string; at: number } | null>(null);
+  if (stallBeat && heldStall?.text !== rawHeadline) setHeldStall({ text: rawHeadline, at: now });
+  const headline = !stallBeat && heldStall && now - heldStall.at < STALL_HOLD_MS ? heldStall.text : rawHeadline;
   const live = activeRoutes(snapshot);
   // Once the brief is being written nobody is waiting on a path, so "Pending" leaves the legend.
   const waiting = check.stage === "finding_insiders" || check.stage === "waiting_for_answers";
@@ -296,18 +307,19 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
             {target.kind === "agency" ? " (agency)" : ""} · {check.goal}
           </>
         }
-        headline={stageHeadline(snapshot)}
+        headline={headline}
         subline={stageSubline(snapshot)}
         // 1280 x 720 close: the 100 px this frees lets the brief and all the claims wrap to two lines and still fit.
         tight={closeWide}
+        quiet={closeCompact}
         aside={
           brief.ready ? (
-            <>
+            <span className="glass inline-flex h-14 items-center gap-2 rounded-full py-1.5 pr-1.5 pl-4">
               <DoneIndicator />
               <Link href={`/brief/${encodeURIComponent(checkId)}`} className={buttonClasses({ variant: "primary", size: "md" })} target="_blank" rel="noopener">
                 Share brief <Icon name="arrowRight" />
               </Link>
-            </>
+            </span>
           ) : (
             <Capsule>
               <LiveIndicator state={liveState[conn]} label={liveLabel[conn]} />
@@ -334,7 +346,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
         <div className={cn("flex min-h-0 min-w-0 flex-col gap-3", hasNews ? (closeWide ? "lg:col-span-4" : "lg:col-span-5") : "lg:col-span-7")}>
           {map}
           {hasNews && showPaths ? (
-            <section ref={pathsCard} aria-labelledby="routes-h" className="relative flex shrink-0 flex-col">
+            <section ref={pathsCard} aria-labelledby="routes-h" className="relative flex shrink-0 flex-col px-1">
               {/* No visible label: each row's pill already says the path's state. */}
               <h2 id="routes-h" className="sr-only">
                 Warm paths, {live.length} live

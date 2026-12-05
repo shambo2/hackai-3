@@ -1,6 +1,6 @@
 "use client";
 
-import { AnswerCard, Feed, FeedItem } from "@/components/ui";
+import { AnswerCard, Feed, FeedItem, Icon } from "@/components/ui";
 import type { Route } from "@/lib/api/contracts";
 import { quotedAmount, relativeTime } from "@/lib/client/format";
 import type { BoardNewsEntry } from "@/lib/client/news";
@@ -14,6 +14,7 @@ const TIE_FRESH_MS = 5000;
 
 /** The news column: answers, stalls and new connections in one list, newest first (the newest is always on top). */
 export function NewsFeed({ entries, fresh, now }: { entries: readonly BoardNewsEntry[]; fresh: readonly string[]; now: number }) {
+  const newestAnswer = entries.find((e) => e.kind === "answer")?.key;
   return (
     <Feed label="Answers and updates, newest first">
       {entries.map((e, i) => {
@@ -59,6 +60,23 @@ export function NewsFeed({ entries, fresh, now }: { entries: readonly BoardNewsE
           );
         }
         const a = e.answer;
+        const rate = quotedAmount(a.note) ?? a.rateRange ?? undefined;
+        const card = (
+          <AnswerCard
+            id={a.id}
+            // No ids or names in the footer: the row above already says who answered and via whom.
+            rate={rate}
+            daysToPay={a.daysToPay ?? undefined}
+            daysToPayLabel={a.daysToPayLabel ?? undefined}
+            contact={a.contact ?? undefined}
+            again={a.again}
+            redFlags={a.redFlags ?? undefined}
+            note={a.note ?? undefined}
+          />
+        );
+        // One focal answer: the newest is open; older ones fold to one line of numbers, one tap to open.
+        const folded = e.key !== newestAnswer && !fresh.includes(a.id);
+        const gist = [rate, a.daysToPay !== null && a.daysToPay !== undefined ? `${a.daysToPay}d to pay` : null].filter(Boolean).join(" · ");
         return (
           <FeedItem
             key={e.key}
@@ -70,17 +88,18 @@ export function NewsFeed({ entries, fresh, now }: { entries: readonly BoardNewsE
             index={i + 1}
             total={entries.length}
           >
-            <AnswerCard
-              id={a.id}
-              // No ids or names in the footer: the row above already says who answered and via whom.
-              rate={quotedAmount(a.note) ?? a.rateRange ?? undefined}
-              daysToPay={a.daysToPay ?? undefined}
-              daysToPayLabel={a.daysToPayLabel ?? undefined}
-              contact={a.contact ?? undefined}
-              again={a.again}
-              redFlags={a.redFlags ?? undefined}
-              note={a.note ?? undefined}
-            />
+            {folded ? (
+              <details className="group">
+                <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full text-body [&::-webkit-details-marker]:hidden">
+                  {gist ? <span className="tabular font-semibold text-ink">{gist}</span> : null}
+                  <span className="text-caption font-medium text-ink-subtle group-open:hidden">Show answer</span>
+                  <Icon name="chevronRight" className="shrink-0 text-ink-subtle group-open:rotate-90 motion-safe:transition-transform" />
+                </summary>
+                <div className="pt-2">{card}</div>
+              </details>
+            ) : (
+              card
+            )}
           </FeedItem>
         );
       })}

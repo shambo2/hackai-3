@@ -325,7 +325,7 @@ function MaterialsShowcase() {
       <div className="flex flex-col gap-4">
         <Specimen title="Fallbacks" note="prefers-reduced-transparency, prefers-contrast">
           <div className="flex flex-col gap-3">
-            <div className="rounded-xl p-5" style={{ background: "var(--glass-solid)", boxShadow: "var(--specular), var(--glass-shadow)" }}>
+            <div className="rounded-xl p-5" style={{ background: "var(--glass-solid)", boxShadow: "var(--glass-shadow)" }}>
               <p className="text-caption font-semibold text-ink">Reduced transparency</p>
               <p className="text-caption text-ink-muted">The same sheet as a solid tinted surface. No blur.</p>
             </div>

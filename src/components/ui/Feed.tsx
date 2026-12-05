@@ -159,6 +159,7 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
   const terms = parseNetTerms(daysToPayLabel);
   // People, not ids: "Sam Okafor via Judge A". The board's feed row already names them, so it passes neither.
   const meta = [author, via ? `via ${via}` : null].filter(Boolean).join(" ");
+  const showFields = loading || Boolean(rate) || daysToPay !== undefined || Boolean(contact);
   return (
     <div
       id={id}
@@ -167,8 +168,11 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
       className={cn("plate @container rounded-lg p-4", fresh && "motion-arrive", className)}
     >
       {/* Numbers never truncate. "Ask for" is free text: always its own row, wrapping, never cut. */}
+      {/* Untapped fields are left out, not shown as a dash: an answer shows only what was said. */}
+      {showFields ? (
       <div className="flex flex-wrap gap-x-8 gap-y-4">
-        <Field label="Paid">{loading ? <Skeleton shape="text" width="5ch" /> : rate ?? "—"}</Field>
+        {loading || rate ? <Field label="Paid">{loading ? <Skeleton shape="text" width="5ch" /> : rate}</Field> : null}
+        {loading || daysToPay !== undefined ? (
         <Field
           label="Days to pay"
           tone={late ? "danger" : undefined}
@@ -183,14 +187,18 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
             ) : null
           }
         >
-          {loading ? <Skeleton shape="text" width="3ch" /> : daysToPay !== undefined ? `${daysToPay}d` : "—"}
+          {loading ? <Skeleton shape="text" width="3ch" /> : `${daysToPay}d`}
         </Field>
-        <Field label="Ask for" wrap className="basis-full">
-          {loading ? <Skeleton shape="text" width="7ch" /> : contact ?? "—"}
-        </Field>
+        ) : null}
+        {loading || contact ? (
+          <Field label="Ask for" wrap className="basis-full">
+            {loading ? <Skeleton shape="text" width="7ch" /> : contact}
+          </Field>
+        ) : null}
       </div>
+      ) : null}
       {note ? (
-        <blockquote className="mt-3 font-serif text-lead leading-snug text-ink text-pretty">
+        <blockquote className={cn("font-serif text-lead leading-snug text-ink text-pretty", showFields && "mt-3")}>
           &ldquo;{note}&rdquo;
         </blockquote>
       ) : null}

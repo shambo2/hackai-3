@@ -25,7 +25,7 @@ export const board = {
   lineStrong: "#5a6475",
   ink: "#f2f4f7",
   inkMuted: "#b3bbc8",
-  inkSubtle: "#a6aebb",
+  inkSubtle: "#b4bcc8",
   accent: "#ff8f45",
   accentInk: "#1a0d04",
   cat: {
@@ -86,22 +86,33 @@ export const light = {
  */
 export const materials = {
   board: {
+    /** Peak colour of each field light (the gradient centre, its brightest point). */
     fieldLights: [
-      { rgb: "255 143 69", hex: "#ff8f45", alpha: 0.1 },
-      { rgb: "125 180 255", hex: "#7db4ff", alpha: 0.08 },
+      { rgb: "255 122 48", hex: "#ff7a30", alpha: 0.25 },
+      { rgb: "146 104 255", hex: "#9268ff", alpha: 0.3 },
+      { rgb: "64 140 255", hex: "#408cff", alpha: 0.22 },
     ],
-    glass: { rgb: "16 19 26", hex: "#10131a", alpha: 0.82 },
-    glassSolid: "#11141b",
-    /** plate-strong (the brighter plate); plate is 0.04. */
-    plateAlpha: 0.06,
+    glass: { rgb: "14 16 22", hex: "#0e1016", alpha: 0.68 },
+    glassSolid: "#14161d",
+    /** White sheen at the glass's top-left corner (its brightest point). */
+    sheenAlpha: 0.035,
+    /** Plate on the glass (answer cards, chips): white at this alpha. */
+    plateAlpha: 0.04,
+    /** Status pills and chips inside the glass sheet use this tint (the sheet sets --tint). */
+    sheetTint: 0.07,
+    /** Text on the bare field over a light sits on this scrim (the paths list under the map). */
+    scrim: { rgb: "9 11 15", hex: "#090b0f", alpha: 0.72 },
   },
   light: {
     fieldLights: [
-      { rgb: "240 122 42", hex: "#f07a2a", alpha: 0.07 },
-      { rgb: "27 89 184", hex: "#1b59b8", alpha: 0.06 },
+      { rgb: "255 140 70", hex: "#ff8c46", alpha: 0.22 },
+      { rgb: "160 130 255", hex: "#a082ff", alpha: 0.18 },
+      { rgb: "90 160 255", hex: "#5aa0ff", alpha: 0.2 },
     ],
-    glass: { rgb: "255 255 255", hex: "#ffffff", alpha: 0.9 },
-    glassSolid: "#ffffff",
+    glass: { rgb: "255 255 255", hex: "#ffffff", alpha: 0.78 },
+    glassSolid: "#fbfbfc",
+    /** Plate (answer rows, options) on the field: white at this alpha. */
+    plateAlpha: 0.62,
   },
 } as const;
 
@@ -277,7 +288,9 @@ export const graph = {
     answered: { color: board.cat.jade, width: 6 },
     /** Stalled: full-strength grey, 4 px, long dashes, so it reads at 5 m. */
     stalled: { color: board.cat.stalled, width: 4, dash: [10, 8] as number[] },
-    rerouted: { color: board.cat.cyan, width: 2, dash: [2, 8] as number[], alpha: 0.5 },
+    rerouted: { color: board.cat.cyan, width: 2, dash: [2, 8] as number[], alpha: 0.6 },
+    /** A path still open when the brief is ready: no longer needed, so it goes quiet (thin, grey, dotted). */
+    idle: { color: board.cat.neutral, width: 2, dash: [2, 6] as number[], alpha: 0.6 },
     particle: { color: board.accent, width: 4, speed: 0.012, count: 2 },
     /** Dark casing drawn under every lit path so it separates from crossing context edges. */
     casing: { color: board.bg, extra: 4 },

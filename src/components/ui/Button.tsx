@@ -7,15 +7,15 @@ export type ButtonSize = "sm" | "md" | "lg" | "tap";
 
 const base =
   "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold tracking-[-0.005em] " +
-  "transition-[background-color,color,transform,box-shadow] duration-200 ease-spring " +
-  "active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100 aria-busy:cursor-progress";
+  "liquid " +
+  "disabled:cursor-not-allowed aria-busy:cursor-progress";
 // Disabled dims; loading stays full strength so the label stays readable.
 const dimWhenDisabled = "disabled:opacity-45";
 
 const variants: Record<ButtonVariant, string> = {
   // Tinted glass in the one accent: a lit top edge and a soft ember shadow, no border.
   primary:
-    "bg-accent text-accent-ink shadow-[inset_0_1px_0_0_rgb(255_255_255/0.35),0_6px_18px_-6px_color-mix(in_oklab,var(--accent)_55%,transparent)] " +
+    "bg-accent bg-[linear-gradient(180deg,rgb(255_255_255/0.32),rgb(255_255_255/0)_60%)] text-accent-ink shadow-[inset_0_1px_0_0_rgb(255_255_255/0.35),0_6px_18px_-6px_color-mix(in_oklab,var(--accent)_55%,transparent)] " +
     "hover:bg-[color-mix(in_oklab,var(--accent)_88%,white)] active:bg-[color-mix(in_oklab,var(--accent)_90%,black)]",
   // A clear plate: translucent fill and a specular edge instead of a border.
   secondary: "plate-strong text-ink hover:bg-[color-mix(in_oklab,var(--ink)_10%,transparent)]",

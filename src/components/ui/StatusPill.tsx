@@ -51,7 +51,7 @@ export function StatusPill(props: StatusPillProps) {
     <span
       className={cn(
         "inline-flex items-center rounded-full font-semibold leading-none whitespace-nowrap",
-        stalled ? "border-[1.5px] border-dashed border-current" : "tint-bg",
+        stalled ? "border-[1.5px] border-dashed border-current" : "tint-bg shadow-[inset_0_1px_0_rgb(255_255_255/0.12),inset_0_0_0_1px_color-mix(in_oklab,currentColor_22%,transparent)]",
         sizes[size],
         className,
       )}

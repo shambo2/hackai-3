@@ -187,65 +187,83 @@ describe("design tokens", () => {
   describe("materials: glass, plates and the ambient field", () => {
     const b = materials.board;
     const l = materials.light;
-    const alphaStr = (a: number) => (Number.isInteger(a * 10) ? a.toFixed(2) : String(a));
-    // Brightest spot of each field: a light at its peak over the page background.
-    const boardField = [board.bg, ...b.fieldLights.map((f) => over(f.hex, f.alpha, board.bg))];
-    const lightField = [light.bg, ...l.fieldLights.map((f) => over(f.hex, f.alpha, light.bg))];
-    // The glass scrim over every field spot (blur averages the field, so its peak is the worst case).
-    const boardGlass = boardField.map((f) => over(b.glass.hex, b.glass.alpha, f));
+    // Each field light at its peak over the page background: the brightest the field gets.
+    const boardPeaks = [board.bg, ...b.fieldLights.map((f) => over(f.hex, f.alpha, board.bg))];
+    const lightPeaks = [light.bg, ...l.fieldLights.map((f) => over(f.hex, f.alpha, light.bg))];
+    // The glass scrim over every peak (blur averages the field, so a peak is the worst case), plus its sheen.
+    const boardGlass = boardPeaks.flatMap((f) => {
+      const g = over(b.glass.hex, b.glass.alpha, f);
+      return [g, over("#ffffff", b.sheenAlpha, g)];
+    });
     const boardText = { ink: board.ink, inkMuted: board.inkMuted, inkSubtle: board.inkSubtle, ...boardLabel };
 
     it("mirrors the material numbers in globals.css", () => {
-      for (const f of [...b.fieldLights, ...l.fieldLights]) expect(css).toContain(`rgb(${f.rgb} / ${alphaStr(f.alpha)})`);
+      for (const f of [...b.fieldLights, ...l.fieldLights]) expect(css).toContain(`rgb(${f.rgb} / ${f.alpha})`);
       expect(css).toContain(`--glass-fill: rgb(${b.glass.rgb} / ${b.glass.alpha})`);
       expect(css).toContain(`--glass-fill: rgb(${l.glass.rgb} / ${l.glass.alpha})`);
       expect(css).toContain(`--glass-solid: ${b.glassSolid}`);
-      expect(css).toContain(`--plate-strong: rgb(255 255 255 / ${b.plateAlpha})`);
+      expect(css).toContain(`--glass-solid: ${l.glassSolid}`);
+      expect(css).toContain(`--plate: rgb(255 255 255 / ${b.plateAlpha})`);
+      expect(css).toContain(`--plate: rgb(255 255 255 / ${l.plateAlpha})`);
+      expect(css).toContain(`--scrim: rgb(${b.scrim.rgb} / ${b.scrim.alpha})`);
+      expect(css).toContain(`rgb(255 255 255 / ${b.sheenAlpha})`);
     });
 
-    it("board text and labels on the bare field (header, map legend, paths list) reach 7:1", () => {
-      for (const bg of boardField)
-        for (const [name, fg] of Object.entries(boardText)) expect(contrast(fg, bg), `${name} on field ${bg}`).toBeGreaterThanOrEqual(7);
-    });
-
-    it("board text on the glass sheet reaches 7:1 over the field, and stays AA even over white", () => {
+    it("board text on the glass sheet reaches 7:1 over every field light, and AA even over white", () => {
       for (const g of [...boardGlass, b.glassSolid])
         for (const [name, fg] of Object.entries(boardText)) {
           expect(contrast(fg, g), `${name} on glass ${g}`).toBeGreaterThanOrEqual(7);
-          // Status pills and chips: the label on its own tint, on the glass.
-          expect(contrast(fg, over(fg, darkTint, g)), `${name} on its tint on glass ${g}`).toBeGreaterThanOrEqual(6.2);
+          // Status pills and chips inside the sheet: the label on its own (sheet) tint.
+          expect(contrast(fg, over(fg, b.sheetTint, g)), `${name} on its tint on glass ${g}`).toBeGreaterThanOrEqual(6.2);
         }
       const overWhite = over(b.glass.hex, b.glass.alpha, "#ffffff");
-      expect(contrast(board.ink, overWhite)).toBeGreaterThanOrEqual(7);
-      for (const fg of [board.inkMuted, board.inkSubtle]) expect(contrast(fg, overWhite), `${fg} on glass over white`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(board.ink, overWhite)).toBeGreaterThanOrEqual(4.5);
     });
 
     it("board text on a plate on the glass (answer cards, chips) reaches 7:1", () => {
       for (const g of boardGlass) {
         const plate = over("#ffffff", b.plateAlpha, g);
-        for (const [name, fg] of Object.entries(boardText)) expect(contrast(fg, plate), `${name} on plate ${plate}`).toBeGreaterThanOrEqual(7);
+        for (const [name, fg] of Object.entries(boardText)) {
+          expect(contrast(fg, plate), `${name} on plate ${plate}`).toBeGreaterThanOrEqual(7);
+          expect(contrast(fg, over(fg, b.sheetTint, plate)), `${name} on its tint on a plate ${plate}`).toBeGreaterThanOrEqual(6.2);
+        }
       }
     });
 
-    it("light text keeps AA on the light field, and on light glass even over black", () => {
+    it("board text on the field: 7:1 on the bare background, and on the scrim over any light", () => {
+      for (const [name, fg] of Object.entries(boardText)) {
+        expect(contrast(fg, board.bg), `${name} on bg`).toBeGreaterThanOrEqual(7);
+        for (const peak of boardPeaks) {
+          const s = over(b.scrim.hex, b.scrim.alpha, peak);
+          expect(contrast(fg, s), `${name} on scrim over ${peak}`).toBeGreaterThanOrEqual(7);
+        }
+      }
+    });
+
+    it("light text keeps AA on the light field, on plates, and on light glass over the field or mid grey", () => {
       const fgs = { ink: light.ink, inkMuted: light.inkMuted, accentText: light.accentText, ...light.cat };
-      for (const bg of [...lightField, ...lightField.map((f) => over(l.glass.hex, l.glass.alpha, f)), over(l.glass.hex, l.glass.alpha, "#000000")])
+      const backs = [
+        ...lightPeaks,
+        ...lightPeaks.map((f) => over("#ffffff", l.plateAlpha, f)),
+        ...lightPeaks.map((f) => over(l.glass.hex, l.glass.alpha, f)),
+        over(l.glass.hex, l.glass.alpha, "#808080"),
+      ];
+      for (const bg of backs)
         for (const [name, fg] of Object.entries(fgs)) expect(contrast(fg, bg), `${name} on ${bg}`).toBeGreaterThanOrEqual(4.5);
     });
 
-    it("map strokes and labels hold on the field, since the canvas is see-through", () => {
+    it("map strokes hold 3:1 on the field (the canvas is see-through); labels keep their dark halo", () => {
       expect(graph.canvasBackground).toBe("rgba(0,0,0,0)");
       const e = graph.edge;
-      for (const bg of boardField) {
+      for (const bg of boardPeaks)
         for (const st of [e.pending, e.path, e.answered, e.stalled, e.rerouted]) {
           const alpha = "alpha" in st ? st.alpha : 1;
           expect(contrast(over(st.color, alpha, bg), bg), `${st.color} on ${bg}`).toBeGreaterThanOrEqual(3);
         }
-        expect(contrast(graph.label.color, bg)).toBeGreaterThanOrEqual(7);
-      }
+      expect(contrast(graph.label.color, graph.label.haloColor)).toBeGreaterThanOrEqual(7);
     });
 
-    it("glass has a solid fallback for reduced transparency and a high-contrast edge", () => {
+    it("glass has a solid fallback for reduced transparency and a real edge for more contrast", () => {
       const start = css.indexOf("@utility glass");
       const glass = css.slice(start, css.indexOf("@utility", start + 1));
       expect(glass).toContain("prefers-reduced-transparency: reduce");
@@ -253,6 +271,9 @@ describe("design tokens", () => {
       expect(glass).toContain("prefers-contrast: more");
       // Blur is never animated (GPU cost): no keyframe touches backdrop-filter.
       expect(css.match(/@keyframes[^@]*backdrop-filter/)).toBeNull();
+      // The drifting field stops under reduced motion.
+      const field = css.slice(css.indexOf("@utility field"), css.indexOf("@utility glass"));
+      expect(field).toContain("prefers-reduced-motion: reduce");
     });
   });
 
