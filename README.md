@@ -84,7 +84,7 @@ Every LLM call is cached by a hash of its input. In `DEMO_MODE` the app never ca
 
 `/connect` shows where a creator's network can come from. Upload a customer export as CSV ("Add your buyers (CSV)"), or tap **Use sample list**. The file goes to the app's server, which hashes each email with HMAC-SHA256 and a secret salt (`EMAIL_HASH_SALT`) while it parses the file. Only the hashes are stored, and the raw emails are never stored, logged or returned. The server then counts how many of your hashed buyers each other creator also has. At 3 or more shared buyers it adds a `shared_buyers` tie to your network, weighted by the count, and the board shows the new tie live. With the sample list the page reads "You and Ravi Menon share 15 buyers". The other creators' buyer lists are seeded, like the rest of the network.
 
-Limits: 1 MB and 5,000 rows per file. A new list replaces the last one. Without `EMAIL_HASH_SALT` (16+ characters) the page says it isn't set up.
+Limits: 1 MB and 5,000 rows per file. A new list replaces the last one; if a connection that an earlier upload added drops below 3 shared buyers, it is removed from the network and the board. Seeded ties stay. The page tells the user: "Emails are hashed as they arrive. Only the counts are shown." Without `EMAIL_HASH_SALT` (16+ characters) the page says it isn't set up.
 
 ## Privacy and data
 
@@ -196,5 +196,4 @@ Next: Gmail metadata, invoice imports, and a live public-facts web search. Today
 
 ## License
 
-<!-- TODO: no LICENSE file yet. Pick one (e.g. MIT), add LICENSE at the repo root, and update this line. -->
-Not chosen yet.
+MIT. See [LICENSE](LICENSE).
