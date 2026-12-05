@@ -8,6 +8,12 @@
  * the call functions unwrap them.
  */
 import { z } from "zod";
+import {
+  ANSWER_AGAIN_VALUES,
+  BRIEF_ITEM_KINDS,
+  CLAIM_STATUSES,
+  EVIDENCE_TYPES,
+} from "../api/enums";
 
 // ---------------------------------------------------------------- shared
 
@@ -37,7 +43,7 @@ export const BrandRefSchema = z.object({
 });
 export type BrandRef = z.infer<typeof BrandRefSchema>;
 
-export const AgainSchema = z.enum(["yes", "no", "unsure"]);
+export const AgainSchema = z.enum(ANSWER_AGAIN_VALUES);
 export type Again = z.infer<typeof AgainSchema>;
 
 /** An insider answer as passed to synthesis / offer check. `id` is the answers.id (citable). */
@@ -59,7 +65,7 @@ export const AnswerForLlmSchema = z.object({
 });
 export type AnswerForLlm = z.infer<typeof AnswerForLlmSchema>;
 
-export const EvidenceTypeSchema = z.enum(["email", "invoice", "post", "answer"]);
+export const EvidenceTypeSchema = z.enum(EVIDENCE_TYPES);
 
 /** An evidence row as passed to synthesis. `id` is the evidence.id (citable). */
 export const EvidenceForLlmSchema = z.object({
@@ -107,7 +113,7 @@ export type QuestionField = z.infer<typeof QuestionFieldSchema>;
 
 export const REQUIRED_QUESTION_FIELDS: readonly QuestionField[] = ["rate_range", "days_to_pay", "contact", "again"];
 /** Canonical options for the `again` question; they map 1:1 to answers.again. */
-export const AGAIN_OPTIONS: readonly Again[] = ["yes", "no", "unsure"];
+export const AGAIN_OPTIONS: readonly Again[] = ANSWER_AGAIN_VALUES;
 
 export const QuestionSchema = z.object({
   id: z.string().trim().regex(/^[a-z0-9_]{1,40}$/, "id must be snake_case, 1-40 chars"),
@@ -168,7 +174,7 @@ export type MatchEvidenceOutput = z.infer<typeof MatchEvidenceOutputSchema>;
 
 // ---------------------------------------------------------------- 4 synthesizeBrief
 
-export const BriefItemKindSchema = z.enum(["ask_for", "avoid", "contact", "opener", "red_flag"]);
+export const BriefItemKindSchema = z.enum(BRIEF_ITEM_KINDS);
 export type BriefItemKind = z.infer<typeof BriefItemKindSchema>;
 
 /** Citations are required (min 1). The deterministic grounding check (src/lib/graph) then
@@ -213,7 +219,7 @@ export const PublicFactSchema = z.object({
 });
 export type PublicFact = z.infer<typeof PublicFactSchema>;
 
-export const ClaimStatusSchema = z.enum(["consistent", "contradicted", "unverified"]);
+export const ClaimStatusSchema = z.enum(CLAIM_STATUSES);
 export type ClaimStatus = z.infer<typeof ClaimStatusSchema>;
 
 export const OfferClaimSchema = z
