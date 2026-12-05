@@ -48,6 +48,8 @@ describe("output schemas", () => {
     void _c;
     expect(BriefOutputSchema.safeParse({ items: [noCitations] }).success).toBe(false);
     expect(BriefOutputSchema.safeParse({ items: [{ ...item, kind: "praise" }] }).success).toBe(false);
+    // synthesizeBrief@3: no opener lines (it could only cite an answer that did not support it).
+    expect(BriefOutputSchema.safeParse({ items: [{ ...item, kind: "opener" }] }).success).toBe(false);
   });
 
   it("checkOffer: contradicted/consistent need citations; unverified may have none", () => {

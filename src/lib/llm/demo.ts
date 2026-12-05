@@ -358,9 +358,6 @@ export function buildDemoBrief(
     items.push({ kind: "red_flag", text: fill(tpl, { redFlags: clip(live.redFlags ?? "", 120) }), citations: [L] });
   }
 
-  // 7. opener through the mutual, leaning on the live answer
-  items.push({ kind: "opener", text: fill(t.opener), citations: [L] });
-
   return items.map((i) => ({ ...i, citations: [...new Set(i.citations)] }));
 }
 

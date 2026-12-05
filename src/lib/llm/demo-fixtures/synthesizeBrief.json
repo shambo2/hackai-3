@@ -51,8 +51,7 @@
           "scope": "An insider flagged scope creep. List every deliverable in the contract.",
           "usage": "An insider says Lumen asked for usage rights for free. Price usage rights separately.",
           "other": "An insider flagged: {{redFlags}}."
-        },
-        "opener": "Open with: {{mutual}} suggested I reach out about a paid reel with Lumen."
+        }
       }
     }
   ]

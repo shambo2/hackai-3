@@ -116,7 +116,7 @@ function expectBriefFollowsAnswer(items: BriefItem[], live: AnswerForLlm, citabl
   const flagLines = items.filter((i) => i.kind === "red_flag" && i !== conflict);
   expect(flagLines).toHaveLength(live.redFlags && live.redFlags !== "None" ? 1 : 0);
 
-  expect(items.find((i) => i.kind === "opener")?.text).toContain("Judge A");
+  expect(items.some((i) => (i.kind as string) === "opener")).toBe(false);
   for (const i of items) expect(i.text).not.toMatch(/\{\{|\}\}/);
 }
 
@@ -229,7 +229,8 @@ describe("DEMO_MODE brief: every designQuestions option combination", () => {
       }
       // Lines citing her answer only when they use something she said.
       if (!live.daysToPay) expect(items.find((i) => /net-30 or 50% upfront/.test(i.text))?.citations).not.toContain(liveId);
-      expect(text).toContain("Judge A");
+      // No opener line (synthesizeBrief@3): the brief does not name the mutual.
+      expect(text).not.toContain("Judge A");
 
       const offer = buildCheckOfferInput(db, checkId, { offerText: DEMO_OFFER_TEXT }) as NonNullable<ReturnType<typeof buildCheckOfferInput>>;
       const claims = await checkOffer(offer.offerText, offer.answers, offer.publicFacts);

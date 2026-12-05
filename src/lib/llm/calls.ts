@@ -110,7 +110,7 @@ export const synthesizeBriefSpec: CallSpec<SynthesizeBriefInput, BriefOutput> = 
   inputSchema: SynthesizeBriefInputSchema,
   outputSchema: BriefOutputSchema,
   demo: demoSynthesizeBrief,
-  // The opener speaks of the mutual by first name ("Judge suggested I reach out").
+  // A bare first name in a brief line most likely means the mutual.
   names: { addressed: (input) => input.context?.mutualName },
 };
 

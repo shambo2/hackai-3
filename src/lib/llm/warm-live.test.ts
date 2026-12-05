@@ -198,7 +198,8 @@ describe("warmed cache keys == live demo keys", () => {
     expect(intro.body.startsWith("Hi Priya,")).toBe(true);
     expect(intro.subject).toBe("Quick forward to Marcus Lee?");
     expect(intro.body).not.toMatch(/Judge/);
-    expect(brief.find((i) => i.kind === "opener")?.text).toBe("Open with: Priya Shah suggested I reach out.");
+    // Full tokens restore to full names; the bare first word goes to the mutual (context.mutualName).
+    expect(brief.find((i) => i.kind === "ask_for")?.text).toBe("Ask Priya Shah to confirm the rate Priya said.");
     expect(brief.find((i) => i.kind === "contact")?.citations).toEqual([DEMO_IDS.answers.judgeB]);
     expect(claims[0]?.reason).toBe("Marcus Lee did not confirm the rate.");
   });
@@ -216,7 +217,7 @@ function scriptedOutput(call: string): unknown {
     case "synthesizeBrief":
       return {
         items: [
-          { kind: "opener", text: "Open with: Judge A suggested I reach out.", citations: [DEMO_IDS.answers.judgeB] },
+          { kind: "ask_for", text: "Ask Judge A to confirm the rate Judge said.", citations: [DEMO_IDS.answers.judgeB] },
           { kind: "contact", text: "Judge B says pitch Dana in partnerships.", citations: [DEMO_IDS.answers.judgeB] },
         ],
       };
@@ -232,7 +233,7 @@ function scriptedOutput(call: string): unknown {
   }
 }
 
-describe("name-free keys: one more case", () => {
+describe("warmed cache keys == live demo keys (names, DEMO_MODE serving)", () => {
   it("a name containing $ or ( still masks to the default key and restores literally", async () => {
     const names = { a: "Jo $& (Lee)", b: "Sam $1 Ray" };
     const warm = buildRehearsedInputs();
@@ -256,7 +257,7 @@ describe("name-free keys: one more case", () => {
       logs: Array<{ call: string; provider: string; cacheHit: boolean }>;
     };
     const warm = buildRehearsedInputs();
-    const marker = { items: [{ kind: "opener", text: "WARMED REAL MODEL OUTPUT", citations: [DEMO_IDS.answers.judgeB] }] };
+    const marker = { items: [{ kind: "contact", text: "WARMED REAL MODEL OUTPUT", citations: [DEMO_IDS.answers.judgeB] }] };
     await cache.set(keyOf("synthesizeBrief", warm.synthesis), marker, { call: "synthesizeBrief", model: TEST_CONFIG.model });
 
     const live = liveFlow(DEMO_DAY_LATER);
