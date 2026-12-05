@@ -31,3 +31,7 @@ test-results/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# misc
+.vercel
+npm-debug.log*
