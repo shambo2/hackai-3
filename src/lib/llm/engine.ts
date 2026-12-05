@@ -285,7 +285,48 @@ export function prepareInput<I, O>(
   const masked = maskNames(input, aliases);
   const present = tokensInInput(masked, aliases);
   const addressed = spec.names.addressed?.(masked) ?? (present.length === 1 ? present[0] : undefined);
-  return { input: masked, restore: (o) => restoreNames(o, aliases, { addressed: addressed ?? undefined }) };
+  return {
+    input: masked,
+    restore: (o) => fitToSchema(spec.outputSchema, restoreNames(o, aliases, { addressed: addressed ?? undefined }), o),
+  };
+}
+
+/**
+ * Restoring a long name in place of a 7-character token can push a string past its schema cap
+ * (and break the event payload downstream). Clip each over-long string to its max and re-check;
+ * if it still does not fit, keep the validated token output. Never throws.
+ */
+export function fitToSchema<O>(schema: z.ZodType<O>, restored: O, fallback: O): O {
+  let value: unknown = restored;
+  for (let pass = 0; pass < 3; pass++) {
+    const parsed = schema.safeParse(value);
+    if (parsed.success) return parsed.data;
+    const tooLong = parsed.error.issues.filter(
+      (i): i is typeof i & { maximum: number | bigint } => i.code === "too_big" && i.origin === "string",
+    );
+    if (tooLong.length !== parsed.error.issues.length) break;
+    value = structuredClone(value);
+    for (const issue of tooLong) clipAt(value, issue.path, Number(issue.maximum));
+  }
+  return fallback;
+}
+
+function clipAt(root: unknown, path: readonly PropertyKey[], max: number): void {
+  if (path.length === 0) return;
+  let parent = root as Record<PropertyKey, unknown>;
+  for (const key of path.slice(0, -1)) {
+    const next = parent?.[key];
+    if (next === null || typeof next !== "object") return;
+    parent = next as Record<PropertyKey, unknown>;
+  }
+  const last = path[path.length - 1] as PropertyKey;
+  const s = parent?.[last];
+  if (typeof s !== "string" || s.length <= max) return;
+  // Cut at the last space that fits, then add an ellipsis, so no word is chopped mid-way.
+  const room = Math.max(1, max - 1);
+  const cut = s.slice(0, room);
+  const space = cut.lastIndexOf(" ");
+  parent[last] = `${(space > room * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
 /** Run one structured call. Returns the validated (wrapped) output object. */

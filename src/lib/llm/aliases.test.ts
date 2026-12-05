@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   JUDGE_TOKENS,
   hasActiveAlias,
@@ -9,6 +9,66 @@ import {
   restoreNames,
   tokensInInput,
 } from "./aliases";
+import { cacheKey } from "./cache";
+import { draftIntro, draftIntroSpec, synthesizeBrief, synthesizeBriefSpec } from "./calls";
+import { configureLlm, fitToSchema, prepareInput, resetLlmRuntime, type CallSpec } from "./engine";
+import { BriefOutputSchema, IntroSchema } from "./schemas";
+import { mockTransport, setupRuntime, TEST_CONFIG } from "./test-helpers";
+
+describe("restored names never break the output caps", () => {
+  afterEach(() => resetLlmRuntime());
+
+  const LONG = `Priya ${"X".repeat(34)}`; // 40 characters
+  const names = { a: LONG, b: "Marcus Lee" };
+
+  function keyFor<I, O>(spec: CallSpec<I, O>, raw: unknown): string {
+    const { input } = prepareInput(spec, spec.inputSchema.parse(raw), judgeAliases(names));
+    return cacheKey(spec.name, TEST_CONFIG.model, spec.prompt.version, input);
+  }
+
+  it("a 40-character judge name in an intro and a near-cap brief line is restored and clipped to the caps", async () => {
+    expect(LONG).toHaveLength(40);
+    const transport = mockTransport([new Error("network must not be used")]);
+    const { cache, logs } = setupRuntime({ primary: transport, config: { demoMode: true, apiKey: undefined } });
+    configureLlm({ nameAliases: () => judgeAliases(names) });
+
+    const introIn = { requester: { name: "Riley Moreau" }, mutual: { name: LONG }, insider: { name: "Marcus Lee" }, goal: "paid reel deal" };
+    const subject = `Quick forward via Judge A to Judge B about a paid reel, if Judge A has a minute today ok`; // < 100
+    expect(subject.length).toBeLessThanOrEqual(100);
+    await cache.set(keyFor(draftIntroSpec, introIn), { subject, body: "Hi Judge, could you forward this to Judge B? Thanks. Riley" });
+
+    const briefIn = {
+      answers: [{ id: "ans_1", insiderName: "Marcus Lee", rateRange: "$1,500-$2,000" }],
+      evidence: [],
+      context: { mutualName: LONG },
+    };
+    const text = `Judge A and Judge A again: ${"ask for the rate in writing ".repeat(9)}`.slice(0, 298);
+    expect(text.length).toBeLessThanOrEqual(300);
+    await cache.set(keyFor(synthesizeBriefSpec, briefIn), { items: [{ kind: "ask_for", text, citations: ["ans_1"] }] });
+
+    const intro = await draftIntro(introIn.requester, introIn.mutual, introIn.insider, introIn.goal);
+    expect(intro.subject.length).toBeLessThanOrEqual(100);
+    expect(intro.subject.startsWith(`Quick forward via ${LONG} to Marcus Lee`)).toBe(true);
+    expect(intro.subject.endsWith("…")).toBe(true);
+    expect(intro.body.startsWith("Hi Priya, could you forward this to Marcus Lee?")).toBe(true);
+    expect(IntroSchema.safeParse(intro).success).toBe(true);
+
+    const items = await synthesizeBrief(briefIn.answers, briefIn.evidence, briefIn.context);
+    expect(items[0]?.text.length).toBeLessThanOrEqual(300);
+    expect(items[0]?.text.startsWith(`${LONG} and ${LONG} again:`)).toBe(true);
+    expect(items[0]?.citations).toEqual(["ans_1"]);
+    expect(BriefOutputSchema.safeParse({ items }).success).toBe(true);
+
+    expect(transport.requests).toHaveLength(0);
+    expect(logs.every((l) => l.provider === "cache")).toBe(true);
+  });
+
+  it("fitToSchema keeps the token output when clipping cannot make it valid", () => {
+    const ok = { subject: "Hi", body: "Hello Judge A" };
+    expect(fitToSchema(IntroSchema, { subject: "", body: "x" } as typeof ok, ok)).toEqual(ok);
+    expect(fitToSchema(IntroSchema, ok, ok)).toEqual(ok);
+  });
+});
 
 const A = JUDGE_TOKENS.a;
 const B = JUDGE_TOKENS.b;
