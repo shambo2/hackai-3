@@ -48,6 +48,15 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 
 Run independent builders in parallel only when their files don't overlap (e.g. `graph-algorithms` on `src/lib/graph/**` while `llm-engineer` works in `src/lib/llm/**`). Use `isolation: "worktree"` when two writers run at once. Quality agents can always run in parallel with each other.
 
+## Keep it simple (user directive, applies to everything)
+
+The user wants the product **not too complicated, smooth and straightforward**.
+
+- **Product:** every screen has one obvious next step. A judge or creator should get it in 5 seconds without explanation. Minimal fields: brand + goal is enough to start; everything else is optional or hidden. Mobile pages are one tap. Plain words, no jargon ("insider", "path" only if the screen explains itself). Fewer, clearer elements beat more features. If a feature makes the main flow harder to follow, cut or hide it.
+- **Code:** the simplest thing that works. No speculative abstractions, no extra layers, no config nobody asked for. Prefer deleting code to adding it.
+- **Reviewers** (ui-reviewer, product-judge, merge-reviewer) flag unnecessary complexity as a finding, in the product and in the code.
+- **Process:** gates are proportional. A small fix is verified by its builder plus one QA run; full ui/security re-runs only when their area materially changed. Docs-only commits never re-trigger gates. Polish goes to the backlog instead of another loop.
+
 ## Engineering rules
 
 - **Product name is not final.** "Witness" is a working name. The user-facing name, tagline and short description live ONLY in `src/config/brand.ts` (`BRAND.name`, `BRAND.tagline`, `BRAND.description`) and are imported everywhere: page titles, metadata, copy, OG images, emails, QR pages. Never hard-code the name in UI text, package names, DB names, routes or env vars. Docs and agent files may say "Witness" until the user picks a name.
