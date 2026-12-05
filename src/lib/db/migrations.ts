@@ -1,0 +1,168 @@
+import type Database from "better-sqlite3";
+
+// Numbered, append-only migrations. Never edit a shipped migration; add a new one.
+// Applied version is tracked in PRAGMA user_version, so running twice is a no-op.
+
+export interface Migration {
+  version: number;
+  name: string;
+  sql: string;
+}
+
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    version: 1,
+    name: "initial_schema",
+    sql: `
+CREATE TABLE creators (
+  id        TEXT PRIMARY KEY,
+  name      TEXT NOT NULL,
+  handle    TEXT NOT NULL UNIQUE,
+  niche     TEXT NOT NULL CHECK (niche IN ('beauty','fitness','food','tech')),
+  followers INTEGER NOT NULL CHECK (followers >= 0),
+  city      TEXT NOT NULL,
+  is_judge  INTEGER NOT NULL DEFAULT 0 CHECK (is_judge IN (0,1)),
+  token     TEXT UNIQUE
+);
+
+CREATE TABLE brands (
+  id              TEXT PRIMARY KEY,
+  name            TEXT NOT NULL,
+  domain          TEXT NOT NULL UNIQUE,
+  kind            TEXT NOT NULL CHECK (kind IN ('brand','agency')),
+  parent_brand_id TEXT REFERENCES brands(id) ON DELETE SET NULL,
+  CHECK (parent_brand_id IS NULL OR parent_brand_id <> id)
+);
+CREATE INDEX idx_brands_parent ON brands(parent_brand_id);
+
+CREATE TABLE evidence (
+  id          TEXT PRIMARY KEY,
+  creator_id  TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE,
+  brand_id    TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  type        TEXT NOT NULL CHECK (type IN ('email','invoice','post','answer')),
+  detail      TEXT NOT NULL,
+  first_at    TEXT NOT NULL,
+  last_at     TEXT NOT NULL,
+  amount_usd  REAL,
+  days_to_pay INTEGER CHECK (days_to_pay IS NULL OR days_to_pay >= 0),
+  weight      REAL NOT NULL CHECK (weight >= 0)
+);
+CREATE INDEX idx_evidence_brand ON evidence(brand_id);
+CREATE INDEX idx_evidence_creator ON evidence(creator_id);
+
+CREATE TABLE ties (
+  id     TEXT PRIMARY KEY,
+  a_id   TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE,
+  b_id   TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE,
+  type   TEXT NOT NULL CHECK (type IN ('shared_buyers','email','community','contact','met')),
+  weight REAL NOT NULL CHECK (weight > 0 AND weight <= 1),
+  detail TEXT NOT NULL,
+  CHECK (a_id < b_id)
+);
+CREATE UNIQUE INDEX idx_ties_pair ON ties(a_id, b_id);
+CREATE INDEX idx_ties_a ON ties(a_id);
+CREATE INDEX idx_ties_b ON ties(b_id);
+
+CREATE TABLE checks (
+  id           TEXT PRIMARY KEY,
+  requester_id TEXT NOT NULL REFERENCES creators(id),
+  brand_id     TEXT NOT NULL REFERENCES brands(id),
+  goal         TEXT NOT NULL,
+  offer_text   TEXT,
+  status       TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running','complete','failed')),
+  created_at   TEXT NOT NULL
+);
+
+CREATE TABLE routes (
+  id            TEXT PRIMARY KEY,
+  check_id      TEXT NOT NULL REFERENCES checks(id) ON DELETE CASCADE,
+  insider_id    TEXT NOT NULL REFERENCES creators(id),
+  path_json     TEXT NOT NULL,
+  score         REAL NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending','forwarded','answered','stalled','rerouted')),
+  token_mutual  TEXT NOT NULL UNIQUE,
+  token_insider TEXT NOT NULL UNIQUE,
+  deadline_at   TEXT
+);
+CREATE INDEX idx_routes_check ON routes(check_id);
+CREATE INDEX idx_routes_due ON routes(status, deadline_at);
+
+CREATE TABLE answers (
+  id          TEXT PRIMARY KEY,
+  route_id    TEXT NOT NULL UNIQUE REFERENCES routes(id) ON DELETE CASCADE,
+  rate_range  TEXT,
+  days_to_pay INTEGER CHECK (days_to_pay IS NULL OR days_to_pay >= 0),
+  contact     TEXT,
+  again       TEXT NOT NULL CHECK (again IN ('yes','no','unsure')),
+  red_flags   TEXT,
+  note        TEXT,
+  created_at  TEXT NOT NULL
+);
+
+CREATE TABLE brief_items (
+  id             TEXT PRIMARY KEY,
+  check_id       TEXT NOT NULL REFERENCES checks(id) ON DELETE CASCADE,
+  kind           TEXT NOT NULL CHECK (kind IN ('ask_for','avoid','contact','opener','red_flag')),
+  text           TEXT NOT NULL,
+  citations_json TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX idx_brief_items_check ON brief_items(check_id);
+
+CREATE TABLE events (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  check_id     TEXT REFERENCES checks(id) ON DELETE CASCADE,
+  ts           TEXT NOT NULL,
+  type         TEXT NOT NULL,
+  payload_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX idx_events_check_id ON events(check_id, id);
+`,
+  },
+];
+
+/** All tables, in an order that is safe to DROP with foreign keys on. */
+export const TABLES_DROP_ORDER = [
+  "events",
+  "brief_items",
+  "answers",
+  "routes",
+  "checks",
+  "ties",
+  "evidence",
+  "brands",
+  "creators",
+] as const;
+
+export function currentVersion(db: Database.Database): number {
+  return db.pragma("user_version", { simple: true }) as number;
+}
+
+/** Applies pending migrations in a transaction each. Idempotent. Returns versions applied. */
+export function migrate(db: Database.Database): number[] {
+  const applied: number[] = [];
+  for (const m of MIGRATIONS) {
+    if (m.version <= currentVersion(db)) continue;
+    db.transaction(() => {
+      db.exec(m.sql);
+      db.pragma(`user_version = ${m.version}`);
+    })();
+    applied.push(m.version);
+  }
+  return applied;
+}
+
+/** Drops every app table and resets the schema version. Used by `npm run seed` and admin reset. */
+export function dropAll(db: Database.Database): void {
+  db.pragma("foreign_keys = OFF");
+  try {
+    // Dropping an AUTOINCREMENT table also removes its sqlite_sequence row,
+    // so event ids restart at 1 after a reset.
+    db.transaction(() => {
+      for (const t of TABLES_DROP_ORDER) db.exec(`DROP TABLE IF EXISTS ${t}`);
+      db.pragma("user_version = 0");
+    })();
+  } finally {
+    db.pragma("foreign_keys = ON");
+  }
+}
