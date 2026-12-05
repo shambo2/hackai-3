@@ -34,8 +34,8 @@ export async function resolveBrand(db: Db, text: string, goal: string): Promise<
 }
 
 export async function createCheck(db: Db, req: CreateCheckRequest, now: Date = new Date()): Promise<string> {
-  takeCheckSlot();
   const brand = await resolveBrand(db, req.brand, req.goal);
+  takeCheckSlot(); // only real checks count against the per-process cap
   const { check, routes } = createCheckWithRoutes(db, {
     requesterId: SEED_IDS.requester,
     brandId: brand.id,

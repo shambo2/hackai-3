@@ -1,7 +1,8 @@
 // Judge slots (F11). POST /api/join claims slot A (the mutual) or B (the insider): first
 // claim wins. The first claim renames the seeded judge creator and gives it a creator token
 // (newToken()). A taken slot -> 409 with no token and no rename, unless the caller is the
-// presenter/admin (override: rename, same token). Judges recover through their saved url;
+// presenter/admin (override: rename and a NEW token; the old link stops working).
+// Judges recover through their saved url;
 // admin reset clears the slots. GET /api/join/[token] tells the waiting room when that
 // judge's ask exists in the ACTIVE check.
 import type { JoinRequest, JoinResponse, JoinStatusResponse, JudgeSlot } from "@/lib/api/contracts";
@@ -24,8 +25,9 @@ export function joinSlot(db: Db, req: JoinRequest, opts: { override?: boolean } 
     if (judge.token && !opts.override) throw conflict("That seat is taken.");
     const name = req.name?.trim() || `Judge ${req.slot}`;
     renameCreator(db, id, name); // FieldTooLongError -> 400
+    // A presenter override always rotates the token, so a squatter's link stops working.
     let token = judge.token;
-    if (!token) {
+    if (!token || opts.override) {
       token = newToken();
       setCreatorToken(db, id, token);
     }

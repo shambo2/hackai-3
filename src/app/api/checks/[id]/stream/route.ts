@@ -7,6 +7,7 @@ import { acquireSseSlot, checkEventStream, parseCursor, SSE_HEADERS } from "@/li
 import { sseHeartbeatMs } from "@/lib/server/env";
 import { errorResponse, handleError, validParam } from "@/lib/server/http";
 import { initServer } from "@/lib/server/init";
+import { isPresenterRequest } from "@/lib/server/session";
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   await connection();
@@ -18,7 +19,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const fromQuery = parseCursor(afterParam);
     if (afterParam !== null && fromQuery === null) return errorResponse("invalid_input", "after must be a non-negative integer.", "after");
     const after = parseCursor(req.headers.get("last-event-id")) ?? fromQuery ?? 0;
-    const release = acquireSseSlot(id, { total: SSE_MAX_CONNECTIONS, perCheck: SSE_MAX_PER_CHECK });
+    // The presenter (session cookie, sent by EventSource same-origin) is exempt from the caps,
+    // so outsiders filling them can never lock the projected board out.
+    const release = isPresenterRequest(req) ? () => {} : acquireSseSlot(id, { total: SSE_MAX_CONNECTIONS, perCheck: SSE_MAX_PER_CHECK });
     if (!release) return errorResponse("unavailable", "Too many live viewers right now. Refresh in a moment.");
     let stream: ReadableStream<Uint8Array>;
     try {

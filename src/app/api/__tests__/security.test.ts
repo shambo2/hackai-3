@@ -13,6 +13,7 @@ import { GET as stream } from "../checks/[id]/stream/route";
 import { POST as offer } from "../checks/[id]/offer/route";
 import { GET as insiderPage } from "../a/[token]/route";
 import { POST as forward } from "../routes/[token]/forward/route";
+import { POST as answer } from "../routes/[token]/answer/route";
 import { POST as join } from "../join/route";
 import { GET as joinStatus } from "../join/[token]/route";
 import { POST as session } from "../admin/session/route";
@@ -98,6 +99,17 @@ describe("judge slots and the active check", () => {
     expect((await join(postReq("/api/join", { slot: "A", name: "Eve" }))).status).toBe(200);
   });
 
+  it("a presenter override rotates the token: the squatter's old link is dead on /api/a and /answer", async () => {
+    const squat = await body<{ token: string }>(await join(postReq("/api/join", { slot: "B", name: "Mallory" })));
+    const fresh = await body<{ token: string; name: string }>(await join(postReq("/api/join", { slot: "B", name: "Priya" }, presenter)));
+    expect(fresh.token).not.toBe(squat.token);
+    await createCheck(postReq("/api/checks", LUMEN, presenter));
+    await expectError(await insiderPage(getReq(""), ctx({ token: squat.token })), 404, "not_found");
+    await expectError(await answer(postReq("", { again: "yes" }), ctx({ token: squat.token })), 404, "not_found");
+    expect(await body(await insiderPage(getReq(""), ctx({ token: fresh.token })))).toMatchObject({ state: "open", you: { name: "Priya" } });
+    expect((await answer(postReq("", { again: "yes" }), ctx({ token: fresh.token }))).status).toBe(200);
+  });
+
   it("name is optional (defaults to Judge A/B); an old token is 404 after reset", async () => {
     const a = await body<{ name: string; token: string }>(await join(postReq("/api/join", { slot: "A" })));
     expect(a.name).toBe("Judge A");
@@ -133,6 +145,13 @@ describe("rate limits", () => {
     await expectError(await offer(postReq("", { offerText: "Offer 4" }, presenter), ctx({ id: checkId })), 429, "rate_limited");
   });
 
+  it("an unknown brand does not use up a check slot", async () => {
+    (globalThis as { __witnessLimits?: unknown }).__witnessLimits = { checks: MAX_CHECKS_PER_PROCESS - 1, offers: new Map() };
+    await expectError(await createCheck(postReq("/api/checks", { brand: "Nowhere Brand Co", goal: "x" }, presenter)), 404, "not_found");
+    expect((await createCheck(postReq("/api/checks", LUMEN, presenter))).status).toBe(201);
+    await expectError(await createCheck(postReq("/api/checks", LUMEN, presenter)), 429, "rate_limited");
+  });
+
   it("a hard cap on checks per process -> 429", async () => {
     (globalThis as { __witnessLimits?: unknown }).__witnessLimits = { checks: MAX_CHECKS_PER_PROCESS, offers: new Map() };
     await expectError(await createCheck(postReq("/api/checks", LUMEN, presenter)), 429, "rate_limited");
@@ -155,6 +174,25 @@ describe("SSE connection cap", () => {
     const again = new AbortController();
     aborts.push(again);
     expect((await stream(getReq("", {}, again.signal), ctx({ id: checkId }))).status).toBe(200);
+    for (const a of aborts) a.abort();
+    expect(openSseCount()).toBe(0);
+  });
+
+  it("presenter streams are exempt, so outsiders filling the caps cannot lock out the board", async () => {
+    const { checkId } = await body<{ checkId: string }>(await createCheck(postReq("/api/checks", LUMEN, presenter)));
+    const aborts: AbortController[] = [];
+    for (let i = 0; i < SSE_MAX_PER_CHECK; i++) {
+      const a = new AbortController();
+      aborts.push(a);
+      await stream(getReq("", {}, a.signal), ctx({ id: checkId }));
+    }
+    await expectError(await stream(getReq(""), ctx({ id: checkId })), 503, "unavailable");
+    const cookie = await presenterCookie();
+    const p = new AbortController();
+    aborts.push(p);
+    const res = await stream(getReq("", { cookie }, p.signal), ctx({ id: checkId }));
+    expect(res.status).toBe(200);
+    expect(openSseCount(checkId)).toBe(SSE_MAX_PER_CHECK); // not counted against the cap
     for (const a of aborts) a.abort();
     expect(openSseCount()).toBe(0);
   });

@@ -628,7 +628,7 @@ export type JudgeSlot = z.infer<typeof JudgeSlotSchema>;
 
 /**
  * Claim a judge slot (A = the mutual, B = the insider). First claim wins: a taken slot -> 409
- * `conflict` with no token (the presenter/admin may override: rename, same link). `name` is
+ * `conflict` with no token (the presenter/admin may override: rename and a NEW link; the old one stops working). `name` is
  * optional; empty or missing -> the server uses "Judge A" / "Judge B".
  */
 export const JoinRequestSchema = z.object({

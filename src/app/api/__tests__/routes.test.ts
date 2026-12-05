@@ -233,7 +233,7 @@ describe("phone pages and join", () => {
     await expectError(await insiderPage(getReq(""), ctx({ token: "bad token!" })), 404, "not_found");
   });
 
-  it("POST /api/join assigns a token, keeps it on re-join, caps the name; status flips to ready", async () => {
+  it("POST /api/join assigns a token, first claim wins, override rotates it, caps the name; status flips to ready", async () => {
     await expectError(await join(postReq("/api/join", { slot: "C", name: "Sam" })), 400, "invalid_input", "slot");
     await expectError(await join(postReq("/api/join", { slot: "A", name: "x".repeat(41) })), 400, "field_too_long", "name");
     const first = await body<{ token: string; url: string }>(await join(postReq("/api/join", { slot: "B", name: "Priya" })));
@@ -245,18 +245,20 @@ describe("phone pages and join", () => {
     expect(secondText).toContain("That seat is taken.");
     expect(secondText).not.toContain(first.token);
     expect(env.db.prepare("SELECT name FROM creators WHERE id = ?").pluck().get(SEED_IDS.judgeB)).toBe("Priya");
-    // The presenter can override (rename, same link).
+    // The presenter can override (rename, new link).
     const again = await body<{ token: string; name: string }>(await join(postReq("/api/join", { slot: "B", name: "Priya K" }, presenter)));
-    expect(again).toMatchObject({ token: first.token, name: "Priya K" });
+    expect(again.name).toBe("Priya K");
+    expect(again.token).not.toBe(first.token);
+    const tok = again.token;
 
-    const before = JoinStatusResponseSchema.parse(await body(await joinStatus(getReq(""), ctx({ token: first.token }))));
-    expect(before).toMatchObject({ slot: "B", ready: false, url: `/a/${first.token}` });
-    expect(await body(await insiderPage(getReq(""), ctx({ token: first.token })))).toEqual({ state: "waiting", you: { name: "Priya K" } });
+    const before = JoinStatusResponseSchema.parse(await body(await joinStatus(getReq(""), ctx({ token: tok }))));
+    expect(before).toMatchObject({ slot: "B", ready: false, url: `/a/${tok}` });
+    expect(await body(await insiderPage(getReq(""), ctx({ token: tok })))).toEqual({ state: "waiting", you: { name: "Priya K" } });
     // A judge B token is not a mutual link.
-    await expectError(await mutualPage(getReq(""), ctx({ token: first.token })), 404, "not_found");
+    await expectError(await mutualPage(getReq(""), ctx({ token: tok })), 404, "not_found");
 
     await newCheck();
-    expect((await body<{ ready: boolean }>(await joinStatus(getReq(""), ctx({ token: first.token })))).ready).toBe(true);
+    expect((await body<{ ready: boolean }>(await joinStatus(getReq(""), ctx({ token: tok })))).ready).toBe(true);
     await expectError(await joinStatus(getReq(""), ctx({ token: BAD_TOKEN })), 404, "not_found");
   });
 });
