@@ -1,15 +1,18 @@
 /**
  * QA e2e: judges who type their own names at /join (not "Judge A"/"Judge B") still get the
  * whole demo, with their names restored in every LLM output (src/lib/llm/aliases.ts masks
- * names before the cache key/fixture and restores them after). Runs in DEMO_MODE, so this is
- * the fixture path: draftIntro and synthesizeBrief templates filled with the masked tokens.
+ * names before the cache key/fixture and restores them after) and kept live on the board
+ * (person.renamed). Runs in DEMO_MODE, so this is the fixture path: draftIntro and
+ * synthesizeBrief templates filled with the masked tokens.
  *
- * Runbook order: judges join first (B as "Marcus Lee", A as "Priya Shah"), then the presenter
- * starts the check. /f greets "Hi Priya" and asks to
- * forward to Marcus; Marcus answers; the brief arrives on the board and /brief/[id] with no
- * "Judge A"/"Judge B" token left anywhere. Starts and ends with a demo reset.
+ * Two orders, same expectations:
+ *  - runbook: judges join first (B as "Marcus Lee", A as "Priya Shah"), then the check starts;
+ *  - late join: the check starts first, then the judges join (re-scan after a tunnel restart).
+ * /f greets "Hi Priya," and asks to forward to Marcus; Marcus answers; the brief arrives on the
+ * board and /brief/[id]; no "Judge A"/"Judge B" token on the board, /brief or /api/brief.
+ * Each test starts and ends with a demo reset.
  */
-import { expect, request, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, request, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { E2E_ADMIN_SECRET, E2E_BASE_URL, E2E_TIMERS } from "./env";
 
 const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } as const;
@@ -39,7 +42,9 @@ async function resetDemo() {
 test.beforeEach(resetDemo);
 test.afterEach(resetDemo);
 
-test("judges with their own names: /f greets Hi Priya, Marcus answers, brief has no Judge tokens", async ({ browser }) => {
+type Order = "judges-first" | "check-first";
+
+async function namedJudgesFlow(browser: Browser, order: Order) {
   const errors: string[] = [];
 
   // ---------------------------------------------------------------- presenter: unlock
@@ -51,7 +56,24 @@ test("judges with their own names: /f greets Hi Priya, Marcus answers, brief has
   await admin.getByRole("button", { name: "Unlock" }).click();
   await expect(admin.getByLabel("Admin secret")).toHaveCount(0);
 
-  // ---------------------------------------------------------------- judges join first (runbook order): Marcus Lee as B
+  const board = await presenter.newPage();
+  let checkId = "";
+  const startCheck = async () => {
+    await board.goto("/");
+    await board.getByLabel("Which brand do you want to reach?").fill("Lumen Skincare");
+    await board.getByRole("button", { name: "Find insiders" }).click();
+    await board.waitForURL(/\/check\/[^/]+$/, { timeout: 30_000 });
+    checkId = decodeURIComponent(new URL(board.url()).pathname.split("/").pop()!);
+    await expect(board.getByRole("list", { name: "Warm paths, best first" })).toBeVisible({ timeout: 30_000 });
+  };
+
+  if (order === "check-first") {
+    await startCheck();
+    // Before anyone joins, the board uses the default seat names.
+    await expect(board.getByText(/\bJudge A\b/).first()).toBeAttached();
+  }
+
+  // ---------------------------------------------------------------- judges join: Marcus Lee as B, Priya Shah as A
   const judgeB = await browser.newContext(PHONE);
   watchErrors(judgeB, "judgeB", errors);
   const b = await judgeB.newPage();
@@ -60,7 +82,6 @@ test("judges with their own names: /f greets Hi Priya, Marcus answers, brief has
   await b.getByRole("button", { name: "I'm in" }).click();
   await b.waitForURL(/\/a\/[A-Za-z0-9_-]{22,64}$/);
 
-  // ---------------------------------------------------------------- Judge A joins as Priya Shah: /f
   const judgeA = await browser.newContext(PHONE);
   watchErrors(judgeA, "judgeA", errors);
   const a = await judgeA.newPage();
@@ -69,31 +90,23 @@ test("judges with their own names: /f greets Hi Priya, Marcus answers, brief has
   await a.getByRole("button", { name: "I'm in" }).click();
   await a.waitForURL(/\/f\/[A-Za-z0-9_-]{22,64}$/);
 
-  // ---------------------------------------------------------------- presenter starts the check (after both joined)
-  const board = await presenter.newPage();
-  await board.goto("/");
-  await board.getByLabel("Which brand do you want to reach?").fill("Lumen Skincare");
-  await board.getByRole("button", { name: "Find insiders" }).click();
-  await board.waitForURL(/\/check\/[^/]+$/, { timeout: 30_000 });
-  const checkId = decodeURIComponent(new URL(board.url()).pathname.split("/").pop()!);
-  await expect(board.getByRole("list", { name: "Warm paths, best first" })).toBeVisible({ timeout: 30_000 });
+  if (order === "judges-first") await startCheck();
 
+  // Live rename on the open board (check-first): the default seat names go without a reload.
+  await expect.poll(() => board.evaluate(() => document.body.innerText), { timeout: 15_000, message: "board still shows a Judge token" }).not.toMatch(TOKEN_RE);
+
+  // ---------------------------------------------------------------- /f: intro greets Priya, forward to Marcus
   const forward = a.getByRole("button", { name: `Forward to ${B_NAME}` });
   await expect(forward).toBeVisible({ timeout: 30_000 });
-
-  // The intro (draftIntro fixture, masked as Judge A/Judge B, then restored) greets Priya and
-  // names Marcus as the person to forward to.
   await a.getByText("See the message they get").click();
   const fToken = new URL(a.url()).pathname.split("/").pop()!;
   const fJson = (await (await a.request.get(`/api/f/${fToken}`)).json()) as { intro: { subject: string; body: string } };
   const intro = fJson.intro;
-  expect(intro.body, "intro greeting").toMatch(/^Hi Priya\b/);
+  expect(intro.body, "intro greeting").toMatch(/^Hi Priya,/);
   expect(intro.body, "intro names the insider").toContain("Marcus");
   expect(intro.body, "intro asks Priya to forward to Priya").not.toMatch(/forward this to Priya/);
   expect(`${intro.subject}\n${intro.body}`, "alias token left in the intro").not.toMatch(TOKEN_RE);
-  await expect(a.getByText(intro.body.split("\n")[0].slice(0, 60))).toBeVisible();
-  // The intro paragraph itself (the page also says "Hi Priya Shah. Keep this page open…").
-  await expect(a.getByText(/^Hi Priya\b.*forward this to Marcus/)).toBeVisible();
+  await expect(a.getByText(/^Hi Priya,.*forward this to Marcus/)).toBeVisible();
   expect(await a.evaluate(() => document.body.innerText), "alias token on /f").not.toMatch(TOKEN_RE);
 
   await forward.click();
@@ -126,6 +139,7 @@ test("judges with their own names: /f greets Hi Priya, Marcus answers, brief has
   expect(await points.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
   // Marcus's answer is in the brief (his rate and invoice).
   await expect(points).toContainText("$1,800");
+  await expect(board.getByText(`Intro request through ${A_NAME}`).first()).toBeAttached();
 
   // Soft checks: report every place a token survives, not just the first.
   expect.soft(await board.evaluate(() => document.body.innerText), "alias token on the board").not.toMatch(TOKEN_RE);
@@ -143,9 +157,18 @@ test("judges with their own names: /f greets Hi Priya, Marcus answers, brief has
   const brief = (await res.json()) as { intro: { mutualName: string; insiderName: string; subject: string; body: string } | null };
   expect.soft(brief.intro?.mutualName, "/api/brief intro.mutualName").toBe(A_NAME);
   expect.soft(brief.intro?.insiderName, "/api/brief intro.insiderName").toBe(B_NAME);
+  expect.soft(brief.intro?.body ?? "", "/api/brief intro greeting").toMatch(/^Hi Priya,/);
   expect.soft(JSON.stringify(brief), "alias token in /api/brief").not.toMatch(TOKEN_RE);
 
   await Promise.all([judgeA.close(), judgeB.close()]);
   await presenter.close();
   expect(errors, errors.join("\n")).toEqual([]);
+}
+
+test("named judges, runbook order (join, then check): Hi Priya, Marcus answers, no Judge tokens", async ({ browser }) => {
+  await namedJudgesFlow(browser, "judges-first");
+});
+
+test("named judges, late join (check, then join): names go live, Hi Priya, no Judge tokens", async ({ browser }) => {
+  await namedJudgesFlow(browser, "check-first");
 });
