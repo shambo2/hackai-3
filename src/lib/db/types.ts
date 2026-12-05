@@ -99,12 +99,15 @@ export interface AnswerRow {
   id: string;
   route_id: string;
   rate_range: string | null;
+  /** Parsed day count (parseDaysToPayOption) or an exact number. */
   days_to_pay: number | null;
   contact: string | null;
   again: AgainValue;
   red_flags: string | null;
   note: string | null;
   created_at: string;
+  /** The one-tap label as shown to the insider, e.g. "46-75 days (net-60)" (migration 2). */
+  days_to_pay_label: string | null;
 }
 
 export interface BriefItemRow {

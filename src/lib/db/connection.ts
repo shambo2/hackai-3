@@ -1,31 +1,7 @@
-import Database from "better-sqlite3";
-import fs from "node:fs";
-import path from "node:path";
-import { migrate } from "./migrations";
+import "server-only";
+import { openDb, type Db } from "./open";
 
-export type Db = Database.Database;
-
-export const DEFAULT_DATABASE_PATH = "data/app.db";
-
-/** Resolved DB file path: env DATABASE_PATH, else data/app.db relative to cwd. */
-export function resolveDatabasePath(): string {
-  const p = process.env.DATABASE_PATH?.trim() || DEFAULT_DATABASE_PATH;
-  return p === ":memory:" ? p : path.resolve(process.cwd(), p);
-}
-
-/**
- * Opens a SQLite file (creating its folder), sets pragmas and runs pending migrations.
- * Use directly in tests with a temp path; app code should call getDb().
- */
-export function openDb(filePath: string = resolveDatabasePath()): Db {
-  if (filePath !== ":memory:") fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const db = new Database(filePath);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.pragma("busy_timeout = 5000");
-  migrate(db);
-  return db;
-}
+export { openDb, resolveDatabasePath, DEFAULT_DATABASE_PATH, type Db } from "./open";
 
 // Singleton survives Next dev HMR by living on globalThis.
 const globalForDb = globalThis as unknown as { __witnessDb?: Db };

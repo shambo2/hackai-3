@@ -30,7 +30,7 @@ describe("schema", () => {
     expect(columns(db, "ties")).toEqual(["id", "a_id", "b_id", "type", "weight", "detail"]);
     expect(columns(db, "checks")).toEqual(["id", "requester_id", "brand_id", "goal", "offer_text", "status", "created_at"]);
     expect(columns(db, "routes")).toEqual(["id", "check_id", "insider_id", "path_json", "score", "status", "token_mutual", "token_insider", "deadline_at"]);
-    expect(columns(db, "answers")).toEqual(["id", "route_id", "rate_range", "days_to_pay", "contact", "again", "red_flags", "note", "created_at"]);
+    expect(columns(db, "answers")).toEqual(["id", "route_id", "rate_range", "days_to_pay", "contact", "again", "red_flags", "note", "created_at", "days_to_pay_label"]);
     expect(columns(db, "brief_items")).toEqual(["id", "check_id", "kind", "text", "citations_json"]);
     expect(columns(db, "events")).toEqual(["id", "check_id", "ts", "type", "payload_json"]);
   });

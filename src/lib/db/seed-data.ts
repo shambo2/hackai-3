@@ -1,4 +1,5 @@
 // Demo network (PRD F2). Every name, handle, brand and domain here is invented.
+// Handles end in `.demo` so they can never be mistaken for real accounts.
 // Domains use the reserved .example TLD only.
 //
 // Deterministic: buildSeedData() uses a fixed-seed PRNG and dates relative to DEMO_NOW,
@@ -56,47 +57,47 @@ export function mulberry32(seed: number): () => number {
 type CreatorSpec = [id: string, name: string, handle: string, niche: Niche, followers: number, city: string];
 
 const CREATOR_SPECS: CreatorSpec[] = [
-  ["cr_you", "Riley Moreau", "riley.moreau.makes", "beauty", 6200, "Toronto"],
-  ["cr_judge_a", "Judge A", "judge.a", "beauty", 12400, "Toronto"],
-  ["cr_judge_b", "Judge B", "judge.b", "beauty", 38000, "Toronto"],
-  ["cr_01", "Noor Haddad", "noorglows", "beauty", 54200, "Toronto"],
-  ["cr_02", "Tessa Okafor", "tessa.skin", "beauty", 22800, "Toronto"],
-  ["cr_03", "Mira Castell", "miracastell", "beauty", 9400, "Mississauga"],
-  ["cr_04", "Dev Arora", "devlifts", "fitness", 31000, "Toronto"],
-  ["cr_05", "Maya Lindqvist", "maya.makes", "beauty", 17600, "Toronto"],
-  ["cr_06", "Kofi Mensah", "kofikooks", "food", 12300, "Toronto"],
-  ["cr_07", "Lena Brooks", "lenabrooks.tech", "tech", 8100, "Toronto"],
-  ["cr_08", "Owen Takahashi", "owen.trains", "fitness", 4500, "Toronto"],
-  ["cr_09", "Priya Sandhu", "priyaplates", "food", 26400, "Brampton"],
-  ["cr_10", "Ines Duarte", "ines.dewy", "beauty", 41000, "Toronto"],
-  ["cr_11", "Marcus Bell", "marcusbuilds", "tech", 66000, "Toronto"],
-  ["cr_12", "Sofia Reyes", "sofiaeats.to", "food", 19800, "Toronto"],
-  ["cr_13", "Hana Yoon", "hana.hydrates", "beauty", 7300, "Toronto"],
-  ["cr_14", "Theo Lambert", "theo.lifts", "fitness", 2900, "Hamilton"],
-  ["cr_15", "Amara Nwosu", "amaraglow", "beauty", 88000, "Toronto"],
-  ["cr_16", "Callum Fraser", "callumcodes", "tech", 14200, "Waterloo"],
-  ["cr_17", "Yasmin Farah", "yasminbakes", "food", 5600, "Toronto"],
-  ["cr_18", "Ravi Menon", "ravirunsto", "fitness", 23400, "Toronto"],
-  ["cr_19", "Elodie Martin", "elodie.mtl", "beauty", 31500, "Montreal"],
-  ["cr_20", "Jonah Weiss", "jonahgadgets", "tech", 47300, "Toronto"],
-  ["cr_21", "Bea Santos", "bea.bowls", "food", 3800, "Toronto"],
-  ["cr_22", "Kai Nakamura", "kai.mobility", "fitness", 11200, "Vancouver"],
-  ["cr_23", "Zara Qureshi", "zaraskinlab", "beauty", 15900, "Mississauga"],
-  ["cr_24", "Felix Osei", "felixferments", "food", 6700, "Toronto"],
-  ["cr_25", "Lucia Romano", "luciapasta", "food", 72000, "Toronto"],
-  ["cr_26", "Arjun Pillai", "arjun.reviews", "tech", 9100, "Ottawa"],
-  ["cr_27", "Chloe Dubois", "chloe.pilates", "fitness", 28700, "Toronto"],
-  ["cr_28", "Nadia Petrov", "nadia.nails", "beauty", 4200, "Toronto"],
-  ["cr_29", "Ezra Cohen", "ezra.eats", "food", 13500, "Toronto"],
-  ["cr_30", "Maren Holt", "marenhiit", "fitness", 1800, "Toronto"],
-  ["cr_31", "Tariq Aziz", "tariq.tests", "tech", 38400, "Mississauga"],
-  ["cr_32", "Gemma Park", "gemmaglowsup", "beauty", 2400, "Toronto"],
-  ["cr_33", "Diego Alvarez", "diego.grills", "food", 21000, "Hamilton"],
-  ["cr_34", "Ivy Chen", "ivy.stretch", "fitness", 56000, "Toronto"],
-  ["cr_35", "Rowan Kelly", "rowanunboxes", "tech", 3300, "Toronto"],
-  ["cr_36", "Ada Mwangi", "ada.spice", "food", 9800, "Toronto"],
-  ["cr_37", "Simone Laurent", "simone.serum", "beauty", 12700, "Toronto"],
-  ["cr_38", "Ben Adeyemi", "benbench", "fitness", 7700, "Toronto"],
+  ["cr_you", "Riley Moreau", "riley.moreau.makes.demo", "beauty", 6200, "Toronto"],
+  ["cr_judge_a", "Judge A", "judge.a.demo", "beauty", 12400, "Toronto"],
+  ["cr_judge_b", "Judge B", "judge.b.demo", "beauty", 38000, "Toronto"],
+  ["cr_01", "Noor Haddad", "noorglows.demo", "beauty", 54200, "Toronto"],
+  ["cr_02", "Tessa Okafor", "tessa.skin.demo", "beauty", 22800, "Toronto"],
+  ["cr_03", "Mira Castell", "miracastell.demo", "beauty", 9400, "Mississauga"],
+  ["cr_04", "Dev Arora", "devlifts.demo", "fitness", 31000, "Toronto"],
+  ["cr_05", "Maya Lindqvist", "maya.makes.demo", "beauty", 17600, "Toronto"],
+  ["cr_06", "Kofi Mensah", "kofikooks.demo", "food", 12300, "Toronto"],
+  ["cr_07", "Lena Brooks", "lenabrooks.tech.demo", "tech", 8100, "Toronto"],
+  ["cr_08", "Owen Takahashi", "owen.trains.demo", "fitness", 4500, "Toronto"],
+  ["cr_09", "Priya Sandhu", "priyaplates.demo", "food", 26400, "Brampton"],
+  ["cr_10", "Ines Duarte", "ines.dewy.demo", "beauty", 41000, "Toronto"],
+  ["cr_11", "Marcus Bell", "marcusbuilds.demo", "tech", 66000, "Toronto"],
+  ["cr_12", "Sofia Reyes", "sofiaeats.to.demo", "food", 19800, "Toronto"],
+  ["cr_13", "Hana Yoon", "hana.hydrates.demo", "beauty", 7300, "Toronto"],
+  ["cr_14", "Theo Lambert", "theo.lifts.demo", "fitness", 2900, "Hamilton"],
+  ["cr_15", "Amara Nwosu", "amaraglow.demo", "beauty", 88000, "Toronto"],
+  ["cr_16", "Callum Fraser", "callumcodes.demo", "tech", 14200, "Waterloo"],
+  ["cr_17", "Yasmin Farah", "yasminbakes.demo", "food", 5600, "Toronto"],
+  ["cr_18", "Ravi Menon", "ravirunsto.demo", "fitness", 23400, "Toronto"],
+  ["cr_19", "Elodie Martin", "elodie.mtl.demo", "beauty", 31500, "Montreal"],
+  ["cr_20", "Jonah Weiss", "jonahgadgets.demo", "tech", 47300, "Toronto"],
+  ["cr_21", "Bea Santos", "bea.bowls.demo", "food", 3800, "Toronto"],
+  ["cr_22", "Kai Nakamura", "kai.mobility.demo", "fitness", 11200, "Vancouver"],
+  ["cr_23", "Zara Qureshi", "zaraskinlab.demo", "beauty", 15900, "Mississauga"],
+  ["cr_24", "Felix Osei", "felixferments.demo", "food", 6700, "Toronto"],
+  ["cr_25", "Lucia Romano", "luciapasta.demo", "food", 72000, "Toronto"],
+  ["cr_26", "Arjun Pillai", "arjun.reviews.demo", "tech", 9100, "Ottawa"],
+  ["cr_27", "Chloe Dubois", "chloe.pilates.demo", "fitness", 28700, "Toronto"],
+  ["cr_28", "Nadia Petrov", "nadia.nails.demo", "beauty", 4200, "Toronto"],
+  ["cr_29", "Ezra Cohen", "ezra.eats.demo", "food", 13500, "Toronto"],
+  ["cr_30", "Maren Holt", "marenhiit.demo", "fitness", 1800, "Toronto"],
+  ["cr_31", "Tariq Aziz", "tariq.tests.demo", "tech", 38400, "Mississauga"],
+  ["cr_32", "Gemma Park", "gemmaglowsup.demo", "beauty", 2400, "Toronto"],
+  ["cr_33", "Diego Alvarez", "diego.grills.demo", "food", 21000, "Hamilton"],
+  ["cr_34", "Ivy Chen", "ivy.stretch.demo", "fitness", 56000, "Toronto"],
+  ["cr_35", "Rowan Kelly", "rowanunboxes.demo", "tech", 3300, "Toronto"],
+  ["cr_36", "Ada Mwangi", "ada.spice.demo", "food", 9800, "Toronto"],
+  ["cr_37", "Simone Laurent", "simone.serum.demo", "beauty", 12700, "Toronto"],
+  ["cr_38", "Ben Adeyemi", "benbench.demo", "fitness", 7700, "Toronto"],
 ];
 
 // ---------------------------------------------------------------- brands
@@ -333,6 +334,7 @@ export interface SeedAnswer {
   red_flags: string | null;
   note: string | null;
   created_at: string;
+  days_to_pay_label: string | null;
 }
 
 export interface SeedData {
@@ -414,6 +416,7 @@ export function buildSeedData(): SeedData {
       red_flags: null,
       note: "Booked direct with Lumen. Clear brief, paid in 42 days (net-45).",
       created_at: daysAgo(29),
+      days_to_pay_label: null, // background answers carry exact day counts
     },
     {
       id: "ans_seed_late",
@@ -425,6 +428,7 @@ export function buildSeedData(): SeedData {
       red_flags: "Late payment through the agency",
       note: "Booked through Glow Agency. Agency paid 97 days late after three reminders.",
       created_at: daysAgo(28),
+      days_to_pay_label: null,
     },
   ];
 

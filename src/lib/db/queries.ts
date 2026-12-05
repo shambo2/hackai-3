@@ -1,4 +1,5 @@
 import type { Db } from "./connection";
+import { parseDaysToPayOption } from "./answer-options";
 import { newId, newToken } from "./ids";
 import type {
   AgainValue,
@@ -214,7 +215,10 @@ export function updateRouteStatus(
 export interface NewAnswer {
   routeId: string;
   rateRange?: string | null;
+  /** Exact day count. When omitted, derived from daysToPayLabel via parseDaysToPayOption. */
   daysToPay?: number | null;
+  /** One-tap label, stored verbatim (e.g. "46-75 days (net-60)"). */
+  daysToPayLabel?: string | null;
   contact?: string | null;
   again: AgainValue;
   redFlags?: string | null;
@@ -229,16 +233,17 @@ export function insertAnswer(db: Db, a: NewAnswer): AnswerRow {
     id: a.id ?? newId("ans"),
     route_id: a.routeId,
     rate_range: a.rateRange ?? null,
-    days_to_pay: a.daysToPay ?? null,
+    days_to_pay: a.daysToPay ?? parseDaysToPayOption(a.daysToPayLabel),
     contact: a.contact ?? null,
     again: a.again,
     red_flags: a.redFlags ?? null,
     note: a.note ?? null,
     created_at: a.createdAt ?? new Date().toISOString(),
+    days_to_pay_label: a.daysToPayLabel?.trim() || null,
   };
   db.prepare(
-    `INSERT INTO answers (id, route_id, rate_range, days_to_pay, contact, again, red_flags, note, created_at)
-     VALUES (@id, @route_id, @rate_range, @days_to_pay, @contact, @again, @red_flags, @note, @created_at)`,
+    `INSERT INTO answers (id, route_id, rate_range, days_to_pay, contact, again, red_flags, note, created_at, days_to_pay_label)
+     VALUES (@id, @route_id, @rate_range, @days_to_pay, @contact, @again, @red_flags, @note, @created_at, @days_to_pay_label)`,
   ).run(row);
   return row;
 }
@@ -309,10 +314,23 @@ export function listBriefItems(db: Db, checkId: string): BriefItemRow[] {
     .all(checkId) as BriefItemRow[];
 }
 
-/** IDs that a brief citation may legally reference (grounding check input). */
-export function listCitableIds(db: Db): Set<string> {
-  const rows = db
-    .prepare("SELECT id FROM answers UNION ALL SELECT id FROM evidence")
-    .all() as { id: string }[];
-  return new Set(rows.map((r) => r.id));
+export function getAnswer(db: Db, id: string): AnswerRow | undefined {
+  return db.prepare("SELECT * FROM answers WHERE id = ?").get(id) as AnswerRow | undefined;
+}
+
+/**
+ * IDs a brief citation for this check may legally reference (grounding check input, F9):
+ * answers on this check's routes, prior answers about the brand family (listAnswersForBrands,
+ * which includes the seeded background answers), and evidence for the brand family.
+ * Exactly the ids buildSynthesisInput passes to synthesizeBrief. Empty set for an unknown check.
+ */
+export function listCitableIdsForCheck(db: Db, checkId: string): Set<string> {
+  const check = getCheck(db, checkId);
+  if (!check) return new Set();
+  const family = getBrandFamilyIds(db, check.brand_id);
+  const ids = new Set<string>();
+  for (const a of listAnswersForCheck(db, checkId)) ids.add(a.id);
+  for (const a of listAnswersForBrands(db, family)) ids.add(a.id);
+  for (const e of listEvidenceForBrands(db, family)) ids.add(e.id);
+  return ids;
 }

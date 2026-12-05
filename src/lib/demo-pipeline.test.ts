@@ -1,6 +1,6 @@
 /**
  * QA integration test (Block 1): seeded DB -> loaders -> insiderScores / findPaths /
- * rankRoutes -> DEMO_MODE synthesizeBrief -> groundBrief against listCitableIds.
+ * rankRoutes -> DEMO_MODE synthesizeBrief -> groundBrief against listCitableIdsForCheck.
  *
  * Runs fully offline: DEMO_MODE on, no API key, global fetch stubbed to fail and counted.
  */
@@ -16,7 +16,7 @@ import {
   insertRoute,
   listAnswersForBrands,
   listBrands,
-  listCitableIds,
+  listCitableIdsForCheck,
   listEvidenceForBrands,
   type NewAnswer,
 } from "@/lib/db/queries";
@@ -86,14 +86,18 @@ function evidenceForLlm(): EvidenceForLlm[] {
   }));
 }
 
+function newLumenCheck(): string {
+  return insertCheck(db, { requesterId: SEED_IDS.requester, brandId: SEED_IDS.lumen, goal: "paid reel deal" }).id;
+}
+
 /** Simulates Judge B answering the live check through the top-ranked route. */
-function judgeBAnswers(answer: Omit<NewAnswer, "routeId">): string {
+function judgeBAnswers(answer: Omit<NewAnswer, "routeId">): { liveId: string; checkId: string } {
   const { ranked } = rankForLumen();
   const top = ranked.selected[0];
   expect(top.insiderId).toBe(SEED_IDS.judgeB);
-  const check = insertCheck(db, { requesterId: SEED_IDS.requester, brandId: SEED_IDS.lumen, goal: "paid reel deal" });
-  const route = insertRoute(db, { checkId: check.id, insiderId: top.insiderId, path: top.path.nodes, score: top.score, status: "forwarded" });
-  return insertAnswer(db, { routeId: route.id, ...answer }).id;
+  const checkId = newLumenCheck();
+  const route = insertRoute(db, { checkId, insiderId: top.insiderId, path: top.path.nodes, score: top.score, status: "forwarded" });
+  return { liveId: insertAnswer(db, { routeId: route.id, ...answer }).id, checkId };
 }
 
 describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
@@ -115,7 +119,7 @@ describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
     expect(items.length).toBeGreaterThan(0);
     for (const it of items) expect(it.citations.length).toBeGreaterThan(0);
 
-    const citable = listCitableIds(db);
+    const citable = listCitableIdsForCheck(db, newLumenCheck());
     expect(citable.has(DEMO_IDS.answers.judgeB)).toBe(false);
     const { kept, dropped } = groundBrief(items, citable);
 
@@ -135,7 +139,7 @@ describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
   });
 
   it("after Judge B answers (scripted 'ask for Dana'): every line is kept and cites the live answer id", async () => {
-    const liveId = judgeBAnswers({
+    const { liveId, checkId } = judgeBAnswers({
       rateRange: "$1,500-$2,000",
       daysToPay: 60,
       contact: "Dana, brand partnerships",
@@ -146,7 +150,7 @@ describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
     expect(liveId).not.toBe(DEMO_IDS.answers.judgeB);
 
     const items = await synthesizeBrief(answersForLlm(), evidenceForLlm(), { brand: "Lumen Skincare", mutualName: "Judge A" });
-    const { kept, dropped } = groundBrief(items, listCitableIds(db));
+    const { kept, dropped } = groundBrief(items, listCitableIdsForCheck(db, checkId));
     expect(dropped).toEqual([]);
     expect(kept).toHaveLength(items.length);
     expect(kept.some((i) => i.citations.includes(liveId))).toBe(true);
@@ -156,7 +160,7 @@ describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
 
   it("after Judge B answers with a different contact option: her live answer is still cited (brief not gutted)", async () => {
     // A live judge may tap any of the one-tap contact options from designQuestions.json.
-    const liveId = judgeBAnswers({
+    const { liveId, checkId } = judgeBAnswers({
       rateRange: "$1,500-$2,000",
       daysToPay: 60,
       contact: "Glow Agency",
@@ -165,7 +169,7 @@ describe("seeded DB -> graph -> DEMO_MODE brief -> grounding", () => {
       note: null,
     });
     const items = await synthesizeBrief(answersForLlm(), evidenceForLlm(), { brand: "Lumen Skincare", mutualName: "Judge A" });
-    const { kept, dropped } = groundBrief(items, listCitableIds(db));
+    const { kept, dropped } = groundBrief(items, listCitableIdsForCheck(db, checkId));
     expect(dropped.map((d) => d.unknownIds)).toEqual([]);
     expect(kept.some((i) => i.citations.includes(liveId))).toBe(true);
   });

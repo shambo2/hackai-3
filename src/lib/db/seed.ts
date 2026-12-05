@@ -69,8 +69,8 @@ export function seedDatabase(db: Db, data: SeedData = buildSeedData()): SeedCoun
     }
 
     const insAnswer = db.prepare(
-      `INSERT INTO answers (id, route_id, rate_range, days_to_pay, contact, again, red_flags, note, created_at)
-       VALUES (@id, @route_id, @rate_range, @days_to_pay, @contact, @again, @red_flags, @note, @created_at)`,
+      `INSERT INTO answers (id, route_id, rate_range, days_to_pay, contact, again, red_flags, note, created_at, days_to_pay_label)
+       VALUES (@id, @route_id, @rate_range, @days_to_pay, @contact, @again, @red_flags, @note, @created_at, @days_to_pay_label)`,
     );
     for (const a of data.answers) insAnswer.run(a);
   })();

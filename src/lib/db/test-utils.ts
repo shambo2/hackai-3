@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { openDb, type Db } from "./connection";
+import { openDb, type Db } from "./open";
 
 /** Opens a migrated SQLite DB in a fresh temp folder. Call cleanup() in afterEach. */
 export function openTempDb(): { db: Db; file: string; cleanup: () => void } {

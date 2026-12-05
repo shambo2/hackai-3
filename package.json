@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed": "tsx scripts/seed.ts",
-    "llm:warm": "tsx src/lib/llm/warm-cli.ts"
+    "llm:warm": "tsx --conditions=react-server src/lib/llm/warm-cli.ts"
   },
   "dependencies": {
     "@floating-ui/react": "^0.27.20",

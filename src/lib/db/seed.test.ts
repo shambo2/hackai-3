@@ -71,6 +71,12 @@ describe("seed data", () => {
     }
   });
 
+  it("handles are unmistakably fictional (.demo suffix) and unique", () => {
+    const handles = (db.prepare("SELECT handle FROM creators").all() as { handle: string }[]).map((r) => r.handle);
+    expect(handles).toHaveLength(41);
+    for (const h of handles) expect(h).toMatch(/^[a-z0-9._]+\.demo$/);
+  });
+
   it("uses .example domains only and has Lumen + Glow Agency", () => {
     const brands = db.prepare("SELECT * FROM brands").all() as { id: string; name: string; domain: string; kind: string; parent_brand_id: string | null }[];
     for (const b of brands) expect(b.domain).toMatch(/\.example$/);

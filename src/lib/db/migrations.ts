@@ -119,6 +119,13 @@ CREATE TABLE events (
 CREATE INDEX idx_events_check_id ON events(check_id, id);
 `,
   },
+  {
+    // One-tap answers send a label ("46-75 days (net-60)"). Keep the label verbatim and
+    // store the parsed number in days_to_pay (see parseDaysToPayOption, docs/DECISIONS.md).
+    version: 2,
+    name: "answers_days_to_pay_label",
+    sql: `ALTER TABLE answers ADD COLUMN days_to_pay_label TEXT;`,
+  },
 ];
 
 /** All tables, in an order that is safe to DROP with foreign keys on. */

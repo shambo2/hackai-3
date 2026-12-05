@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEMO_IDS } from "@/lib/llm/demo-ids";
 import type { Db } from "./connection";
-import { listCitableIds } from "./queries";
+import { insertCheck, listCitableIdsForCheck } from "./queries";
 import { resetAndSeed } from "./seed";
 import { SEED_IDS } from "./seed-data";
 import { openTempDb } from "./test-utils";
@@ -39,7 +39,8 @@ describe("seed <-> LLM demo fixtures", () => {
   it("every answer/evidence citation in the demo fixtures exists in a seeded DB", () => {
     const ids = fixtureCitationIds();
     expect(ids.length).toBeGreaterThan(0);
-    const citable = listCitableIds(db);
+    const check = insertCheck(db, { requesterId: SEED_IDS.requester, brandId: SEED_IDS.lumen, goal: "paid reel deal" });
+    const citable = listCitableIdsForCheck(db, check.id);
     expect(ids.filter((id) => !citable.has(id))).toEqual([]);
   });
 

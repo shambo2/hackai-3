@@ -1,3 +1,4 @@
+import "server-only";
 import { configureLlm, getLlmRuntime, SqliteLlmCache } from "@/lib/llm";
 import { getDb, type Db } from "@/lib/db/connection";
 
