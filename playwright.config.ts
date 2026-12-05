@@ -8,7 +8,7 @@
  */
 import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
-import { E2E_ADMIN_SECRET, E2E_BASE_URL, E2E_PORT, E2E_TIMERS } from "./e2e/env";
+import { E2E_ADMIN_SECRET, E2E_BASE_URL, E2E_EMAIL_HASH_SALT, E2E_PORT, E2E_TIMERS } from "./e2e/env";
 
 const DB_FILE = path.resolve(__dirname, "e2e", ".data", "e2e.db");
 
@@ -20,6 +20,8 @@ const serverEnv: Record<string, string> = {
   DEMO_GOLDEN_PATH: path.resolve(__dirname, "e2e", ".data", "golden.json"),
   DEMO_MODE: "true",
   ADMIN_SECRET: E2E_ADMIN_SECRET,
+  // F14 /connect answers 503 without a salt.
+  EMAIL_HASH_SALT: E2E_EMAIL_HASH_SALT,
   // Fixture mode would bypass the server entirely.
   NEXT_PUBLIC_USE_FIXTURE: "",
   SSE_HEARTBEAT_MS: "5000",
