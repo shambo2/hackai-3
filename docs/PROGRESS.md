@@ -5,7 +5,7 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 | Block | Planned | Status | Gates (qa / ui / sec / judge) | Merged |
 | --- | --- | --- | --- | --- |
 | 0 Agents, repo, CI, merge gate | Sat | done | — | yes |
-| 1 Scaffold, schema, seed, .gitignore | Sat 1–3 AM | merging | qa PASS@c4f0199 / ui PASS@c4f0199 / sec PASS@a7c9b9b / — | |
+| 1 Scaffold, schema, seed, .gitignore | Sat 1–3 AM | done | qa PASS@c4f0199 / ui PASS@c4f0199 / sec PASS@a7c9b9b / — | yes (#1, cacec02) |
 | 2 Scoring, path finding, ranking | Sat 3–6 AM | built (in block 1 branch) | qa PASS@c4f0199 | |
 | 3 OpenRouter client, calls 1–4, cache | Sat 9 AM–12 PM | built, all 6 calls (in block 1 branch) | qa PASS@c4f0199 | |
 | 4 Board UI, graph, SSE | Sat 12–4 PM | todo | | |
