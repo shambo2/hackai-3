@@ -299,11 +299,11 @@ function MaterialsShowcase() {
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <Card tone="glass" padding="lg" className="flex flex-col gap-6">
-        <SectionHeader title="Glass sheet" description="tone=glass. Blur 24 px + saturate 160 % over the field, under a tinted scrim that already meets the text contrast floor. One per screen, large and still." />
+        <SectionHeader title="Glass sheet" description="tone=glass. Blur 28 px + saturate 180 % over the field, under a tinted scrim that already meets the text contrast floor. One per screen, large and still." />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Card tone="default" padding="md">
             <p className="text-caption font-semibold text-ink">Plate</p>
-            <p className="text-caption text-ink-muted">tone=default. Fill + specular edge, no blur. Use on glass.</p>
+            <p className="text-caption text-ink-muted">tone=default. A fill and a rim of light, no blur. Use on glass.</p>
           </Card>
           <Card tone="raised" padding="md">
             <p className="text-caption font-semibold text-ink">Raised plate</p>
@@ -331,7 +331,7 @@ function MaterialsShowcase() {
             </div>
             <div className="rounded-xl p-5" style={{ background: "var(--glass-solid)", boxShadow: "inset 0 0 0 1px var(--line-strong)" }}>
               <p className="text-caption font-semibold text-ink">More contrast</p>
-              <p className="text-caption text-ink-muted">A real edge replaces the specular light; the field turns flat.</p>
+              <p className="text-caption text-ink-muted">A real edge replaces the rim of light; the field lights go.</p>
             </div>
           </div>
         </Specimen>
