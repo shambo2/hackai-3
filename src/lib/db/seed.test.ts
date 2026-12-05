@@ -174,7 +174,7 @@ describe("seed data", () => {
     const answers = listAnswersForBrands(db, getBrandFamilyIds(db, SEED_IDS.lumen));
     expect(answers).toHaveLength(2);
     const byInsider = new Map(answers.map((a) => [a.insider_id, a]));
-    expect(byInsider.get(SEED_IDS.insiderOnTime)).toMatchObject({ again: "yes", days_to_pay: 45 });
+    expect(byInsider.get(SEED_IDS.insiderOnTime)).toMatchObject({ again: "yes", days_to_pay: 42, rate_range: "$1,500-$2,000 per reel" });
     const late = byInsider.get(SEED_IDS.insiderLate)!;
     expect(late).toMatchObject({ again: "no", days_to_pay: 97 });
     expect(late.note).toMatch(/agency paid 97 days late/i);

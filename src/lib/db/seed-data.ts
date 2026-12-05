@@ -136,11 +136,11 @@ type EvidenceSpec = {
 
 const EVIDENCE_SPECS: EvidenceSpec[] = [
   // Lumen family (brand + Glow Agency): 9 items across 5 insiders.
-  { id: "ev_01", creator: "cr_judge_b", brand: "br_lumen", type: "invoice", weight: 1.0, detail: "Invoice to Lumen Skincare for 1 reel + 3 stories, paid net-60", firstDaysAgo: 98, lastDaysAgo: 40, amountUsd: 1800, daysToPay: 58 },
-  { id: "ev_02", creator: "cr_judge_b", brand: "br_lumen", type: "email", weight: 0.9, detail: "Email thread with partnerships@lumenskincare.example (11 messages)", firstDaysAgo: 120, lastDaysAgo: 18 },
+  { id: "ev_lumen_invoice_1", creator: "cr_judge_b", brand: "br_lumen", type: "invoice", weight: 1.0, detail: "Invoice to Lumen Skincare for 1 reel + 3 stories, paid net-60", firstDaysAgo: 98, lastDaysAgo: 40, amountUsd: 1800, daysToPay: 58 },
+  { id: "ev_lumen_email_1", creator: "cr_judge_b", brand: "br_lumen", type: "email", weight: 0.9, detail: "Email thread with dana@lumenskincare.example, Lumen brand partnerships (11 messages)", firstDaysAgo: 120, lastDaysAgo: 18 },
   { id: "ev_03", creator: "cr_01", brand: "br_lumen", type: "invoice", weight: 1.0, detail: "Invoice to Lumen Skincare for a paid reel", firstDaysAgo: 194, lastDaysAgo: 150, amountUsd: 1500, daysToPay: 44 },
-  { id: "ev_04", creator: "cr_01", brand: "br_lumen", type: "post", weight: 0.7, detail: "Sponsored reel tagged #lumenpartner", firstDaysAgo: 140, lastDaysAgo: 140 },
-  { id: "ev_05", creator: "cr_02", brand: "br_glow", type: "invoice", weight: 1.0, detail: "Invoice to Glow Agency for a Lumen campaign post, paid after 3 reminders", firstDaysAgo: 192, lastDaysAgo: 95, amountUsd: 1000, daysToPay: 97 },
+  { id: "ev_lumen_post_1", creator: "cr_01", brand: "br_lumen", type: "post", weight: 0.7, detail: "Sponsored reel tagged #lumenpartner", firstDaysAgo: 140, lastDaysAgo: 140 },
+  { id: "ev_glow_invoice_1", creator: "cr_02", brand: "br_glow", type: "invoice", weight: 1.0, detail: "Invoice to Glow Agency for a Lumen campaign post, paid after 3 reminders", firstDaysAgo: 192, lastDaysAgo: 95, amountUsd: 1000, daysToPay: 97 },
   { id: "ev_06", creator: "cr_02", brand: "br_glow", type: "email", weight: 0.6, detail: "Email thread with talent@glowagency.example (6 messages)", firstDaysAgo: 210, lastDaysAgo: 100 },
   { id: "ev_07", creator: "cr_03", brand: "br_glow", type: "email", weight: 0.5, detail: "Email thread with talent@glowagency.example (4 messages)", firstDaysAgo: 75, lastDaysAgo: 60 },
   { id: "ev_08", creator: "cr_03", brand: "br_lumen", type: "post", weight: 0.6, detail: "Gifted-product post tagging @lumenskincare", firstDaysAgo: 55, lastDaysAgo: 55 },
@@ -405,18 +405,18 @@ export function buildSeedData(): SeedData {
 
   const answers: SeedAnswer[] = [
     {
-      id: "ans_seed_1",
+      id: "ans_seed_ok",
       route_id: "rt_seed_bg_1",
-      rate_range: "$1,200-$1,600 per reel",
-      days_to_pay: 45,
+      rate_range: "$1,500-$2,000 per reel",
+      days_to_pay: 42,
       contact: "Lumen partnerships team directly",
       again: "yes",
       red_flags: null,
-      note: "Booked direct with Lumen. Clear brief, paid inside net-45.",
+      note: "Booked direct with Lumen. Clear brief, paid in 42 days (net-45).",
       created_at: daysAgo(29),
     },
     {
-      id: "ans_seed_2",
+      id: "ans_seed_late",
       route_id: "rt_seed_bg_2",
       rate_range: "$900-$1,100 per post",
       days_to_pay: 97,
