@@ -91,6 +91,6 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 ## Block 6 (branch block/6-final) gate results
 - Contents: judge-name-independent AI cache (aliases), synthesizeBrief@3 (no opener), checkOffer@3 (only fake reply domain + $149 fee contradicted), seed: ans_seed_ok → Amara Nwosu, join rejects others' names, restored names clipped to caps, first-name greeting, person.renamed live renames, README in suture format, docs on real output. Cache re-warmed 12/12.
 - qa PASS@f74fa98 (607 tests, e2e 4/4 ×3 incl. late-join names; test commit 4c97deb)
-- sec PASS@77d6947 (2 LOW fixed in 7b2dedd, 0647290); delta for f74fa98 pending
+- sec PASS@77d6947 (2 LOW fixed in 7b2dedd, 0647290); + delta PASS@68890c4 (no findings; rename limited to judge seats, plain-text names)
 - product-judge 8/10@e6a53b5 (pre-Block 6)
 - Glass redesign: separate worktree branch worktree-agent-a58c5bd681929cbeb (e39604b), awaiting user approval.
