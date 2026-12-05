@@ -217,3 +217,62 @@ Actions for the orchestrator (ranked, each with an owner agent):
 6. demo-ops: after actions 2–3 land, rehearsal x3 on two phones over the tunnel on the final SHA, `golden.ps1 -Save`, the screen recording, then the runbook brief lines read back from that build.
 7. launch-writer: final name swap (one commit) once the user names it; README screenshot and video only from the final UI.
 8. demo-ops (low): SHA-pin the two GitHub actions.
+
+## 2026-12-05T17:05-05:00 — overseer @ block/6-final 68890c4 (pre-merge; last code f74fa98)
+Health: GREEN. Block 6 can merge once the running security delta on 77d6947..f74fa98 passes and merge-reviewer approves. Two docs gaps below should be fixed before or right after the merge (README images, one stale runbook line).
+Schedule: about 2 h ahead of what is left. It is Sat 5:05 PM: 23 h to the deadline, 22 h to the 3 PM target. Features and polish are done. Everything left is the glass merge and launch work (name, rehearsal, video, images, posts, Devpost), about 7 to 8 h of work Sunday plus the glass gates. No feature cuts are needed. The risk is the glass merge eating Sunday morning. Next milestone: merge Block 6 tonight, then the glass go/no-go at 9 PM.
+Previous actions (15:58 entry):
+1. sec delta and Block 5 merge: done (e6a53b5).
+2. Name-independent cache keys: done (10c2c29 aliases, engine.ts:341 masks before the hash and restores on every return path). The runbook dropped the live `-FromServer` re-warm (DEMO_RUNBOOK.md:152 says any names hit the same cache). Done, with a test (e2e/judge-names.spec.ts, warm-live.test.ts).
+3. User asks: glass is still waiting for approval (the 9 PM cutoff stands). Name still deferred, due Sun 11 AM. Rehearsal slot, post #1 and the video owner are still open.
+4. Glass work committed on its branch: done (a176a13..e39604b, 8 commits).
+5. product-judge re-score on real AI: done, 8/10 (bcf165f, JUDGE_REPORT.md). It is pre-Block 6, which is fine because Block 6 only changes copy and names.
+6. Rehearsal: open.
+7. Name swap and final images: open (blocked on the name and the glass decision).
+8. SHA-pin the GitHub actions: open (low).
+Process: ok.
+- At HEAD: typecheck clean, 607/607 tests in 61 files, tree clean, origin/block/6-final = 68890c4 (pushed). No direct commits to main. main holds only squash merges e6a53b5..cacec02.
+- Gate SHAs vs code: qa PASS@f74fa98 covers all code. f74fa98..68890c4 is only e2e/judge-names.spec.ts (qa's own test commit) and PROGRESS.md. sec last passed at 77d6947. After it come 7b2dedd (join.ts, name rejection), 0647290 and 6f9db7c (aliases) and f74fa98 (new event `person.renamed`, join.ts emit, board-reducer, contracts, brief-page). join.ts is an API data path, so the delta now running is required. Record "sec PASS@f74fa98" (or @68890c4) in PROGRESS.md before /merge-main.
+- No UI files changed in Block 6 (no src/components or src/app pages in the diff), so not running ui-reviewer is correct.
+- Failure loops: none past 3. The Block 5 backlog is carried in PROGRESS.md:88.
+Integration: ok.
+- `person.renamed` is wired through every layer: events/types.ts:21, the contracts.ts:1053 zod payload (name capped at JOIN_NAME_MAX), join.ts:66 emit only while a check is active, board-reducer.ts:210 with an exhaustive `never` default, and brief-page.ts:6 reads intro names from the folded routes. renamePerson rewrites only names and server-built "X's " AI-strip lines. It leaves LLM text alone, which is correct because the aliases already restore current names at call time.
+- Aliases keep the deterministic boundary: masking and restoring are literal, single-pass code, citations are IDs (ID_FIELDS is never rewritten), so F9 is unaffected, and fitToSchema clips restored names to the schema caps.
+- brief@3 and offer@3 match every public doc. The runbook (:120, :152, :182, :269), video-script (:60, :70, :73), devpost (:46) and README (:57) all say: no opener line, two contradicted (look-alike reply domain + $149 fee), with net-15 and $2,500 unverified. The demo fixture matches (77d6947).
+- Server-only boundary: the client components import only `@/lib/db/field-caps` (constants) and `@/lib/client/*`. server-boundary.test passes.
+- The product name never enters an LLM input (BRAND isn't used in src/lib/llm or the synthesis inputs), so the name swap on Sunday will not invalidate the warmed cache.
+Demo (simplicity + flow): ok.
+- The runbook lost its riskiest step (the live re-warm in front of judges). Judges can type a real first name and the intro says "Hi Priya," from the cache.
+- Stale line: DEMO_RUNBOOK.md:120 says "(until that UI change lands the button reads 'Got an offer? Paste it to check it')". The button already reads "Paste an offer" (OfferBox.tsx:72). Delete the parenthetical so the presenter doesn't hesitate.
+- **README.md references 7 images under docs/images/ (header, board, paths, phones, brief, offer, connect at :3, :38, :74, :89, :105, :119, :134), and that folder does not exist.** After this merge the public repo's front page shows 7 broken images, starting with the header. Judges open the repo. Either hold the README `<img>` blocks until the shots exist, or merge and treat the shots as a hard Sunday item (below). They must be in before the Devpost submit.
+Glass merge (worktree-agent-a58c5bd681929cbeb @ e39604b):
+- Textual merge with block/6-final: clean. git merge-tree shows no file changed on both sides. Glass touches only src/components, src/app pages, globals.css, tokens and DESIGN.md. Block 6 touches no components.
+- Semantic risk: glass folds older answers and the "why" (4f439c5, 627ebe7). Block 6's e2e (judge-names.spec.ts, core-flow.spec.ts) asserts on names and answer cards on the board. Folded content can break those selectors or hide "Hi Priya" or the band card. So the gate on the merged result has to be e2e ×3, not unit tests alone.
+- Ownership: b31017e has ui-designer editing page and phone files that frontend-engineer owns ("for integration"). That's acceptable since it is labelled and frontend-engineer isn't touching them now, but the ui-reviewer pass must cover /f, /a, /join at 375 px because of it.
+Risks nobody owns:
+- README images (above). No owner and no time slot yet.
+- The [NAME] placeholder appears 15 times across README and docs/launch, and BRAND.name = "Witness". If the user doesn't name it by 11 AM, someone still has to replace [NAME] with "Witness". Otherwise the Devpost text and the video end card ship with "[NAME]".
+- The two-phone tunnel latency has still never been measured. It is the only untested part of the live demo.
+- golden.ps1 -Save has to be re-run on the final UI SHA, because the /admin replay fallback is part of "invisible fallbacks".
+- SHA-pin the two GitHub actions (carried since Block 1, low).
+Sunday timeline (owners; times ET):
+- Sat by 7 PM: security-privacy delta → PROGRESS → merge-reviewer → /merge-main Block 6 (orchestrator). demo-ops deletes the stale runbook line (fix rides in the same block or a fix/ branch).
+- Sat 9 PM, hard: user approves or rejects glass (orchestrator asks, with screenshots). If approved: frontend-engineer/ui-designer merges main into the glass branch tonight (expected clean), qa-engineer typecheck + unit tests tonight.
+- Sun 8:00–10:00: glass gates on the merged SHA. qa-engineer e2e ×3. ui-reviewer at 1920 / 1280 / 375 (board, brief, /f, /a, /join, /connect, empty/error states, contrast of the softened button). security-privacy (short; UI only). merge-reviewer. Then /merge-main.
+- **Sun 10:00 is the glass cutoff.** If it isn't merged by then, drop it whole for this submission (no partial cherry-picks) and continue on main.
+- 10:00–10:30: demo-ops runs `next start` on the final SHA, checks every model step reads Cached, then `golden.ps1 -Save`. product-judge does a quick re-score only if glass landed.
+- 11:00: name due (user). 11:00–11:30: launch-writer swaps the name in one commit (BRAND.name + all [NAME]; "Witness" if no answer), on a fix/ branch, then qa quick + merge-reviewer → merge.
+- 11:30–12:15: two-phone rehearsal ×3 over the tunnel (demo-ops + user). Measure phone latency and fix only blockers.
+- 12:15–12:45, in parallel: ui-reviewer takes the 7 README shots from the final build with Playwright (1920, invented data only), and launch-writer commits them to docs/images on fix/readme-images → merge.
+- 12:15–1:30: video recording + edit (user, with demo-ops running windows per video-script.md).
+- 1:30–2:15: launch-writer runs the final unslop pass on Devpost and the posts, user uploads the video, posts go out.
+- 2:15–3:00: final /merge-main of any docs, then the user submits on Devpost by 3:00 PM. 3–4 PM is buffer only.
+If glass slips: cut the glass (whole), not launch items. Then, in order: post #2+ (keep one post), the video edit polish (a straight screen recording with captions is fine), the product-judge re-score, then the 1280 px checks. Never cut the rehearsal, README images, name swap or Devpost. F3–F10 and F12 (in the demo) stay. F13/F16 are already cut.
+Actions for the orchestrator (ranked, each with an owner agent):
+1. security-privacy: finish the delta on 77d6947..f74fa98 (join.ts name rejection, person.renamed emit, aliases). Record sec PASS@<sha> in PROGRESS.md, then merge-reviewer and /merge-main Block 6 by 7 PM.
+2. launch-writer (or orchestrator before the merge): either comment out the 7 README `<img>` blocks until the shots exist, or put the shots on the schedule at Sun 12:15 with ui-reviewer taking them. Don't let the public repo sit with broken images through submission.
+3. orchestrator → user, one message now: glass approval by 9 PM tonight (cutoff Sun 10 AM merged, or dropped), name by Sun 11 AM ("Witness" otherwise), the 11:30 rehearsal slot, and who records the video at 12:15.
+4. frontend-engineer + qa-engineer (if glass is approved): merge main into the glass branch tonight. e2e ×3 on the merged SHA must cover judge-names.spec.ts, because folded answers could hide names or the band card. Then ui-reviewer at 1920/1280/375 including /f, /a, /join.
+5. demo-ops: delete the stale parenthetical at DEMO_RUNBOOK.md:120. After the final UI merge: Cached check, `golden.ps1 -Save`, then the two-phone rehearsal ×3 with measured latency.
+6. launch-writer: one-commit name swap at 11:00 (BRAND.name + 15 [NAME]). The cache is unaffected.
+7. demo-ops (low): SHA-pin gitleaks-action and claude-code-action.
