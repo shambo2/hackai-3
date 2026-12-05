@@ -84,6 +84,14 @@ export const JOIN_NAME_MAX = 40;
 /** Admin replay speed factor bounds (2 = twice as fast). */
 export const REPLAY_SPEED_MIN = 0.25;
 export const REPLAY_SPEED_MAX = 20;
+/** POST /api/connect/csv body cap (this route only; every other route keeps MAX_BODY_BYTES). */
+export const CONNECT_CSV_MAX_BYTES = 1024 * 1024;
+/** Max characters of csvText (leaves room for JSON escaping inside CONNECT_CSV_MAX_BYTES). */
+export const CONNECT_CSV_MAX_CHARS = 900_000;
+/** Data rows read from one upload; the rest is ignored (`truncated: true`). */
+export const CONNECT_CSV_MAX_ROWS = 5000;
+/** Fewer shared buyers than this creates no tie (noise). */
+export const SHARED_BUYERS_MIN = 3;
 
 // ================================================================ demo timing spec (F7)
 
@@ -166,6 +174,8 @@ export const API_PATHS = {
   adminStall: "/api/admin/stall",
   adminBuildBrief: "/api/admin/build-brief",
   adminDemoMode: "/api/admin/demo-mode",
+  connectCsv: "/api/connect/csv",
+  connectSample: "/api/connect/sample",
 } as const;
 
 // ================================================================ errors
@@ -873,6 +883,86 @@ export type AdminDemoModeRequest = z.infer<typeof AdminDemoModeRequestSchema>;
 export const AdminDemoModeResponseSchema = z.object({ on: z.boolean() });
 export type AdminDemoModeResponse = z.infer<typeof AdminDemoModeResponseSchema>;
 
+// ================================================================ POST /api/connect/csv + /api/connect/sample (F14)
+
+/**
+ * "Add your buyers (CSV)": the presenter uploads the requester's ("you") customer export.
+ * Presenter only (session cookie or admin header, 401 otherwise). Optional extra, never on
+ * the 4-minute path.
+ *
+ * The server hashes every email on arrival: HMAC-SHA256(EMAIL_HASH_SALT, lower(trim(email))),
+ * stores only (creator_id, email_hash, first_seen) and drops the raw text. Emails are never
+ * stored, logged, emitted or returned; overlaps come back as counts only.
+ * EMAIL_HASH_SALT unset (or shorter than 16 chars) -> 503 `unavailable`.
+ *
+ * CSV: header row required to find the email column (a header containing "email", e.g.
+ * "Email", "Customer Email"); a file with no header but emails in the first row also works.
+ * Comma, semicolon or tab separated; quoted fields ("a, b", "say ""hi""") are fine. Max
+ * CONNECT_CSV_MAX_ROWS data rows; invalid lines are skipped and counted, duplicates counted.
+ * No email column -> 400 invalid_input (field "csvText").
+ *
+ * Body: JSON `{ csvText }` (read the picked file with `await file.text()`), up to
+ * CONNECT_CSV_MAX_BYTES (413 above). POST /api/connect/sample takes `{}` and loads the
+ * committed sample (public/sample-buyers.csv) server-side, so the demo needs no file picker.
+ *
+ * Overlap: shared hashes between "you" and every other creator. sharedCount >=
+ * SHARED_BUYERS_MIN upserts a `shared_buyers` tie, weight = min(0.9, 0.3 + 0.03 x n), detail
+ * "N shared buyers". One tie per pair: a pair that already has another tie type keeps it
+ * ("kept"). Each added/updated tie emits `tie.added` on the ACTIVE check (if any), so the
+ * open board draws it live; a check created later has it in its map from the start.
+ */
+export const ConnectCsvRequestSchema = z.object({
+  csvText: z.string().min(1, "Pick a CSV file").max(CONNECT_CSV_MAX_CHARS),
+});
+export type ConnectCsvRequest = z.infer<typeof ConnectCsvRequestSchema>;
+
+export const ConnectSampleRequestSchema = z.object({}).strict();
+export type ConnectSampleRequest = z.infer<typeof ConnectSampleRequestSchema>;
+
+/** What happened to the tie for one match. */
+export const TIE_CHANGES = ["added", "updated", "unchanged", "kept", "too_few"] as const;
+export const TieChangeSchema = z.enum(TIE_CHANGES);
+export type TieChange = z.infer<typeof TieChangeSchema>;
+
+export const BuyerMatchSchema = z.object({
+  /** Creator id (also the map node id). */
+  creatorId: Id,
+  name: Name,
+  /** Buyers you both have. A count only, never who they are. */
+  sharedCount: z.number().int().positive(),
+  /**
+   * added = new shared_buyers tie; updated = existing shared_buyers tie got a new count/weight;
+   * unchanged = same as before; kept = the pair already has another kind of tie (left as is);
+   * too_few = fewer than SHARED_BUYERS_MIN, no tie.
+   */
+  tie: TieChangeSchema,
+  /** The tie (GraphLink id) for added/updated/unchanged/kept; null for too_few. */
+  tieId: Id.nullable(),
+  /** That tie's weight now; null for too_few. */
+  weight: Score01.nullable(),
+});
+export type BuyerMatch = z.infer<typeof BuyerMatchSchema>;
+
+export const ConnectResponseSchema = z.object({
+  /** Data rows read (header and blank lines not counted; at most CONNECT_CSV_MAX_ROWS). */
+  rows: z.number().int().nonnegative(),
+  /** Distinct valid emails in this file. */
+  uniqueEmails: z.number().int().nonnegative(),
+  /** Rows whose email repeated an earlier row of the file. */
+  duplicates: z.number().int().nonnegative(),
+  /** Rows skipped: no valid email. */
+  invalid: z.number().int().nonnegative(),
+  /** True when the file had more than CONNECT_CSV_MAX_ROWS data rows. */
+  truncated: z.boolean(),
+  /** Creators you share buyers with, most shared first (max 20). */
+  matches: z.array(BuyerMatchSchema).max(20),
+  /** Ties created by this upload. */
+  newTies: z.number().int().nonnegative(),
+  /** Existing shared_buyers ties whose count/weight changed. */
+  updatedTies: z.number().int().nonnegative(),
+});
+export type ConnectResponse = z.infer<typeof ConnectResponseSchema>;
+
 // ================================================================ live events
 
 /**
@@ -915,6 +1005,16 @@ export const EVENT_PAYLOAD_SCHEMAS = {
   "offer.flag": z.object({ flag: OfferFlagSchema }),
   /** One "what the AI did" step (upsert by step.id). */
   "ai.step": z.object({ step: AiStepSchema }),
+  /**
+   * F14: a shared_buyers tie was added or changed by a buyer upload (upsert graph.links by
+   * link.id). `label` is the plain line for the map, e.g. "You and Ravi share 18 buyers".
+   */
+  "tie.added": z.object({
+    link: GraphLinkSchema,
+    change: z.enum(["added", "updated"]),
+    sharedCount: z.number().int().positive(),
+    label: z.string().min(1).max(120),
+  }),
 } as const satisfies Record<EventType, z.ZodType>;
 
 export type EventPayloads = { [K in EventType]: z.infer<(typeof EVENT_PAYLOAD_SCHEMAS)[K]> };

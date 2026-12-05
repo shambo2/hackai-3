@@ -12,9 +12,9 @@ const first = DEMO_EVENTS[0];
 const snapAfterCreated = applyEvents(null, [first])!;
 
 describe("boardReducer", () => {
-  it("the fixture covers every event type except the reserved answer.added", () => {
+  it("the fixture covers every event type except the reserved answer.added and the optional tie.added (F14)", () => {
     const seen = new Set(DEMO_EVENTS.map((e) => e.type));
-    expect(EVENT_TYPES.filter((t) => !seen.has(t))).toEqual(["answer.added"]);
+    expect(EVENT_TYPES.filter((t) => !seen.has(t))).toEqual(["answer.added", "tie.added"]);
   });
 
   it("folding every demo event gives the same board as the contract reducer", () => {
