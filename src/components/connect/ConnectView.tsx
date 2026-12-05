@@ -84,7 +84,7 @@ export function ConnectView() {
       <header className="flex flex-col gap-3">
         <h1 className="font-serif text-display font-normal leading-tight text-balance">Where your network comes from</h1>
         <p className="text-lead text-ink-muted text-pretty">
-          Add your customer list. We hash every email on arrival and only compare counts. No one sees your buyers.
+          Add your customer list. Emails are hashed as they arrive. Only the counts are shown.
         </p>
       </header>
 
