@@ -177,3 +177,43 @@ Actions for the orchestrator (ranked, each with an owner agent):
 4. launch-writer: Block 5. Swap in the final name everywhere: README, Devpost, video script, and BRAND.name in one commit. Video taps must match the real /a band flow. Add LICENSE once the user picks one, plus the README screenshot TODO (README.md:10).
 5. demo-ops: Block 6 rehearsal with the user. Two phones, tunnel, timed against the 3:50 budget, then `golden.ps1 -Save`.
 6. orchestrator: after the merge, `git branch -d block/2-live-demo block/3-demo-strength-r block/4-network-polish`.
+
+## 2026-12-05T15:58-05:00 — overseer @ block/5-launch 47c1594 (pre-merge, /merge-main step 4; last code 6b7c79b)
+Health: GREEN. It can merge after a short security-privacy confirm of the commits after c5dc745 (action 1) and merge-reviewer.
+Schedule: about 18 h ahead. It is Sat 3:58 PM, 24 h to the deadline (23 h to the 3 PM target). The Build Plan still has design polish Sun 11 AM–1 PM, video/README/Devpost Sun 1–3 PM and rehearsal Sun 3–4:30 PM. Polish is done; launch docs are drafted on real output. No cuts needed; F13 and F16 stay cut. Next milestone: merge Block 5, then the glass decision, then the two-phone rehearsal and the video recording on the final build.
+Previous actions (12:49 entry):
+1. sec confirm of a671807, merge Block 4: done (a27c3fc).
+2. User asks: key done (real models, 12/12 warm); LICENSE done (MIT, 532a3ce); name deferred ([NAME] kept, PROGRESS.md:87); post #1 and the two-phone slot still open.
+3. Warm + walk on `next start`, every step "cached": done (PROGRESS.md:86). The product-judge re-score with real AI has NOT been run (still 7/10@778bb7e, AI Native was the weak score).
+4. Video taps match the /a rate band flow: done (runbook :127 points at video-script.md).
+5. Rehearsal: open.
+6. Branch cleanup: done for local branches (only main, block/5-launch and the worktree branch remain).
+Process: ok, with one gap.
+- typecheck clean, lint clean, 580/580 tests in 60 files, tree clean and pushed; main holds only squash merges; no direct commits to main.
+- Gate SHAs vs code: after 35ee9eb only docs, scripts/demo/warm.ps1 (062e317, output counting only) and tsconfig/eslint excludes (406b276, I re-ran typecheck and lint at HEAD: clean). qa delta@35ee9eb covers 343f4f0 and 6b7c79b. ui@c5dc745 is valid: nothing after it touches UI.
+- **Security last passed at c5dc745.** After it: two prompt changes (343f4f0, 6b7c79b), warm.ts/warm-cli.ts, tsconfig/eslint, and public launch text now quoting real model output. I read the diffs: the prompts change wording only; the LLM input (synthesis-input) is unchanged, no new data leaves the machine, no new env names, nothing logs the key (warm-cli prints call name + ok/error code + a note). By the trigger list (env, routes, data handling, seed, deps) a prompt change does not strictly need security, but CLAUDE.md requires security-privacy before every merge to main. So: a 5-min delta on c5dc745..47c1594, focused on the public README/Devpost/video text (only `.example` addresses and invented names; I saw none real) and the new warm.ps1 Tee of stdout.
+- `.env.local` and `data/app.db` are ignored (.gitignore:3, :41); the only tracked env file is `.env.example`. No warmed DB is committed.
+- Failure loops: none past 3. Gate findings are fixed or in the Block 5 backlog (PROGRESS.md:88).
+Integration: ok.
+- designQuestions@2 pins exactly the labels the fixture already uses (demo-fixtures/designQuestions.json) and that answer-options/seed compare on, so the live, cached and fixture paths now agree. The warmer fails loudly (`rehearsed_tap_missing`) if the cached questions would not offer Judge B's tap. Good guard.
+- synthesizeBrief@2 is wording only; grounding (F9) is unchanged and still code. Real brief line 2 "net-45" is grounded (seed-data.ts:417, "paid in 42 days (net-45)").
+- Deterministic boundary and server-only boundary unchanged this block.
+Demo (simplicity + flow): ok, with one real fragility.
+- **The cache key includes the judges' names, so the runbook puts a 55 s live re-warm (`warm.ps1 -FromServer`, DEMO_RUNBOOK.md:106) between the judges joining and the check starting.** That is a network-dependent step in front of the judges. If the venue network or OpenRouter is slow, the brief, offer and intro fall back to "(demo)" and the intro says "Hi Judge,". It breaks "every fallback invisible". A small code fix removes it: before hashing and before the model call, replace the two judge display names in synthesizeBrief/draftIntro (and checkOffer if it carries them) with fixed tokens, then put the real names back into the output text in code. That is deterministic, keeps F9 (citations are IDs, not names), and makes the default-name warm valid for any names. Then the T-2 step goes away.
+- Brief shows both "net-45" (line 2) and "net-60" (line 4). Both are cited and true, and the spoken line only uses net-60. Fine; don't add a number to the script.
+- Real output has no struck-through line, so the runbook correctly uses case (c), "Every line cited". OK.
+Risks nobody owns:
+- Glass redesign (worktree agent-a58c5bd681929cbeb, based on b2802f2): about 10 files across globals.css and every ui primitive, all **uncommitted** (breaks the commit-often rule; a crash loses it). It touches every screen, so landing it means full ui-review (desktop + 375 px), e2e x3, a new golden save, and a re-shot video and README screenshot. If it lands after the rehearsal or the recording, those are wasted. It needs a hard decision time.
+- The product-judge has not scored real AI. AI Native was the lever; we don't know if it moved.
+- User-owned, all still open and now on the critical path: name (deferred; [NAME] is in README, Devpost, video script; BRAND.name is "Witness"), post #1, the two-phone rehearsal (phone latency over the tunnel never measured), the video recording, the Devpost submission itself.
+- Re-warming after any prompt, model, seed or tap change also changes the runbook's quoted brief lines (DEMO_RUNBOOK.md:145–157). Whoever re-warms must re-read them in.
+- Carry-over: SHA-pin gitleaks-action and claude-code-action (PROGRESS.md:36), still open.
+Actions for the orchestrator (ranked, each with an owner agent):
+1. security-privacy: 5-min delta on c5dc745..47c1594 (prompts, warm.ts, warm.ps1, public launch text). Record "sec PASS@47c1594". Then merge-reviewer on origin/main..47c1594, green ci + secret-scan, merge.
+2. llm-engineer (then qa-engineer, security-privacy delta): on a fix/ branch, make the brief/intro/offer cache keys name-independent by swapping the judge names for fixed tokens before hashing and the model call, and restoring them in code after. Add a test: warm with default names, run with "Priya"/"Marcus", every step "cached", intro says "Hi Priya,". demo-ops then deletes the T-2 `-FromServer` step from the runbook (keep it as a fallback only). Target: before the rehearsal.
+3. orchestrator → user, one message, with times: (a) glass redesign: approve the screenshots by Sat 9 PM or it is dropped for this submission; (b) name by Sun 11 AM or ship as "Witness"; (c) a 20-min two-phone rehearsal slot; (d) post #1; (e) who records the video, and when (after the glass decision and action 2).
+4. ui-designer: commit the glass work-in-progress on its worktree branch now (pathspec), so it is safe, even if it is never merged.
+5. product-judge: re-score after the merge on the real cached build (`next start`, DEMO_MODE on, warmed). Its top 3 gaps feed Sunday morning.
+6. demo-ops: after actions 2–3 land, rehearsal x3 on two phones over the tunnel on the final SHA, `golden.ps1 -Save`, the screen recording, then the runbook brief lines read back from that build.
+7. launch-writer: final name swap (one commit) once the user names it; README screenshot and video only from the final UI.
+8. demo-ops (low): SHA-pin the two GitHub actions.
