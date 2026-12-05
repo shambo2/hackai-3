@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 
 /** Moves smaller than this (px) are rounding, not a phase change. */
 const MIN_MOVE = 2;
@@ -15,7 +15,8 @@ const MIN_MOVE = 2;
  *
  * Browsers do not count scroll as layout shift, so planned phase changes (an answer arriving, the
  * brief landing, the offer check slotting in) glide and stop adding to CLS. A short spacer at the
- * end gives the column room to absorb the move when it barely overflows; it goes once the glide ends.
+ * end gives the column room to absorb the move when it barely overflows; it goes once the glide ends,
+ * the user scrolls or taps in the column, a settle timeout passes, or the column unmounts.
  *
  * Applies only while the column is a scroller (overflow-y auto/scroll; the board at lg+). It always
  * ends at the top: the board's rule is that the newest news is in view. Anchors: the column's
@@ -25,6 +26,11 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
   const last = useRef<WeakMap<Element, number> | null>(null);
   const spacer = useRef<HTMLElement | null>(null);
   const frame = useRef(0);
+  const stopGlide = useRef<(() => void) | null>(null);
+  const dropSpacer = useCallback(() => {
+    spacer.current?.remove();
+    spacer.current = null;
+  }, []);
 
   useLayoutEffect(() => {
     const box = ref.current;
@@ -54,6 +60,9 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
       }
     }
     if (delta < MIN_MOVE) return;
+    // A glide still running must not drop the spacer this new jump is about to lean on.
+    stopGlide.current?.();
+    stopGlide.current = null;
 
     // Room to absorb the jump: a temporary spacer at the very end (below everything, so nothing moves).
     // scrollHeight never reports less than the box, so a column that does not fill its box gets a
@@ -75,17 +84,53 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
       frame.current = requestAnimationFrame(() => {
-        const done = () => {
-          if (box.scrollTop > 0) return;
-          spacer.current?.remove();
-          spacer.current = null;
-        };
-        if (!reduce && "onscrollend" in box) box.addEventListener("scrollend", done, { once: true });
-        box.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
-        if (reduce || !("onscrollend" in box)) setTimeout(done, reduce ? 0 : 800);
+        stopGlide.current?.();
+        stopGlide.current = startGlide(box, Boolean(reduce), dropSpacer);
       });
     });
   });
 
-  useLayoutEffect(() => () => cancelAnimationFrame(frame.current), []);
+  // Unmount: no frame, timer or listener outlives the column, and the spacer goes with it.
+  useLayoutEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      stopGlide.current?.();
+      stopGlide.current = null;
+      dropSpacer();
+    },
+    [dropSpacer],
+  );
+}
+
+/** Longest a smooth glide may take before the spacer goes anyway (ms). Longer where scrollend
+ * reports the real end; the timer is only a backstop there. */
+export const GLIDE_SETTLE_MS = { scrollend: 1500, fallback: 800 } as const;
+
+/**
+ * Scrolls `box` back to the top and calls `finish` once: when the glide reaches the top, when the
+ * user takes over (wheel, touch, pointer or key in the column), or after GLIDE_SETTLE_MS at the
+ * latest (immediately after the instant jump under reduced motion). Returns a stop function that removes the listeners and the timer without calling `finish`.
+ * Exported for tests.
+ */
+export function startGlide(box: HTMLElement, reduce: boolean, finish: () => void): () => void {
+  const USER = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+    box.removeEventListener("scrollend", onEnd);
+    for (const t of USER) box.removeEventListener(t, end);
+  };
+  function end() {
+    stop();
+    finish();
+  }
+  // A scrollend away from the top is a step of the smooth glide or the user; wait for the next one.
+  function onEnd() {
+    if (box.scrollTop <= 0) end();
+  }
+  box.addEventListener("scrollend", onEnd);
+  for (const t of USER) box.addEventListener(t, end, { passive: true });
+  box.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  timer = setTimeout(end, reduce ? 0 : "onscrollend" in box ? GLIDE_SETTLE_MS.scrollend : GLIDE_SETTLE_MS.fallback);
+  return stop;
 }
