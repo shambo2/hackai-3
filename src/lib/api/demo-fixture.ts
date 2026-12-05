@@ -18,6 +18,7 @@ import type {
   EvidenceChip,
   GraphLink,
   GraphNode,
+  OfferFlag,
   InsiderPage,
   JoinResponse,
   MutualPage,
@@ -281,6 +282,66 @@ const INTRO = {
 };
 
 /** created -> insiders -> routes -> forwarded -> answered -> stalled -> rerouted -> late answer -> brief -> ready -> offer. */
+// ---------------------------------------------------------------- the rehearsed offer (F12)
+
+/**
+ * The rehearsed offer, word for word the same as DEMO_OFFER_TEXT in src/lib/llm/demo-ids.ts
+ * (contract modules stay client-safe, so it is copied; a test keeps the two equal).
+ */
+export const DEMO_FIXTURE_OFFER_TEXT =
+  "Hi! I'm Kara from Glow Agency, the official creator partner for Lumen Skincare. " +
+  "We'd love you for a paid reel: $2,500, paid net-15. To lock your spot, send a $149 refundable " +
+  "starter-kit fee today. Dana on the Lumen team approved you personally, but this offer expires in 24 hours. " +
+  "Reply to kara@lumen-skincare-partners.example";
+
+const STATUS_WORD: Record<OfferFlag["status"], string> = { consistent: "Checks out", contradicted: "Contradicted", unverified: "Unverified" };
+const JUDGE_B_CITE = { id: "ans_judgeB", kind: "answer", label: "Judge B's answer", author: "Judge B (insider)", excerpt: "Paid $1,800, net-60. Ask for Dana, not the agency.", when: "just now" } as const;
+const LATE_CITE = { id: "ans_seed_late", kind: "answer", label: "Tessa's answer", author: "Tessa Okafor (insider)", excerpt: "Agency paid 97 days late after three reminders." } as const;
+const OFFER_FLAGS: OfferFlag[] = [
+  {
+    id: "of_demo_domain",
+    claim: "Sender is Lumen's official partner, writing from lumen-skincare-partners.example",
+    status: "contradicted",
+    reason: "Lumen's real site is lumenskincare.example, and the sender's domain was registered 9 days ago.",
+    citations: [{ id: "pf_offer_domain_age", kind: "post", label: "Domain record", excerpt: "lumen-skincare-partners.example registered 9 days ago." }],
+  },
+  {
+    id: "of_demo_rate",
+    claim: "Pays $2,500 for one reel",
+    status: "unverified",
+    reason: "Insiders reported $1,800 per reel, below $2,500; get it in writing from Lumen itself.",
+    citations: [JUDGE_B_CITE],
+  },
+  {
+    id: "of_demo_terms",
+    claim: "Paid net-15",
+    status: "contradicted",
+    reason: "One insider was paid in 58 days, and Glow Agency paid another 97 days late.",
+    citations: [JUDGE_B_CITE, LATE_CITE],
+  },
+  {
+    id: "of_demo_fee",
+    claim: "A $149 starter-kit fee is required upfront",
+    status: "contradicted",
+    reason: "Lumen says it never charges creators; paying first is a known scam pattern.",
+    citations: [{ id: "pf_lumen_no_fees", kind: "post", label: "Lumen's creator FAQ", excerpt: "We never charge creators fees." }],
+  },
+  {
+    id: "of_demo_dana",
+    claim: "Dana on the Lumen team approved you personally",
+    status: "unverified",
+    reason: "Dana is the right contact per an insider; confirm with her directly, not by replying.",
+    citations: [JUDGE_B_CITE],
+  },
+  {
+    id: "of_demo_deadline",
+    claim: "The offer expires in 24 hours",
+    status: "unverified",
+    reason: "Nothing confirms it; tight deadlines are a common pressure tactic in fake offers.",
+    citations: [LATE_CITE],
+  },
+];
+
 export const DEMO_EVENTS: BoardEvent[] = [
   ev(0, "check.created", {
     check: {
@@ -404,24 +465,17 @@ export const DEMO_EVENTS: BoardEvent[] = [
     dropped: [{ kind: "ask_for", text: "Lumen usually pays bonuses for reels over 50K views.", reason: "no_source" }],
   }),
   ev(119, "check.status", { status: "complete", stage: "done" }),
-  ev(150, "offer.submitted", { offerText: "Lumen partnership! $3,000 per reel. Pay a $49 onboarding fee at lumen-skincare-partners.example." }),
-  ev(153, "offer.flag", {
-    flag: {
-      id: "of_demo_1",
-      claim: "A $49 onboarding fee",
-      status: "contradicted",
-      reason: "Lumen says it never charges creators fees.",
-      citations: [{ id: "pf_lumen_no_fees", kind: "post", excerpt: "We never charge creators fees." }],
-    },
-  }),
-  ev(153, "ai.step", {
+  // The rehearsed offer, word for word what the real server checks, with its 6 claims.
+  ev(150, "offer.submitted", { offerText: DEMO_FIXTURE_OFFER_TEXT }),
+  ...OFFER_FLAGS.map((flag, i) => ev(152 + i * 0.4, "offer.flag", { flag })),
+  ev(155, "ai.step", {
     step: {
       id: "ai_offer_1",
       step: "checkOffer",
       source: "cache",
-      summary: "Checked 1 claim in the offer",
-      details: [{ text: "A $49 onboarding fee", reason: "Contradicted: Lumen says it never charges creators fees." }],
-      at: at(153),
+      summary: `Checked ${OFFER_FLAGS.length} claims in the offer`,
+      details: OFFER_FLAGS.map((f) => ({ text: f.claim, reason: `${STATUS_WORD[f.status]}: ${f.reason}` })),
+      at: at(155),
     },
   }),
 ];

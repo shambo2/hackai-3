@@ -94,8 +94,8 @@ describe("applyEvent: full demo sequence", () => {
     expect(final).toEqual(expected);
     expect(final.brief.items.map((i) => i.id)).toEqual(["bi_demo_1", "bi_demo_2", "bi_demo_3"]);
     expect(final.routes[0].intro?.subject).toMatch(/Judge B/);
-    expect(final.check.offerText).toMatch(/onboarding fee/);
-    expect(final.offerFlags.map((f) => f.status)).toEqual(["contradicted"]);
+    expect(final.check.offerText).toMatch(/starter-kit fee/);
+    expect(final.offerFlags.map((f) => f.status)).toEqual(["contradicted", "unverified", "contradicted", "contradicted", "unverified", "unverified"]);
     expect(final.insiders.map((i) => i.id)).toEqual(["cr_judge_b", "cr_01", "cr_02", "cr_04"]);
     expect(final.aiSteps.map((s) => s.step)).toEqual([
       "parseTarget",

@@ -63,7 +63,7 @@ describe("boardReducer", () => {
     expect(at("brief.item").brief.items).toHaveLength(1);
     expect(at("intro.drafted").routes.find((r) => r.id === "rt_demo_judgeb")?.intro).not.toBeNull();
     expect(at("brief.ready").brief.ready).toBe(true);
-    expect(at("offer.submitted").check.offerText).toMatch(/onboarding fee/);
+    expect(at("offer.submitted").check.offerText).toMatch(/starter-kit fee/);
     expect(at("offer.flag").offerFlags).toHaveLength(1);
 
     const added: BoardEvent = {

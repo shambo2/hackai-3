@@ -25,7 +25,7 @@ describe("indexSources", () => {
     const marks = s.brief.items.map((i) => numbersFor(i.citations, idx));
     // Line 3 cites ans_judgeB again: it must show 1, not restart at 1 by accident of position.
     expect(marks).toEqual([[1, 2], [3], [1]]);
-    expect(idx.sources.map((x) => x.id)).toEqual(["ans_judgeB", "ev_lumen_invoice_1", "ans_seed_late", "pf_lumen_no_fees"]);
+    expect(idx.sources.map((x) => x.id)).toEqual(["ans_judgeB", "ev_lumen_invoice_1", "ans_seed_late", "pf_offer_domain_age", "pf_lumen_no_fees"]);
     for (const [k, item] of s.brief.items.entries()) {
       item.citations.forEach((cit, j) => expect(idx.sources[marks[k][j] - 1].id).toBe(cit.id));
     }
