@@ -156,7 +156,7 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await board.getByRole("button", { name: "See brief" }).click();
 
   // Brief with citations, on the board.
-  await expect(board.getByRole("heading", { name: "Your brief" })).toBeVisible();
+  await expect(board.getByRole("heading", { name: "Your brief", exact: true })).toBeVisible();
   const points = board.getByRole("list", { name: "Talking points" });
   await expect(points.getByRole("listitem").first()).toBeVisible();
   expect(await points.getByRole("listitem").count()).toBeGreaterThanOrEqual(2);
@@ -164,9 +164,23 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
 
   // Same brief, with citations, on /brief/[id].
   const share = await presenter.newPage();
+  const briefNet: string[] = [];
+  const t0 = Date.now();
+  share.on("request", (r) => r.url().includes("/api/") && briefNet.push(`+${Date.now() - t0}ms REQ ${r.method()} ${new URL(r.url()).pathname}`));
+  share.on("requestfinished", async (r) => {
+    if (!r.url().includes("/api/")) return;
+    const res = await r.response();
+    briefNet.push(`+${Date.now() - t0}ms DONE ${res?.status()} ${new URL(r.url()).pathname}`);
+  });
+  share.on("requestfailed", (r) => briefNet.push(`+${Date.now() - t0}ms FAIL ${r.failure()?.errorText} ${new URL(r.url()).pathname}`));
   await share.goto(`/brief/${encodeURIComponent(checkId)}`);
   const sharePoints = share.getByRole("list", { name: "Talking points" });
-  await expect(sharePoints.getByRole("listitem").first()).toBeVisible({ timeout: 20_000 });
+  try {
+    await expect(sharePoints.getByRole("listitem").first()).toBeVisible({ timeout: 20_000 });
+  } catch (err) {
+    // Diagnostics for the builder: what the share page asked the API for, and when.
+    throw new Error(`/brief/[id] never rendered the brief.\n/api traffic:\n${briefNet.join("\n")}\nerrors:\n${errors.join("\n")}\n\n${String(err)}`);
+  }
   expect(await sharePoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
 
   // ---------------------------------------------------------------- offer box: red flags
