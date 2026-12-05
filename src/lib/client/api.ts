@@ -123,7 +123,12 @@ export interface RequestOptions {
   body?: unknown;
   adminSecret?: string;
   signal?: AbortSignal;
+  /** Give up after this long (ms) with a plain "network" error. Default REQUEST_TIMEOUT_MS. */
+  timeoutMs?: number;
 }
+
+/** No request may hang the page: a tunnel that swallows a response turns into a retryable error. */
+export const REQUEST_TIMEOUT_MS = 10_000;
 
 export async function requestJson<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? (opts.body !== undefined ? "POST" : "GET");
@@ -132,25 +137,46 @@ export async function requestJson<T>(path: string, opts: RequestOptions = {}): P
   const headers: Record<string, string> = { accept: "application/json" };
   if (method === "POST") headers["content-type"] = "application/json";
   if (opts.adminSecret) headers[ADMIN_SECRET_HEADER] = opts.adminSecret;
-  let res: Response;
-  try {
-    res = await fetch(path, {
-      method,
-      headers,
-      body,
-      credentials: "same-origin",
-      cache: "no-store",
-      signal: opts.signal,
-    });
-  } catch (e) {
+
+  // One controller for both the caller's abort and the timeout (covers reading the body too).
+  const ctrl = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, opts.timeoutMs ?? REQUEST_TIMEOUT_MS);
+  const onCallerAbort = () => ctrl.abort();
+  if (opts.signal?.aborted) ctrl.abort();
+  else opts.signal?.addEventListener("abort", onCallerAbort, { once: true });
+  const failed = (e: unknown, fallback: ApiRequestError): never => {
+    if (timedOut) throw new ApiRequestError("network", PLAIN.network, 0);
     if ((e as { name?: string })?.name === "AbortError") throw e;
-    throw new ApiRequestError("network", PLAIN.network, 0);
-  }
-  if (!res.ok) throw await toError(res);
+    throw fallback;
+  };
+
   try {
-    return (await res.json()) as T;
-  } catch {
-    throw new ApiRequestError("internal", PLAIN.internal, res.status);
+    let res: Response;
+    try {
+      res = await fetch(path, {
+        method,
+        headers,
+        body,
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: ctrl.signal,
+      });
+    } catch (e) {
+      return failed(e, new ApiRequestError("network", PLAIN.network, 0));
+    }
+    if (!res.ok) throw await toError(res);
+    try {
+      return (await res.json()) as T;
+    } catch (e) {
+      return failed(e, new ApiRequestError("internal", PLAIN.internal, res.status));
+    }
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener("abort", onCallerAbort);
   }
 }
 

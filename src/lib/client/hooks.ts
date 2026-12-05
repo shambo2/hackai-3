@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { WAITING_POLL_MS } from "@/lib/api/contracts";
 import { ApiRequestError, USE_FIXTURE, getCheck, plainError } from "./api";
+import { loadWithRetry } from "./retry";
 import { initialBoardState, type BoardState } from "./board-state";
 import { FixtureSource } from "./fixture-source";
 import { BoardStream, type StreamSource } from "./sse";
@@ -37,7 +38,8 @@ export interface Loadable<T> {
 }
 
 /**
- * Load once, then optionally poll while `pollWhile(data)` is true (waiting rooms).
+ * Load once (retrying the first load twice with backoff before showing an error), then
+ * optionally poll while `pollWhile(data)` is true (waiting rooms).
  * Network hiccups during polling keep the last good data and retry quietly.
  */
 export function useLoad<T>(load: () => Promise<T>, opts: { pollWhile?: (d: T) => boolean; pollMs?: number } = {}): Loadable<T> {
@@ -59,7 +61,8 @@ export function useLoad<T>(load: () => Promise<T>, opts: { pollWhile?: (d: T) =>
     let hadData = false;
     const run = async () => {
       try {
-        const d = await loadRef.current();
+        // The first load retries quietly (a hung or dropped request must never leave a skeleton forever).
+        const d = hadData ? await loadRef.current() : await loadWithRetry(() => loadRef.current(), { alive: () => alive });
         if (!alive) return;
         hadData = true;
         setData(d);
