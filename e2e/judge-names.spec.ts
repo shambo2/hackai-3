@@ -1,0 +1,151 @@
+/**
+ * QA e2e: judges who type their own names at /join (not "Judge A"/"Judge B") still get the
+ * whole demo, with their names restored in every LLM output (src/lib/llm/aliases.ts masks
+ * names before the cache key/fixture and restores them after). Runs in DEMO_MODE, so this is
+ * the fixture path: draftIntro and synthesizeBrief templates filled with the masked tokens.
+ *
+ * Runbook order: judges join first (B as "Marcus Lee", A as "Priya Shah"), then the presenter
+ * starts the check. /f greets "Hi Priya" and asks to
+ * forward to Marcus; Marcus answers; the brief arrives on the board and /brief/[id] with no
+ * "Judge A"/"Judge B" token left anywhere. Starts and ends with a demo reset.
+ */
+import { expect, request, test, type BrowserContext, type Page } from "@playwright/test";
+import { E2E_ADMIN_SECRET, E2E_BASE_URL, E2E_TIMERS } from "./env";
+
+const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } as const;
+const A_NAME = "Priya Shah";
+const B_NAME = "Marcus Lee";
+/** Alias tokens and bare first words that must never reach the screen once names are set. */
+const TOKEN_RE = /\bJudge(?: [AB])?\b/;
+
+function watchErrors(ctx: BrowserContext, label: string, sink: string[]) {
+  const attach = (page: Page) => {
+    page.on("console", (m) => {
+      if (m.type() === "error") sink.push(`[${label}] console.error ${page.url()}: ${m.text()}`);
+    });
+    page.on("pageerror", (e) => sink.push(`[${label}] pageerror ${page.url()}: ${e.message}`));
+  };
+  ctx.pages().forEach(attach);
+  ctx.on("page", attach);
+}
+
+async function resetDemo() {
+  const api = await request.newContext({ baseURL: E2E_BASE_URL });
+  const res = await api.post("/api/admin/reset", { data: {}, headers: { "x-admin-secret": E2E_ADMIN_SECRET } });
+  await api.dispose();
+  expect(res.status(), "demo reset").toBe(200);
+}
+
+test.beforeEach(resetDemo);
+test.afterEach(resetDemo);
+
+test("judges with their own names: /f greets Hi Priya, Marcus answers, brief has no Judge tokens", async ({ browser }) => {
+  const errors: string[] = [];
+
+  // ---------------------------------------------------------------- presenter: unlock
+  const presenter = await browser.newContext();
+  watchErrors(presenter, "presenter", errors);
+  const admin = await presenter.newPage();
+  await admin.goto("/admin");
+  await admin.getByLabel("Admin secret").fill(E2E_ADMIN_SECRET);
+  await admin.getByRole("button", { name: "Unlock" }).click();
+  await expect(admin.getByLabel("Admin secret")).toHaveCount(0);
+
+  // ---------------------------------------------------------------- judges join first (runbook order): Marcus Lee as B
+  const judgeB = await browser.newContext(PHONE);
+  watchErrors(judgeB, "judgeB", errors);
+  const b = await judgeB.newPage();
+  await b.goto("/join?slot=b");
+  await b.getByLabel("Your first name (optional)").fill(B_NAME);
+  await b.getByRole("button", { name: "I'm in" }).click();
+  await b.waitForURL(/\/a\/[A-Za-z0-9_-]{22,64}$/);
+
+  // ---------------------------------------------------------------- Judge A joins as Priya Shah: /f
+  const judgeA = await browser.newContext(PHONE);
+  watchErrors(judgeA, "judgeA", errors);
+  const a = await judgeA.newPage();
+  await a.goto("/join?slot=a");
+  await a.getByLabel("Your first name (optional)").fill(A_NAME);
+  await a.getByRole("button", { name: "I'm in" }).click();
+  await a.waitForURL(/\/f\/[A-Za-z0-9_-]{22,64}$/);
+
+  // ---------------------------------------------------------------- presenter starts the check (after both joined)
+  const board = await presenter.newPage();
+  await board.goto("/");
+  await board.getByLabel("Which brand do you want to reach?").fill("Lumen Skincare");
+  await board.getByRole("button", { name: "Find insiders" }).click();
+  await board.waitForURL(/\/check\/[^/]+$/, { timeout: 30_000 });
+  const checkId = decodeURIComponent(new URL(board.url()).pathname.split("/").pop()!);
+  await expect(board.getByRole("list", { name: "Warm paths, best first" })).toBeVisible({ timeout: 30_000 });
+
+  const forward = a.getByRole("button", { name: `Forward to ${B_NAME}` });
+  await expect(forward).toBeVisible({ timeout: 30_000 });
+
+  // The intro (draftIntro fixture, masked as Judge A/Judge B, then restored) greets Priya and
+  // names Marcus as the person to forward to.
+  await a.getByText("See the message they get").click();
+  const fToken = new URL(a.url()).pathname.split("/").pop()!;
+  const fJson = (await (await a.request.get(`/api/f/${fToken}`)).json()) as { intro: { subject: string; body: string } };
+  const intro = fJson.intro;
+  expect(intro.body, "intro greeting").toMatch(/^Hi Priya\b/);
+  expect(intro.body, "intro names the insider").toContain("Marcus");
+  expect(intro.body, "intro asks Priya to forward to Priya").not.toMatch(/forward this to Priya/);
+  expect(`${intro.subject}\n${intro.body}`, "alias token left in the intro").not.toMatch(TOKEN_RE);
+  await expect(a.getByText(intro.body.split("\n")[0].slice(0, 60))).toBeVisible();
+  // The intro paragraph itself (the page also says "Hi Priya Shah. Keep this page open…").
+  await expect(a.getByText(/^Hi Priya\b.*forward this to Marcus/)).toBeVisible();
+  expect(await a.evaluate(() => document.body.innerText), "alias token on /f").not.toMatch(TOKEN_RE);
+
+  await forward.click();
+  await expect(a.getByText(`Sent to ${B_NAME}. Thanks!`)).toBeVisible();
+
+  // ---------------------------------------------------------------- Marcus answers on /a
+  await b.reload();
+  await expect(b.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 20_000 });
+  expect(await b.evaluate(() => document.body.innerText), "alias token on /a").not.toMatch(TOKEN_RE);
+  const pick = (label: string | RegExp) => b.locator("label").filter({ hasText: label }).first().click();
+  await pick("$1,500-$2,000");
+  await b.getByText("Add details (optional)").click();
+  await pick("Dana, brand partnerships");
+  await pick("46-75 days (net-60)");
+  await pick(/^Yes$/);
+  await pick("None");
+  await b.getByRole("button", { name: "Send" }).click();
+  await expect(b.getByText(/^Sent\. Thanks, Marcus( Lee)?!$/)).toBeVisible();
+
+  // ---------------------------------------------------------------- the brief arrives, names restored
+  const news = board.getByRole("feed", { name: "Answers and updates, newest first" });
+  const marcusRow = news.getByRole("article").filter({ hasText: B_NAME }).filter({ hasText: `answered via ${A_NAME}` });
+  await expect(marcusRow.first()).toBeVisible({ timeout: 20_000 });
+  await expect(board.getByRole("heading", { name: "Your brief", exact: true })).toBeVisible({
+    timeout: E2E_TIMERS.DEMO_LATE_ANSWER_AFTER_MS + 30_000,
+  });
+  const points = board.getByRole("list", { name: "Talking points" });
+  await expect(points.getByRole("listitem").first()).toBeVisible();
+  expect(await points.getByRole("listitem").count()).toBeGreaterThanOrEqual(2);
+  expect(await points.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
+  // Marcus's answer is in the brief (his rate and invoice).
+  await expect(points).toContainText("$1,800");
+
+  // Soft checks: report every place a token survives, not just the first.
+  expect.soft(await board.evaluate(() => document.body.innerText), "alias token on the board").not.toMatch(TOKEN_RE);
+
+  const share = await presenter.newPage();
+  await share.goto(`/brief/${encodeURIComponent(checkId)}`);
+  const sharePoints = share.getByRole("list", { name: "Talking points" });
+  await expect(sharePoints.getByRole("listitem").first()).toBeVisible({ timeout: 20_000 });
+  await expect.soft(share.getByRole("heading", { name: `Intro request through ${A_NAME}` })).toBeVisible();
+  await expect.soft(share.getByText(`To reach ${B_NAME}.`)).toBeVisible();
+  expect.soft(await share.evaluate(() => document.body.innerText), "alias token on /brief").not.toMatch(TOKEN_RE);
+
+  const res = await presenter.request.get(`/api/brief/${encodeURIComponent(checkId)}`);
+  expect(res.status()).toBe(200);
+  const brief = (await res.json()) as { intro: { mutualName: string; insiderName: string; subject: string; body: string } | null };
+  expect.soft(brief.intro?.mutualName, "/api/brief intro.mutualName").toBe(A_NAME);
+  expect.soft(brief.intro?.insiderName, "/api/brief intro.insiderName").toBe(B_NAME);
+  expect.soft(JSON.stringify(brief), "alias token in /api/brief").not.toMatch(TOKEN_RE);
+
+  await Promise.all([judgeA.close(), judgeB.close()]);
+  await presenter.close();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
