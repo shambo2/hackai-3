@@ -22,7 +22,7 @@ const columns = (d: Db, t: string) =>
 describe("schema", () => {
   it("has exactly the Build Plan tables and columns", () => {
     expect(tableNames(db)).toEqual(
-      ["answers", "brands", "brief_items", "checks", "creators", "events", "evidence", "routes", "ties"],
+      ["answers", "app_state", "brands", "brief_items", "checks", "creators", "events", "evidence", "routes", "ties"],
     );
     expect(columns(db, "creators")).toEqual(["id", "name", "handle", "niche", "followers", "city", "is_judge", "token"]);
     expect(columns(db, "brands")).toEqual(["id", "name", "domain", "kind", "parent_brand_id"]);

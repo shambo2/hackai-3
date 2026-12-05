@@ -2,7 +2,8 @@
 // or ?after, then live). Node runtime (the default; cacheComponents forbids the export).
 import { connection } from "next/server";
 import { getCheck } from "@/lib/db";
-import { checkEventStream, parseCursor, SSE_HEADERS } from "@/lib/events/sse";
+import { SSE_MAX_CONNECTIONS, SSE_MAX_PER_CHECK } from "@/lib/api/contracts";
+import { acquireSseSlot, checkEventStream, parseCursor, SSE_HEADERS } from "@/lib/events/sse";
 import { sseHeartbeatMs } from "@/lib/server/env";
 import { errorResponse, handleError, validParam } from "@/lib/server/http";
 import { initServer } from "@/lib/server/init";
@@ -17,7 +18,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const fromQuery = parseCursor(afterParam);
     if (afterParam !== null && fromQuery === null) return errorResponse("invalid_input", "after must be a non-negative integer.", "after");
     const after = parseCursor(req.headers.get("last-event-id")) ?? fromQuery ?? 0;
-    const stream = checkEventStream(db, { checkId: id, after, heartbeatMs: sseHeartbeatMs(), signal: req.signal });
+    const release = acquireSseSlot(id, { total: SSE_MAX_CONNECTIONS, perCheck: SSE_MAX_PER_CHECK });
+    if (!release) return errorResponse("unavailable", "Too many live viewers right now. Refresh in a moment.");
+    let stream: ReadableStream<Uint8Array>;
+    try {
+      stream = checkEventStream(db, { checkId: id, after, heartbeatMs: sseHeartbeatMs(), signal: req.signal, onClose: release });
+    } catch (err) {
+      release();
+      throw err;
+    }
     return new Response(stream, { status: 200, headers: SSE_HEADERS });
   } catch (err) {
     return handleError(err);

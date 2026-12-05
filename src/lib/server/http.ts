@@ -1,14 +1,11 @@
 // Route-handler plumbing: JSON bodies, zod safeParse, and one error mapper so every
 // endpoint returns the shared ApiError shape `{ error: { code, message, field? } }`.
 import type { z } from "zod";
-import { API_ERROR_STATUS, apiError, apiErrorFromZod, type ApiErrorCode } from "@/lib/api/contracts";
+import { API_ERROR_STATUS, apiError, apiErrorFromZod, MAX_BODY_BYTES, type ApiErrorCode } from "@/lib/api/contracts";
 import { isFieldTooLongError } from "@/lib/db/field-caps";
 import { IllegalTransitionError } from "@/lib/graph";
 import { isLlmError } from "@/lib/llm";
 import { isApiFailure } from "./errors";
-
-/** Request bodies are small JSON objects; anything bigger is rejected unread. */
-export const MAX_BODY_BYTES = 64 * 1024;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -26,23 +23,65 @@ export function handleError(err: unknown): Response {
   if (isFieldTooLongError(err)) return errorResponse("field_too_long", `${err.field} is too long (max ${err.max} characters).`, err.field);
   if (err instanceof IllegalTransitionError) return errorResponse("conflict", "That step is no longer possible for this route.");
   if (isLlmError(err)) return errorResponse("llm_unavailable", "The AI step is unavailable right now. Try again in a moment.");
-  console.error(`[api] unexpected error: ${err instanceof Error ? err.name : "unknown"}`);
+  const code = (err as { code?: unknown } | null)?.code;
+  console.error(`[api] unexpected error: ${err instanceof Error ? err.name : "unknown"}${typeof code === "string" ? ` (${code})` : ""}`);
   return errorResponse("internal", "Something went wrong on our side.");
 }
 
 export type Parsed<T> = { ok: true; data: T } | { ok: false; response: Response };
 
-/** Read a JSON body (empty body = `{}`) and safeParse it with `schema`. */
-export async function parseBody<S extends z.ZodType>(req: Request, schema: S): Promise<Parsed<z.output<S>>> {
-  let text: string;
+type BodyText = { ok: true; text: string } | { ok: false; response: Response };
+
+/** Read the body as text, stopping as soon as it passes MAX_BODY_BYTES (413). */
+async function readCappedText(req: Request): Promise<BodyText> {
+  const tooLarge = () => ({ ok: false as const, response: errorResponse("payload_too_large", "Request body is too large.") });
+  const declared = req.headers.get("content-length");
+  if (declared !== null && /^\d+$/.test(declared.trim()) && Number(declared) > MAX_BODY_BYTES) return tooLarge();
+  if (!req.body) return { ok: true, text: "" };
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   try {
-    text = await req.text();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => {});
+        return tooLarge();
+      }
+      chunks.push(value);
+    }
   } catch {
     return { ok: false, response: errorResponse("invalid_input", "Could not read the request body.") };
   }
-  if (text.length > MAX_BODY_BYTES) return { ok: false, response: errorResponse("invalid_input", "Request body is too large.") };
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) {
+    buf.set(c, off);
+    off += c.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(buf) };
+}
+
+function isJsonContentType(v: string | null): boolean {
+  return (v ?? "").split(";")[0].trim().toLowerCase() === "application/json";
+}
+
+/**
+ * Read a JSON body (capped at MAX_BODY_BYTES, 413) and safeParse it with `schema`. An empty
+ * body is `{}`; a non-empty body must be `content-type: application/json` (415 otherwise,
+ * which also blocks cross-site "simple" form/text POSTs).
+ */
+export async function parseBody<S extends z.ZodType>(req: Request, schema: S): Promise<Parsed<z.output<S>>> {
+  const read = await readCappedText(req);
+  if (!read.ok) return read;
+  const text = read.text;
   let raw: unknown = {};
   if (text.trim()) {
+    if (!isJsonContentType(req.headers.get("content-type"))) {
+      return { ok: false, response: errorResponse("unsupported_media_type", "Send JSON (content-type: application/json).") };
+    }
     try {
       raw = JSON.parse(text);
     } catch {

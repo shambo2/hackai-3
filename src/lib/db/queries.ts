@@ -389,33 +389,8 @@ export function setCheckOfferText(db: Db, id: string, offerText: string): boolea
   return db.prepare("UPDATE checks SET offer_text = ? WHERE id = ?").run(offerText, id).changes === 1;
 }
 
-/** Newest check by created_at, excluding `excludeIds` (e.g. the seeded background check). */
-export function getLatestCheck(db: Db, excludeIds: readonly string[] = []): CheckRow | undefined {
-  const ph = excludeIds.length ? `WHERE id NOT IN (${excludeIds.map(() => "?").join(",")})` : "";
-  return db
-    .prepare(`SELECT * FROM checks ${ph} ORDER BY created_at DESC, rowid DESC LIMIT 1`)
-    .get(...excludeIds) as CheckRow | undefined;
-}
-
 export function listChecksByStatus(db: Db, status: CheckStatus): CheckRow[] {
   return db.prepare("SELECT * FROM checks WHERE status = ? ORDER BY created_at, id").all(status) as CheckRow[];
-}
-
-/**
- * Newest route (newest check first) where `creatorId` is the mutual (path[1] of a path with
- * at least 3 nodes) or the insider. Resolves a judge's creator token to their ask.
- */
-export function getNewestRouteForRole(db: Db, creatorId: string, role: "mutual" | "insider"): RouteRow | undefined {
-  const where =
-    role === "mutual"
-      ? "json_array_length(r.path_json) >= 3 AND json_extract(r.path_json, '$[1]') = ?"
-      : "r.insider_id = ?";
-  return db
-    .prepare(
-      `SELECT r.* FROM routes r JOIN checks c ON c.id = r.check_id
-       WHERE ${where} ORDER BY c.created_at DESC, c.rowid DESC, r.rowid DESC LIMIT 1`,
-    )
-    .get(creatorId) as RouteRow | undefined;
 }
 
 /** Remove a check's brief rows before a rebuild (admin retry after a failed brief). */
@@ -440,4 +415,37 @@ export function insertCheckCopy(db: Db, src: CheckRow, id: string, createdAt: st
     offerText: src.offer_text,
     createdAt,
   });
+}
+
+// ---------- app_state (migration 4) ----------
+
+export function getAppState(db: Db, key: string): string | undefined {
+  return (db.prepare("SELECT value FROM app_state WHERE key = ?").get(key) as { value: string } | undefined)?.value;
+}
+
+export function setAppState(db: Db, key: string, value: string): void {
+  db.prepare("INSERT INTO app_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
+}
+
+const ACTIVE_CHECK_KEY = "active_check_id";
+
+/** The check judges' phones follow: the newest one created through POST /api/checks. */
+export function getActiveCheckId(db: Db): string | null {
+  const id = getAppState(db, ACTIVE_CHECK_KEY);
+  return id && getCheck(db, id) ? id : null;
+}
+
+export function setActiveCheckId(db: Db, checkId: string): void {
+  setAppState(db, ACTIVE_CHECK_KEY, checkId);
+}
+
+/** This judge's route in one check, in the given role (mutual = path[1], insider = insider_id). */
+export function getRouteForRoleInCheck(db: Db, checkId: string, creatorId: string, role: "mutual" | "insider"): RouteRow | undefined {
+  const where =
+    role === "mutual"
+      ? "json_array_length(path_json) >= 3 AND json_extract(path_json, '$[1]') = ?"
+      : "insider_id = ?";
+  return db
+    .prepare(`SELECT * FROM routes WHERE check_id = ? AND ${where} ORDER BY rowid DESC LIMIT 1`)
+    .get(checkId, creatorId) as RouteRow | undefined;
 }

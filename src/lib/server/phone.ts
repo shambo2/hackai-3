@@ -11,7 +11,8 @@ import {
   getCheck,
   getCreator,
   getCreatorByToken,
-  getNewestRouteForRole,
+  getActiveCheckId,
+  getRouteForRoleInCheck,
   getRouteByInsiderToken,
   getRouteByMutualToken,
 } from "@/lib/db/queries";
@@ -36,6 +37,12 @@ export function slotOfCreator(id: string): JudgeSlot | null {
   return id === SEED_IDS.judgeA ? "A" : id === SEED_IDS.judgeB ? "B" : null;
 }
 
+/** A judge's route in the ACTIVE check only (never an older or foreign check). */
+export function activeRouteForJudge(db: Db, judgeId: string, role: PhoneRole): RouteRow | undefined {
+  const active = getActiveCheckId(db);
+  return active ? getRouteForRoleInCheck(db, active, judgeId, role) : undefined;
+}
+
 export type Resolved = { kind: "route"; route: RouteRow } | { kind: "waiting"; judge: CreatorRow };
 
 /** Route (or a waiting judge) for a phone token in `role`. Throws not_found for anything else. */
@@ -46,7 +53,7 @@ export function resolvePhoneToken(db: Db, token: string, role: PhoneRole): Resol
   const judge = getCreatorByToken(db, token);
   const slot = judge ? slotOfCreator(judge.id) : null;
   if (!judge || !slot || SLOT_ROLE[slot] !== role) throw notFound("Link");
-  const own = getNewestRouteForRole(db, judge.id, role);
+  const own = activeRouteForJudge(db, judge.id, role);
   return own ? { kind: "route", route: own } : { kind: "waiting", judge };
 }
 

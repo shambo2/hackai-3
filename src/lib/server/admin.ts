@@ -11,9 +11,10 @@ import {
 import { isOpen } from "@/lib/graph";
 import type { Db } from "@/lib/db/open";
 import { newId } from "@/lib/db/ids";
-import { getCheck, getCreator, getLatestCheck, insertCheckCopy, listRoutesForCheck, setCheckStatus } from "@/lib/db/queries";
+import { getActiveCheckId, getCheck, getCreator, insertCheckCopy, listRoutesForCheck, setCheckStatus } from "@/lib/db/queries";
 import { resetAndSeed } from "@/lib/db/seed";
 import { SEED_IDS } from "@/lib/db/seed-data";
+import { resetOfferLimits } from "./limits";
 import { briefDueAt, forgetBriefsInFlight, settleBriefs } from "./brief";
 import { isJudgePath, parsePath } from "./checks";
 import { emit } from "./emit";
@@ -40,8 +41,9 @@ export function isAdminRequest(req: Request): boolean {
 
 // ---------------------------------------------------------------- state
 
+/** The active check (what judges' phones follow); null after reset. */
 export function latestCheckId(db: Db): string | null {
-  return getLatestCheck(db, [SEED_IDS.backgroundCheck])?.id ?? null;
+  return getActiveCheckId(db);
 }
 
 /** The route that stalls on its timer: non-judge with a deadline (kept after it stalls). */
@@ -119,7 +121,8 @@ export function startReplay(db: Db, sourceId: string, speed: number, now: Date =
       try {
         send(e);
       } catch (err) {
-        console.error(`[replay] ${id}: ${err instanceof Error ? err.message : "error"}`);
+        const code = (err as { code?: unknown } | null)?.code;
+        console.error(`[replay] ${id}: ${err instanceof Error ? err.name : "error"}${typeof code === "string" ? ` (${code})` : ""}`);
       }
     }, delay);
     replays().add(t);
@@ -135,7 +138,8 @@ export async function resetDemo(db: Db): Promise<void> {
   stopReplays();
   await settleBriefs();
   forgetBriefsInFlight();
-  resetAndSeed(db);
+  resetOfferLimits();
+  resetAndSeed(db); // also clears judge slots (tokens) and the active check
 }
 
 // ---------------------------------------------------------------- scripted answers + stall

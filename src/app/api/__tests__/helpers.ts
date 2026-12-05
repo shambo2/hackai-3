@@ -11,6 +11,8 @@ import { forgetBriefsInFlight, settleBriefs } from "@/lib/server/brief";
 import { stopReplays } from "@/lib/server/admin";
 import { initServer, resetServerInitForTests } from "@/lib/server/init";
 import { stopScheduler } from "@/lib/server/scheduler";
+import { resetAllLimitsForTests } from "@/lib/server/limits";
+import { resetSseCountsForTests } from "@/lib/events/sse";
 
 export const ADMIN = "test-admin-secret-not-real";
 
@@ -49,6 +51,8 @@ export function setupApiTest(env: Partial<Record<(typeof ENV_KEYS)[number], stri
   resetServerInitForTests();
   resetLlmRuntime();
   configureLlm({ logger: () => {} });
+  resetAllLimitsForTests();
+  resetSseCountsForTests();
   const db = initServer();
   resetAndSeed(db);
   return {
@@ -86,6 +90,8 @@ export function getReq(url: string, headers: Record<string, string> = {}, signal
 }
 
 export const adminHeaders = { "x-admin-secret": ADMIN };
+/** Presenter auth for POST /api/checks and /offer in tests (the admin header also counts). */
+export const presenter = adminHeaders;
 
 export async function body<T = unknown>(res: Response): Promise<T> {
   return (await res.json()) as T;

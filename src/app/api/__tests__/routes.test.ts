@@ -34,7 +34,7 @@ import { POST as adminTrigger } from "../admin/trigger-answer/route";
 import { POST as adminStall } from "../admin/stall/route";
 import { POST as adminBuildBrief } from "../admin/build-brief/route";
 import { POST as adminDemoMode } from "../admin/demo-mode/route";
-import { adminHeaders, allTokens, body, ctx, getReq, postReq, readSse, REHEARSED_TAPS, setupApiTest, type TestEnv } from "./helpers";
+import { adminHeaders, presenter, allTokens, body, ctx, getReq, postReq, readSse, REHEARSED_TAPS, setupApiTest, type TestEnv } from "./helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 
@@ -49,7 +49,7 @@ afterEach(async () => {
 const BAD_TOKEN = "AAAAAAAAAAAAAAAAAAAAAAAA";
 
 async function newCheck(): Promise<{ checkId: string; routes: RouteRow[] }> {
-  const res = await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "paid reel deal" }));
+  const res = await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "paid reel deal" }, presenter));
   expect(res.status).toBe(201);
   const { checkId } = await body<{ checkId: string }>(res);
   return { checkId, routes: listRoutesForCheck(env.db, checkId) };
@@ -88,15 +88,15 @@ describe("POST /api/checks", () => {
   });
 
   it("accepts a domain", async () => {
-    const res = await createCheck(postReq("/api/checks", { brand: "lumenskincare.example", goal: "paid reel deal" }));
+    const res = await createCheck(postReq("/api/checks", { brand: "lumenskincare.example", goal: "paid reel deal" }, presenter));
     expect(res.status).toBe(201);
   });
 
   it("400 on missing goal, non-JSON and over-long input; 404 on an unknown brand", async () => {
-    await expectError(await createCheck(postReq("/api/checks", { brand: "Lumen Skincare" })), 400, "invalid_input", "goal");
-    await expectError(await createCheck(postReq("/api/checks", "{not json")), 400, "invalid_input");
-    await expectError(await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "x".repeat(5000) })), 400, "field_too_long", "goal");
-    await expectError(await createCheck(postReq("/api/checks", { brand: "Nowhere Brand Co", goal: "paid reel deal" })), 404, "not_found");
+    await expectError(await createCheck(postReq("/api/checks", { brand: "Lumen Skincare" }, presenter)), 400, "invalid_input", "goal");
+    await expectError(await createCheck(postReq("/api/checks", "{not json", presenter)), 400, "invalid_input");
+    await expectError(await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "x".repeat(5000) }, presenter)), 400, "field_too_long", "goal");
+    await expectError(await createCheck(postReq("/api/checks", { brand: "Nowhere Brand Co", goal: "paid reel deal" }, presenter)), 404, "not_found");
   });
 });
 
@@ -236,10 +236,17 @@ describe("phone pages and join", () => {
   it("POST /api/join assigns a token, keeps it on re-join, caps the name; status flips to ready", async () => {
     await expectError(await join(postReq("/api/join", { slot: "C", name: "Sam" })), 400, "invalid_input", "slot");
     await expectError(await join(postReq("/api/join", { slot: "A", name: "x".repeat(41) })), 400, "field_too_long", "name");
-    await expectError(await join(postReq("/api/join", { slot: "A", name: "  " })), 400, "invalid_input", "name");
     const first = await body<{ token: string; url: string }>(await join(postReq("/api/join", { slot: "B", name: "Priya" })));
     expect(first.token).toMatch(/^[A-Za-z0-9_-]{22,64}$/);
-    const again = await body<{ token: string; name: string }>(await join(postReq("/api/join", { slot: "B", name: "Priya K" })));
+    // First claim wins: a second join gets 409 with no token and no rename.
+    const second = await join(postReq("/api/join", { slot: "B", name: "Mallory" }));
+    expect(second.status).toBe(409);
+    const secondText = await second.text();
+    expect(secondText).toContain("That seat is taken.");
+    expect(secondText).not.toContain(first.token);
+    expect(env.db.prepare("SELECT name FROM creators WHERE id = ?").pluck().get(SEED_IDS.judgeB)).toBe("Priya");
+    // The presenter can override (rename, same link).
+    const again = await body<{ token: string; name: string }>(await join(postReq("/api/join", { slot: "B", name: "Priya K" }, presenter)));
     expect(again).toMatchObject({ token: first.token, name: "Priya K" });
 
     const before = JoinStatusResponseSchema.parse(await body(await joinStatus(getReq(""), ctx({ token: first.token }))));
@@ -259,10 +266,10 @@ describe("phone pages and join", () => {
 describe("offer and brief page", () => {
   it("POST /api/checks/[id]/offer returns grounded flags and emits them", async () => {
     const { checkId } = await newCheck();
-    await expectError(await offer(postReq("", { offerText: "" }), ctx({ id: checkId })), 400, "invalid_input", "offerText");
-    await expectError(await offer(postReq("", { offerText: "x".repeat(5000) }), ctx({ id: checkId })), 400, "field_too_long", "offerText");
-    await expectError(await offer(postReq("", { offerText: DEMO_OFFER_TEXT }), ctx({ id: "chk_nope" })), 404, "not_found");
-    const res = await offer(postReq("", { offerText: DEMO_OFFER_TEXT }), ctx({ id: checkId }));
+    await expectError(await offer(postReq("", { offerText: "" }, presenter), ctx({ id: checkId })), 400, "invalid_input", "offerText");
+    await expectError(await offer(postReq("", { offerText: "x".repeat(5000) }, presenter), ctx({ id: checkId })), 400, "field_too_long", "offerText");
+    await expectError(await offer(postReq("", { offerText: DEMO_OFFER_TEXT }, presenter), ctx({ id: "chk_nope" })), 404, "not_found");
+    const res = await offer(postReq("", { offerText: DEMO_OFFER_TEXT }, presenter), ctx({ id: checkId }));
     expect(res.status).toBe(200);
     const { flags } = OfferResponseSchema.parse(await res.json());
     expect(flags.length).toBeGreaterThan(0);

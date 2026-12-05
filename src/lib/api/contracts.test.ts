@@ -11,6 +11,8 @@ import {
   AdminBuildBriefResponseSchema,
   AdminDemoModeRequestSchema,
   AdminDemoModeResponseSchema,
+  AdminSessionRequestSchema,
+  AdminSessionResponseSchema,
   AdminOkResponseSchema,
   AdminReplayRequestSchema,
   AdminReplayResponseSchema,
@@ -136,12 +138,18 @@ describe("request/response schemas round-trip realistic demo bodies", () => {
     roundTrip(AdminBuildBriefResponseSchema, { itemCount: 3, droppedCount: 1 });
     roundTrip(AdminDemoModeRequestSchema, { on: true });
     roundTrip(AdminDemoModeResponseSchema, { on: false });
+    roundTrip(AdminSessionRequestSchema, {});
+    expect(AdminSessionRequestSchema.safeParse({ secret: "x" }).success).toBe(false);
+    roundTrip(AdminSessionResponseSchema, { ok: true, expiresAt: "2026-12-06T03:00:00.000Z" });
+    expect(API_PATHS.adminSession).toBe("/api/admin/session");
   });
 
   it("errors", () => {
     roundTrip(ApiErrorSchema, apiError("not_found", "That link has expired."));
     roundTrip(ApiErrorSchema, apiError("field_too_long", "name is too long", "name"));
     expect(API_ERROR_STATUS).toMatchObject({ invalid_input: 400, field_too_long: 400, not_found: 404, conflict: 409, unauthorized: 401 });
+    expect(API_ERROR_STATUS).toMatchObject({ payload_too_large: 413, unsupported_media_type: 415, rate_limited: 429, unavailable: 503 });
+    roundTrip(ApiErrorSchema, apiError("rate_limited", "Slow down."));
   });
 });
 
@@ -155,6 +163,7 @@ describe("validation", () => {
     expect(apiErrorFromZod(long.error!).error).toMatchObject({ code: "field_too_long", field: "name" });
     expect(JoinRequestSchema.safeParse({ slot: "B", name: "x".repeat(40) }).success).toBe(true);
     expect(JoinRequestSchema.safeParse({ slot: "C", name: "Sam" }).success).toBe(false);
+    expect(JoinRequestSchema.safeParse({ slot: "A" }).success).toBe(true); // name optional; server defaults to Judge A
 
     const note = AnswerRequestSchema.safeParse({ again: "yes", note: "n".repeat(FIELD_CAPS.note + 1) });
     expect(apiErrorFromZod(note.error!).error).toMatchObject({ code: "field_too_long", field: "note" });

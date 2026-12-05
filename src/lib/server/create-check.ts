@@ -3,13 +3,14 @@
 // skeleton: check.created -> insider.found* -> route.ranked* -> check.status(waiting).
 import type { CreateCheckRequest } from "@/lib/api/contracts";
 import type { Db } from "@/lib/db/open";
-import { findBrandByNameOrDomain } from "@/lib/db/queries";
+import { findBrandByNameOrDomain, setActiveCheckId } from "@/lib/db/queries";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import type { BrandRow } from "@/lib/db/types";
 import { isLlmError, parseTarget } from "@/lib/llm";
 import { createCheckWithRoutes } from "./checks";
 import { emit } from "./emit";
 import { ApiFailure } from "./errors";
+import { takeCheckSlot } from "./limits";
 import { buildGraph, checkInfo, insiderContext, insiderView, routeView, targetBrand } from "./views";
 
 const UNKNOWN_BRAND = "We don't know anyone who has worked with that brand yet. Try Lumen Skincare.";
@@ -33,6 +34,7 @@ export async function resolveBrand(db: Db, text: string, goal: string): Promise<
 }
 
 export async function createCheck(db: Db, req: CreateCheckRequest, now: Date = new Date()): Promise<string> {
+  takeCheckSlot();
   const brand = await resolveBrand(db, req.brand, req.goal);
   const { check, routes } = createCheckWithRoutes(db, {
     requesterId: SEED_IDS.requester,
@@ -41,6 +43,8 @@ export async function createCheck(db: Db, req: CreateCheckRequest, now: Date = n
     offerText: req.offerText?.trim() ? req.offerText.trim() : null,
     now,
   });
+  // Judges' phones follow this check from now on (callers are presenter-only).
+  setActiveCheckId(db, check.id);
   const ts = now.toISOString();
   const ctx = insiderContext(db, brand.id, now);
   emit(db, check.id, "check.created", {

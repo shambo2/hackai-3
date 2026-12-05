@@ -159,10 +159,19 @@ BEGIN
 END;
 `,
   },
+  {
+    // Small key/value store for server state that must survive a restart, e.g. the ACTIVE
+    // check (newest created through POST /api/checks with a presenter session) that judges' phones
+    // follow. Dropped and recreated by reset, so a reset clears it.
+    version: 4,
+    name: "app_state",
+    sql: `CREATE TABLE app_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  },
 ];
 
 /** All tables, in an order that is safe to DROP with foreign keys on. */
 export const TABLES_DROP_ORDER = [
+  "app_state",
   "events",
   "brief_items",
   "answers",

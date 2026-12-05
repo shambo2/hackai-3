@@ -1,0 +1,36 @@
+// In-process limits (defence in depth behind the presenter session): offer checks per check
+// and checks per process. Counters live on globalThis (one per server process).
+import { MAX_CHECKS_PER_PROCESS, OFFER_CHECKS_PER_CHECK } from "@/lib/api/contracts";
+import { ApiFailure } from "./errors";
+
+interface Counters {
+  checks: number;
+  offers: Map<string, number>;
+}
+const g = globalThis as unknown as { __witnessLimits?: Counters };
+const counters = (): Counters => (g.__witnessLimits ??= { checks: 0, offers: new Map() });
+
+/** Count one check creation; 429 once the process cap is reached. */
+export function takeCheckSlot(): void {
+  const c = counters();
+  if (c.checks >= MAX_CHECKS_PER_PROCESS) throw new ApiFailure("rate_limited", "Too many checks on this server. Restart it to continue.");
+  c.checks += 1;
+}
+
+/** Count one offer check for `checkId`; 429 above OFFER_CHECKS_PER_CHECK. */
+export function takeOfferSlot(checkId: string): void {
+  const c = counters();
+  const n = c.offers.get(checkId) ?? 0;
+  if (n >= OFFER_CHECKS_PER_CHECK) throw new ApiFailure("rate_limited", "That's enough offer checks for this brief.");
+  c.offers.set(checkId, n + 1);
+}
+
+/** Admin reset: per-check offer counts restart (the per-process check cap does not). */
+export function resetOfferLimits(): void {
+  counters().offers.clear();
+}
+
+/** Tests only. */
+export function resetAllLimitsForTests(): void {
+  g.__witnessLimits = undefined;
+}

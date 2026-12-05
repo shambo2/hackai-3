@@ -14,7 +14,8 @@ import { fireLateAnswer, routeToInsider, stallRoute } from "./route-flow";
 import { hasEvent } from "./snapshot";
 
 function logTickError(what: string, err: unknown): void {
-  console.error(`[scheduler] ${what}: ${err instanceof Error ? err.message : "error"}`);
+  const code = (err as { code?: unknown } | null)?.code;
+  console.error(`[scheduler] ${what}: ${err instanceof Error ? err.name : "error"}${typeof code === "string" ? ` (${code})` : ""}`);
 }
 
 /** One pass. Synchronous DB work; brief builds are started, not awaited. */

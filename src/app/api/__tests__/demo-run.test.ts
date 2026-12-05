@@ -19,7 +19,7 @@ import { POST as answer } from "../routes/[token]/answer/route";
 import { POST as join } from "../join/route";
 import { GET as joinStatus } from "../join/[token]/route";
 import { GET as briefGet } from "../brief/[id]/route";
-import { allTokens, body, ctx, getReq, postReq, REHEARSED_TAPS, setupApiTest, type TestEnv } from "./helpers";
+import { allTokens, presenter, body, ctx, getReq, postReq, REHEARSED_TAPS, setupApiTest, type TestEnv } from "./helpers";
 
 // Route handlers call next/server connection(), which needs a Next request scope.
 vi.mock("next/server", () => ({ connection: async () => {} }));
@@ -50,7 +50,7 @@ describe("scripted demo run", () => {
     expect(await body(await mutualPage(getReq(""), ctx({ token: ja.token })))).toEqual({ state: "waiting", you: { name: "Sam" } });
 
     // t0: create the check.
-    const created = await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "paid reel deal" }));
+    const created = await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "paid reel deal" }, presenter));
     expect(created.status).toBe(201);
     const { checkId } = await body<{ checkId: string }>(created);
 

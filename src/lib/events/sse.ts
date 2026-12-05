@@ -25,11 +25,53 @@ export function formatSseEvent(e: WitnessEvent): string {
   return `id: ${e.id}\ndata: ${JSON.stringify(e)}\n\n`;
 }
 
+// ---------------------------------------------------------------- connection cap
+
+interface SseCounts {
+  total: number;
+  perCheck: Map<string, number>;
+}
+const g = globalThis as unknown as { __witnessSse?: SseCounts };
+const counts = (): SseCounts => (g.__witnessSse ??= { total: 0, perCheck: new Map() });
+
+export interface SseLimits {
+  total: number;
+  perCheck: number;
+}
+
+/**
+ * Reserve one SSE connection slot. Returns an idempotent release function, or null when the
+ * process already has `limits.total` open streams or this check has `limits.perCheck`.
+ */
+export function acquireSseSlot(checkId: string, limits: SseLimits): (() => void) | null {
+  const c = counts();
+  const mine = c.perCheck.get(checkId) ?? 0;
+  if (c.total >= limits.total || mine >= limits.perCheck) return null;
+  c.total += 1;
+  c.perCheck.set(checkId, mine + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    c.total = Math.max(0, c.total - 1);
+    const n = (c.perCheck.get(checkId) ?? 1) - 1;
+    if (n <= 0) c.perCheck.delete(checkId);
+    else c.perCheck.set(checkId, n);
+  };
+}
+
+export function openSseCount(checkId?: string): number {
+  const c = counts();
+  return checkId ? (c.perCheck.get(checkId) ?? 0) : c.total;
+}
+
 export interface SseOptions {
   checkId: string;
   after: number;
   heartbeatMs: number;
   signal?: AbortSignal;
+  /** Called once when the stream closes (releases the connection slot). */
+  onClose?: () => void;
 }
 
 /** A ReadableStream that replays then streams one check's events. */
@@ -65,6 +107,7 @@ export function checkEventStream(db: Db, opts: SseOptions): ReadableStream<Uint8
         if (closed) return;
         closed = true;
         unsubscribe();
+        opts.onClose?.();
         if (heartbeat) clearInterval(heartbeat);
         opts.signal?.removeEventListener("abort", cleanup);
         try {
@@ -94,4 +137,9 @@ export function checkEventStream(db: Db, opts: SseOptions): ReadableStream<Uint8
       cleanup();
     },
   });
+}
+
+/** Tests only: forget all connection counts. */
+export function resetSseCountsForTests(): void {
+  g.__witnessSse = undefined;
 }

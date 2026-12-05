@@ -8,12 +8,14 @@ import { getCheck, setCheckOfferText } from "@/lib/db/queries";
 import { checkOffer, isLlmError } from "@/lib/llm";
 import { emit } from "./emit";
 import { ApiFailure, notFound } from "./errors";
+import { takeOfferSlot } from "./limits";
 import { buildCheckOfferInput, listCitableIdsForOfferCheck, publicFactsForBrand } from "./synthesis-input";
 import { citationSources } from "./views";
 
 export async function submitOffer(db: Db, checkId: string, offerText: string, now: () => Date = () => new Date()): Promise<OfferFlag[]> {
   const check = getCheck(db, checkId);
   if (!check) throw notFound("Check");
+  takeOfferSlot(checkId);
   setCheckOfferText(db, checkId, offerText); // FieldTooLongError -> 400
   const publicFacts = publicFactsForBrand(db, check.brand_id);
   const input = buildCheckOfferInput(db, checkId, { offerText, publicFacts });

@@ -23,6 +23,17 @@
  * (ADMIN_SECRET_HEADER), checked in constant time; deliberately not in any body schema.
  * Missing or wrong secret -> 401 `unauthorized`.
  *
+ * Presenter session: POST /api/admin/session (header above) sets an httpOnly, SameSite=Strict
+ * signed cookie (PRESENTER_COOKIE, ~12 h). POST /api/checks and POST /api/checks/[id]/offer
+ * need that cookie OR the admin header (401 `unauthorized` otherwise). Judges' phones follow
+ * the ACTIVE check: the newest check created through POST /api/checks.
+ * POST /api/join: first claim wins; a taken slot -> 409 `conflict` (no token) unless the caller
+ * is the presenter/admin. Judges keep their own /f|/a url (store it client-side).
+ *
+ * Request bodies: JSON only (`content-type: application/json`, else 415 unless the body is
+ * empty), max MAX_BODY_BYTES (else 413). Limits: 429 `rate_limited` (offer checks per check,
+ * checks per server process); SSE connection cap -> 503 `unavailable`.
+ *
  * Live updates: GET /api/checks/[id]/stream is Server-Sent Events.
  * - Each message: `id: <event.id>` + `data: <JSON BoardEvent>`; no `event:` field, so a
  *   plain `EventSource.onmessage` receives everything. Parse with parseBoardEvent.
@@ -54,6 +65,17 @@ export * from "./enums";
 // ================================================================ constants
 
 export const ADMIN_SECRET_HEADER = "x-admin-secret";
+/** httpOnly presenter-session cookie set by POST /api/admin/session. */
+export const PRESENTER_COOKIE = "witness_presenter";
+/** Max request body size in bytes. */
+export const MAX_BODY_BYTES = 64 * 1024;
+/** Offer checks allowed per check (defence in depth; 429 above). */
+export const OFFER_CHECKS_PER_CHECK = 3;
+/** Checks a single server process will create (defence in depth; 429 above). */
+export const MAX_CHECKS_PER_PROCESS = 200;
+/** Open SSE connections: total and per check (503 above). */
+export const SSE_MAX_CONNECTIONS = 100;
+export const SSE_MAX_PER_CHECK = 30;
 export const SSE_HEARTBEAT_MS = 15_000;
 /** How often the /join waiting room and waiting /f, /a pages poll. */
 export const WAITING_POLL_MS = 2_000;
@@ -130,6 +152,7 @@ export const API_PATHS = {
   join: "/api/join",
   joinStatus: (token: string) => `/api/join/${encodeURIComponent(token)}`,
   adminState: "/api/admin/state",
+  adminSession: "/api/admin/session",
   adminReset: "/api/admin/reset",
   adminReplay: "/api/admin/replay",
   adminTriggerAnswer: "/api/admin/trigger-answer",
@@ -146,7 +169,11 @@ export const API_ERROR_CODES = [
   "not_found",
   "conflict",
   "unauthorized",
+  "payload_too_large",
+  "unsupported_media_type",
+  "rate_limited",
   "llm_unavailable",
+  "unavailable",
   "internal",
 ] as const;
 export const ApiErrorCodeSchema = z.enum(API_ERROR_CODES);
@@ -159,7 +186,11 @@ export const API_ERROR_STATUS: Record<ApiErrorCode, number> = {
   not_found: 404,
   conflict: 409,
   unauthorized: 401,
+  payload_too_large: 413,
+  unsupported_media_type: 415,
+  rate_limited: 429,
   llm_unavailable: 503,
+  unavailable: 503,
   internal: 500,
 };
 
@@ -595,10 +626,14 @@ export type AnswerResponse = z.infer<typeof AnswerResponseSchema>;
 export const JudgeSlotSchema = z.enum(["A", "B"]);
 export type JudgeSlot = z.infer<typeof JudgeSlotSchema>;
 
-/** Claim a judge slot (A = the mutual, B = the insider). Re-joining renames the slot and returns the same link. */
+/**
+ * Claim a judge slot (A = the mutual, B = the insider). First claim wins: a taken slot -> 409
+ * `conflict` with no token (the presenter/admin may override: rename, same link). `name` is
+ * optional; empty or missing -> the server uses "Judge A" / "Judge B".
+ */
 export const JoinRequestSchema = z.object({
   slot: JudgeSlotSchema,
-  name: z.string().trim().min(1, "Add your first name").max(JOIN_NAME_MAX),
+  name: z.string().trim().max(JOIN_NAME_MAX).optional(),
 });
 export type JoinRequest = z.infer<typeof JoinRequestSchema>;
 
@@ -614,7 +649,8 @@ export type JoinResponse = z.infer<typeof JoinResponseSchema>;
 
 /**
  * "Your ask is ready" signal for the /join waiting room: poll GET /api/join/[token] every
- * WAITING_POLL_MS; when `ready` turns true, navigate to `url`. 404 not_found for a bad token.
+ * WAITING_POLL_MS; when `ready` turns true, navigate to `url`. 404 not_found for a bad token,
+ * including an old token after an admin reset (the client then clears its saved url).
  * ready = this judge has an open route in their role in the newest check (slot A: a pending
  * route through them; slot B: a route to them that is pending or forwarded).
  */
@@ -626,13 +662,22 @@ export type JoinStatusResponse = z.infer<typeof JoinStatusResponseSchema>;
 /** GET /api/admin/state: what /admin shows. */
 export const AdminStateResponseSchema = z.object({
   demoMode: z.boolean(),
-  /** Newest check, for the buttons; null after reset. */
+  /** The active check (newest created through POST /api/checks), for the buttons; null after reset. */
   latestCheckId: Id.nullable(),
   judges: z.array(z.object({ slot: JudgeSlotSchema, name: Name, joined: z.boolean() })).max(2),
   /** The latest check's demo timers: when each fires automatically (null = disabled or n/a) and whether it has run. */
   timers: z.array(z.object({ timer: DemoTimerSchema, dueAt: IsoTime.nullable(), done: z.boolean() })),
 });
 export type AdminStateResponse = z.infer<typeof AdminStateResponseSchema>;
+
+/**
+ * POST /api/admin/session `{}` (header x-admin-secret): unlock the presenter session for this
+ * browser (Set-Cookie PRESENTER_COOKIE, httpOnly, SameSite=Strict). Call once from /admin.
+ */
+export const AdminSessionRequestSchema = z.object({}).strict();
+export type AdminSessionRequest = z.infer<typeof AdminSessionRequestSchema>;
+export const AdminSessionResponseSchema = z.object({ ok: z.literal(true), expiresAt: IsoTime });
+export type AdminSessionResponse = z.infer<typeof AdminSessionResponseSchema>;
 
 /** POST /api/admin/reset `{}`: drop, migrate, seed (LLM cache kept). -> AdminOkResponse. */
 export const AdminResetRequestSchema = z.object({}).strict();
