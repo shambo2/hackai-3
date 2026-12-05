@@ -22,7 +22,7 @@ describe("ai-steps", () => {
     expect(aiStepLabel(step({ step: "designQuestions", details: [d("a"), d("b"), d("c"), d("d")] }))).toBe("Wrote 4 questions");
     expect(aiStepLabel(step({ step: "synthesizeBrief", summary: "Drafted 6 lines" }))).toBe("Drafted 6 lines");
     expect(aiStepLabel(step({ step: "grounding", source: "code", details: [d("Lumen loves you", "No source")] }))).toBe("Dropped 1 uncited");
-    expect(aiStepLabel(step({ step: "grounding", source: "code", summary: "Removed 0 lines" }))).toBe("Every line cited");
+    expect(aiStepLabel(step({ step: "grounding", source: "code", summary: "Checked every citation: all 6 lines cite a real answer or record" }))).toBe("Every line cited");
     expect(aiStepLabel(step({ step: "checkOffer", details: [d("1"), d("2"), d("3"), d("4"), d("5"), d("6")] }))).toBe("Checked 6 claims");
   });
 

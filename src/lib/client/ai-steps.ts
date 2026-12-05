@@ -46,7 +46,8 @@ export function aiStepLabel(s: AiStep): string {
     case "synthesizeBrief":
       return `Drafted ${plural(n, "line")}`;
     case "grounding":
-      return n ? `Dropped ${n} uncited` : "Every line cited";
+      // Only the listed lines count: the summary also mentions how many were kept.
+      return s.details.length ? `Dropped ${s.details.length} uncited` : "Every line cited";
     case "checkOffer":
       return `Checked ${plural(n, "claim")}`;
   }
