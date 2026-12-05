@@ -1,0 +1,190 @@
+# Demo runbook
+
+4-minute demo to room judges, Sun Dec 6, 4:30–6:00 PM. Finalist pitches 6:30 PM.
+Panels score functionality, creativity and requirements. Target length: 3:50 or less.
+
+Everything here runs from the repo root in Windows PowerShell 5.1. If scripts are blocked, run
+them as `powershell -ExecutionPolicy Bypass -File .\scripts\demo\<name>.ps1`.
+Run `start-demo.ps1` straight in a console window. Don't pipe their output
+(`| Tee-Object`, `| Out-String`): the server they start inherits the pipe and the command never returns
+(the server itself is fine).
+
+On a machine where other tools also run the app (dev server, e2e tests), give the demo its own DB and
+port so nothing else reseeds it or rebuilds `.next` under it: `$env:DATABASE_PATH='data/demo/demo.db'`
+before `start-demo.ps1`, and don't run `npm run build` elsewhere in the repo while the demo server runs.
+
+## The one rule about the board
+
+Cloudflare Quick Tunnels do not carry Server-Sent Events (Cloudflare docs, Quick Tunnels
+limitations). The board's live updates use SSE. So:
+
+- **The board and /admin always run on the laptop at `http://localhost:3000`.** Never open the board through the tunnel URL.
+- Judges' phones (`/join`, `/f/...`, `/a/...`) only poll and POST, so they work through the tunnel.
+- `health.ps1` tests SSE both ways. "SSE via public URL" is a WARN on a quick tunnel; "SSE via localhost" must PASS.
+  Measured 2026-12-05 03:58: through the quick tunnel the stream returned headers but **0 events and 0 heartbeats in 20 s**; on localhost, 24 events at once and heartbeats every 15 s.
+- **Unlock `/admin` on localhost** (`http://localhost:3000/admin`), the same origin as the board, never via the tunnel URL. The presenter cookie is per origin; `POST /api/checks` and the offer box need it. `/admin` reset ends old presenter sessions and re-issues one to the browser that pressed it.
+
+## Judge seats
+
+- `POST /api/join` is first claim wins: once Judge A's seat is taken, anyone else scanning the A code gets "taken" (409). Keep the QR on screen only while the two volunteers scan.
+- Wrong person in a seat, or a judge's phone lost its link: `/admin` → Reset, then both judges scan again (reset frees both seats).
+- Judges' phones follow the active check: the newest check started from the start page. A replay does not move them.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `scripts\demo\start-demo.ps1` | Checks node, cloudflared and `ADMIN_SECRET` in `.env.local` (value never printed); `npm run seed`; `npm run build`; starts the quick tunnel and reads the `trycloudflare.com` URL; starts `next start` on port 3000 with `DEMO_MODE` and `PUBLIC_BASE_URL`; makes the QR codes; prints the board, admin and judge join URLs. Flags: `-Tunnel quick\|lan\|none`, `-DemoMode on\|off`, `-Port`, `-SkipBuild`, `-SkipSeed`, `-TunnelProtocol http2`. |
+| `scripts\demo\stop-demo.ps1` | Stops the server and the tunnel it started. |
+| `scripts\demo\qr.ps1` | Regenerates `data\demo\qr\judge-a.png`, `judge-b.png` and `index.html` (both codes, full screen) for `<url>/join?slot=a` and `?slot=b`. `-Lan` uses the laptop's LAN IP; `-Open` opens the page. |
+| `scripts\demo\health.ps1` | GETs `/`, `/join?slot=a`, `/join?slot=b`, `/admin`, the admin API (401 without the secret, 200 with it), the join-status poll route and the latest check, through the public URL with latency; then holds the SSE stream open for 20 s via the public URL and via localhost. PASS / FAIL / WARN per line. Changes nothing. |
+| `scripts\demo\warm.ps1` | `npm run llm:warm` with the judges' names (`-JudgeA`, `-JudgeB`, or `-FromServer` to use the names typed at /join). Needs `OPENROUTER_API_KEY`. |
+| `scripts\demo\golden.ps1` | `-Save` stores the active check's events as the golden run (`POST /api/admin/golden/save`, file `data\demo\golden.json`; `-CheckId` to pick another). `-Restore [-Speed 2]` replays it into a new check (`POST /api/admin/replay {source: golden}`) and prints `/check/<id>`. `-Info` shows what's saved. Survives reset; no restart. |
+| `scripts\demo\rehearse.ps1` | Rehearsal timer: shows each cue, you press Enter as it happens, prints the slip, logs splits to `data\demo\rehearsal-log.csv`. |
+
+All output (logs, pids, QR codes, golden run, rehearsal log) goes to `data\demo\`, which is gitignored with the rest of `data\`.
+
+### First-time setup (once)
+
+1. cloudflared (needs your approval to install): `winget install --id Cloudflare.cloudflared -e`, or the MSI `cloudflared-windows-amd64.msi` from https://github.com/cloudflare/cloudflared/releases/latest. Open a new terminal, check `cloudflared --version`. Without it, use `-Tunnel lan` (hotspot) or `-Tunnel none`.
+2. `.env.local` (copy `.env.example`): `ADMIN_SECRET` (long random string), `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`. Never commit it, never paste it in chat.
+3. Allow Node.js through Windows Firewall on **private and public** networks (needed for `-Tunnel lan`; a phone hotspot is often classed as public).
+4. If `%USERPROFILE%\.cloudflared\config.yml` exists from a named tunnel, rename it while using quick tunnels.
+
+## Timers the demo relies on (DEMO_TIMING, `src/lib/api/contracts.ts`)
+
+All count from the moment the check is created (t0, about 0:50 on the demo clock). Every timer can also be fired by hand from `/admin`.
+
+| Timer | Env | Default | Lands at (demo clock) | Hand-fire on /admin |
+| --- | --- | --- | --- | --- |
+| Stall of the stall target (Noor via Maya) | `DEMO_STALL_AFTER_MS` | 100 s | ~2:30 | Stall |
+| "Stalled" beat, then reroute to Dev via Owen | `DEMO_REROUTE_GAP_MS` | 2.5 s after the stall | ~2:32 | (follows Stall) |
+| Late answer "agency paid 97 days late" (Tessa) | `DEMO_LATE_ANSWER_AFTER_MS` | 110 s | ~2:40 | Trigger answer: late |
+| Brief builds after Judge B's route closes AND the late answer is in | `DEMO_BRIEF_SETTLE_MS` | 4 s after both | ~2:45, on screen by 3:00 | Build brief now |
+| Judge routes time out | `JUDGE_ROUTE_TIMEOUT_MS` | 0 (never) | never | — |
+| Judge B answer | none (judge taps) | — | ~2:15 | Trigger answer: judge_b (same rehearsed answer) |
+| Scheduler tick | `SCHEDULER_TICK_MS` | 1 s | — | — |
+
+A judge route never times out, so a slow judge is never rerouted away. Exactly one route stalls per run. The stalled route shows "Stalled" for 2.5 s before the new route lights up: point at it, then at the new one.
+
+## Pre-demo checklist
+
+### T-60 min
+
+- [ ] Laptop on charger; charger and HDMI/USB-C display adapter in the bag.
+- [ ] Projector test if the room allows: mirror the display, 1280×720 or 1920×1080, board readable from the back row.
+- [ ] Windows: Focus assist / Do not disturb on, notifications off, Teams/Discord/Slack quit, OneDrive sync paused, Windows Update paused, power plan "Best performance", screen sleep off.
+- [ ] Phone hotspot tested: laptop connects, hotspot name and password on a sticky note. Phone charged.
+- [ ] `git status` clean on the demo commit; `npm ci` done.
+- [ ] `.\scripts\demo\warm.ps1` (default names, or the room's judge names if known). Every line says `ok`.
+- [ ] `.\scripts\demo\start-demo.ps1` (or `-DemoMode on` if venue internet is weak). All lines PASS.
+- [ ] `/admin` on localhost: enter the secret once (sets the presenter cookie for this browser, ~12 h).
+- [ ] One full run on two real phones through the tunnel. **After a good rehearsal: `.\scripts\demo\golden.ps1 -Save`.** `golden.ps1 -Info` shows the saved run. It survives reset.
+- [ ] Screen recording of a full run exists and plays offline (see "Screen recording").
+
+### T-15 min
+
+- [ ] `.\scripts\demo\health.ps1`: all required lines PASS, tunnel latency under 500 ms average.
+- [ ] Open your own phone on mobile data (not Wi-Fi), scan Judge A's QR, see the join page.
+- [ ] Browser (one window, full screen F11, zoom 100%; 110–125% if the projector is small), tabs in order:
+  1. `http://localhost:3000/` (start page / board)
+  2. `http://localhost:3000/admin` (secret entered)
+  3. `data\demo\qr\index.html` (both QR codes)
+  4. The screen recording, paused at 0:00, in a separate player window
+- [ ] Brightness 100%, cursor size large enough to follow.
+- [ ] Scam-ish offer text in the clipboard manager or a hidden notepad.
+- [ ] `/admin` → Reset. Judges join only after this (reset clears judge tokens).
+
+### T-2 min (judges in the room)
+
+- [ ] QR tab on screen. "Two volunteers: scan the left code if you'll pass a message along, the right one if you'll answer a question. Type your first name."
+- [ ] `/admin` shows both judges joined. If not: hand them the backup printout, or read the short URL aloud.
+- [ ] Switch to tab 1. Stopwatch ready. Breathe.
+
+## The 4-minute script
+
+Planned clock: check created ~0:50, so t0 + 100 s stall lands ~2:30. Fallbacks are invisible to the audience: use the `/admin` tab with Ctrl+Tab and back, never explain it.
+
+| Time | Say | Do (click path) | Watch for | Fallback trigger → action |
+| --- | --- | --- | --- | --- |
+| 0:00–0:30 Hook | "Big creators have managers who know what Lumen pays. Small creators have each other. This finds the person who's been paid by a brand, and the friend who can get you to them." | Tab 1, start page visible. | — | Projector dead → keep talking, show it on the laptop screen turned to the judges. |
+| 0:30–1:00 Pick target | "I just got a paid reel offer from Lumen Skincare. Let's check them." | Type `Lumen Skincare`, goal `paid reel deal`, press Start (~0:50 = t0). | Board appears, stage "Finding insiders". | No board within 5 s → `/admin` turn DEMO_MODE on, press Start again (cached parse). Still stuck → `/admin` Replay (golden run). |
+| 1:00–1:45 Board | "Three people in my network have actually worked with Lumen. Here's the evidence for each: invoices, storefront overlap, recency. And here's the warmest path to each one, through people I know." | Point at evidence chips, then the lit paths on the map. | 3 insiders, routes ranked. Judge A's phone flips from waiting to the forward screen within 2 s. | Board empty or broken → `/admin` Replay the golden run (speed 1) and keep narrating. |
+| 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. | Forward lights the route; Judge B's answer card: "$1,800, net-60, ask for Dana, not the agency". | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): same rehearsed answer, same brief. Phone can't load → same button, say "and here's the answer coming in." |
+| 2:30–3:00 Stall + reroute | "Not everyone answers. This route went quiet, so it moved on to the next-best path by itself. And another creator just added: the agency paid her 97 days late." | Point at the stalled route turning grey and the new route lighting up; then the new answer card. | route.stalled at ~2:30, "Stalled" for 2.5 s, then rerouted; late answer ~2:40. | Nothing stalled by 2:35 → `/admin` Stall. No 97-days card by 2:45 → `/admin` Trigger answer (late). |
+| 3:00–3:30 Brief | "So before I reply to Lumen, I get this: what they pay, how late, who to ask for. Every line cites who said it. Anything the model can't cite gets dropped. And it drafted the intro through [Judge A]." | Point at a citation mark (hover), then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
+| 3:30–4:00 Offer + close | "And when an offer looks too good —" paste the scam-ish offer "— it checks each claim against what insiders said." … "Reach anyone through the people who've been there." | Paste into "Paste an offer", submit. Then stop. | Red flags light up. | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
+
+Total budget 3:50. If you're at 3:40 before the offer, skip it and close.
+
+### Last resort
+
+Laptop frozen, app dead, or two fallbacks fail in a row: open the screen recording (tab 4 / player window), say "Here's a full run from earlier," narrate over it with the same lines. Don't debug in front of the judges.
+
+## Fallback matrix
+
+Verify each one in rehearsal; record the result and how long it took.
+
+| Failure | Action | Verified (time, result) |
+| --- | --- | --- |
+| Venue Wi-Fi down | Phone hotspot. Laptop + judges' phones on the hotspot. `.\scripts\demo\stop-demo.ps1`, then `.\scripts\demo\start-demo.ps1 -Tunnel lan -DemoMode on -SkipBuild -SkipSeed` (or keep the quick tunnel if the hotspot has data). QR tab: reload `data\demo\qr\index.html`. | 12-05 03:53 demo-ops: `-Tunnel lan` on home Wi-Fi (not a hotspot yet), QR + health all PASS, avg 34 ms. Hotspot + real phones still to do. |
+| Tunnel down / URL dead | `.\scripts\demo\stop-demo.ps1`, `.\scripts\demo\start-demo.ps1 -SkipBuild -SkipSeed` (new URL, new QR, judges re-scan). Tunnel won't come up → add `-TunnelProtocol http2` (venue blocks UDP), else `-Tunnel lan` on the hotspot. | 12-05 03:57 demo-ops: quick tunnel up in ~5 s, health all PASS through it (avg 118 ms), full judge flow (session, join A/B, first-claim 409, forward, answer) via the tunnel. Restart not yet timed. |
+| LLM slow or down | `/admin` → DEMO_MODE on (cached/fixture output). | 12-05 demo-ops: `POST /api/admin/demo-mode` 200; whole run in DEMO_MODE OK. |
+| Judge doesn't answer | `/admin` → Trigger answer (judge_b). | 12-05 03:55 demo-ops: trigger-answer judge_b 200 in 29 ms, brief still built. |
+| Stall doesn't happen | `/admin` → Stall. | 12-05 03:55 demo-ops: scheduled stall + reroute fired (timers shortened); admin Stall 200 in 16 ms. |
+| Late answer missing | `/admin` → Trigger answer (late). | 12-05 03:55 demo-ops: scheduled late answer fired; admin path returns 409 once it has fired (expected). |
+| Brief doesn't come | `/admin` → Build brief now. | 12-05 03:55 demo-ops: auto brief ready (6 items); Build brief now returns 409 once ready (expected). Manual path not yet exercised before ready. |
+| Anything else breaks mid-demo | `.\scripts\demo\golden.ps1 -Restore` (or `/admin` → Replay golden), open the `/check/<id>` it prints, keep narrating. Survives reset, no restart. | 12-05 04:13 demo-ops: golden -Save (23 events, 16.2 s), admin reset, golden -Restore -Speed 4 → new check, replay 200. |
+| Laptop / app dead | Play the screen recording. | Not yet: recording to be made in Block 11. |
+
+After a good rehearsal: `golden.ps1 -Save`. Fallback: `golden.ps1 -Restore`, or `/admin` Replay golden. Survives reset, no restart. The golden file holds the run's events only (no judge tokens); replay doesn't touch judge seats or the active check.
+
+## Judge objections (one-liners)
+
+- **"Will insiders answer?"** The ask arrives through someone they know and takes one tap; you just watched a judge answer live.
+- **"Where does the network come from?"** Evidence sources (Gmail metadata, invoices, storefront overlap) plus contacts; it grows with every check. It's seeded for the demo.
+- **"Isn't this Clara for Creators?"** Clara rates known brands. This gives you a path to a person, cited talking points, and works for agencies nobody has reviewed.
+- **"Is the AI making things up?"** Every talking point cites an answer or evidence ID; uncited lines are dropped before you see them.
+- **"Isn't this a connector app?"** The intro is a side effect; the product is the insider brief.
+- **"What's real and what's seeded?"** Real: target parsing, insider finding, path-finding, rerouting, the brief, both judges' taps. Seeded: the network, the evidence, the background answers.
+
+## Reset between room demos (under 30 s)
+
+1. `/admin` → **Reset** (drop, migrate, seed; LLM cache kept). About 2 s.
+2. **Reset clears judge tokens.** The previous judges' phone links stop working; the new judges must scan the QR and join again. Never reset after judges have joined for the current demo.
+3. Tab 1 → reload `http://localhost:3000/`. Close any old `/check/...` tab.
+4. QR tab on screen for the next judges. The URL and QR stay the same while the tunnel stays up.
+5. Glance at `/admin`: DEMO_MODE as intended, no latest check, judges "not joined".
+
+If the tunnel URL changed (restart), run `.\scripts\demo\qr.ps1` and reload the QR tab.
+
+## Screen recording (last resort)
+
+1. After a clean run, reset, then record a full run: Windows Game Bar (Win+Alt+R to start/stop, saves to `%USERPROFILE%\Videos\Captures`) or OBS (Display Capture, 1920×1080, 30 fps, MKV then remux to MP4).
+2. Copy the file to `data\demo\recording\full-run.mp4` (gitignored) and a USB stick. Path used on stage: `__________`.
+3. Open it once in the player offline to check it plays; leave the player paused at 0:00.
+
+## Rehearsing with a timer
+
+1. `.\scripts\demo\start-demo.ps1`, reset in `/admin`, two phones join.
+2. `.\scripts\demo\rehearse.ps1 -Note "run N, <what's different>"`. Press Enter at the first word, then at each cue as it happens on screen (`s` + Enter if you used a fallback for it).
+3. It prints each slip and the total, and appends splits to `data\demo\rehearsal-log.csv`.
+4. Copy the total, the worst slip and its cause into the table below; give each slip an owner.
+5. Run 3 includes at least two deliberate fallbacks (e.g. Judge B doesn't answer, kill the tunnel).
+
+## Rehearsal log
+
+Target: total ≤ 3:50, no slip over 10 s.
+
+| Run | Date/time | Mode (tunnel / LAN, DEMO_MODE) | Total | Worst slip (cue, s) | What slipped | Fix | Owner |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | | | | | | | |
+| 2 | | | | | | | |
+| 3 | | | | | | | |
+
+## Open risks
+
+- Quick tunnels: no SSE (board stays on localhost), 200 in-flight request limit, no uptime guarantee, new URL on every start. Keep the hotspot + `-Tunnel lan` path rehearsed.
+- Phone browsers: iOS Safari and Android Chrome on the venue network, with mobile data as backup; the join page must work at 375 px one-handed.
+- Projector: unknown resolution and adapter; test at 1280×720 and bring both HDMI and USB-C adapters.
+- Warmed cache keys use the judges' names; names typed differently at /join fall back to fixtures under DEMO_MODE.

@@ -5,7 +5,7 @@ import { resetAndSeed } from "@/lib/db/seed";
 import { DEMO_NOW, SEED_IDS } from "@/lib/db/seed-data";
 import { getAnswer, insertAnswer, insertCheck, listCitableIdsForCheck, listRoutesForCheck, updateRouteStatus } from "@/lib/db/queries";
 import { DEMO_IDS, SynthesizeBriefInputSchema, CheckOfferInputSchema, DraftIntroInputSchema, BrandRefSchema } from "@/lib/llm";
-import { createCheckWithRoutes, routeTimeoutMs } from "./checks";
+import { createCheckWithRoutes } from "./checks";
 import {
   answerIdForInsider,
   buildBrandRef,
@@ -49,13 +49,15 @@ function judgeBAnswers(checkId: string) {
 }
 
 describe("createCheckWithRoutes", () => {
-  it("inserts the check and the 3 selected routes (Judge B first, via Judge A) with a deadline", () => {
+  it("inserts the check and the 3 selected routes (Judge B first, via Judge A) with DEMO_TIMING deadlines", () => {
     const { check, routes, ranking } = lumenCheck();
     expect(check).toMatchObject({ requester_id: SEED_IDS.requester, brand_id: SEED_IDS.lumen, status: "running" });
     expect(routes.map((r) => r.insider_id)).toEqual([SEED_IDS.judgeB, SEED_IDS.insiderOnTime, SEED_IDS.insiderLate]);
     expect(JSON.parse(routes[0].path_json)).toEqual([SEED_IDS.requester, SEED_IDS.judgeA, SEED_IDS.judgeB]);
-    const deadline = new Date(Date.parse(DEMO_NOW) + routeTimeoutMs()).toISOString();
-    for (const r of routes) expect(r).toMatchObject({ status: "pending", deadline_at: deadline });
+    // Judge route: no deadline; Noor (stall target): t0 + 100 s; Tessa (late answer): none.
+    const stall = new Date(Date.parse(DEMO_NOW) + 100_000).toISOString();
+    expect(routes.map((r) => r.deadline_at)).toEqual([null, stall, null]);
+    for (const r of routes) expect(r.status).toBe("pending");
     expect(ranking.queue.length).toBeGreaterThan(0);
   });
 });

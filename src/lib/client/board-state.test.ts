@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { applyEvents } from "@/lib/api/board-reducer";
+import { EVENT_TYPES, type BoardEvent } from "@/lib/api/contracts";
+import { DEMO_CHECK_ID, DEMO_EVENTS } from "@/lib/api/demo-fixture";
+import { boardReducer, describeEvent, initialBoardState, type BoardState } from "./board-state";
+
+function fold(events: readonly BoardEvent[], state: BoardState = initialBoardState): BoardState {
+  return events.reduce((s, event) => boardReducer(s, { type: "event", event }), state);
+}
+
+const first = DEMO_EVENTS[0];
+const snapAfterCreated = applyEvents(null, [first])!;
+
+describe("boardReducer", () => {
+  it("the fixture covers every event type except the reserved answer.added", () => {
+    const seen = new Set(DEMO_EVENTS.map((e) => e.type));
+    expect(EVENT_TYPES.filter((t) => !seen.has(t))).toEqual(["answer.added"]);
+  });
+
+  it("folding every demo event gives the same board as the contract reducer", () => {
+    const s = fold(DEMO_EVENTS);
+    expect(s.snapshot).toEqual(applyEvents(null, DEMO_EVENTS));
+    expect(s.applied).toBe(DEMO_EVENTS.length);
+  });
+
+  it("a newer polled snapshot marks its new answers fresh; an older one changes nothing", () => {
+    const early = applyEvents(null, DEMO_EVENTS.slice(0, 9))!;
+    const late = applyEvents(null, DEMO_EVENTS)!;
+    const s1 = boardReducer({ ...initialBoardState, snapshot: early }, { type: "snapshot", snapshot: late });
+    expect(s1.snapshot).toBe(late);
+    expect(s1.fresh).toEqual(late.answers.filter((a) => !early.answers.some((b) => b.id === a.id)).map((a) => a.id));
+    expect(s1.fresh.length).toBeGreaterThan(0);
+    expect(boardReducer(s1, { type: "snapshot", snapshot: early })).toBe(s1);
+  });
+
+  it("is idempotent: replaying every event twice changes nothing", () => {
+    const once = fold(DEMO_EVENTS);
+    const twice = fold(DEMO_EVENTS, once);
+    expect(twice).toBe(once);
+  });
+
+  it("ignores events for another check and events before a board exists", () => {
+    const other = { ...DEMO_EVENTS[1], checkId: "chk_other" } as BoardEvent;
+    const s = boardReducer({ ...initialBoardState, snapshot: snapAfterCreated }, { type: "event", event: other });
+    expect(s.snapshot).toBe(snapAfterCreated);
+    expect(boardReducer(initialBoardState, { type: "event", event: DEMO_EVENTS[1] })).toBe(initialBoardState);
+  });
+
+  it("applies each event type", () => {
+    const by = (t: BoardEvent["type"]) => DEMO_EVENTS.findIndex((e) => e.type === t);
+    const at = (t: BoardEvent["type"]) => fold(DEMO_EVENTS.slice(0, by(t) + 1)).snapshot!;
+
+    expect(at("check.created").check.id).toBe(DEMO_CHECK_ID);
+    expect(at("insider.found").insiders).toHaveLength(1);
+    expect(at("route.ranked").routes).toHaveLength(1);
+    expect(at("check.status").check.stage).toBe("waiting_for_answers");
+    expect(at("route.forwarded").routes.find((r) => r.id === "rt_demo_judgeb")?.status).toBe("forwarded");
+    expect(at("route.answered").answers.map((a) => a.id)).toEqual(["ans_judgeB"]);
+    expect(at("route.stalled").routes.find((r) => r.id === "rt_demo_noor")?.status).toBe("stalled");
+    const rerouted = at("route.rerouted");
+    expect(rerouted.routes.find((r) => r.id === "rt_demo_noor")?.status).toBe("rerouted");
+    expect(rerouted.routes.find((r) => r.id === "rt_demo_dev")?.replacesRouteId).toBe("rt_demo_noor");
+    expect(at("brief.item").brief.items).toHaveLength(1);
+    expect(at("intro.drafted").routes.find((r) => r.id === "rt_demo_judgeb")?.intro).not.toBeNull();
+    expect(at("brief.ready").brief.ready).toBe(true);
+    expect(at("offer.submitted").check.offerText).toMatch(/onboarding fee/);
+    expect(at("offer.flag").offerFlags).toHaveLength(1);
+
+    const added: BoardEvent = {
+      id: 999,
+      checkId: DEMO_CHECK_ID,
+      ts: "2026-12-06T15:05:00.000Z",
+      type: "answer.added",
+      payload: { answer: { ...DEMO_EVENTS.flatMap((e) => (e.type === "route.answered" ? [e.payload.answer] : []))[0], id: "ans_extra", routeId: null } },
+    };
+    const withExtra = fold([added], fold(DEMO_EVENTS));
+    expect(withExtra.snapshot!.answers.map((a) => a.id)).toContain("ans_extra");
+    expect(withExtra.fresh).toContain("ans_extra");
+  });
+
+  it("marks answers that arrive over the stream as fresh, not the ones in the first snapshot", () => {
+    const mid = applyEvents(null, DEMO_EVENTS.slice(0, 10))!; // includes the Judge B answer
+    let s = boardReducer(initialBoardState, { type: "snapshot", snapshot: mid });
+    s = fold(DEMO_EVENTS, s);
+    expect(s.fresh).toEqual(["ans_seed_late"]);
+  });
+
+  it("a refetched snapshot never moves the board backwards", () => {
+    const full = fold(DEMO_EVENTS);
+    const s = boardReducer(full, { type: "snapshot", snapshot: snapAfterCreated });
+    expect(s.snapshot).toBe(full.snapshot);
+  });
+
+  it("announces arrivals in plain words and raises a notice on reroute", () => {
+    const s = fold(DEMO_EVENTS);
+    expect(s.notice?.text).toBe("Noor Haddad's path stalled. Trying Dev Arora via Owen Takahashi.");
+    const answered = fold(DEMO_EVENTS.slice(0, DEMO_EVENTS.findIndex((e) => e.type === "route.answered") + 1));
+    expect(answered.announcement).toBe("Judge B answered: $1,500-$2,000, 46-75 days (net-60).");
+    const forwarded = DEMO_EVENTS.find((e) => e.type === "route.forwarded")!;
+    expect(describeEvent(forwarded, applyEvents(null, DEMO_EVENTS)!)).toBe("Judge A forwarded your ask to Judge B.");
+  });
+
+  it("tracks connection state and fatal errors", () => {
+    let s = boardReducer(initialBoardState, { type: "conn", conn: "live" });
+    expect(s.conn).toBe("live");
+    expect(boardReducer(s, { type: "conn", conn: "live" })).toBe(s);
+    s = boardReducer(s, { type: "error", error: { code: "not_found", message: "x", fatal: true } });
+    expect(s.conn).toBe("offline");
+  });
+});

@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Local tool output, not project source.
     ".playwright-mcp/**",
     "coverage/**",
+    // Plain Node helper scripts (CommonJS) for demo ops.
+    "scripts/**/*.cjs",
   ]),
 ]);
 

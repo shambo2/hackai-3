@@ -135,6 +135,8 @@ const paths = {
       <path d="m13 6 6 6-6 6" />
     </>
   ),
+  chevronDown: <path d="m6 9 6 6 6-6" />,
+  chevronRight: <path d="m9 6 6 6-6 6" />,
   send: (
     <>
       <path d="M21 3 10 14" />

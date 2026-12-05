@@ -4,7 +4,7 @@ import { Avatar } from "./Avatar";
 import { StatusPill } from "./StatusPill";
 import { Skeleton } from "./Skeleton";
 import { Icon } from "./Icon";
-import type { RouteStatus } from "./tokens";
+import type { AnswerAgain, RouteStatus } from "@/lib/api/enums";
 
 export interface FeedItemProps {
   /** Who the event is about (insider or mutual). */
@@ -92,7 +92,26 @@ export function Feed({ children, label, busy, className }: FeedProps) {
   );
 }
 
-export type AnswerAgain = "yes" | "no" | "unsure";
+export type { AnswerAgain };
+
+/** Without stated terms, pay counts as late only past this many days (net-60 plus slack). */
+export const LATE_FALLBACK_DAYS = 75;
+
+/** Parse "net-60" / "Net 30" / "NET60" from a label; undefined when absent. */
+export function parseNetTerms(label?: string | null): number | undefined {
+  if (!label) return undefined;
+  const m = /\bnet[\s-]?(\d{1,3})\b/i.exec(label);
+  return m ? Number(m[1]) : undefined;
+}
+
+/**
+ * Late means slower than the brand's own terms: days > net-N when the label states terms,
+ * otherwise days > LATE_FALLBACK_DAYS. Net-60 paid in 60 days is on time.
+ */
+export function isLatePayment(daysToPay?: number | null, termsLabel?: string | null): boolean {
+  if (daysToPay === undefined || daysToPay === null) return false;
+  return daysToPay > (parseNetTerms(termsLabel) ?? LATE_FALLBACK_DAYS);
+}
 
 export interface AnswerCardProps {
   answerId: string;
@@ -100,6 +119,8 @@ export interface AnswerCardProps {
   id?: string;
   rate?: string;
   daysToPay?: number;
+  /** The tapped pay label, e.g. "46-75 days (net-60)". Net-N in it sets what counts as late. */
+  daysToPayLabel?: string;
   contact?: string;
   again?: AnswerAgain;
   redFlags?: string;
@@ -119,8 +140,9 @@ const againCopy: Record<AnswerAgain, { text: string; color: string }> = {
 };
 
 /** A structured insider answer. The numbers are the focal point. */
-export function AnswerCard({ answerId, id, rate, daysToPay, contact, again, redFlags, note, author, via, fresh, loading, className }: AnswerCardProps) {
-  const late = daysToPay !== undefined && daysToPay > 45;
+export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, contact, again, redFlags, note, author, via, fresh, loading, className }: AnswerCardProps) {
+  const late = isLatePayment(daysToPay, daysToPayLabel);
+  const terms = parseNetTerms(daysToPayLabel);
   const meta = [answerId, author].filter(Boolean).join(" · ") + (via ? ` via ${via}` : "");
   return (
     <div
@@ -128,8 +150,8 @@ export function AnswerCard({ answerId, id, rate, daysToPay, contact, again, redF
       aria-busy={loading || undefined}
       className={cn("@container rounded-md border border-line bg-raised p-4", fresh && "motion-arrive", className)}
     >
-      {/* Numbers never truncate; only "Ask for" may. Three columns once the card is wide enough. */}
-      <div className="flex flex-wrap gap-x-8 gap-y-4 @[26rem]:grid @[26rem]:grid-cols-[auto_auto_minmax(0,1fr)]">
+      {/* Numbers never truncate. "Ask for" is free text: always its own row, wrapping, never cut. */}
+      <div className="flex flex-wrap gap-x-8 gap-y-4">
         <Field label="Paid">{loading ? <Skeleton shape="text" width="5ch" /> : rate ?? "—"}</Field>
         <Field
           label="Days to pay"
@@ -140,12 +162,14 @@ export function AnswerCard({ answerId, id, rate, daysToPay, contact, again, redF
                 <Icon name="alert" className="shrink-0" />
                 late
               </span>
+            ) : terms !== undefined && daysToPay !== undefined && !loading ? (
+              <span className="text-caption font-semibold tracking-normal text-ink-muted">on net-{terms}</span>
             ) : null
           }
         >
           {loading ? <Skeleton shape="text" width="3ch" /> : daysToPay !== undefined ? `${daysToPay}d` : "—"}
         </Field>
-        <Field label="Ask for" truncate className="basis-full @[26rem]:basis-auto">
+        <Field label="Ask for" wrap className="basis-full">
           {loading ? <Skeleton shape="text" width="7ch" /> : contact ?? "—"}
         </Field>
       </div>
@@ -180,24 +204,23 @@ interface FieldProps {
   tone?: "danger";
   /** Inline qualifier after the value, e.g. an icon + "late". */
   after?: ReactNode;
-  /** Only free text (a contact name) may truncate; numbers never do. */
-  truncate?: boolean;
+  /** Free text (a contact name) wraps onto more lines; numbers never break. */
+  wrap?: boolean;
   className?: string;
 }
 
-function Field({ label, children, tone, after, truncate, className }: FieldProps) {
+function Field({ label, children, tone, after, wrap, className }: FieldProps) {
   return (
-    <div className={cn(truncate && "min-w-0", className)}>
+    <div className={cn(wrap && "min-w-0", className)}>
       <p className="whitespace-nowrap text-micro font-semibold uppercase tracking-[0.1em] text-ink-subtle">{label}</p>
       <p
         className={cn(
           "tabular mt-0.5 text-title font-semibold tracking-tight",
-          truncate ? "truncate" : "flex flex-wrap items-baseline gap-x-2 whitespace-nowrap",
+          wrap ? "break-words text-pretty" : "flex flex-wrap items-baseline gap-x-2 whitespace-nowrap",
           tone === "danger" ? "text-danger" : "text-ink",
         )}
-        title={truncate && typeof children === "string" ? children : undefined}
       >
-        {truncate ? children : <span>{children}</span>}
+        {wrap ? children : <span>{children}</span>}
         {after}
       </p>
     </div>

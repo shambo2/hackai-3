@@ -36,6 +36,12 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 | `product-judge` | End of each build block: scores the app against the brief, PRD scope and the 4-minute demo as a judge would |
 | `merge-reviewer` | Before **every** merge to `main`: full diff review, verdict APPROVE / REQUEST_CHANGES |
 
+### Oversight (on top of everything)
+
+| Agent | When |
+| --- | --- |
+| `overseer` | At every milestone: after each batch of builder hand-offs, before every `/merge-main`, at the end of each block, and whenever something feels off. Reviews the whole process: gates actually followed, layers integrating, demo simplicity, schedule, unowned risks. Appends to `docs/OVERSIGHT.md`. A RED health stops feature work until fixed or escalated to the user. |
+
 ### Gates (non-negotiable)
 
 1. Builder finishes → `qa-engineer` passes → (UI touched) `ui-reviewer` passes → (sensitive area) `security-privacy` passes.
@@ -43,6 +49,12 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 3. Work happens on branches `block/<n>-<slug>` or `fix/<slug>`. Never commit directly to `main`.
 4. Merge to `main` only via `/merge-main`: local `merge-reviewer` verdict + green GitHub checks (`ci`, `secret-scan`, optional `claude-review`).
 5. End of each build block: `product-judge` scores it; its top 3 gaps feed the next block's plan.
+
+### Commit often (user directive)
+
+- Builders commit their own work at every step that passes typecheck and its tests, not just at the end. Stage only your owned paths (`git add <your paths>`), never `git add -A` or `.` — other agents share the tree. Small, clear messages ending with the Co-Authored-By line. If `index.lock` is busy, wait a few seconds and retry.
+- Never commit on `main`, never push, never rewrite history. The orchestrator pushes the branch to GitHub after commits so work is safe off-machine.
+- Quality agents commit only the test files they wrote, the same way.
 
 ### Parallelism
 

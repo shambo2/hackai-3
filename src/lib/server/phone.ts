@@ -1,0 +1,123 @@
+// Phone pages (F5): token resolution for /f, /a and /api/routes/[token]/..., plus the
+// MutualPage / InsiderPage bodies. A token is a route token (token_mutual for /f and
+// forward, token_insider for /a and answer) or a judge's creator token from /api/join,
+// which resolves to that judge's newest route in the matching role (A = mutual, B = insider).
+import type { InsiderPage, JudgeSlot, MutualPage } from "@/lib/api/contracts";
+import type { Question } from "@/lib/llm/schemas";
+import { FIELD_CAPS } from "@/lib/db/field-caps";
+import type { Db } from "@/lib/db/open";
+import {
+  getBrand,
+  getCheck,
+  getCreator,
+  getCreatorByToken,
+  getActiveCheckId,
+  getRouteForRoleInCheck,
+  getRouteByInsiderToken,
+  getRouteByMutualToken,
+} from "@/lib/db/queries";
+import { SEED_IDS } from "@/lib/db/seed-data";
+import type { CreatorRow, RouteRow } from "@/lib/db/types";
+import { designQuestions } from "@/lib/llm";
+import { mutualIdOf } from "./checks";
+import { notFound } from "./errors";
+import { fallbackIntro, introForRoute } from "./intro";
+import { buildBrandRef, buildDraftIntroInput } from "./synthesis-input";
+import { creatorName, personCard, whySentence } from "./views";
+
+export type PhoneRole = "mutual" | "insider";
+
+/** Token shape accepted anywhere (route tokens and creator tokens are both newToken()). */
+export const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
+
+export const SLOT_CREATOR: Record<JudgeSlot, string> = { A: SEED_IDS.judgeA, B: SEED_IDS.judgeB };
+const SLOT_ROLE: Record<JudgeSlot, PhoneRole> = { A: "mutual", B: "insider" };
+
+export function slotOfCreator(id: string): JudgeSlot | null {
+  return id === SEED_IDS.judgeA ? "A" : id === SEED_IDS.judgeB ? "B" : null;
+}
+
+/** A judge's route in the ACTIVE check only (never an older or foreign check). */
+export function activeRouteForJudge(db: Db, judgeId: string, role: PhoneRole): RouteRow | undefined {
+  const active = getActiveCheckId(db);
+  return active ? getRouteForRoleInCheck(db, active, judgeId, role) : undefined;
+}
+
+export type Resolved = { kind: "route"; route: RouteRow } | { kind: "waiting"; judge: CreatorRow };
+
+/** Route (or a waiting judge) for a phone token in `role`. Throws not_found for anything else. */
+export function resolvePhoneToken(db: Db, token: string, role: PhoneRole): Resolved {
+  if (!TOKEN_RE.test(token)) throw notFound("Link");
+  const route = role === "mutual" ? getRouteByMutualToken(db, token) : getRouteByInsiderToken(db, token);
+  if (route) return { kind: "route", route };
+  const judge = getCreatorByToken(db, token);
+  const slot = judge ? slotOfCreator(judge.id) : null;
+  if (!judge || !slot || SLOT_ROLE[slot] !== role) throw notFound("Link");
+  const own = activeRouteForJudge(db, judge.id, role);
+  return own ? { kind: "route", route: own } : { kind: "waiting", judge };
+}
+
+// ---------------------------------------------------------------- /api/f/[token]
+
+export async function mutualPage(db: Db, token: string): Promise<MutualPage> {
+  const r = resolvePhoneToken(db, token, "mutual");
+  if (r.kind === "waiting") return { state: "waiting", you: { name: creatorName(db, r.judge.id) } };
+  const route = r.route;
+  const check = getCheck(db, route.check_id);
+  const mutualId = mutualIdOf(route);
+  if (!check || !mutualId) throw notFound("Link");
+  const state = route.status === "pending" ? "open" : route.status === "forwarded" || route.status === "answered" ? "forwarded" : "closed";
+  const input = buildDraftIntroInput(db, route.id);
+  const intro = (await introForRoute(db, route.id)) ?? (input ? fallbackIntro(input) : { subject: "Quick intro", body: "Could you introduce us?" });
+  return {
+    state,
+    you: { name: creatorName(db, mutualId) },
+    requester: personCard(getCreator(db, check.requester_id)),
+    insider: personCard(getCreator(db, route.insider_id)),
+    brand: { name: (getBrand(db, check.brand_id)?.name ?? "the brand").slice(0, FIELD_CAPS.brandName) },
+    goal: check.goal.slice(0, FIELD_CAPS.goal),
+    why: whySentence(db, route.insider_id, check.brand_id),
+    intro,
+  };
+}
+
+// ---------------------------------------------------------------- /api/a/[token]
+
+/** Used when designQuestions fails (no key, demo_miss): the rehearsed one-tap set. */
+export function defaultQuestions(brandName: string, requesterName: string): Question[] {
+  return [
+    { id: "rate", field: "rate_range", label: `What did ${brandName} pay per post?`.slice(0, 120), options: ["Under $500", "$500-$1,500", "$1,500-$2,000", "$2,000+"] },
+    { id: "pay", field: "days_to_pay", label: "How long did they take to pay?", options: ["Under 30 days", "30-45 days", "46-75 days (net-60)", "75+ days"] },
+    { id: "who", field: "contact", label: `Who should ${requesterName} ask for?`.slice(0, 120), options: ["The brand's partnerships team", "Their agency", "Not sure"] },
+    { id: "again", field: "again", label: "Would you work with them again?", options: ["yes", "no", "unsure"] },
+  ];
+}
+
+export async function insiderPage(db: Db, token: string): Promise<InsiderPage> {
+  const r = resolvePhoneToken(db, token, "insider");
+  if (r.kind === "waiting") return { state: "waiting", you: { name: creatorName(db, r.judge.id) } };
+  const route = r.route;
+  const check = getCheck(db, route.check_id);
+  if (!check) throw notFound("Link");
+  const brandName = getBrand(db, check.brand_id)?.name ?? "the brand";
+  const requester = getCreator(db, check.requester_id);
+  const state = route.status === "pending" || route.status === "forwarded" ? "open" : route.status === "answered" ? "answered" : "closed";
+  let questions: Question[];
+  try {
+    const ref = buildBrandRef(db, check.brand_id);
+    questions = ref ? (await designQuestions(ref, check.goal)).slice(0, 5) : defaultQuestions(brandName, requester?.name ?? "they");
+  } catch {
+    questions = defaultQuestions(brandName, requester?.name ?? "they");
+  }
+  const mutualId = mutualIdOf(route);
+  return {
+    state,
+    you: { name: creatorName(db, route.insider_id) },
+    requester: personCard(requester),
+    mutual: mutualId ? { name: creatorName(db, mutualId) } : null,
+    brand: { name: brandName.slice(0, FIELD_CAPS.brandName) },
+    goal: check.goal.slice(0, FIELD_CAPS.goal),
+    questions,
+    noteMax: FIELD_CAPS.note,
+  };
+}

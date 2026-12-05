@@ -5,13 +5,10 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 | Block | Planned | Status | Gates (qa / ui / sec / judge) | Merged |
 | --- | --- | --- | --- | --- |
 | 0 Agents, repo, CI, merge gate | Sat | done | — | yes |
-| 1 Scaffold, schema, seed, .gitignore | Sat 1–3 AM | merging | qa PASS@c4f0199 / ui PASS@c4f0199 / sec PASS@a7c9b9b / — | |
-| 2 Scoring, path finding, ranking | Sat 3–6 AM | built (in block 1 branch) | qa PASS@c4f0199 | |
-| 3 OpenRouter client, calls 1–4, cache | Sat 9 AM–12 PM | built, all 6 calls (in block 1 branch) | qa PASS@c4f0199 | |
-| 4 Board UI, graph, SSE | Sat 12–4 PM | todo | | |
-| 5 Mobile /f /a, join, rerouting | Sat 4–7 PM | todo | | |
-| 6 Brief, grounding, intro, e2e | Sat 7–10 PM | todo | | |
-| 7 Admin, DEMO_MODE, tunnel | Sat 10 PM–1 AM | todo | | |
+| 1 Scaffold, schema, seed, .gitignore | Sat 1–3 AM | done | qa PASS@c4f0199 (+test-only 2f9d058) / ui PASS@c4f0199 / sec PASS@a7c9b9b / merge APPROVE@6db75af / judge waived* | yes (#1, cacec02) |
+| 2 Scoring, path finding, ranking | Sat 3–6 AM | done (in #1) | qa PASS@c4f0199 | yes (#1) |
+| 3 OpenRouter client, calls 1–4, cache | Sat 9 AM–12 PM | done, all 6 calls (in #1) | qa PASS@c4f0199 | yes (#1) |
+| 4–7 Live demo (branch block/2-live-demo): contracts + demo timing spec (backend-data) → API routes, SSE, timers, admin (backend-data) ∥ pages incl. one-tap /join waiting room, board, /f, /a, brief + offer box (frontend-engineer, worktree) → tunnel on a real phone (demo-ops) | Sat 12 PM–Sun 1 AM | merging | qa PASS@06e0e15 (+e2e 8fb33b7, 4/4 green) / ui PASS@06e0e15 / sec PASS@06e0e15 / judge 6/10@06e0e15 | |
 | 8 P1 red flags, Gmail/CSV | Sun 8–11 AM | todo | | |
 | 9 Design polish | Sun 11 AM–1 PM | todo | | |
 | 10 Video, README, Devpost | Sun 1–3 PM | todo | | |
@@ -35,3 +32,15 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 - Demo must run `next build && next start` (never `next dev`) behind the tunnel; /dev/ui is only gated in production builds.
 - Warm with the names judges actually type at join; never commit warmed DBs.
 - Block 9/10: SHA-pin gitleaks-action and claude-code-action.
+
+\* Block 1 product-judge waived: no pages or API existed, so there was nothing to demo. Required at the end of Block 2 (overseer 2026-12-05).
+
+## Next block: demo strength (from product-judge @06e0e15, ranked by score gain per hour)
+
+1. Judge B's tap must produce the punchline: rate (+contact) as the required tap, "work again" optional; hide $1,800 before the answer (privacy objection); runbook prints Judge B's exact taps and the exact offer text. Owners: frontend-engineer, demo-ops.
+2. Make the AI visibly real: OpenRouter key (USER) → warm cache; "what the AI did" strip (brand parse, evidence matches + why, questions written); show the dropped uncited line struck through; play the 6-claim offer. Owners: llm-engineer, frontend-engineer.
+3. Map readable on the projector: stable size, fit-to-bounds, no label collisions (or label only lit paths), explain tie %, brief above offer. Owners: ui-designer → frontend-engineer.
+- Offer panel flashes "Nothing in this offer to check." before the flag: show "Checking…" (frontend). Real mode must open a paste field.
+- /admin tunnel hint contradicts the runbook (board + /admin stay on localhost) (frontend).
+- Security LOWs: session epoch resets on restart (backend-data); rebuild from the final sha before demo (demo-ops).
+- Block 9 polish: CLS 0.4 from intended phase changes (reserve brief slot), headline count wording after reroute, legend "Pending" at end, mono ids in AnswerCard footer, exact $ figure when quoted.

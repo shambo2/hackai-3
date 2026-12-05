@@ -11,7 +11,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed": "tsx scripts/seed.ts",
-    "llm:warm": "tsx --conditions=react-server src/lib/llm/warm-cli.ts"
+    "llm:warm": "tsx --conditions=react-server src/lib/llm/warm-cli.ts",
+    "demo:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/demo/start-demo.ps1",
+    "demo:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/demo/stop-demo.ps1",
+    "demo:health": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/demo/health.ps1",
+    "demo:qr": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/demo/qr.ps1",
+    "demo:warm": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/demo/warm.ps1",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@floating-ui/react": "^0.27.20",
@@ -27,6 +33,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.19.4",

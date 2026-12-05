@@ -5,7 +5,9 @@
  * Spec: docs/DESIGN.md.
  */
 
-export type RouteStatus = "pending" | "forwarded" | "answered" | "stalled" | "rerouted";
+import type { RouteStatus } from "@/lib/api/enums";
+
+export type { RouteStatus };
 export type ClaimStatus = "consistent" | "contradicted" | "unverified";
 export type EvidenceType = "email" | "invoice" | "post" | "answer";
 export type TieType = "shared_buyers" | "email" | "community" | "contact" | "met";

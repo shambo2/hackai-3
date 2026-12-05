@@ -25,6 +25,8 @@ export interface CitationSource {
   /** Answer or evidence id, e.g. "ans_3" or "ev_12". */
   id: string;
   kind: EvidenceType;
+  /** Human-readable name, e.g. "Tessa's answer". Shown instead of the id. */
+  label?: string;
   /** Who it came from, e.g. "Priya N. (insider)". */
   author?: string;
   /** The cited text or a one-line summary. */
@@ -89,7 +91,8 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
   const role = useRole(context, { role: interactive ? "dialog" : "tooltip" });
   const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, click, dismiss, role]);
 
-  const label = `Source ${index ?? source.id}: ${evidenceLabel[source.kind]}${source.author ? ` from ${source.author}` : ""}`;
+  const name = source.label ?? source.id;
+  const label = `Source ${index ?? name}: ${source.label ?? evidenceLabel[source.kind]}${source.author ? ` from ${source.author}` : ""}`;
 
   const card = (
     <div
@@ -104,7 +107,7 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
         <p className="flex items-center gap-2 text-micro font-semibold leading-tight" style={{ color }}>
           <Icon name={kindIcon[source.kind]} className="shrink-0" />
           {evidenceLabel[source.kind]}
-          <span className="font-mono font-medium text-ink-subtle">{source.id}</span>
+          <span className="min-w-0 font-medium text-ink-subtle">{name}</span>
           {source.when ? <span className="ml-auto shrink-0 font-medium text-ink-subtle">{source.when}</span> : null}
         </p>
         {source.excerpt ? <p className="mt-1.5 text-caption text-ink text-pretty">{source.excerpt}</p> : null}
@@ -140,7 +143,7 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
         style={{ color }}
         {...getReferenceProps()}
       >
-        {index ?? source.id}
+        {index ?? name}
       </button>
       {open ? (
         <FloatingPortal>
