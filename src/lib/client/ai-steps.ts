@@ -88,3 +88,8 @@ export function aiSourceSummary(steps: readonly AiStep[]): string {
   for (const s of model) counts.set(AI_SOURCE_LABEL[s.source], (counts.get(AI_SOURCE_LABEL[s.source]) ?? 0) + 1);
   return [...counts].map(([label, n]) => `${n} ${label}`).join(", ");
 }
+
+/** True when every model step came from demo templates: the board then says "(demo)" out loud. */
+export function isDemoOnly(steps: readonly AiStep[]): boolean {
+  return sharedSource(steps) === AI_SOURCE_LABEL.demo;
+}

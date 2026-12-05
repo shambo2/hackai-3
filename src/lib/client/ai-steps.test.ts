@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiStep } from "@/lib/api/contracts";
-import { aiSourceSummary, aiStepLabel, orderedSteps, sharedSource } from "./ai-steps";
+import { aiSourceSummary, aiStepLabel, isDemoOnly, orderedSteps, sharedSource } from "./ai-steps";
 
 const at = "2026-12-06T15:00:00.000Z";
 const step = (p: Partial<AiStep> & Pick<AiStep, "step">): AiStep => ({
@@ -51,5 +51,15 @@ describe("aiSourceSummary (/admin)", () => {
     expect(aiSourceSummary([])).toBe("No AI steps yet");
     expect(aiSourceSummary([step({ step: "parseTarget" }), step({ step: "matchEvidence" }), step({ step: "grounding", source: "code" })])).toBe("All cached (2 steps)");
     expect(aiSourceSummary([step({ step: "parseTarget", source: "demo" }), step({ step: "matchEvidence", source: "model" }), step({ step: "checkOffer", source: "model" })])).toBe("1 demo, 2 live");
+  });
+});
+
+describe("isDemoOnly (visible '(demo)' tag)", () => {
+  it("is true only when every model step is a demo template", () => {
+    expect(isDemoOnly([step({ step: "parseTarget", source: "demo" }), step({ step: "grounding", source: "code" })])).toBe(true);
+    expect(isDemoOnly([step({ step: "parseTarget", source: "demo" }), step({ step: "matchEvidence", source: "cache" })])).toBe(false);
+    expect(isDemoOnly([step({ step: "parseTarget", source: "cache" })])).toBe(false);
+    expect(isDemoOnly([step({ step: "parseTarget", source: "model" })])).toBe(false);
+    expect(isDemoOnly([])).toBe(false);
   });
 });

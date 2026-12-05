@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Card, Icon, cn } from "@/components/ui";
 import type { AiStep } from "@/lib/api/contracts";
-import { AI_SOURCE_DETAIL, aiStepLabel, orderedSteps } from "@/lib/client/ai-steps";
+import { AI_SOURCE_DETAIL, aiStepLabel, isDemoOnly, orderedSteps } from "@/lib/client/ai-steps";
 
 /**
  * "What the AI did": one compact row under the board header. Each step is a few plain words
@@ -56,6 +56,8 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
       ) : (
         <span className="text-caption text-ink-subtle">Starting…</span>
       )}
+      {/* Honesty: templates never pass for live AI on the projector. Cached and live stay in the cards. */}
+      {isDemoOnly(ordered) ? <span className="text-caption text-ink-subtle">(demo)</span> : null}
 
       {open ? (
         <Card id="ai-detail" tone="raised" padding="sm" className="absolute left-0 top-full z-20 mt-2 w-[min(36rem,100%)]">
