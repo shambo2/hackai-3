@@ -9,6 +9,8 @@ export const E2E_TIMERS = {
   DEMO_STALL_AFTER_MS: 12_000,
   DEMO_LATE_ANSWER_AFTER_MS: 24_000,
   DEMO_BRIEF_SETTLE_MS: 1_000,
+  /** Board shows "Looking for another path…" for this long between stall and reroute. */
+  DEMO_REROUTE_GAP_MS: 2_500,
   JUDGE_ROUTE_TIMEOUT_MS: 0,
   SCHEDULER_TICK_MS: 250,
 } as const;

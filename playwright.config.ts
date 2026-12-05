@@ -16,6 +16,8 @@ const serverEnv: Record<string, string> = {
   ...Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => typeof e[1] === "string")),
   NODE_ENV: "production",
   DATABASE_PATH: DB_FILE,
+  // Never overwrite the presenter's real golden run (data/demo/golden.json).
+  DEMO_GOLDEN_PATH: path.resolve(__dirname, "e2e", ".data", "golden.json"),
   DEMO_MODE: "true",
   ADMIN_SECRET: E2E_ADMIN_SECRET,
   // Fixture mode would bypass the server entirely.

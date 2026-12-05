@@ -43,7 +43,9 @@ const BOARD_MARKS_SCRIPT = () => {
   };
   setInterval(() => {
     const text = document.body?.innerText ?? "";
-    mark("stallReroute", () => /No answer in time/.test(text));
+    mark("stalled", () => /didn't answer in time/.test(text));
+    mark("looking", () => /Looking for another path/.test(text));
+    mark("rerouted", () => /Trying .+ through .+ instead\./.test(text));
     mark("lateAnswer", () => document.getElementById("ans_seed_late") !== null);
     mark("briefReady", () => /Your brief is ready/.test(text));
   }, 50);
@@ -124,10 +126,12 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(b.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 20_000 });
   await noHorizontalScroll(b);
   const pick = (label: string | RegExp) => b.locator("label").filter({ hasText: label }).first().click();
+  // The required question comes first; the rest folds under "Add details (optional)".
+  await pick(/^Yes$/);
+  await b.getByText("Add details (optional)").click();
   await pick("$1,500-$2,000");
   await pick("46-75 days (net-60)");
   await pick("Dana, brand partnerships");
-  await pick(/^Yes$/);
   await pick("None");
   await b.getByRole("button", { name: "Send" }).click();
   await expect(b.getByText(/^Sent\. Thanks, .+!$/)).toBeVisible();
@@ -143,17 +147,25 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
     message: "brief never became ready on the board",
   }).not.toBeNull();
   const marks = await board.evaluate(() => (window as unknown as { __marks: Record<string, number> }).__marks);
-  expect(marks.stallReroute, "board never showed the stall/reroute").toBeDefined();
+  expect(marks.stalled, "board never showed the stall").toBeDefined();
+  expect(marks.looking, "board never showed 'Looking for another path…' during the reroute gap").toBeDefined();
+  expect(marks.rerouted, "board never showed the reroute").toBeDefined();
   expect(marks.lateAnswer, "board never showed the late answer").toBeDefined();
-  expect(marks.stallReroute).toBeLessThan(marks.lateAnswer);
+  // stall -> visible gap -> reroute -> late answer -> brief
+  expect(marks.stalled).toBeLessThanOrEqual(marks.looking);
+  expect(marks.looking).toBeLessThan(marks.rerouted);
+  expect(marks.rerouted).toBeLessThan(marks.lateAnswer);
   expect(marks.lateAnswer).toBeLessThan(marks.briefReady);
 
-  // The reroute names the replacement path; the late answer says 97 days.
-  await board.getByRole("button", { name: "See paths" }).click();
-  await expect(board.getByText(/No answer in time\. Trying .+ instead/)).toBeVisible();
-  await expect(board.getByText("Rerouted", { exact: true }).first()).toBeVisible();
+  // One news column: the stall names the replacement path; the late answer says 97 days.
+  const news = board.getByRole("feed", { name: "Answers and updates, newest first" });
+  await expect(news.getByText("didn't answer in time")).toBeVisible();
+  await expect(news.getByText("Trying Dev Arora through Owen Takahashi instead.")).toBeVisible();
+  await expect(news.getByText("Looking for another path…")).toHaveCount(0);
   await expect(board.locator("#ans_seed_late")).toContainText("97");
-  await board.getByRole("button", { name: "See brief" }).click();
+  // Done state: no LIVE, "Done" + primary "Share brief".
+  await expect(board.getByRole("status").filter({ hasText: /^Done$/ })).toBeVisible();
+  await expect(board.getByRole("link", { name: "Share brief" })).toBeVisible();
 
   // Brief with citations, on the board.
   await expect(board.getByRole("heading", { name: "Your brief", exact: true })).toBeVisible();
@@ -196,6 +208,35 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   // ---------------------------------------------------------------- no console errors anywhere
   expect(errors, errors.join("\n")).toEqual([]);
 
+  // ---------------------------------------------------------------- golden: save -> reset -> replay
+  // Close everything that watches the live check before reset deletes it.
+  await Promise.all([board.close(), share.close(), judgeA.close(), judgeB.close()]);
+  await admin.bringToFront();
+  const adminResult = admin.getByRole("status").filter({ hasText: /\S/ }).last();
+
+  await admin.getByRole("button", { name: "Save as golden" }).click();
+  await expect(admin.getByText(/^Saved as golden: \d+ events/)).toBeVisible();
+
+  await admin.getByRole("button", { name: "Reset demo" }).click();
+  await admin.getByRole("button", { name: "Tap again: erase all checks" }).click();
+  await expect(admin.getByText("Reset done. Fresh seed loaded.")).toBeVisible();
+  // The live check is gone after reset.
+  const gone = await anon.get(`/api/checks/${encodeURIComponent(checkId)}`);
+  expect(gone.status()).toBe(404);
+
+  await admin.getByLabel("Speed").selectOption("8");
+  await admin.getByRole("button", { name: "Replay golden" }).click();
+  await admin.waitForURL((u) => /\/check\/[^/]+$/.test(u.pathname) && !u.pathname.endsWith(`/${encodeURIComponent(checkId)}`), { timeout: 20_000 }).catch(async (e) => {
+    throw new Error(`Replay golden did not open a new board. Admin said: ${await adminResult.textContent().catch(() => "?")}\n${String(e)}`);
+  });
+  // The replayed board reaches the same story: reroute, late answer, brief with citations.
+  await expect(admin.getByText("Your brief is ready")).toBeVisible({ timeout: 60_000 });
+  await expect(admin.getByText("Trying Dev Arora through Owen Takahashi instead.")).toBeVisible();
+  await expect(admin.locator("#ans_seed_late")).toContainText("97");
+  const replayPoints = admin.getByRole("list", { name: "Talking points" });
+  expect(await replayPoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
+  expect(errors, errors.join("\n")).toEqual([]);
+
   await anon.dispose();
-  await Promise.all([presenter.close(), judgeA.close(), judgeB.close()]);
+  await presenter.close();
 });
