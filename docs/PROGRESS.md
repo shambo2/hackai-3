@@ -94,3 +94,4 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - sec PASS@77d6947 (2 LOW fixed in 7b2dedd, 0647290); + delta PASS@68890c4 (no findings; rename limited to judge seats, plain-text names)
 - product-judge 8/10@e6a53b5 (pre-Block 6)
 - Glass redesign: separate worktree branch worktree-agent-a58c5bd681929cbeb (e39604b), awaiting user approval.
+- merge-reviewer REQUEST_CHANGES@bca3fa0 (DECISIONS entries, fixed c851453; PR checks). Backlog: join.ts catch emit errors after commit; log fitToSchema fallback; /dev/ui still shows opener kind.
