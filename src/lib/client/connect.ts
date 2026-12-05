@@ -9,10 +9,11 @@ import {
   API_PATHS,
   CONNECT_CSV_MAX_BYTES,
   type BuyerMatch,
+  type ConnectActiveResponse,
   type ConnectResponse,
   type TieChange,
 } from "@/lib/api/contracts";
-import { ApiRequestError, USE_FIXTURE, admin, isApiError, plainError, requestJson } from "./api";
+import { ApiRequestError, USE_FIXTURE, isApiError, plainError, requestJson } from "./api";
 import * as fixture from "./fixture";
 
 /** Reading and matching a few thousand rows can take longer than a plain request. */
@@ -59,7 +60,7 @@ export function connectErrorMessage(e: unknown): string {
     case "unsupported_media_type":
       return e.status === 0 ? e.message : "That couldn't be sent. Reload the page and try again.";
     case "rate_limited":
-      return "Too many uploads on this server. Restart it to continue.";
+      return "Too many uploads. Reset the demo in /admin to continue.";
     default:
       return e.message;
   }
@@ -139,39 +140,12 @@ function capitalize(s: string): string {
 
 // ---------------------------------------------------------------- the active check
 
-const LAST_CHECK_KEY = "witness:last-check";
-/** Same key AdminPanel keeps the secret under (this tab only). */
-const ADMIN_SECRET_KEY = "admin-secret";
-
-/** StartForm calls this after creating a check, so /connect can link back to the board. */
-export function rememberCheck(id: string): void {
-  try {
-    localStorage.setItem(LAST_CHECK_KEY, id);
-  } catch {
-    // Private mode: no link back, nothing else breaks.
-  }
-}
-
 /**
- * The check the new tie shows up on. Prefers the server's active check (when /admin is
- * unlocked in this tab), else the last check started from this browser. Null when unknown.
+ * The check the new tie shows up on (the server's active check), or null when none exists.
+ * Presenter session required; throws ApiRequestError (401 before /admin is unlocked).
  */
-export async function findActiveCheck(): Promise<string | null> {
-  let secret: string | null = null;
-  let local: string | null = null;
-  try {
-    secret = sessionStorage.getItem(ADMIN_SECRET_KEY);
-    local = localStorage.getItem(LAST_CHECK_KEY);
-  } catch {
-    // Storage blocked: fall through.
-  }
-  if (USE_FIXTURE || secret) {
-    try {
-      const s = await admin.state(secret ?? "");
-      return s.latestCheckId;
-    } catch {
-      // Secret changed or server busy: the local hint is good enough for a link.
-    }
-  }
-  return local;
+export async function getActiveCheck(): Promise<string | null> {
+  if (USE_FIXTURE) return fixture.connectActive();
+  const r = await requestJson<ConnectActiveResponse>(API_PATHS.connectActive);
+  return r.checkId;
 }

@@ -224,3 +224,9 @@ export async function connectBuyers(): Promise<ConnectResponse> {
     updatedTies: 0,
   };
 }
+
+/** F14 /connect: the active check the new tie appears on. */
+export async function connectActive(): Promise<string | null> {
+  await wait(150);
+  return DEMO_CHECK_ID;
+}

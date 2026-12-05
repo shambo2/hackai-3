@@ -7,7 +7,6 @@ import { Button, ErrorState, TextField } from "@/components/ui";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import { UnlockHint } from "@/components/forms/UnlockHint";
 import { createCheck, isApiError, needsPresenterUnlock, plainError } from "@/lib/client/api";
-import { rememberCheck } from "@/lib/client/connect";
 
 export const DEFAULT_GOAL = "paid reel deal";
 
@@ -40,7 +39,6 @@ export function StartForm() {
     setBusy(true);
     try {
       const { checkId } = await createCheck({ brand: brand.trim(), goal: goal.trim() });
-      rememberCheck(checkId);
       router.push(`/check/${encodeURIComponent(checkId)}`);
     } catch (err) {
       setBusy(false);

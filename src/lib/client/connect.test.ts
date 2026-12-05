@@ -4,6 +4,7 @@ import { ApiRequestError, requestJson } from "./api";
 import {
   belowThresholdLine,
   connectErrorMessage,
+  getActiveCheck,
   matchLine,
   resultHeadline,
   readCsvFile,
@@ -111,7 +112,7 @@ describe("connectErrorMessage", () => {
   });
 
   it("429 -> per-process upload cap (waiting does not help)", async () => {
-    expect(connectErrorMessage(await errorFor(429, "Too Many Requests"))).toBe("Too many uploads on this server. Restart it to continue.");
+    expect(connectErrorMessage(await errorFor(429, "Too Many Requests"))).toBe("Too many uploads. Reset the demo in /admin to continue.");
   });
 
   it("a dropped connection and a stray throw stay plain", async () => {
@@ -171,5 +172,26 @@ describe("matches", () => {
     expect(resultHeadline({ newTies: 1, matches: [m({})] })).toBe("1 new connection");
     expect(resultHeadline({ newTies: 0, matches: [m({ tie: "kept" })] })).toBe("No new connections");
     expect(resultHeadline({ newTies: 0, matches: [] })).toBe("No shared buyers yet");
+  });
+});
+
+describe("getActiveCheck", () => {
+  it("GETs connectActive and returns the check id", async () => {
+    const fn = mockFetch(200, { checkId: "chk_1" });
+    await expect(getActiveCheck()).resolves.toBe("chk_1");
+    const [path, init] = callOf(fn);
+    expect(path).toBe(API_PATHS.connectActive);
+    expect(init.method).toBe("GET");
+  });
+
+  it("returns null when there is no active check", async () => {
+    mockFetch(200, { checkId: null });
+    await expect(getActiveCheck()).resolves.toBeNull();
+  });
+
+  it("throws unauthorized before /admin is unlocked", async () => {
+    mockFetch(401, { error: { code: "unauthorized", message: "x" } });
+    const e = await getActiveCheck().catch((x) => x);
+    expect(connectErrorMessage(e)).toBe("Unlock in /admin first.");
   });
 });

@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import type { ConnectResponse } from "@/lib/api/contracts";
 import { Button, Card, Chip, ErrorState, Icon, LiveRegion, buttonClasses } from "@/components/ui";
 import {
   CSV_ACCEPT,
   belowThresholdLine,
   connectErrorMessage,
-  findActiveCheck,
+  getActiveCheck,
   matchLine,
   readCsvFile,
   resultHeadline,
@@ -33,23 +33,31 @@ export function ConnectView() {
   const [busy, setBusy] = useState<Busy>(null);
   const [result, setResult] = useState<ConnectResponse | null>(null);
   const [error, setError] = useState<{ message: string; unlock: boolean } | null>(null);
-  const [checkId, setCheckId] = useState<string | null>(null);
+  // undefined = not known (loading, or locked before /admin); null = no active check.
+  const [checkId, setCheckId] = useState<string | null | undefined>(undefined);
+
+  const loadActiveCheck = useCallback(async () => {
+    try {
+      setCheckId(await getActiveCheck());
+    } catch {
+      // Locked or offline: the upload shows the real error; just hide the link.
+      setCheckId(undefined);
+    }
+  }, []);
 
   useEffect(() => {
-    let live = true;
-    findActiveCheck().then((id) => {
-      if (live) setCheckId(id);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
+    // Fetch once on mount; the setter runs after the await, not synchronously.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadActiveCheck();
+  }, [loadActiveCheck]);
 
   async function run(kind: Exclude<Busy, null>, work: () => Promise<ConnectResponse>) {
     setBusy(kind);
     setError(null);
     try {
       setResult(await work());
+      // A check may have started since the page opened.
+      void loadActiveCheck();
     } catch (e) {
       setError({ message: connectErrorMessage(e), unlock: isApiError(e, "unauthorized") });
     } finally {
@@ -171,6 +179,13 @@ export function ConnectView() {
               See it on the board
               <Icon name="arrowRight" />
             </Link>
+          ) : checkId === null ? (
+            <p className="text-caption text-ink-subtle">
+              <Link href="/" className="underline underline-offset-2 hover:text-ink">
+                Start a check first
+              </Link>{" "}
+              to see the new connection on the board.
+            </p>
           ) : null}
         </Card>
       ) : null}
