@@ -51,3 +51,9 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 - Uncommitted, unverified ui-designer work in progress: Board.tsx, useMediaQuery.ts, DESIGN.md. The goal: once the offer check starts, collapse the brief at ALL sizes; compact claim rows under 1000 px height; all 6 claims visible at 1280/1440/1920. Resume it (SendMessage to the ui-designer agent), or verify and commit it.
 - Then: freeze → QA (full suite + e2e ×3), ui-reviewer, security delta, product-judge re-score (was 6/10), overseer → /merge-main.
 - Needs the user: OPENROUTER_API_KEY (+ OPENROUTER_MODEL) in .env.local, then `npm run demo:warm`; pick a product name; Build-in-Public post #1; a two-phone rehearsal.
+
+## Block 3 results so far (code frozen at 76e5efb)
+
+- ui PASS@76e5efb, sec PASS@ab4059f (all 4 findings fixed in d936f18), judge 7/10@ab4059f. QA re-gate running.
+- Block 9 polish from ui-reviewer: at 1280, give contradicted rows a 2–3 word claim tag before the reason; AI strip buttons need a real popover (aria-expanded does nothing; title tooltips are invisible on touch/keyboard); show the struck-through line in the compact card at 1920 if space allows.
+- Judge's remaining gaps: (1) OpenRouter key → warm → the strip reads "cached" (USER); (2) runbook (done in 160eda7); (3) close state (done in 76e5efb). Next: F14 hashed-CSV upload for "where does my network come from" (+1 Best for Creators).
