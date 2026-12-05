@@ -22,7 +22,7 @@
  */
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject } from "react-force-graph-2d";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { board, ease, graph, motion, prefersReducedMotion } from "@/components/ui";
+import { ease, graph, motion, prefersReducedMotion } from "@/components/ui";
 import type { BoardSnapshot, GraphLink, GraphNode, RouteStatus } from "@/lib/api/contracts";
 import {
   bestTurn,
@@ -51,8 +51,11 @@ const REFIT_SETTLE = 160;
 
 const endId = (end: L["source"]) => (typeof end === "object" && end ? String((end as N).id) : String(end));
 
-function edgeStyle(status: RouteStatus) {
+function edgeStyle(status: RouteStatus, closed = false) {
   const e = graph.edge;
+  // Once the brief is ready nobody waits on a path that is still open: it ends quiet ("not needed"), not ember.
+  if (closed && (status === "pending" || status === "forwarded"))
+    return { color: e.idle.color, width: e.idle.width, alpha: e.idle.alpha, dash: e.idle.dash, glow: 0 };
   switch (status) {
     case "pending":
       return { color: e.pending.color, width: e.pending.width, alpha: e.pending.alpha, dash: null, glow: 0 };
@@ -113,6 +116,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
   const paths = useMemo(() => pathLinks(routes), [routes]);
   const roles = useMemo(() => nodeRoles(snapshot), [snapshot]);
   const lit = useMemo(() => new Set(snapshot.graph.highlight.nodeIds), [snapshot.graph.highlight.nodeIds]);
+  const closed = snapshot.brief.ready;
   const named = useMemo(() => namedNodes(snapshot), [snapshot]);
   const namedKey = [...named].sort().join(",");
   const style = useRef({
@@ -123,6 +127,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     named,
     litAt: new Map<string, number>(),
     reduced: false,
+    closed: snapshot.brief.ready,
     font: "system-ui, sans-serif",
     labels: new Map<string, LabelSpot>(),
     labelKey: "",
@@ -135,13 +140,14 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     s.hover = hover;
     s.named = named;
     s.reduced = prefersReducedMotion();
+    s.closed = closed;
     s.labelKey = ""; // re-place labels next frame
     // Start the draw-in for links that just joined a path (staggered by hop).
     const now = performance.now();
     for (const [id, p] of paths) {
       if (!s.litAt.has(id)) s.litAt.set(id, now + p.hop * motion.duration.path * 0.6);
     }
-  }, [paths, roles, lit, hover, named]);
+  }, [paths, roles, lit, hover, named, closed]);
 
   useEffect(() => {
     // next/font exposes the generated family name as a CSS variable on <html>.
@@ -251,8 +257,8 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
   // the route statuses so the library rebuilds its particles without touching the layout.
   const particles = useMemo(() => {
     void key;
-    return (l: L) => (paths.get(String(l.id))?.status === "forwarded" && !prefersReducedMotion() ? graph.edge.particle.count : 0);
-  }, [key, paths]);
+    return (l: L) => (!closed && paths.get(String(l.id))?.status === "forwarded" && !prefersReducedMotion() ? graph.edge.particle.count : 0);
+  }, [key, paths, closed]);
 
   const drawLink = (l: L, ctx: CanvasRenderingContext2D, scale: number) => {
     const s = style.current;
@@ -275,7 +281,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
       ctx.restore();
       return;
     }
-    const st = edgeStyle(p.status);
+    const st = edgeStyle(p.status, s.closed);
     const startAt = s.litAt.get(String(l.id)) ?? 0;
     const t = s.reduced ? 1 : Math.min(1, Math.max(0, (performance.now() - startAt) / motion.duration.path));
     const k = ease(motion.bezier.draw, t);
@@ -466,7 +472,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
           width={size.w}
           height={size.h}
           graphData={data}
-          backgroundColor={graph.background}
+          backgroundColor={graph.canvasBackground}
           nodeCanvasObject={drawNode}
           nodeCanvasObjectMode={() => "replace"}
           nodePointerAreaPaint={paintArea}
@@ -491,7 +497,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
           onRenderFramePost={drawLabels}
         />
       ) : (
-        <div className="absolute inset-0" style={{ background: board.bg }} />
+        <div className="absolute inset-0" />
       )}
     </div>
   );

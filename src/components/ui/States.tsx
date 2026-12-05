@@ -17,12 +17,12 @@ export function EmptyState({ title, description, icon = "inbox", action, size = 
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-lg border border-dashed border-line text-center",
+        "flex flex-col items-center justify-center rounded-lg text-center",
         size === "sm" ? "gap-2 px-4 py-6" : "gap-3 px-6 py-10",
         className,
       )}
     >
-      <span className="inline-flex size-12 items-center justify-center rounded-full bg-sunken text-ink-subtle">
+      <span className="well inline-flex size-12 items-center justify-center rounded-full text-ink-subtle">
         <Icon name={icon} size={24} />
       </span>
       <p className="text-body font-semibold text-ink text-balance">{title}</p>
@@ -59,8 +59,8 @@ export function ErrorState({
       <div
         role="alert"
         className={cn(
-          "flex items-start gap-3 rounded-md border px-3 py-2.5 text-caption",
-          "border-[color-mix(in_oklab,var(--danger)_45%,transparent)] bg-[color-mix(in_oklab,var(--danger)_8%,transparent)]",
+          "flex items-start gap-3 rounded-lg px-4 py-3 text-caption",
+          "bg-[color-mix(in_oklab,var(--danger)_8%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--danger)_35%,transparent)]",
           className,
         )}
       >
@@ -77,8 +77,8 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-lg border px-6 py-10 text-center",
-        "border-[color-mix(in_oklab,var(--danger)_40%,transparent)] bg-[color-mix(in_oklab,var(--danger)_6%,transparent)]",
+        "flex flex-col items-center justify-center gap-3 rounded-xl px-6 py-10 text-center",
+        "bg-[color-mix(in_oklab,var(--danger)_6%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--danger)_30%,transparent)]",
         className,
       )}
     >

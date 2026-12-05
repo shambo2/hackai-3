@@ -30,12 +30,12 @@ export function Chip({ color = "var(--ink-muted)", icon, size = "md", variant = 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-sm font-medium leading-none whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-full font-medium leading-none whitespace-nowrap",
         fit ? "w-max min-w-max" : "max-w-full",
-        size === "sm" ? "h-7 px-2 text-micro" : "h-8 px-2.5 text-caption",
+        size === "sm" ? "h-7 px-2.5 text-micro" : "h-8 px-3 text-caption",
         variant === "tint"
           ? "tint-bg"
-          : "border border-[color-mix(in_oklab,currentColor_45%,transparent)]",
+          : "plate",
         className,
       )}
       style={{ color, ...style }}
@@ -90,8 +90,8 @@ export function EvidenceChip({ type, ageDays, score, detail, evidenceId, size = 
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-2 rounded-sm border border-line bg-raised leading-none whitespace-nowrap",
-        size === "sm" ? "h-8 pl-1 pr-2 text-micro" : "h-9 pl-1 pr-2.5 text-caption",
+        "plate inline-flex max-w-full items-center gap-2 rounded-full leading-none whitespace-nowrap",
+        size === "sm" ? "h-8 pl-1 pr-3 text-micro" : "h-9 pl-1 pr-3.5 text-caption",
         className,
       )}
       title={label}
@@ -99,7 +99,7 @@ export function EvidenceChip({ type, ageDays, score, detail, evidenceId, size = 
       {...rest}
     >
       <span
-        className="tint-bg inline-flex h-[calc(100%-8px)] items-center gap-1.5 rounded-xs px-1.5 font-semibold"
+        className="tint-bg inline-flex h-[calc(100%-8px)] items-center gap-1.5 rounded-full px-2 font-semibold"
         style={{ color: `var(--evidence-${type})` }}
       >
         <Icon name={evidenceIcon[type]} />

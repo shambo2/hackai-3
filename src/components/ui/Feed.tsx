@@ -40,7 +40,7 @@ export function FeedItem({ name, seed, action, icon, time, status, children, fre
       // A newest-first column (useScrollGlide) anchors on items: older ones glide down, not jump.
       data-glide-anchor=""
       className={cn(
-        "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-md px-3 py-3",
+        "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-lg px-3 py-3",
         fresh && "motion-arrive",
         className,
       )}
@@ -159,16 +159,20 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
   const terms = parseNetTerms(daysToPayLabel);
   // People, not ids: "Sam Okafor via Judge A". The board's feed row already names them, so it passes neither.
   const meta = [author, via ? `via ${via}` : null].filter(Boolean).join(" ");
+  const showFields = loading || Boolean(rate) || daysToPay !== undefined || Boolean(contact);
   return (
     <div
       id={id}
       data-answer-id={answerId || undefined}
       aria-busy={loading || undefined}
-      className={cn("@container rounded-md border border-line bg-raised p-4", fresh && "motion-arrive", className)}
+      className={cn("plate @container rounded-lg p-4", fresh && "motion-arrive", className)}
     >
       {/* Numbers never truncate. "Ask for" is free text: always its own row, wrapping, never cut. */}
+      {/* Untapped fields are left out, not shown as a dash: an answer shows only what was said. */}
+      {showFields ? (
       <div className="flex flex-wrap gap-x-8 gap-y-4">
-        <Field label="Paid">{loading ? <Skeleton shape="text" width="5ch" /> : rate ?? "—"}</Field>
+        {loading || rate ? <Field label="Paid">{loading ? <Skeleton shape="text" width="5ch" /> : rate}</Field> : null}
+        {loading || daysToPay !== undefined ? (
         <Field
           label="Days to pay"
           tone={late ? "danger" : undefined}
@@ -183,14 +187,18 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
             ) : null
           }
         >
-          {loading ? <Skeleton shape="text" width="3ch" /> : daysToPay !== undefined ? `${daysToPay}d` : "—"}
+          {loading ? <Skeleton shape="text" width="3ch" /> : `${daysToPay}d`}
         </Field>
-        <Field label="Ask for" wrap className="basis-full">
-          {loading ? <Skeleton shape="text" width="7ch" /> : contact ?? "—"}
-        </Field>
+        ) : null}
+        {loading || contact ? (
+          <Field label="Ask for" wrap className="basis-full">
+            {loading ? <Skeleton shape="text" width="7ch" /> : contact}
+          </Field>
+        ) : null}
       </div>
+      ) : null}
       {note ? (
-        <blockquote className="mt-3 border-l-2 border-line-strong pl-3 font-serif text-lead leading-snug text-ink text-pretty">
+        <blockquote className={cn("font-serif text-lead leading-snug text-ink text-pretty", showFields && "mt-3")}>
           &ldquo;{note}&rdquo;
         </blockquote>
       ) : null}
@@ -230,7 +238,7 @@ interface FieldProps {
 function Field({ label, children, tone, after, wrap, className }: FieldProps) {
   return (
     <div className={cn(wrap && "min-w-0", className)}>
-      <p className="whitespace-nowrap text-micro font-semibold uppercase tracking-[0.1em] text-ink-subtle">{label}</p>
+      <p className="whitespace-nowrap text-caption font-medium text-ink-subtle">{label}</p>
       <p
         className={cn(
           "tabular mt-0.5 text-title font-semibold tracking-tight",

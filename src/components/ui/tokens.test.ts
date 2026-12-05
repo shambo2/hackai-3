@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { board, boardLabel, ease, graph, light, motion, tieStrength } from "./tokens";
+import { board, boardLabel, claimStatusColor, ease, graph, light, materials, motion, tieStrength } from "./tokens";
 
 const css = readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8").toLowerCase();
 
@@ -112,9 +112,6 @@ describe("design tokens", () => {
         expect(contrast(fg, bg), `${name} on ${bg}`).toBeGreaterThanOrEqual(7);
         expect(contrast(fg, over(fg, darkTint, bg)), `${name} on its tint over ${bg}`).toBeGreaterThanOrEqual(6.2);
         if (bg !== board.raised) expect(contrast(fg, over(fg, darkTint, bg)), `${name} on its tint over ${bg}`).toBeGreaterThanOrEqual(7);
-        // Flag rows (and their contradicted wash) sit on panels: bg or surface, never raised.
-        if (bg !== board.raised)
-          expect(contrast(fg, over(fg, 0.05, over(boardLabel.red, 0.07, bg))), `${name} in the contradicted wash over ${bg}`).toBeGreaterThanOrEqual(7);
       }
   });
 
@@ -182,6 +179,165 @@ describe("design tokens", () => {
     expect(contrast(graph.label.leaderColor, board.bg)).toBeGreaterThanOrEqual(3);
     // The lit path must out-shout context: wider and brighter than a context edge.
     expect(e.pending.width).toBeGreaterThanOrEqual(e.context.width * 4);
+  });
+
+  describe("the brief: neutral, one alarm colour", () => {
+    it("only Contradicted is red; Consistent and Unverified are the neutral grey", () => {
+      expect(claimStatusColor.contradicted).toBe(board.cat.red);
+      expect(claimStatusColor.consistent).toBe(board.cat.neutral);
+      expect(claimStatusColor.unverified).toBe(board.cat.neutral);
+      const semantic = css.slice(css.indexOf("/* claim status"), css.indexOf("/* evidence type */"));
+      expect(semantic).toContain("--claim-contradicted: var(--cat-red)");
+      expect(semantic).toContain("--claim-consistent: var(--cat-neutral)");
+      expect(semantic).toContain("--claim-unverified: var(--cat-neutral)");
+    });
+
+    it("neutral pills and the red Contradicted pill read at AA on the brief (text 4.5:1 on their tint)", () => {
+      const lightRed = light.cat.red;
+      for (const [fg, bg] of [
+        [boardLabel.neutral, board.bg],
+        [boardLabel.red, board.bg],
+        [boardLabel.neutral, board.surface],
+        [boardLabel.red, board.surface],
+        [light.cat.neutral, light.surface],
+        [lightRed, light.surface],
+      ] as const) {
+        expect(contrast(fg, over(fg, darkTint, bg)), `${fg} pill over ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+      // Grey citation chips: ink-muted on its own tint, at rest; full ink on hover/focus.
+      expect(contrast(board.inkMuted, over(board.inkMuted, darkTint, board.surface))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(light.inkMuted, over(light.inkMuted, lightTint, light.surface))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("no violet or blue light behind the brief: the board field keeps ember plus a warm neutral, the brief page is all warm neutral", () => {
+      const boardBlock = css.slice(css.indexOf("/* projector label tier"), css.indexOf("@media (min-width: 1680px)"));
+      expect(boardBlock).toContain("--field-2: rgb(232 214 190 / 0.06)");
+      expect(boardBlock).toContain("--field-3: rgb(232 214 190 / 0.05)");
+      for (const f of materials.board.fieldLights.slice(1)) expect(f.hex).toBe("#e8d6be");
+      const neutral = css.slice(css.indexOf('[data-theme][data-field="neutral"]'));
+      for (const n of [1, 2, 3]) expect(neutral.slice(0, neutral.indexOf("}"))).toContain(`--field-${n}: var(--field-warm)`);
+      expect(css).toContain(`--field-warm: rgb(${materials.board.fieldWarm.rgb} / ${materials.board.fieldWarm.alpha})`);
+      expect(css).toContain(`--field-warm: rgb(${materials.light.fieldWarm.rgb} / ${materials.light.fieldWarm.alpha})`);
+      // The warm tint barely moves the page: text keeps 7:1 on the board and AA on light.
+      for (const fg of [board.ink, board.inkMuted, board.inkSubtle])
+        expect(contrast(fg, over(materials.board.fieldWarm.hex, materials.board.fieldWarm.alpha, board.bg))).toBeGreaterThanOrEqual(7);
+      expect(contrast(light.inkMuted, over(materials.light.fieldWarm.hex, materials.light.fieldWarm.alpha, light.bg))).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+
+  describe("materials: glass, plates and the ambient field", () => {
+    const b = materials.board;
+    const l = materials.light;
+    // Each field light at its peak over the page background: the brightest the field gets.
+    const boardPeaks = [board.bg, ...b.fieldLights.map((f) => over(f.hex, f.alpha, board.bg))];
+    const lightPeaks = [light.bg, ...l.fieldLights.map((f) => over(f.hex, f.alpha, light.bg))];
+    // The glass scrim over every peak (blur averages the field, so a peak is the worst case), plus its sheen.
+    const boardGlass = boardPeaks.flatMap((f) => {
+      const g = over(b.glass.hex, b.glass.alpha, f);
+      return [g, over("#ffffff", b.sheenAlpha, g)];
+    });
+    const boardText = { ink: board.ink, inkMuted: board.inkMuted, inkSubtle: board.inkSubtle, ...boardLabel };
+
+    it("mirrors the material numbers in globals.css", () => {
+      for (const f of [...b.fieldLights, ...l.fieldLights]) expect(css).toContain(`rgb(${f.rgb} / ${f.alpha})`);
+      expect(css).toContain(`--glass-fill: rgb(${b.glass.rgb} / ${b.glass.alpha})`);
+      expect(css).toContain(`--glass-fill: rgb(${l.glass.rgb} / ${l.glass.alpha})`);
+      expect(css).toContain(`--glass-solid: ${b.glassSolid}`);
+      expect(css).toContain(`--glass-solid: ${l.glassSolid}`);
+      expect(css).toContain(`--plate: rgb(255 255 255 / ${b.plateAlpha})`);
+      expect(css).toContain(`--plate: rgb(255 255 255 / ${l.plateAlpha})`);
+      expect(css).toContain(`--scrim: rgb(${b.scrim.rgb} / ${b.scrim.alpha})`);
+      expect(css).toContain(`rgb(255 255 255 / ${b.sheenAlpha})`);
+    });
+
+    it("board text on the glass sheet reaches 7:1 over every field light, and AA even over white", () => {
+      for (const g of [...boardGlass, b.glassSolid])
+        for (const [name, fg] of Object.entries(boardText)) {
+          expect(contrast(fg, g), `${name} on glass ${g}`).toBeGreaterThanOrEqual(7);
+          // Status pills and chips inside the sheet: the label on its own (sheet) tint.
+          expect(contrast(fg, over(fg, b.sheetTint, g)), `${name} on its tint on glass ${g}`).toBeGreaterThanOrEqual(6.2);
+        }
+      const overWhite = over(b.glass.hex, b.glass.alpha, "#ffffff");
+      expect(contrast(board.ink, overWhite)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("board text on a plate on the glass (answer cards, chips) reaches 7:1", () => {
+      for (const g of boardGlass) {
+        const plate = over("#ffffff", b.plateAlpha, g);
+        for (const [name, fg] of Object.entries(boardText)) {
+          expect(contrast(fg, plate), `${name} on plate ${plate}`).toBeGreaterThanOrEqual(7);
+          expect(contrast(fg, over(fg, b.sheetTint, plate)), `${name} on its tint on a plate ${plate}`).toBeGreaterThanOrEqual(6.2);
+        }
+      }
+    });
+
+    it("board text on the field: 7:1 on the bare background, and on the scrim over any light", () => {
+      for (const [name, fg] of Object.entries(boardText)) {
+        expect(contrast(fg, board.bg), `${name} on bg`).toBeGreaterThanOrEqual(7);
+        for (const peak of boardPeaks) {
+          const s = over(b.scrim.hex, b.scrim.alpha, peak);
+          expect(contrast(fg, s), `${name} on scrim over ${peak}`).toBeGreaterThanOrEqual(7);
+        }
+      }
+    });
+
+    it("light text keeps AA on the light field, on plates, and on light glass over the field or mid grey", () => {
+      const fgs = { ink: light.ink, inkMuted: light.inkMuted, accentText: light.accentText, ...light.cat };
+      const backs = [
+        ...lightPeaks,
+        ...lightPeaks.map((f) => over("#ffffff", l.plateAlpha, f)),
+        ...lightPeaks.map((f) => over(l.glass.hex, l.glass.alpha, f)),
+        over(l.glass.hex, l.glass.alpha, "#808080"),
+      ];
+      for (const bg of backs)
+        for (const [name, fg] of Object.entries(fgs)) expect(contrast(fg, bg), `${name} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("map strokes hold 3:1 on the field (the canvas is see-through); labels keep their dark halo", () => {
+      expect(graph.canvasBackground).toBe("rgba(0,0,0,0)");
+      const e = graph.edge;
+      for (const bg of boardPeaks)
+        for (const st of [e.pending, e.path, e.answered, e.stalled, e.rerouted]) {
+          const alpha = "alpha" in st ? st.alpha : 1;
+          expect(contrast(over(st.color, alpha, bg), bg), `${st.color} on ${bg}`).toBeGreaterThanOrEqual(3);
+        }
+      expect(contrast(graph.label.color, graph.label.haloColor)).toBeGreaterThanOrEqual(7);
+    });
+
+    it("primary button: AA text in every theme, quieter than the live ember, no outer glow on dark", () => {
+      const lp = l.primary;
+      for (const fill of [lp.fill, lp.hover]) expect(contrast(lp.ink, fill), `light primary ${fill}`).toBeGreaterThanOrEqual(4.5);
+      expect(css).toContain(`--primary-fill: ${lp.fill}`);
+      expect(css).toContain(`--primary-ink: ${lp.ink}`);
+      const bp = b.primary;
+      expect(css).toContain(`--primary-fill: rgb(${bp.fill.rgb} / ${bp.fill.alpha})`);
+      expect(css).toContain(`--primary-ink: ${bp.ink}`);
+      // Dark and board: translucent ember over the page, the glass sheet (each light) and the phone's dark field.
+      const unders = [board.bg, "#0e1014", ...boardGlass, ...boardPeaks];
+      for (const under of unders)
+        for (const a of [bp.fill.alpha, bp.fill.alpha + 0.08]) {
+          const fill = over(bp.fill.hex, a, under);
+          expect(contrast(bp.ink, fill), `dark primary on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        }
+      // Not the neon live ember: a deep fill on light, a translucent tint on dark.
+      expect(contrast(lp.fill, light.accent)).toBeGreaterThan(1.3);
+      expect(bp.fill.alpha).toBeLessThan(0.35);
+      const darkEdge = css.slice(css.indexOf("--primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.16)")).split(";")[0];
+      expect(darkEdge.split("),").every((part) => part.includes("inset"))).toBe(true);
+    });
+
+    it("glass has a solid fallback for reduced transparency and a real edge for more contrast", () => {
+      const start = css.indexOf("@utility glass");
+      const glass = css.slice(start, css.indexOf("@utility", start + 1));
+      expect(glass).toContain("prefers-reduced-transparency: reduce");
+      expect(glass).toContain("backdrop-filter: none");
+      expect(glass).toContain("prefers-contrast: more");
+      // Blur is never animated (GPU cost): no keyframe touches backdrop-filter.
+      expect(css.match(/@keyframes[^@]*backdrop-filter/)).toBeNull();
+      // The drifting field stops under reduced motion.
+      const field = css.slice(css.indexOf("@utility field"), css.indexOf("@utility glass"));
+      expect(field).toContain("prefers-reduced-motion: reduce");
+    });
   });
 
   it("tie strength in words: strong >= 0.75, medium >= 0.45, else weak", () => {

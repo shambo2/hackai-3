@@ -52,6 +52,33 @@
   --shadow-3: 0 16px 40px -8px rgb(21 23 28 / 0.18), 0 4px 10px rgb(21 23 28 / 0.06);
   --edge-highlight: inset 0 0 0 1px transparent;
 
+  /* Primary button: a deep, quiet ember (not the neon live ember), white text, a lit top edge, no glow. */
+  --primary-fill: #b9501a;
+  --primary-fill-hover: #a84716;
+  --primary-ink: #ffffff;
+  --primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(120 45 8 / 0.25), 0 2px 6px -3px rgb(120 45 8 / 0.3);
+
+  /* Materials (see "Materials" below). Light: white glass over a pale field with three soft lights. */
+  --field-1: rgb(255 140 70 / 0.22);
+  --field-2: rgb(160 130 255 / 0.18);
+  --field-3: rgb(90 160 255 / 0.2);
+  /* Faint warm neutral: the only background tint on the brief (data-field="neutral"). */
+  --field-warm: rgb(196 178 150 / 0.16);
+  --glass-fill: rgb(255 255 255 / 0.78);
+  --glass-solid: #fbfbfc;
+  --glass-blur: blur(28px) saturate(180%);
+  --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 45%);
+  --glass-rim: linear-gradient(135deg, rgb(255 255 255 / 1), rgb(255 255 255 / 0.5) 30%, rgb(20 24 32 / 0.07) 60%, rgb(255 255 255 / 0.8));
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 30px 70px -30px rgb(40 45 70 / 0.3), 0 8px 20px -10px rgb(40 45 70 / 0.14);
+  --plate: rgb(255 255 255 / 0.62);
+  --plate-strong: rgb(255 255 255 / 0.85);
+  --plate-rim: linear-gradient(135deg, rgb(255 255 255 / 1), rgb(20 24 32 / 0.08) 45%, rgb(20 24 32 / 0.1));
+  --scrim: rgb(255 255 255 / 0.66);
+  --well: rgb(20 24 32 / 0.05);
+  --well-shadow: inset 0 1px 3px rgb(20 24 32 / 0.08), inset 0 0 0 1px rgb(20 24 32 / 0.04);
+  --specular-soft: inset 0 1px 0 0 rgb(255 255 255 / 0.9), 0 2px 8px -2px rgb(40 45 70 / 0.1);
+  --specular-focus: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 60%, transparent), 0 10px 30px -10px color-mix(in oklab, var(--accent) 45%, transparent);
+
   /* Mobile type scale: 16px floor */
   --fs-micro: 0.875rem;
   --fs-caption: 1rem;
@@ -121,6 +148,33 @@
   --shadow-2: 0 8px 24px -6px rgb(0 0 0 / 0.55);
   --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
   --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
+
+  /* Primary button: tinted glass. Translucent ember over whatever is under it, light-ember text,
+     an ember rim and a lit top edge. No outer glow, so it never out-shouts the live ember. */
+  --primary-fill: rgb(255 143 69 / 0.24);
+  --primary-fill-hover: rgb(255 143 69 / 0.32);
+  --primary-ink: #ffd4b8;
+  --primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 160 100 / 0.42);
+
+  /* Materials: smoked glass over a night field with three soft lights (ember, violet, blue). */
+  --field-1: rgb(255 122 48 / 0.25);
+  --field-2: rgb(146 104 255 / 0.3);
+  --field-3: rgb(64 140 255 / 0.22);
+  --field-warm: rgb(232 214 190 / 0.06);
+  --glass-fill: rgb(14 16 22 / 0.68);
+  --glass-solid: #14161d;
+  --glass-blur: blur(28px) saturate(180%);
+  --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 45%);
+  --glass-rim: linear-gradient(135deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14) 28%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.3));
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 18px 24px -22px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.03), 0 40px 90px -30px rgb(0 0 0 / 0.85), 0 10px 30px -10px rgb(0 0 0 / 0.55);
+  --plate: rgb(255 255 255 / 0.04);
+  --plate-strong: rgb(255 255 255 / 0.08);
+  --plate-rim: linear-gradient(135deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05) 40%, rgb(255 255 255 / 0.12));
+  --scrim: rgb(9 11 15 / 0.72);
+  --well: rgb(0 0 0 / 0.25);
+  --well-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.04);
+  --specular-soft: inset 0 1px 0 0 rgb(255 255 255 / 0.08);
+  --specular-focus: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent), 0 12px 34px -12px color-mix(in oklab, var(--accent) 40%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -157,6 +211,32 @@
     --shadow-2: 0 8px 24px -6px rgb(0 0 0 / 0.55);
     --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
     --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
+    /* Primary button: tinted glass. Translucent ember over whatever is under it, light-ember text,
+       an ember rim and a lit top edge. No outer glow, so it never out-shouts the live ember. */
+    --primary-fill: rgb(255 143 69 / 0.24);
+    --primary-fill-hover: rgb(255 143 69 / 0.32);
+    --primary-ink: #ffd4b8;
+    --primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 160 100 / 0.42);
+
+    /* Materials: smoked glass over a night field with three soft lights (ember, violet, blue). */
+    --field-1: rgb(255 122 48 / 0.25);
+    --field-2: rgb(146 104 255 / 0.3);
+    --field-3: rgb(64 140 255 / 0.22);
+    --field-warm: rgb(232 214 190 / 0.06);
+    --glass-fill: rgb(14 16 22 / 0.68);
+    --glass-solid: #14161d;
+    --glass-blur: blur(28px) saturate(180%);
+    --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 45%);
+    --glass-rim: linear-gradient(135deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14) 28%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.3));
+    --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 18px 24px -22px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.03), 0 40px 90px -30px rgb(0 0 0 / 0.85), 0 10px 30px -10px rgb(0 0 0 / 0.55);
+    --plate: rgb(255 255 255 / 0.04);
+    --plate-strong: rgb(255 255 255 / 0.08);
+    --plate-rim: linear-gradient(135deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05) 40%, rgb(255 255 255 / 0.12));
+    --scrim: rgb(9 11 15 / 0.72);
+    --well: rgb(0 0 0 / 0.25);
+    --well-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.04);
+    --specular-soft: inset 0 1px 0 0 rgb(255 255 255 / 0.08);
+    --specular-focus: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent), 0 12px 34px -12px color-mix(in oklab, var(--accent) 40%, transparent);
   }
 }
 
@@ -168,7 +248,8 @@
   --overlay: #222834;
   --sunken: #06080b;
   --line: #232833;
-  --ink-subtle: #a6aebb;
+  /* Lifted to ink-muted's level: on glass over the field's lights it still reads 7:1 (tokens.test.ts). */
+  --ink-subtle: #b4bcc8;
 
   /* Projector label tier (>= 7:1 on bg, surface, raised, on their own tint pill and in the
      contradicted wash). Lifted from the shared dark hues; the map canvas keeps the dark hues
@@ -181,13 +262,19 @@
   --cat-stalled: #b2b8c1;
   --accent-text: #ffa061;
 
+  /* The board's field keeps one ember light (the live colour); the violet and blue lights become
+     a faint warm neutral, so nothing behind the brief panel reads as a coloured aurora.
+     Mirror: materials.board.fieldLights in src/components/ui/tokens.ts. */
+  --field-2: rgb(232 214 190 / 0.06);
+  --field-3: rgb(232 214 190 / 0.05);
+
   /* Projector type scale: 18px floor, read from 3-5 m */
   --fs-micro: 1.125rem;
   --fs-caption: 1.125rem;
   --fs-body: 1.25rem;
   --fs-lead: 1.5rem;
   --fs-title: 2rem;
-  --fs-display: 3rem;
+  --fs-display: 3.5rem;
   --fs-hero: 4.5rem;
   --fs-cite: 1.125rem;
 }
@@ -198,9 +285,17 @@
     --fs-body: 1.375rem;
     --fs-lead: 1.75rem;
     --fs-title: 2.375rem;
-    --fs-display: 3.5rem;
+    --fs-display: 4.5rem;
     --fs-hero: 5.5rem;
   }
+}
+
+/* The brief page: every field light is the faint warm neutral (no ember, violet or blue glow).
+   Two attribute selectors so it wins over any single [data-theme] block. */
+[data-theme][data-field="neutral"] {
+  --field-1: var(--field-warm);
+  --field-2: var(--field-warm);
+  --field-3: var(--field-warm);
 }
 
 /* ---------- Semantic layers (derived, theme-agnostic) ---------- */
@@ -213,8 +308,9 @@
   --route-answered: var(--cat-jade);
   --route-stalled: var(--cat-stalled);
   --route-rerouted: var(--cat-cyan);
-  /* Claim status */
-  --claim-consistent: var(--cat-jade);
+  /* Claim status: one alarm colour. Only Contradicted is red; the others are neutral grey and
+     differ by icon and word (check / question mark), never by hue. */
+  --claim-consistent: var(--cat-neutral);
   --claim-contradicted: var(--cat-red);
   --claim-unverified: var(--cat-neutral);
   /* Evidence type */
@@ -247,6 +343,9 @@
   --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
   --ease-draw: cubic-bezier(0.65, 0, 0.35, 1);
+  /* A soft spring (about 2 % overshoot) for things that settle into place: sheets, popovers, arrivals. */
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.9%, 1);
+  --dur-spring: 520ms;
 }
 
 @theme inline {
@@ -297,7 +396,7 @@
   --text-caption: var(--fs-caption);
   --text-caption--line-height: 1.4;
   --text-body: var(--fs-body);
-  --text-body--line-height: 1.5;
+  --text-body--line-height: 1.55;
   --text-lead: var(--fs-lead);
   --text-lead--line-height: 1.35;
   --text-title: var(--fs-title);
@@ -310,11 +409,13 @@
   --text-hero--line-height: 1;
   --text-hero--letter-spacing: -0.035em;
 
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  /* Large, soft radii: capsules for controls, 20-28 px for plates and sheets. */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-2xl: 36px;
 
   --shadow-1: var(--shadow-1);
   --shadow-2: var(--shadow-2);
@@ -323,6 +424,7 @@
   --ease-standard: var(--ease-standard);
   --ease-enter: var(--ease-enter);
   --ease-exit: var(--ease-exit);
+  --ease-spring: var(--ease-spring);
 }
 
 /* ---------- Base ---------- */
@@ -368,6 +470,207 @@
 
 @utility tint-bg {
   background-color: color-mix(in oklab, currentColor var(--tint), transparent);
+}
+
+/* ---------- Materials: the field, glass, plates ----------
+ * Spec: docs/DESIGN.md "Materials". Back to front:
+ *   field  the page: three soft coloured lights that drift very slowly, so glass has colour to pick up.
+ *          Readable text never sits on a light's peak: the board places them behind the glass sheet,
+ *          and text on the bare field (paths list) sits on a scrim.
+ *   glass  backdrop blur + saturation under a tinted scrim (the scrim alone meets the contrast floor),
+ *          a top-left sheen, a bevelled rim of light (gradient ring) and a deep soft shadow.
+ *          Few, large surfaces plus the header capsules. Never on the map canvas, never on chips.
+ *   plate  translucent fill + a fainter rim, no blur. On glass, use plates, never glass on glass.
+ * Rims are drawn with ::before (Button sm and CitationMark use ::after for their 44 px hit area).
+ */
+@utility field {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background-color: var(--bg);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -8%;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(46rem 38rem at 70% 74%, var(--field-1), transparent 70%),
+      radial-gradient(44rem 36rem at 96% 30%, var(--field-2), transparent 70%),
+      radial-gradient(44rem 30rem at 22% 56%, var(--field-3), transparent 70%);
+    animation: w-drift 40s ease-in-out infinite alternate;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      animation: none;
+    }
+  }
+  @media (prefers-contrast: more) {
+    &::before {
+      display: none;
+    }
+  }
+}
+
+@utility glass {
+  position: relative;
+  background-color: var(--glass-solid);
+  background-image: var(--glass-sheen);
+  box-shadow: var(--glass-shadow);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--glass-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--glass-fill);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: var(--glass-blur);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (prefers-contrast: more) {
+    background-color: var(--glass-solid);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    &::before {
+      display: none;
+    }
+  }
+}
+
+/* Shared rim for plates (fainter than glass). */
+@utility plate {
+  position: relative;
+  background-color: var(--plate);
+  box-shadow: var(--specular-soft);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--plate-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  @media (prefers-contrast: more) {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    &::before {
+      display: none;
+    }
+  }
+}
+
+@utility plate-strong {
+  position: relative;
+  background-color: var(--plate-strong);
+  box-shadow: var(--specular-soft);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--plate-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  @media (prefers-contrast: more) {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    &::before {
+      display: none;
+    }
+  }
+}
+
+/* Text on the bare field over a light: a dark (or white) scrim plate under it, still no blur. */
+@utility scrim {
+  position: relative;
+  background-color: var(--scrim);
+  box-shadow: var(--specular-soft);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--plate-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+}
+
+/* The single focal plate on a screen: a warm rim of light and a warm shadow under it. */
+@utility plate-focus {
+  background-color: var(--plate);
+  box-shadow: var(--specular-focus);
+}
+
+@utility well {
+  background-color: var(--well);
+  box-shadow: var(--well-shadow);
+  @media (prefers-contrast: more) {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+}
+
+/* The primary action (Find insiders, Share brief, Forward, Send). Theme tokens set the look:
+   a deep solid ember on light, tinted ember glass on dark and the board. */
+@utility btn-primary {
+  background-color: var(--primary-fill);
+  color: var(--primary-ink);
+  box-shadow: var(--primary-edge);
+  &:hover:not(:disabled) {
+    background-color: var(--primary-fill-hover);
+  }
+  @media (prefers-contrast: more) {
+    box-shadow: inset 0 0 0 2px var(--primary-ink);
+  }
+}
+
+/* Liquid press: controls squash on a spring and catch light (scale + a brief highlight). */
+@utility liquid {
+  transition:
+    transform var(--dur-spring) var(--ease-spring),
+    background-color 200ms var(--ease-standard),
+    box-shadow 200ms var(--ease-standard),
+    filter 200ms var(--ease-standard);
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+    filter: brightness(1.12);
+    transition-duration: 120ms;
+  }
+}
+
+/* Scroll edge: content dissolves under the bottom edge of a scrolling sheet instead of being cut. */
+@utility scroll-edge {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--edge-fade, 40px)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--edge-fade, 40px)), transparent);
+}
+
+@keyframes w-drift {
+  from {
+    transform: translate3d(-1.5%, 1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(1.5%, -1.5%, 0) scale(1.06);
+  }
 }
 
 /* ---------- Motion ---------- */
@@ -462,7 +765,18 @@
 @keyframes w-toast-in {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.98);
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes w-sheet-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(6px);
   }
   to {
     opacity: 1;
@@ -494,12 +808,12 @@
   /* Answer arriving: slide in, then the warm highlight fades over 1.2 s */
   .motion-arrive {
     animation:
-      w-arrive var(--dur-slow) var(--ease-enter) both,
+      w-arrive var(--dur-spring) var(--ease-spring) both,
       w-glow var(--dur-arrive) var(--ease-standard) var(--dur-base) backwards;
   }
   /* Brief lines and list items: stagger by --i */
   .motion-stagger {
-    animation: w-fade-up var(--dur-slow) var(--ease-enter) both;
+    animation: w-fade-up var(--dur-spring) var(--ease-spring) both;
     animation-delay: calc(var(--i, 0) * var(--stagger));
   }
   /* SVG path light-up: set pathLength="100" on the stroke */
@@ -518,7 +832,11 @@
     animation: w-spin 0.9s linear infinite;
   }
   .motion-toast {
-    animation: w-toast-in var(--dur-base) var(--ease-enter) both;
+    animation: w-toast-in var(--dur-spring) var(--ease-spring) both;
+  }
+  /* A glass sheet settling in when the board changes phase (opacity + scale, never blur). */
+  .motion-sheet {
+    animation: w-sheet-in var(--dur-spring) var(--ease-spring) both;
   }
   .skeleton {
     background: linear-gradient(
@@ -549,7 +867,8 @@
     animation: w-glow var(--dur-arrive) linear backwards;
   }
   .motion-stagger,
-  .motion-toast {
+  .motion-toast,
+  .motion-sheet {
     animation: none;
   }
   .motion-draw {

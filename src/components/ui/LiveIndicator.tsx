@@ -27,7 +27,7 @@ export function LiveIndicator({ state = "live", label, className }: LiveIndicato
   const dot = state === "live" ? "var(--accent)" : text;
   return (
     <span
-      className={cn("inline-flex items-center gap-2 text-caption font-semibold uppercase tracking-[0.1em]", className)}
+      className={cn("inline-flex items-center gap-2 text-caption font-semibold", className)}
       style={{ color: text }}
       role="status"
     >

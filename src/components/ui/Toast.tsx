@@ -36,7 +36,7 @@ export function Toast({ title, description, tone = "neutral", icon, action, onDi
   return (
     <div
       className={cn(
-        "motion-toast pointer-events-auto flex w-full items-start gap-3 rounded-lg border border-line bg-raised p-4 shadow-3",
+        "glass motion-toast pointer-events-auto flex w-full items-start gap-3 rounded-lg p-4",
         className,
       )}
       style={{ boxShadow: `inset 3px 0 0 0 ${color}, var(--shadow-3)` }}

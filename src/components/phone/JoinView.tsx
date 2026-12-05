@@ -24,7 +24,7 @@ function SlotPicker() {
           <li key={s}>
             <Link
               href={`/join?slot=${s.toLowerCase()}`}
-              className="flex min-h-16 items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 hover:border-line-strong"
+              className="plate-strong liquid flex min-h-16 items-center justify-between gap-3 rounded-xl px-5 py-3"
             >
               <span className="min-w-0">
                 <span className="block text-lead font-semibold text-ink">{SLOT_COPY[s].title}</span>

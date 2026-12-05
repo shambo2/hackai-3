@@ -6,13 +6,16 @@ import { StatusPill } from "./StatusPill";
 import { Skeleton } from "./Skeleton";
 import { briefKindLabel, claimStatusLabel, type BriefKind, type ClaimStatus } from "./tokens";
 
-const kindStyle: Record<BriefKind, { color: string; icon: IconName }> = {
-  ask_for: { color: "var(--success)", icon: "check" },
-  avoid: { color: "var(--danger)", icon: "x" },
-  contact: { color: "var(--info)", icon: "users" },
-  // Not ember: ember is reserved for the one live thing on screen.
-  opener: { color: "var(--cat-lilac)", icon: "quote" },
-  red_flag: { color: "var(--danger)", icon: "flag" },
+/**
+ * Kind icons. The brief is neutral: the kind is a small grey caption (icon + word), never a
+ * category colour. Red is kept for the two alarms only: a Contradicted claim and a removed line.
+ */
+const kindIcon: Record<BriefKind, IconName> = {
+  ask_for: "check",
+  avoid: "x",
+  contact: "users",
+  opener: "quote",
+  red_flag: "flag",
 };
 
 export interface BriefItemProps {
@@ -41,21 +44,23 @@ export interface BriefItemProps {
 export function BriefItem({ kind, children, citations, index = 0, animate = true, citationNumbers, density = "full", className }: BriefItemProps) {
   // F9: never show an uncited brief line, even if untyped data slips through.
   if (!Array.isArray(citations) || citations.length === 0) return null;
-  const k = kindStyle[kind];
+  const icon = kindIcon[kind];
   const marks = citations.map((c, i) => <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />);
+  // A red flag states a conflict with both sides cited: it gets a third line in compact so it reads whole.
+  const clamp = kind === "red_flag" ? "line-clamp-3" : "line-clamp-2";
   if (density === "compact") {
     return (
       <li className={cn("flex min-h-9 items-start gap-2", animate && "motion-stagger", className)} style={{ ["--i" as string]: index }} data-density="compact">
-        <span className="flex min-h-9 w-34 shrink-0 items-center gap-2" style={{ color: k.color }}>
-          <Icon name={k.icon} className="shrink-0" />
-          <span className="text-micro font-semibold uppercase tracking-[0.1em]">{briefKindLabel[kind]}</span>
+        <span className="flex min-h-9 w-34 shrink-0 items-center gap-2 text-ink-muted">
+          <Icon name={icon} className="shrink-0" />
+          <span className="text-caption font-semibold">{briefKindLabel[kind]}</span>
         </span>
         <details className="group min-w-0 flex-1">
           <summary
             title={typeof children === "string" ? children : undefined}
             className="flex min-h-9 cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden"
           >
-            <span className="min-w-0 line-clamp-2 text-body leading-snug text-ink group-open:line-clamp-none">{children}</span>
+            <span className={cn("min-w-0 text-body leading-snug text-ink group-open:line-clamp-none", clamp)}>{children}</span>
           </summary>
         </details>
         <span className="flex min-h-9 shrink-0 items-center">{marks}</span>
@@ -67,20 +72,17 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
       className={cn("grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 py-3", animate && "motion-stagger", className)}
       style={{ ["--i" as string]: index }}
     >
-      <span
-        className="tint-bg mt-0.5 inline-flex size-8 items-center justify-center rounded-sm"
-        style={{ color: k.color }}
-        aria-hidden
-      >
-        <Icon name={k.icon} />
+      <span className="tint-bg mt-0.5 inline-flex size-9 items-center justify-center rounded-full text-ink-muted" aria-hidden>
+        <Icon name={icon} />
       </span>
       <div className="min-w-0">
-        <p className="text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: k.color }}>
+        <p className="text-caption font-semibold text-ink-muted">
           {briefKindLabel[kind]}
         </p>
         <p className={cn("mt-0.5 text-ink text-pretty", kind === "opener" ? "font-serif text-lead leading-snug" : "text-body")}>
           {children}
-          {marks}
+          {/* The citation group never splits across lines ("1" here, "5 6" on the next). */}
+          <span className="whitespace-nowrap">{marks}</span>
         </p>
       </div>
     </li>
@@ -158,7 +160,6 @@ export function sortClaims<T extends { status: ClaimStatus }>(flags: readonly T[
 
 /** One checked claim in the red-flags panel. */
 export function FlagRow({ claim, status, reason, citations = [], index = 0, animate = true, citationNumbers, density = "full", tag: claimTagProp, className }: FlagRowProps) {
-  const bar = `var(--claim-${status})`;
   if (density === "compact") {
     const title = [typeof claim === "string" ? `“${claim}”` : null, claimStatusLabel[status], typeof reason === "string" ? reason : null].filter(Boolean).join(" · ");
     // A contradicted claim leads with WHY (the reason); the claim itself is one tap away.
@@ -167,13 +168,14 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
     return (
       <li
         className={cn(
-          "flex min-h-10 items-start gap-3 rounded-md py-0.5 pl-4 pr-2",
-          status === "contradicted" && "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)] [--tint:5%]",
+          "flex min-h-10 items-start gap-3 rounded-lg py-0.5 pl-2 pr-2",
+          // Every row sits bare, the same for every status: only the red Contradicted pill carries the alarm.
           animate && "motion-stagger",
           className,
         )}
-        style={{ ["--i" as string]: index, boxShadow: `inset 3px 0 0 0 ${bar}` }}
+        style={{ ["--i" as string]: index }}
         data-density="compact"
+        data-status={status}
       >
         {/* Fixed-width pill column so the lines align and the status reads first. */}
         <span className="flex min-h-9 w-[9.5rem] shrink-0 items-center">
@@ -216,22 +218,26 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
   return (
     <li
       className={cn(
-        "grid gap-2 rounded-md py-2.5 pl-4 pr-3 sm:grid-cols-[1fr_auto] sm:items-start sm:gap-4",
-        // Tinted row: halve nested tints (pill, citations) so stacked washes keep AA.
-        status === "contradicted" && "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)] [--tint:5%]",
+        "grid gap-2 rounded-lg py-3 pl-4 pr-3 sm:grid-cols-[1fr_auto] sm:items-start sm:gap-4",
+        // Every row sits on the same plate: only the red Contradicted pill carries the alarm.
+        "plate",
         animate && "motion-stagger",
         className,
       )}
-      style={{ ["--i" as string]: index, boxShadow: `inset 3px 0 0 0 ${bar}` }}
+      style={{ ["--i" as string]: index }}
+      data-status={status}
     >
       <div className="min-w-0">
         <p className="text-body font-medium text-ink text-pretty">&ldquo;{claim}&rdquo;</p>
         {reason ? (
           <p className="mt-1 text-caption text-ink-muted text-pretty">
             {reason}
-            {citations.map((c, i) => (
-              <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />
-            ))}
+            {/* The citation group never splits across lines. */}
+            <span className="whitespace-nowrap">
+              {citations.map((c, i) => (
+                <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />
+              ))}
+            </span>
           </p>
         ) : null}
       </div>

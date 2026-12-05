@@ -29,6 +29,9 @@ import {
   isLatePayment,
   parseNetTerms,
   claimTag,
+  Card,
+  Panel,
+  Theme,
 } from "./index";
 import type { BriefItemProps } from "./Brief";
 
@@ -149,6 +152,52 @@ describe("primitives render", () => {
     );
     expect(out).toContain("Ask for");
     expect(out.match(/aria-expanded/g)).toHaveLength(2);
+  });
+
+  it("the brief is neutral: grey kind captions, grey citation chips, no category colour", () => {
+    const cites = [
+      { id: "ans_7", kind: "answer" as const },
+      { id: "ev_14", kind: "invoice" as const },
+    ] as const;
+    for (const kind of ["ask_for", "avoid", "contact", "red_flag"] as const)
+      for (const density of ["full", "compact"] as const) {
+        const out = html(h(BriefItem, { kind, citations: cites, density, children: "x" }));
+        expect(out, `${kind} ${density}`).toContain("text-ink-muted");
+        expect(out, `${kind} ${density}`).not.toMatch(/--success|--info|--danger|--cat-|--evidence-/);
+      }
+    const mark = html(h(CitationMark, { source: { id: "ev_1", kind: "post" }, index: 2 }));
+    expect(mark).toContain("text-ink-muted");
+    expect(mark).toContain("hover:text-ink");
+    expect(mark).not.toContain("--evidence-");
+  });
+
+  it("citation groups never split across lines; a compact red flag gets a third line", () => {
+    const cites = [
+      { id: "ans_1", kind: "answer" as const },
+      { id: "ans_5", kind: "answer" as const },
+      { id: "ev_6", kind: "invoice" as const },
+    ] as const;
+    const full = html(h(BriefItem, { kind: "avoid", citations: cites, children: "Avoid the agency." }));
+    const group = full.slice(full.indexOf('<span class="whitespace-nowrap">'));
+    expect(group.match(/aria-expanded/g)).toHaveLength(3);
+    const flag = html(h(FlagRow, { claim: "Net-15", status: "unverified", reason: "Paid late.", citations: [...cites] }));
+    expect(flag).toContain('<span class="whitespace-nowrap">');
+    const red = html(h(BriefItem, { kind: "red_flag", citations: cites, density: "compact", children: "Conflict" }));
+    expect(red).toContain("line-clamp-3");
+    expect(red).not.toContain("line-clamp-2");
+    const ask = html(h(BriefItem, { kind: "ask_for", citations: cites, density: "compact", children: "Ask" }));
+    expect(ask).toContain("line-clamp-2");
+  });
+
+  it("FlagRow: a contradicted row looks like every other row; only the red pill carries the alarm", () => {
+    for (const density of ["full", "compact"] as const) {
+      const bad = html(h(FlagRow, { claim: "Fee", status: "contradicted", reason: "No fees", density }));
+      const ok = html(h(FlagRow, { claim: "Fee", status: "consistent", reason: "No fees", density }));
+      expect(bad).not.toContain("--danger");
+      const rowClass = (s: string) => s.match(/<li class="([^"]*)"/)?.[1];
+      expect(rowClass(bad)).toBe(rowClass(ok));
+      expect(bad).toContain("color:var(--claim-contradicted)");
+    }
   });
 
   it("BriefItem never renders an uncited line (F9)", () => {
@@ -388,5 +437,48 @@ describe("primitives render", () => {
     expect(out).toContain(">Sam Okafor via Judge A</span>");
     // No author: no footer meta at all (the board's feed row already says who answered).
     expect(html(h(AnswerCard, { answerId: "ans_3", rate: "$900" }))).not.toContain('title=""');
+  });
+});
+
+describe("materials (glass redesign)", () => {
+  it("Card tones map to materials, never to a border", () => {
+    const tones = ["glass", "default", "raised", "sunken", "focus", "plain"] as const;
+    const cls = { glass: "glass", default: "plate", raised: "plate-strong", sunken: "well", focus: "plate-focus" } as const;
+    for (const tone of tones) {
+      const out = html(h(Card, { tone }, "x"));
+      expect(out, tone).not.toMatch(/border|border-line/);
+      if (tone !== "plain") expect(out, tone).toContain(cls[tone]);
+    }
+    // Only the glass sheet takes the larger sheet radius.
+    expect(html(h(Card, { tone: "glass" }, "x"))).toContain("rounded-xl");
+  });
+
+  it("Panel plain is a titled group with no box; its quiet label is sentence case", () => {
+    const out = html(h(Panel, { tone: "plain", title: "Answers", titleSize: "xs", headingId: "a-h" }, "body"));
+    expect(out).toContain('aria-labelledby="a-h"');
+    expect(out).toContain('id="a-h"');
+    expect(out).not.toContain("plate");
+    expect(out).not.toContain("uppercase");
+    expect(out).not.toContain("p-4");
+  });
+
+  it("buttons are capsules and the one-tap target stays 56 px", () => {
+    for (const size of ["sm", "md", "lg", "tap"] as const) expect(html(h(Button, { size }, "Go")), size).toContain("rounded-full");
+    expect(html(h(Button, { variant: "secondary" }, "Go"))).toContain("plate-strong");
+    // The quiet primary: theme-tokened fill, no flat neon accent fill.
+    expect(html(h(Button, {}, "Go"))).toContain("btn-primary");
+    expect(html(h(Button, {}, "Go"))).not.toContain("bg-accent");
+    expect(html(h(Button, { size: "tap" }, "Send"))).toContain("min-h-14");
+  });
+
+  it("a page root paints the ambient field; a nested theme paints a flat background", () => {
+    expect(html(h(Theme, { theme: "board", root: true }))).toContain("field");
+    expect(html(h(Theme, { theme: "light" }))).toContain("bg-bg");
+  });
+
+  it("no primitive shouts: labels are sentence case", () => {
+    expect(html(h(LiveIndicator, { state: "live" }))).not.toContain("uppercase");
+    expect(html(h(Stat, { label: "Paid", value: "$1,800" }))).not.toContain("uppercase");
+    expect(html(h(AnswerCard, { rate: "$900", daysToPay: 60 }))).not.toContain("uppercase");
   });
 });

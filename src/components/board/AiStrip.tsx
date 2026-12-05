@@ -40,7 +40,7 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
   return (
     // Never wraps: below 1400 px the labels shorten; anything still too long is clipped on the board
     // (lg+) and swipes sideways on a phone.
-    <section aria-labelledby="ai-h" className="relative flex min-h-8 shrink-0 flex-nowrap items-center gap-2 max-[1399px]:gap-1.5">
+    <section aria-labelledby="ai-h" className="glass relative flex min-h-11 w-fit max-w-full shrink-0 flex-nowrap items-center gap-2 rounded-full pr-2 pl-4 max-[1399px]:gap-1.5 max-[1399px]:pl-3">
       {/* Honesty: when every step is a demo template, the label itself says so ("AI (demo):"). Cached and live stay in the cards. */}
       <h2 id="ai-h" className="shrink-0 whitespace-nowrap text-caption font-semibold text-ink-subtle">
         AI{demoOnly ? " (demo)" : ""}<span aria-hidden>:</span>
@@ -137,8 +137,8 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
         type="button"
         data-state={open ? "open" : "closed"}
         className={cn(
-          "inline-flex min-h-8 items-center rounded-sm px-1 font-semibold text-ink underline decoration-line-strong decoration-dotted underline-offset-4 hover:decoration-current",
-          "data-[state=open]:bg-sunken data-[state=open]:decoration-current",
+          "inline-flex min-h-8 items-center rounded-full px-1.5 font-semibold text-ink underline decoration-[color-mix(in_oklab,var(--ink)_30%,transparent)] decoration-dotted underline-offset-4 transition-colors hover:bg-[color-mix(in_oklab,var(--ink)_8%,transparent)] hover:decoration-current max-[1399px]:px-1",
+          "data-[state=open]:bg-[color-mix(in_oklab,var(--ink)_10%,transparent)] data-[state=open]:decoration-current",
         )}
         {...getReferenceProps()}
       >
@@ -163,7 +163,7 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
               {...getFloatingProps()}
             >
               {/* Floating UI owns the outer id (aria-controls points at it); #ai-detail names the card for tests. */}
-              <div id="ai-detail" className="motion-toast rounded-md border border-line-strong bg-overlay p-3 text-left text-ink shadow-3">
+              <div id="ai-detail" className="glass motion-toast rounded-lg p-4 text-left text-ink">
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-caption font-semibold text-ink text-pretty">{step.summary}</p>
                   <button
@@ -174,7 +174,7 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
                       if (e.detail === 0) focusStep();
                     }}
                     aria-label="Close"
-                    className="-m-1 inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-ink-muted hover:text-ink"
+                    className="-m-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-[color-mix(in_oklab,var(--ink)_8%,transparent)] hover:text-ink"
                   >
                     <Icon name="x" />
                   </button>

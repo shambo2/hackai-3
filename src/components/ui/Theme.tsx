@@ -6,7 +6,7 @@ export type ThemeName = "board" | "light" | "dark" | "auto";
 export interface ThemeProps extends HTMLAttributes<HTMLDivElement> {
   /** board: dark projector board. auto: light, follows the OS to dark. */
   theme: ThemeName;
-  /** Page root: fills the viewport and paints the page background. */
+  /** Page root: fills the viewport and paints the page background (the ambient field behind the glass). */
   root?: boolean;
 }
 
@@ -16,7 +16,7 @@ export function Theme({ theme, root = false, className, ...rest }: ThemeProps) {
     <div
       data-theme={theme}
       data-theme-root={root || undefined}
-      className={cn("bg-bg text-ink", root && "min-h-dvh", className)}
+      className={cn("text-ink", root ? "field min-h-dvh" : "bg-bg", className)}
       {...rest}
     />
   );

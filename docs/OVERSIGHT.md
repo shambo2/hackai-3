@@ -276,3 +276,29 @@ Actions for the orchestrator (ranked, each with an owner agent):
 5. demo-ops: delete the stale parenthetical at DEMO_RUNBOOK.md:120. After the final UI merge: Cached check, `golden.ps1 -Save`, then the two-phone rehearsal ×3 with measured latency.
 6. launch-writer: one-commit name swap at 11:00 (BRAND.name + 15 [NAME]). The cache is unaffected.
 7. demo-ops (low): SHA-pin gitleaks-action and claude-code-action.
+
+## 2026-12-05T18:15-05:00 — overseer @ worktree-agent-a58c5bd681929cbeb 02f3b94 (pre-merge, glass redesign)
+Health: GREEN. Safe to merge tonight once merge-reviewer approves and the PR checks (ci, secret-scan) are green. No re-run of ui-reviewer needed before the merge (reason below).
+Schedule: about 15 h ahead of the 22be5aa timeline. That timeline put the glass gates at Sun 8–10 AM with a 10 AM cutoff. It is Sat 6:15 PM and every gate except merge-reviewer has passed. Next milestone: /merge-main glass tonight. Then Sun 10:00 golden save on the final UI and Sun 11:00 name.
+Process: ok.
+- At HEAD: typecheck clean, 633/633 tests in 62 files, tree clean, origin branch = 02f3b94 (pushed). origin/main b8122ec is an ancestor of HEAD (459d3ad), so the PR diff is only glass: 36 files, all under src/components, src/app pages, globals.css, tokens and docs (DESIGN.md, PROGRESS.md). No API, lib, LLM, DB, seed, env or dependency change.
+- Gate SHAs vs code: qa PASS@d5ba563 covers all code. d5ba563..02f3b94 is qa's test commit (655e3af, folding.test.ts) and PROGRESS. sec PASS@655e3af covers everything. ui PASS@d534ba6. d5ba563 comes after it and changes 4 files: Brief.tsx (line-clamp-3 for compact red_flag, whitespace-nowrap around the citation groups), a Chip swap on /dev/ui, one CSS indent and a test. These are class-only changes that fix ui-reviewer's own findings, with a unit test (primitives.test.ts:174) and e2e ×3 at d5ba563. **A full ui-reviewer re-run is not needed.** The one visual risk (nowrap overflowing at 375 on /brief) gets covered by the post-merge screenshot pass in action 3, not by a separate gate.
+- Still required: the merge-reviewer verdict and the PR checks. Not done yet.
+- Failure loops: none. The qa minors are carried in PROGRESS.md:105.
+Integration: ok. The deterministic boundary, server-only boundary (no client import of db/llm/server) and contracts are unchanged. The diff touches no lib code. F9: the BriefItem return-null on empty citations (Brief.tsx:46) is intact, and only the styling around it changed.
+Demo (simplicity + flow): ok. The folding helps.
+- Answer folding (FeedPanel.tsx:78): only the newest or a fresh answer is open. Older answers fold to "rate · Nd to pay". Judge B's card is the newest when it lands, so the runbook beat (DEMO_RUNBOOK.md:117, card shows "$1,500-$2,000") shows open. Even if another answer lands later and folds it, the gist still shows the band. One focal card reads faster for a judge. Good.
+- Why-text folding: only the best open path shows its "why". The rest sit under "Why this path". The presenter never needs to open one, and the "Why <name>" label survives (folding.test.ts, core-flow e2e). Good.
+- Pasted offer text hidden at the compact close (Board.tsx:229, :238). closeCompact = offerActive && desktop && !briefOpen, so it is hidden at 1920 too, not just 1280. That is acceptable for the demo. The presenter just pasted the text in front of the room, the claims quote it, and the heading keeps a hover title. Don't change it tonight. The runbook spoken line doesn't refer to the pasted text.
+- Accepted: at 1440×900 the compact red flag's third line pushes the last Unverified claim below the fold. 1920 shows everything. The runbook says not to quote a claim count, so nothing on stage depends on it.
+Risks nobody owns:
+- **README still has 14 references to docs/images/, and the folder doesn't exist.** It was flagged at 22be5aa and still has no owner. After this merge it is the only thing blocking final screenshots, so it now has a clear slot (action 3).
+- golden.ps1 -Save was last made on pre-glass UI. Until it is re-saved, the /admin Replay fallback shows the old look, which would be a visible fallback.
+- product-judge 8/10 is from e6a53b5 (pre-glass). Design is a judged category, and we don't know if glass moved it.
+- Carried, user-owned: name (Sun 11 AM), two-phone tunnel rehearsal (latency never measured), video, post #1, Devpost. Low: SHA-pin gitleaks-action and claude-code-action.
+Actions for the orchestrator (ranked, each with an owner agent):
+1. merge-reviewer on origin/main..02f3b94 (UI-only diff, with attention to slop in the new copy: "Show answer", "Why this path", /dev/ui captions). Then open the PR, wait for green ci + secret-scan, and /merge-main tonight.
+2. demo-ops, right after the merge on main: `start-demo.ps1 -DemoMode on`, check that every model step reads Cached (glass changed no LLM input, so the cache should hold), `golden.ps1 -Save`, then one full runbook walk at 1920. During the walk, confirm three things: Judge B's band card is open on arrival, the close shows both contradicted flags without scrolling, and nothing reads "(demo)".
+3. ui-reviewer, Sun morning, on the merged main SHA: take the 7 README shots (Playwright, 1920, invented data). In the same pass, spot-check /brief at 375 px for citation-group overflow (d5ba563 nowrap) and the 1920 close. launch-writer commits the shots to docs/images on fix/readme-images. Do this before the name swap only if the name is already known, otherwise right after it (the shots show BRAND.name).
+4. product-judge: quick re-score on merged main with real cached AI. Its top 3 gaps go into the Sunday plan, and copy fixes only (no new features).
+5. frontend-engineer (post-demo backlog, do not do tonight): stall-headline test, `<44px` summaries, sr-only label for the empty-gist "Show answer", the "Ask for / Ask for…" label repetition.

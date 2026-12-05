@@ -25,7 +25,7 @@ export const board = {
   lineStrong: "#5a6475",
   ink: "#f2f4f7",
   inkMuted: "#b3bbc8",
-  inkSubtle: "#a6aebb",
+  inkSubtle: "#b4bcc8",
   accent: "#ff8f45",
   accentInk: "#1a0d04",
   cat: {
@@ -79,6 +79,51 @@ export const light = {
   },
 } as const;
 
+/**
+ * Materials (globals.css "Materials", docs/DESIGN.md). The numbers the contrast tests use:
+ * the field's two lights (colour + peak alpha over bg), the glass scrim (fill + alpha) and the
+ * plate alpha (white on dark, over whatever is under it). Keep in sync with globals.css.
+ */
+export const materials = {
+  board: {
+    /** Peak colour of each field light (the gradient centre, its brightest point). */
+    fieldLights: [
+      { rgb: "255 122 48", hex: "#ff7a30", alpha: 0.25 },
+      // Board only: the shared dark theme's violet and blue lights become a faint warm neutral.
+      { rgb: "232 214 190", hex: "#e8d6be", alpha: 0.06 },
+      { rgb: "232 214 190", hex: "#e8d6be", alpha: 0.05 },
+    ],
+    /** The brief page's only tint (data-field="neutral"): every light is this warm neutral. */
+    fieldWarm: { rgb: "232 214 190", hex: "#e8d6be", alpha: 0.06 },
+    glass: { rgb: "14 16 22", hex: "#0e1016", alpha: 0.68 },
+    glassSolid: "#14161d",
+    /** Primary button: translucent ember fill and its text. */
+    primary: { fill: { rgb: "255 143 69", hex: "#ff8f45", alpha: 0.24 }, ink: "#ffd4b8" },
+    /** White sheen at the glass's top-left corner (its brightest point). */
+    sheenAlpha: 0.035,
+    /** Plate on the glass (answer cards, chips): white at this alpha. */
+    plateAlpha: 0.04,
+    /** Status pills and chips inside the glass sheet use this tint (the sheet sets --tint). */
+    sheetTint: 0.07,
+    /** Text on the bare field over a light sits on this scrim (the paths list under the map). */
+    scrim: { rgb: "9 11 15", hex: "#090b0f", alpha: 0.72 },
+  },
+  light: {
+    fieldLights: [
+      { rgb: "255 140 70", hex: "#ff8c46", alpha: 0.22 },
+      { rgb: "160 130 255", hex: "#a082ff", alpha: 0.18 },
+      { rgb: "90 160 255", hex: "#5aa0ff", alpha: 0.2 },
+    ],
+    glass: { rgb: "255 255 255", hex: "#ffffff", alpha: 0.78 },
+    glassSolid: "#fbfbfc",
+    /** Primary button: a deep solid ember with white text. */
+    primary: { fill: "#b9501a", hover: "#a84716", ink: "#ffffff" },
+    /** Plate (answer rows, options) on the field: white at this alpha. */
+    plateAlpha: 0.62,
+    fieldWarm: { rgb: "196 178 150", hex: "#c4b296", alpha: 0.16 },
+  },
+} as const;
+
 export const routeStatusColor: Record<RouteStatus, string> = {
   pending: board.cat.neutral,
   forwarded: board.accent,
@@ -87,8 +132,9 @@ export const routeStatusColor: Record<RouteStatus, string> = {
   rerouted: board.cat.cyan,
 };
 
+/** One alarm colour: only Contradicted is red; Consistent and Unverified are neutral (icon + word tell them apart). */
 export const claimStatusColor: Record<ClaimStatus, string> = {
-  consistent: board.cat.jade,
+  consistent: board.cat.neutral,
   contradicted: board.cat.red,
   unverified: board.cat.neutral,
 };
@@ -205,6 +251,8 @@ export function prefersReducedMotion(): boolean {
  */
 export const graph = {
   background: board.bg,
+  /** The canvas is see-through: the map sits straight on the ambient field, no box around it. */
+  canvasBackground: "rgba(0,0,0,0)",
   node: {
     radius: { context: 5, person: 7, insider: 10, requester: 12 },
     fill: board.raised,
@@ -249,7 +297,9 @@ export const graph = {
     answered: { color: board.cat.jade, width: 6 },
     /** Stalled: full-strength grey, 4 px, long dashes, so it reads at 5 m. */
     stalled: { color: board.cat.stalled, width: 4, dash: [10, 8] as number[] },
-    rerouted: { color: board.cat.cyan, width: 2, dash: [2, 8] as number[], alpha: 0.5 },
+    rerouted: { color: board.cat.cyan, width: 2, dash: [2, 8] as number[], alpha: 0.6 },
+    /** A path still open when the brief is ready: no longer needed, so it goes quiet (thin, grey, dotted). */
+    idle: { color: board.cat.neutral, width: 2, dash: [2, 6] as number[], alpha: 0.6 },
     particle: { color: board.accent, width: 4, speed: 0.012, count: 2 },
     /** Dark casing drawn under every lit path so it separates from crossing context edges. */
     casing: { color: board.bg, extra: 4 },
