@@ -5,7 +5,7 @@ import { cn } from "./cn";
 import { Avatar } from "./Avatar";
 import { StatusPill } from "./StatusPill";
 import { Skeleton } from "./Skeleton";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import type { AnswerAgain, RouteStatus } from "@/lib/api/enums";
 
 export interface FeedItemProps {
@@ -13,7 +13,9 @@ export interface FeedItemProps {
   name: string;
   seed?: string;
   /** e.g. "answered via Judge A" */
-  action: ReactNode;
+  action?: ReactNode;
+  /** An event about the network, not a person (a new connection): an icon tile replaces the avatar. */
+  icon?: IconName;
   /** Time label, e.g. "now", "12s". */
   time?: string;
   status?: RouteStatus;
@@ -29,7 +31,7 @@ export interface FeedItemProps {
 }
 
 /** One event in the live feed (answer arriving, route forwarded, stalled). */
-export function FeedItem({ name, seed, action, time, status, children, fresh, index, total, id, className }: FeedItemProps) {
+export function FeedItem({ name, seed, action, icon, time, status, children, fresh, index, total, id, className }: FeedItemProps) {
   return (
     <article
       id={id}
@@ -43,21 +45,28 @@ export function FeedItem({ name, seed, action, time, status, children, fresh, in
         className,
       )}
     >
-      <Avatar
-        name={name}
-        seed={seed}
-        size="md"
-        decorative
-        ring={fresh ? "live" : "none"}
-        className={status === "stalled" ? "motion-stall" : undefined}
-      />
+      {icon ? (
+        // Same footprint as the md avatar, so rows keep one rhythm.
+        <span aria-hidden className="tint-bg inline-flex size-9 items-center justify-center rounded-full text-info">
+          <Icon name={icon} />
+        </span>
+      ) : (
+        <Avatar
+          name={name}
+          seed={seed}
+          size="md"
+          decorative
+          ring={fresh ? "live" : "none"}
+          className={status === "stalled" ? "motion-stall" : undefined}
+        />
+      )}
       <div className="min-w-0">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
           <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="min-w-0 max-w-full truncate font-semibold text-ink" title={name}>
               {name}
             </span>
-            <span className="min-w-0 text-ink-muted">{action}</span>
+            {action ? <span className="min-w-0 text-ink-muted">{action}</span> : null}
           </p>
           {time ? <span className="tabular shrink-0 whitespace-nowrap text-caption text-ink-subtle">{time}</span> : null}
         </div>

@@ -67,11 +67,17 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
   // Elements held in state (not refs) so nothing ref-like is read in render.
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [card, setCard] = useState<HTMLDivElement | null>(null);
+  // Opened by a pointer (tap, click, hover)? Then closing it with Escape must not leave a keyboard
+  // focus ring on the step: Chrome turns :focus-visible on at the first key press.
+  const [byPointer, setByPointer] = useState(false);
 
   const { floatingStyles, context } = useFloating({
     open,
     elements: { reference: anchor, floating: card },
-    onOpenChange(next, event) {
+    onOpenChange(next, event, reason) {
+      if (next) setByPointer(reason !== "focus");
+      // Opened by a pointer, closed with Escape: drop focus so no keyboard ring stays on the step.
+      else if (byPointer && reason === "escape-key") anchor?.blur();
       if (next) {
         // The card is portalled: copy the strip's theme (board, admin) so tokens resolve.
         const el = event?.target instanceof Element ? event.target : anchor;

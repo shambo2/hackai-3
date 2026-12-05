@@ -30,8 +30,8 @@ export interface BriefItemProps {
   /** Global source number per citation (matches a Sources list); defaults to 1..n per line. */
   citationNumbers?: readonly (number | string)[];
   /**
-   * "compact": one line (~36 px) for the board's close, beside the offer check: kind icon and
-   * label, the line truncated (tap to read it whole), citations on the right. Default "full".
+   * "compact": up to two lines for the board's close, beside the offer check: kind icon and
+   * label, the line (wraps to 2, tap to read it whole), citations on the right. Default "full".
    */
   density?: "full" | "compact";
   className?: string;
@@ -55,7 +55,7 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
             title={typeof children === "string" ? children : undefined}
             className="flex min-h-9 cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden"
           >
-            <span className="min-w-0 truncate text-body text-ink group-open:whitespace-normal">{children}</span>
+            <span className="min-w-0 line-clamp-2 text-body leading-snug text-ink group-open:line-clamp-none">{children}</span>
           </summary>
         </details>
         <span className="flex min-h-9 shrink-0 items-center">{marks}</span>
@@ -112,8 +112,9 @@ export interface FlagRowProps {
   /** Global source number per citation; defaults to 1..n per row. */
   citationNumbers?: readonly (number | string)[];
   /**
-   * "compact": one line (~40 px) for the board's close: status pill, then for a contradicted
-   * claim a topic tag and its reason ("Sender · Lumen's real site is…"), otherwise the claim, truncated; tap for the full text; citations on
+   * "compact": for the board's close: status pill, then for a contradicted claim a topic tag and
+   * its reason ("Sender · Lumen's real site is…", wraps to 2 lines), otherwise the claim on one
+   * line; tap for the full text; citations on
    * the right. Default "full".
    */
   density?: "full" | "compact";
@@ -182,7 +183,7 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
         <details className="group min-w-0 flex-1">
           <summary title={title || undefined} className="flex min-h-9 cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden">
             {leadWithReason ? (
-              <span className="min-w-0 truncate text-body text-ink group-open:whitespace-normal">
+              <span className="min-w-0 line-clamp-2 text-body leading-snug text-ink group-open:line-clamp-none">
                 {/* "Sender · Lumen's real site is…": the topic first, so the reason never reads out of context. */}
                 {tag ? (
                   <>

@@ -88,7 +88,7 @@ const SAMPLE_AI_STEPS: AiStep[] = [
 const SAMPLE_BRIEF: Brief = {
   ready: true,
   items: [
-    { id: "b1", kind: "ask_for", text: "Ask for $1,800 for one reel; Lumen has paid that recently.", citations: [{ id: "ans_a", kind: "answer", label: "Sam's answer" }] },
+    { id: "b1", kind: "ask_for", text: "Ask for $1,800; Lumen paid that on a recent invoice for 1 reel + 3 stories.", citations: [{ id: "ans_a", kind: "answer", label: "Sam's answer" }] },
     { id: "b2", kind: "avoid", text: "Go direct to Lumen, not Glow Agency: the agency paid 97 days late.", citations: [{ id: "ev_2", kind: "invoice", label: "Glow invoice" }] },
   ] as Brief["items"],
   droppedCount: 1,
@@ -221,7 +221,11 @@ function BoardShowcase() {
         <Panel title="Answers" eyebrow="Feed" headingId="feed-h" className="self-start">
           <Replay label="Replay arrival">
             <Feed label="Answers arriving">
-              <FeedItem name="Sam Okafor" seed="sam" action="answered via Judge A" time="now" fresh index={1} total={4}>
+              {/* tie.added: a network event, so an icon tile instead of an avatar. */}
+              <FeedItem name="New connection" icon="link" time="now" fresh index={1} total={5}>
+                <p className="text-body text-ink text-pretty">You and Ravi Menon share 15 buyers.</p>
+              </FeedItem>
+              <FeedItem name="Sam Okafor" seed="sam" action="answered via Judge A" time="now" fresh index={2} total={5}>
                 <AnswerCard
                   id="ans_7"
                   answerId="ans_7"
@@ -235,11 +239,11 @@ function BoardShowcase() {
                   via="Judge A"
                 />
               </FeedItem>
-              <FeedItem name="Noor Haddad" seed="noor" action="route stalled, rerouting to Maya" time="18s" status="stalled" index={2} total={4} />
-              <FeedItem name={LONG_UNBROKEN} seed="long-b" action="answered via Kai Mendes" time="2m" index={3} total={4}>
+              <FeedItem name="Noor Haddad" seed="noor" action="route stalled, rerouting to Maya" time="18s" status="stalled" index={3} total={5} />
+              <FeedItem name={LONG_UNBROKEN} seed="long-b" action="answered via Kai Mendes" time="2m" index={4} total={5}>
                 <AnswerCard answerId="ans_12" rate="$2,100" daysToPay={58} contact={LONG_SPACED} again="unsure" />
               </FeedItem>
-              <FeedItem name="Rin Takeda" seed="rin" action="answered" time="3 wk" index={4} total={4}>
+              <FeedItem name="Rin Takeda" seed="rin" action="answered" time="3 wk" index={5} total={5}>
                 <p className="font-serif text-lead leading-snug text-ink">&ldquo;Agency paid 97 days late.&rdquo;</p>
               </FeedItem>
             </Feed>
@@ -448,7 +452,7 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         </div>
         <ul className="mb-3 flex flex-col gap-0.5" aria-label="Talking points (compact specimen)">
           <BriefItem kind="ask_for" density="compact" animate={false} citations={[src.a1, src.ev4]}>
-            Ask for $1,800 for one reel; Lumen has paid that recently.
+            Ask for $1,800; Lumen paid that on a recent invoice for 1 reel + 3 stories.
           </BriefItem>
           <BriefItem kind="avoid" density="compact" animate={false} citations={[src.a2]}>
             Go direct to Lumen, not Glow Agency: the agency paid 97 days late.
