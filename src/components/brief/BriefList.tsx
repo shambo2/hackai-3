@@ -1,6 +1,6 @@
 "use client";
 
-import { BriefItem, BriefItemSkeleton, FlagRow, Icon, cn, evidenceLabel, type CitationSource as UiCitation } from "@/components/ui";
+import { BriefItem, BriefItemSkeleton, FlagRow, Icon, cn, sortClaims, evidenceLabel, type CitationSource as UiCitation } from "@/components/ui";
 import { DROPPED_LINE_REASON_TEXT, type Brief, type CitationSource, type OfferFlag } from "@/lib/api/contracts";
 import { indexSources, numbersFor, type SourceIndex } from "@/lib/client/citations";
 
@@ -77,11 +77,26 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
   );
 }
 
-export function FlagList({ flags, anchors, animate = true, sources, className }: { flags: readonly OfferFlag[]; anchors?: ReadonlySet<string>; animate?: boolean; sources?: SourceIndex; className?: string }) {
+/** Offer claims, worst first (contradicted, unverified, consistent). `compact` = one line each (short projector). */
+export function FlagList({
+  flags,
+  anchors,
+  animate = true,
+  sources,
+  density = "full",
+  className,
+}: {
+  flags: readonly OfferFlag[];
+  anchors?: ReadonlySet<string>;
+  animate?: boolean;
+  sources?: SourceIndex;
+  density?: "full" | "compact";
+  className?: string;
+}) {
   const idx = sources ?? indexSources([], flags);
   return (
-    <ul className={cn("flex flex-col gap-2", className)} aria-label="Claims in the offer">
-      {flags.map((f, i) => (
+    <ul className={cn("flex flex-col", density === "compact" ? "gap-0.5" : "gap-2", className)} aria-label="Claims in the offer">
+      {sortClaims(flags).map((f, i) => (
         <FlagRow
           key={f.id}
           claim={f.claim}
@@ -91,6 +106,7 @@ export function FlagList({ flags, anchors, animate = true, sources, className }:
           citationNumbers={numbersFor(f.citations, idx)}
           index={i}
           animate={animate}
+          density={density}
         />
       ))}
     </ul>

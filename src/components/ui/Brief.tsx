@@ -4,7 +4,7 @@ import { Icon, type IconName } from "./Icon";
 import { CitationMark, type CitationSource } from "./CitationMark";
 import { StatusPill } from "./StatusPill";
 import { Skeleton } from "./Skeleton";
-import { briefKindLabel, type BriefKind, type ClaimStatus } from "./tokens";
+import { briefKindLabel, claimStatusLabel, type BriefKind, type ClaimStatus } from "./tokens";
 
 const kindStyle: Record<BriefKind, { color: string; icon: IconName }> = {
   ask_for: { color: "var(--success)", icon: "check" },
@@ -88,12 +88,62 @@ export interface FlagRowProps {
   animate?: boolean;
   /** Global source number per citation; defaults to 1..n per row. */
   citationNumbers?: readonly (number | string)[];
+  /**
+   * "compact": one line (~48 px) for short projector screens: status pill, the claim truncated
+   * (tap to expand it with the reason), citations on the right. Default "full".
+   */
+  density?: "full" | "compact";
   className?: string;
 }
 
+/** Claim order for every offer panel: what to worry about first. */
+export const claimOrder: Record<ClaimStatus, number> = { contradicted: 0, unverified: 1, consistent: 2 };
+
+/** Stable sort: contradicted, then unverified, then consistent; ties keep their order. */
+export function sortClaims<T extends { status: ClaimStatus }>(flags: readonly T[]): T[] {
+  return flags.map((f, i) => [f, i] as const).sort((a, b) => claimOrder[a[0].status] - claimOrder[b[0].status] || a[1] - b[1]).map(([f]) => f);
+}
+
 /** One checked claim in the red-flags panel. */
-export function FlagRow({ claim, status, reason, citations = [], index = 0, animate = true, citationNumbers, className }: FlagRowProps) {
+export function FlagRow({ claim, status, reason, citations = [], index = 0, animate = true, citationNumbers, density = "full", className }: FlagRowProps) {
   const bar = `var(--claim-${status})`;
+  if (density === "compact") {
+    const title = [typeof claim === "string" ? `“${claim}”` : null, claimStatusLabel[status], typeof reason === "string" ? reason : null].filter(Boolean).join(" · ");
+    return (
+      <li
+        className={cn(
+          "flex min-h-12 items-start gap-3 rounded-md py-0.5 pl-4 pr-2",
+          status === "contradicted" && "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)] [--tint:5%]",
+          animate && "motion-stagger",
+          className,
+        )}
+        style={{ ["--i" as string]: index, boxShadow: `inset 3px 0 0 0 ${bar}` }}
+        data-density="compact"
+      >
+        {/* Fixed-width pill column so the claims line up and the status reads first. */}
+        <span className="flex min-h-11 w-[9.5rem] shrink-0 items-center">
+          <StatusPill kind="claim" status={status} size="sm" />
+        </span>
+        {/* Native disclosure: works without JS, tap anywhere on the line (>= 44 px) to read the reason. */}
+        <details className="group min-w-0 flex-1">
+          <summary
+            title={title || undefined}
+            className="flex min-h-11 cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden"
+          >
+            <span className="min-w-0 truncate text-body font-medium text-ink group-open:whitespace-normal">&ldquo;{claim}&rdquo;</span>
+          </summary>
+          {reason ? <p className="pb-2 text-caption text-ink-muted text-pretty">{reason}</p> : null}
+        </details>
+        {citations.length ? (
+          <span className="flex min-h-11 shrink-0 items-center">
+            {citations.map((c, i) => (
+              <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />
+            ))}
+          </span>
+        ) : null}
+      </li>
+    );
+  }
   return (
     <li
       className={cn(

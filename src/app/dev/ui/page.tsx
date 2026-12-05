@@ -20,6 +20,7 @@ import {
   FeedItem,
   FeedItemSkeleton,
   FlagRow,
+  sortClaims,
   Icon,
   LiveIndicator,
   Panel,
@@ -395,6 +396,21 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         <ul className="mt-3 flex flex-col gap-2">
           <FlagRow claim="Pay a $49 fee to secure the slot" status="contradicted" reason="Pay-to-play pattern." citations={[src.ev9]} animate={false} />
           <FlagRow claim="Brand owns the content forever" status="unverified" animate={false} />
+        </ul>
+      </Specimen>
+
+      <Specimen title="FlagRow compact" note="Board under 800 px tall (1280x720): one line ~48 px, worst first (sortClaims), tap a claim to read why, citations right">
+        <ul className="flex flex-col gap-1">
+          {sortClaims([
+            { claim: "Usage rights limited to 30 days", status: "consistent" as const, reason: "Matches the 2 reels Sam invoiced.", citations: [src.ev4] },
+            { claim: "Sender is Lumen's official partner, writing from lumen-skincare-partners.example", status: "contradicted" as const, reason: "Lumen's real site is lumenskincare.example; the sender's domain is 9 days old.", citations: [src.ev9] },
+            { claim: "Pays $2,500 for one reel", status: "unverified" as const, reason: "Insiders reported $1,800.", citations: [src.a1] },
+            { claim: "A $149 starter-kit fee is required upfront", status: "contradicted" as const, reason: "Lumen never charges creators; paying first is a known scam pattern.", citations: [src.a1, src.a2] },
+            { claim: "Offer expires in 24 hours", status: "unverified" as const, reason: "Pressure tactic; no evidence either way." },
+            { claim: "Paid net-15", status: "contradicted" as const, reason: "Insiders were paid in 58 and 97 days.", citations: [src.a2] },
+          ]).map((f, i) => (
+            <FlagRow key={i} index={i} density="compact" animate={false} {...f} />
+          ))}
         </ul>
       </Specimen>
 

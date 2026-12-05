@@ -12,6 +12,7 @@ import {
   EvidenceChip,
   FeedItem,
   FlagRow,
+  sortClaims,
   LiveIndicator,
   PathTrail,
   QuestionOption,
@@ -145,6 +146,33 @@ describe("primitives render", () => {
     // Runtime: data that bypassed the types still renders nothing.
     expect(html(h(BriefItem, uncited))).toBe("");
     expect(html(h(BriefItem, { ...uncited, citations: undefined as unknown as BriefItemProps["citations"] }))).toBe("");
+  });
+
+  it("FlagRow compact: one line, pill first, truncated claim that expands, citations right, 44 px targets", () => {
+    const cites = [{ id: "ans_b", kind: "answer" as const, label: "Judge B" }];
+    const out = html(h(FlagRow, { claim: "A $149 starter-kit fee is required upfront", status: "contradicted", reason: "Lumen never charges creators.", citations: cites, density: "compact" }));
+    expect(out).toContain('data-density="compact"');
+    expect(out).toContain("min-h-12");
+    expect(out).toContain("Contradicted");
+    expect(out).toMatch(/<summary[^>]*min-h-11/);
+    expect(out).toMatch(/title="[^"]*starter-kit fee[^"]*Contradicted[^"]*never charges/);
+    expect(out).toContain("truncate");
+    expect(out).toContain("group-open:whitespace-normal");
+    expect(out).not.toContain("opacity");
+    // Order: pill, then claim, then citation.
+    expect(out.indexOf("Contradicted")).toBeLessThan(out.indexOf("starter-kit"));
+    expect(out.indexOf("starter-kit")).toBeLessThan(out.lastIndexOf("Source"));
+  });
+
+  it("sortClaims: contradicted, unverified, consistent; stable within a status", () => {
+    const flags = [
+      { id: "1", status: "consistent" as const },
+      { id: "2", status: "unverified" as const },
+      { id: "3", status: "contradicted" as const },
+      { id: "4", status: "unverified" as const },
+      { id: "5", status: "contradicted" as const },
+    ];
+    expect(sortClaims(flags).map((f) => f.id)).toEqual(["3", "5", "2", "4", "1"]);
   });
 
   it("FlagRow shows claim status in words", () => {

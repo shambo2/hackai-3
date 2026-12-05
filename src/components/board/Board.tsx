@@ -14,10 +14,12 @@ import {
   Panel,
   Skeleton,
   SkeletonText,
+  SHORT_BOARD_QUERY,
   StatusPill,
   Theme,
   buttonClasses,
   cn,
+  useMediaQuery,
   type LiveState,
 } from "@/components/ui";
 import type { BoardSnapshot, OfferFlag, RouteStatus } from "@/lib/api/contracts";
@@ -192,6 +194,8 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
   const news = useMemo(() => newsEntries(snapshot, stalls), [snapshot, stalls]);
   const sources = useMemo(() => indexSources(brief.items, flags), [brief.items, flags]);
   const anchors = useMemo(() => new Set(snapshot.answers.map((a) => a.id)), [snapshot.answers]);
+  // 1280 x 720 projector: one-line claims so all six fit without scrolling.
+  const shortScreen = useMediaQuery(SHORT_BOARD_QUERY);
   const live = activeRoutes(snapshot);
   // Once the brief is being written nobody is waiting on a path, so "Pending" leaves the legend.
   const waiting = check.stage === "finding_insiders" || check.stage === "waiting_for_answers";
@@ -368,7 +372,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
                 {/* Short projector: the pasted text shrinks to one line so all the claims fit without scrolling. */}
                 {offerText ? <p className="text-caption text-ink-muted text-pretty lg:[@media(max-height:799px)]:line-clamp-1">&ldquo;{offerText}&rdquo;</p> : null}
                 {flags.length ? (
-                  <FlagList flags={flags} anchors={anchors} sources={sources} />
+                  <FlagList flags={flags} anchors={anchors} sources={sources} density={shortScreen ? "compact" : "full"} />
                 ) : offerEmpty ? (
                   <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
                 ) : (
