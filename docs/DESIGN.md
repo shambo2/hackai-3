@@ -4,13 +4,15 @@ Owner: ui-designer. Tokens live in `src/app/globals.css`, primitives in `src/com
 
 ## Concept
 
-**One warm line through a dark room.** The board is quiet graphite, like a city map at night. The only warm colour is ember, and it means one thing: *live*. The warm path lights up in ember, the answer that just arrived glows in ember for 1.2 s, and the one-tap button on a judge's phone is ember. Everything else (status, evidence, tie type) uses six muted hues of equal lightness, always with an icon and a word.
+**Glass over a quiet field.** The page is a dark field lit by three soft lights (ember, violet, blue) that drift very slowly. The network map sits straight on the field, with no box around it. One slab of frosted glass holds everything you read: the paths, then the answers, then the brief and the offer check. The header controls (Live, Done + Share brief, the AI strip) are small glass capsules that float above the content. Ember still means one thing: *live*.
 
 Three principles:
 
-1. **One focal point per screen.** Ember marks it. If two things are ember, one of them is wrong.
+1. **One focal point at a time.** The map, then the newest answer, then the stall, then the brief. Older answers fold to one line; the "why" of every path but the best one hides behind a tap. If two things shout, one of them is wrong.
 2. **Status is shape + word + colour.** Stalled is dashed and says "Stalled"; contradicted has an X and says "Contradicted". The projector can wash out colour; the words survive.
-3. **Read from the back row.** 18 px floor on the board, tabular numbers, high-contrast ink. The key number on each panel ($1,800, 60 days) is the largest text in it.
+3. **Read from the back row.** 18 px floor on the board, tabular numbers, 7:1 text on the glass over every light (tested). Glass is never bare blur under text: a tinted scrim is part of the material.
+
+Fewer boxes: groups inside the glass are set apart by space and one quiet sentence-case label, never by a box inside a box, a border or an uppercase eyebrow.
 
 The voice of the brief is editorial: talking-point openers and quoted answers use a serif (Instrument Serif), so a cited quote reads like a quote, not like UI.
 
@@ -20,6 +22,11 @@ What I took from each, and why. Patterns and principles only; no branding or ass
 
 | Source | Adopted |
 | --- | --- |
+| [Apple HIG: Materials](https://developer.apple.com/design/human-interface-guidelines/materials) | Glass belongs to the layer that floats above content (controls, sheets), not to the content itself; no glass on glass, use fills on top of glass. Hence: the map is bare, one glass sheet, plates (fills) inside it. Reduce Transparency and Increase Contrast must be honoured: `glass` has a solid fallback and a real edge. |
+| [WWDC25: Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) | Lensing and a light rim define the edge instead of a border; tint only the primary action; clear glass needs a dimming layer for legibility. Hence the bevelled gradient rim, ember only on Share brief, and the scrim alpha set by the contrast test, not by eye. Springy, gel-like motion on press and on entrances. |
+| [WWDC25: Get to know the new design system](https://developer.apple.com/videos/play/wwdc2025/356/) | Larger, concentric corner radii, capsule controls, and a calmer layout with fewer containers. Hence 20-36 px radii, capsule buttons and pills, and the removed panel boxes. |
+| [Liquid Glass on the web: backdrop-filter recipes](https://www.buildmvpfast.com/blog/liquid-glass-css-backdrop-filter-recipes-2026) | Blur 12-30 px with saturate 140-200 %, a brighter top rim, a solid fallback under `@supports`, `-webkit-` values hard-coded, never animate the blur, at most a few glass layers per view, no glass on data-dense content. Hence blur 28 + saturate 180 % on the sheet and capsules only. |
+| [LogRocket: Liquid glass effects in CSS and SVG](https://blog.logrocket.com/how-create-liquid-glass-effects-css-and-svg/) | Refraction needs an SVG displacement filter that only Chromium runs and that costs a lot; we skip it and fake the bevel with a gradient ring (`mask-composite`) and an inner top glow. |
 | [Linear: How we redesigned the Linear UI](https://linear.app/now/how-we-redesigned-the-linear-ui) | Build themes from a few inputs (base, accent, contrast) and derive surface elevations as small lightness steps rather than shadows on dark. Our dark scale is bg → surface → raised in ~3-4% lightness steps. |
 | [Stripe: Designing accessible color systems](https://stripe.com/blog/accessible-color-systems) | Pick categorical hues at matched perceptual lightness so no status looks louder than another, and check contrast per hue. Our six `--cat-*` hues all land between 7:1 and 11:1 on the board and 4.9-6.3:1 on light. |
 | [Matthew Ström: Generating color palettes](https://matthewstrom.com/writing/generating-color-palettes/) | Treat contrast as a token property you test, not eyeball. `tokens.test.ts` asserts every text colour against every surface. |
@@ -64,7 +71,7 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 | `line-strong` | `#5a6475` | `#5a6475` | `#80868f` | Control borders, graph node strokes (≥ 3:1) |
 | `ink` | `#f2f4f7` | `#f2f4f7` | `#15171c` | Primary text |
 | `ink-muted` | `#b3bbc8` | `#b3bbc8` | `#4f5663` | Secondary text |
-| `ink-subtle` | `#a6aebb` | `#9098a7` | `#5f6673` | Meta, labels. Board ≥ 7:1 on bg/surface/raised for the projector; elsewhere ≥ 4.5:1 |
+| `ink-subtle` | `#b4bcc8` | `#9098a7` | `#5f6673` | Meta, labels. Board ≥ 7:1 on bg, surface, raised and on the glass over every field light; elsewhere ≥ 4.5:1 |
 | `accent` | `#ff8f45` | `#ff8f45` | `#f07a2a` | **Live / warm path only.** Fill with `accent-ink` text |
 | `accent-ink` | `#1a0d04` | | | Text on accent fill (6.8-8.4:1) |
 | `accent-text` | `#ff8f45` | | `#a8460b` | Accent as text on light |
@@ -108,6 +115,24 @@ Colours repeat across groups on purpose (invoice and answered are both jade: mon
 
 **Contrast (tested in `src/components/ui/tokens.test.ts`):** every text colour ≥ 4.5:1 on `bg`, `surface` and `raised` in board and light; **every hue ≥ 4.5:1 on its own `tint-bg` pill** (light `--tint` 9 %, board 14 %, composited over each surface); **stacked tints**: a contradicted `FlagRow` washes 7 % red and sets `[--tint:5%]` so the pill and citations nested inside it stay ≥ 4.5:1 (every hue tested on 5 % over the red row); board `ink-subtle`/`ink-muted` ≥ 7:1; avatar initials (ink on a 24 % hue fill) ≥ 7:1; popover `overlay` text; `line-strong` and stalled strokes ≥ 3:1; accent fill text 6.8:1+. A source scan fails the build if `opacity` is applied anywhere except disabled controls and decorative avatars/lines/meters. Ember (`accent`) is 2.6:1 on light, so ember **text** always uses `accent-text` (`LiveIndicator` does).
 
+## Materials
+
+Three layers, back to front. Utilities live in `globals.css` ("Materials"); the numbers the contrast tests use are mirrored in `materials` in `tokens.ts`.
+
+| Layer | Utility / tone | What it is | Rules |
+| --- | --- | --- | --- |
+| Field | `field` (every `Theme root` paints it) | `bg` plus three radial lights on a `::before` that drifts (`w-drift`, 40 s, stops under reduced motion, hidden under `prefers-contrast: more`). Board peaks: ember `rgb(255 122 48 / .25)` at 70 % 74 %, violet `rgb(146 104 255 / .3)` at 96 % 30 %, blue `rgb(64 140 255 / .22)` at 22 % 56 %. | Lights sit behind the glass sheet and the map, not under the header text or the paths list (both read on near-bare `bg`). Canvas is see-through (`graph.canvasBackground`). |
+| Glass | `glass`, `Card tone="glass"` | Scrim `--glass-fill` (board `rgb(14 16 22 / .68)`, light `rgb(255 255 255 / .78)`), `backdrop-filter: blur(28px) saturate(180%)`, a top-left sheen (`--glass-sheen`, 3.5 % white on the board), a gradient rim of light drawn with `::before` + `mask-composite`, an inner top glow and a deep shadow. | Few, large, static surfaces: the board's sheet, the header capsules, the AI strip, popovers, toasts, the phone action tray, the home form. Never on the map canvas, never on chips, never glass on glass. Blur is never animated. Fallbacks: `prefers-reduced-transparency` → solid `--glass-solid`; `prefers-contrast: more` → solid fill + `line-strong` edge; no `backdrop-filter` support → solid. |
+| Plate | `plate`, `plate-strong`, `Card tone="default"/"raised"` | Translucent fill (board 4 % / 8 % white) + a fainter rim. No blur. | What sits on the glass: answer cards, chips, secondary buttons, question options. |
+| Well | `well`, `Card tone="sunken"` | Recessed fill + inner shadow. | Quoted drafts (intro request), empty-state icon. |
+| Focus | `plate-focus`, `Card tone="focus"` | Plate with a warm 1.5 px rim and a warm shadow. | One per screen at most. |
+| Scrim | `scrim` | Dark (or white) 72 % fill + rim, no blur. | Text that must sit on the field over a light. |
+| None | `Card tone="plain"`, `Panel tone="plain"` | No box. | Groups inside a glass sheet. |
+
+**Contrast (tested in `tokens.test.ts`):** every board text colour and label hue reaches 7:1 on the glass scrim over each light's peak (with the sheen), on a plate on that glass, and on the solid fallback; pills inside the sheet use `--tint: 7%` so their labels keep 6.2:1; board ink is still 4.5:1 on the glass over pure white. Light text keeps 4.5:1 on the light field, on plates, and on light glass over the field or a mid-grey backdrop. Map strokes keep 3:1 over each light. To get there the board `ink-subtle` moved from `#a6aebb` to `#b4bcc8`.
+
+**Performance:** blur sits on one large sheet plus 2-4 small capsules. The field drift is a compositor transform on one layer, but it makes the browser re-blur the sheet every frame. If the venue laptop stutters, turn on reduced motion in the OS (the drift stops, the board stays the same) before the demo.
+
 ## Type
 
 Fonts via `next/font/google` (self-hosted at build; no network at demo time): **Geist** (`font-sans`, UI), **Geist Mono** (`font-mono`, IDs and citations), **Instrument Serif** (`font-serif`, brief opener, quoted answers, mobile page headline, display only, never below `lead`).
@@ -115,12 +140,12 @@ Fonts via `next/font/google` (self-hosted at build; no network at demo time): **
 | Class | Board (≥1680 px) | Board (1280-1679 px) | Mobile | Use |
 | --- | --- | --- | --- | --- |
 | `text-hero` | 88 | 72 | 44 | One per page at most |
-| `text-display` | 56 | 48 | 34 | Board headline, mobile question headline (serif) |
+| `text-display` | 72 | 56 | 34 | Board headline (tracking -0.03em), mobile question headline (serif) |
 | `text-title` | 38 | 32 | 26 | Panel key numbers, question legend |
 | `text-lead` | 28 | 24 | 20 | Panel titles, quotes |
 | `text-body` | 22 | 20 | 17 | Default |
 | `text-caption` | 20 | 18 | 16 | Secondary text, chips |
-| `text-micro` | 18 | 18 | 14 | Uppercase eyebrows and IDs only, never sentences |
+| `text-micro` | 18 | 18 | 14 | IDs and dense meta only, never sentences |
 | `--fs-cite` | 18 | 18 | 14 | Citation digits (`CitationMark`), never relative to the sentence |
 
 The mobile scale is set explicitly on `[data-theme="light"]`, `"dark"` and `"auto"`, so a light or dark subtree nested inside the board never inherits the projector sizes.
@@ -128,15 +153,15 @@ The mobile scale is set explicitly on `[data-theme="light"]`, `"dark"` and `"aut
 - **Key numbers never truncate.** `Stat` values and `AnswerCard` rate/days are `whitespace-nowrap`; only free text ("Ask for" contact, names, tie labels) truncates, always with a `title`. `AnswerCard` is a container query: two numbers side by side with "Ask for" on its own row below 26 rem, three columns `auto auto minmax(0,1fr)` above.
 - Names truncate (`min-w-0 truncate` + `title`); times and weights are `shrink-0`. `/dev/ui` keeps a 40-char-with-emoji and a 38-char unbroken name in the board and the matrix as permanent overflow tests.
 - Add `tabular` to any number that updates (rates, days, strengths, timers). `Stat`, `AnswerCard` and pills already do.
-- Eyebrows: `text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle`.
+- Context lines and group labels are sentence case: `text-caption font-medium text-ink-subtle` (context) or `SectionHeader size="xs"` (a label inside a sheet). No uppercase tracked eyebrows anywhere.
 - Use `text-balance` on headings and `text-pretty` on paragraphs.
 
 ## Spacing, radius, elevation
 
-- **Spacing:** Tailwind 4 px grid. Board panels `p-5`, gaps `gap-6`; page gutters `px-12` at 1920, `px-8` at 1280, `px-4` on phones. Mobile vertical rhythm `gap-5`.
-- **Radius:** `rounded-xs` 4 (citation marks), `rounded-sm` 6 (chips), `rounded-md` 10 (inputs, small cards), `rounded-lg` 14 (cards, panels, tap buttons), `rounded-xl` 20, `rounded-full` (pills, avatars).
-- **Elevation:** on dark, elevation is a lighter surface (`surface` → `raised`) plus a hairline; shadows are only for floating layers. `shadow-1` resting cards, `shadow-2` raised/focal, `shadow-3` popovers and toasts. Popovers sit on `bg-overlay` with a `line-strong` border.
-- **Focal card:** `Card tone="focus"` (ember hairline). One per screen.
+- **Spacing:** Tailwind 4 px grid. Board gutters `px-8` (`px-12` at ≥ 1680 px), grid gap `gap-5` (`gap-8`), sheet padding `p-5` (`p-7`), groups inside the sheet `gap-7` (`gap-5` at the close). Mobile `px-4`, rhythm `gap-5`.
+- **Radius:** `rounded-xs` 6, `rounded-sm` 10, `rounded-md` 14 (inputs), `rounded-lg` 20 (plates, answer cards, claim rows), `rounded-xl` 28 (glass cards, the map skeleton), `rounded-2xl` 36 (the board sheet), `rounded-full` (every button, pill, chip, capsule).
+- **Elevation:** depth is layering, not borders: field → glass (deep soft shadow) → plates. Popovers and toasts are glass.
+- **Focal card:** `Card tone="focus"` (warm rim). One per screen.
 
 ## Motion
 
@@ -145,18 +170,21 @@ All durations are CSS variables (`--dur-*`) and exported in `motion` from `@/com
 | Moment | Class / token | Spec |
 | --- | --- | --- |
 | Path lights up | `motion-grow` (HTML), `motion-draw` (SVG with `pathLength="100"`), canvas: `--dur-path` | 600 ms per hop, `ease-draw (0.65,0,0.35,1)`; each hop starts 60 % into the previous (`--i`). Reveals with `clip-path: inset()`, never `scale`, so dashes keep their real length while drawing. Glow only when forwarded. |
-| Answer arrives | `motion-arrive` (FeedItem/AnswerCard `fresh`) | Slide up 14 px + fade, 420 ms `ease-enter`; then ember tint + 3 px ember left bar fade out over 1200 ms. Avatar gets the live ring. |
+| Answer arrives | `motion-arrive` (FeedItem/AnswerCard `fresh`) | Slide up 14 px + fade, 520 ms spring; then ember tint + 3 px ember left bar fade out over 1200 ms. Avatar gets the live ring. |
 | Route stalls | `motion-stall` (avatars and line only) | 400 ms to 10 % saturation, **no opacity change**; path becomes 4 px grey [10, 8] dashes, pill turns dashed "Stalled" at full `--route-stalled`. |
 | Reroute | — | Stalled path stays dashed, then after `--dur-reroute-delay` (250 ms) the new path draws in ember (`motion-grow`). The old route's pill becomes "Rerouted" (cyan, full strength); its dotted line and avatars drop to 60 %. |
-| Brief line appears | `motion-stagger` + `style={{"--i": n}}` | 420 ms fade-up 8 px, `ease-enter`, 140 ms stagger. BriefItem and FlagRow do this by default. |
+| Brief line appears | `motion-stagger` + `style={{"--i": n}}` | 520 ms spring fade-up 8 px, 140 ms stagger. BriefItem and FlagRow do this by default. |
 | Live dot | `motion-pulse` | 1.8 s ring pulse in currentColor. Only the in-flight route and the connection indicator (live and connecting). Never Tailwind `animate-pulse`: it ignores reduced motion. |
-| Toast / popover in | `motion-toast` | 280 ms, `ease-enter`. |
+| Toast / popover in | `motion-toast` | 520 ms `--ease-spring` (a `linear()` spring with about 2 % overshoot): rise 10 px and scale from 0.96. |
+| Glass sheet settles in | `motion-sheet` | On a board phase change the sheet is a new element (keyed): fade + scale from 0.985 + 6 px rise, 520 ms spring. Never blur. |
+| Liquid press | `liquid` (every `Button`, join slot links) | Press squashes to 0.95 with a brightness lift in 120 ms, then springs back over 520 ms. |
+| Field drift | `field::before` (`w-drift`) | 40 s alternate, translate ±1.5 % and scale to 1.06. Off under reduced motion. |
 | News lands on top (board) | `useScrollGlide(columnRef)` | The news column absorbs the jump in its scroll offset in the same frame, then smooth-scrolls back to the top: older panels and answers glide down, the new one slides in from above. Scroll is not layout shift, so the planned phase changes stop counting toward CLS (0.4-0.5 before, 0.02-0.04 after at 1280/1440/1920). Anchors: the column's children and `[data-glide-anchor]` (every `FeedItem`). Reduced motion: the scroll back is instant. The temporary spacer goes when the glide reaches the top, when the viewer scrolls, taps or types in the column, after a backstop timeout (1.5 s, 0.8 s without `scrollend`), or on unmount; a newer jump cancels the older glide first. |
 | Card under a flexible neighbour | `useGrowOnly(ref, phase)` | Grows, never shrinks back within a phase (the warm-paths card under the map: a shorter caption keeps the card's height, so the card and the map never jump). |
 | Skeleton slots | key skeletons by slot (`sk${items.length + i}`) | A landing line replaces its own skeleton; the skeletons below stay put. |
 | Phase change that swaps a column | `key` the column by phase | The board's right column is keyed `paths`/`news`: when news opens it is a new column whose panels enter, not the old one jumping 2/12 sideways. |
 
-Tokens: `--dur-instant 120`, `--dur-fast 180`, `--dur-base 280`, `--dur-slow 420`, `--dur-path 600`, `--dur-arrive 1200`, `--dur-stall 400`, `--dur-reroute-delay 250`, `--stagger 140` (ms). Easings: `ease-standard (0.2,0,0,1)`, `ease-enter (0.05,0.7,0.1,1)`, `ease-exit (0.3,0,0.8,0.15)`, `ease-draw (0.65,0,0.35,1)`.
+Tokens: `--dur-spring 520` with `--ease-spring` (CSS `linear()` spring), `--dur-instant 120`, `--dur-fast 180`, `--dur-base 280`, `--dur-slow 420`, `--dur-path 600`, `--dur-arrive 1200`, `--dur-stall 400`, `--dur-reroute-delay 250`, `--stagger 140` (ms). Easings: `ease-standard (0.2,0,0,1)`, `ease-enter (0.05,0.7,0.1,1)`, `ease-exit (0.3,0,0.8,0.15)`, `ease-draw (0.65,0,0.35,1)`.
 
 **`prefers-reduced-motion: reduce`:** no travel, no loops. Paths appear fully drawn, list items appear without stagger, pulses and shimmer stop. The arrival highlight still fades (colour, not motion) so the new answer is findable. Stall still changes colour and dash. In canvas code, check `prefersReducedMotion()` and skip tweens and particles.
 
@@ -187,9 +215,9 @@ Server-component safe unless marked *client*.
 | --- | --- | --- |
 | `Theme` | `theme: board/auto/light/dark`, `root` | |
 | `Button`, `buttonClasses()` | `variant: primary/secondary/ghost/danger`, `size: sm/md/lg/tap`, `loading`, `loadingLabel`, `iconStart`, `iconEnd`, `fullWidth` | hover, active, focus, disabled, loading. `tap` = 56 px full-width one-tap. Use `buttonClasses()` on `next/link`. |
-| `Card` | `tone: default/raised/sunken/focus`, `padding`, `as` | |
-| `Panel` | `title`, `eyebrow`, `aside`, `headingId` | (compose Skeleton/Empty/Error inside) |
-| `SectionHeader` | `title`, `eyebrow`, `description`, `aside`, `level`, `size` | |
+| `Card` | `tone: glass/default/raised/sunken/focus/plain`, `padding`, `as` | see Materials |
+| `Panel` | `title`, `eyebrow`, `aside`, `headingId`, `tone` (plate by default, `plain` inside a glass sheet), `titleSize` | (compose Skeleton/Empty/Error inside) |
+| `SectionHeader` | `title`, `eyebrow` (sentence case context line), `description`, `aside`, `level`, `size: xs/sm/md/lg` (`xs` = quiet label inside a sheet) | |
 | `Chip` | `color` (a CSS var), `icon`, `size`, `variant: tint/outline`, `trailing` (never truncated) | |
 | `EvidenceChip` | `type`, `ageDays`, `score 0..1`, `detail`, `evidenceId`, `size` | strength meter (4 bars) |
 | `TieBadge` | `type`, `weight`, `size` | label truncates (title holds the full text), weight never does (`Chip trailing`) |
@@ -220,34 +248,35 @@ Server-component safe unless marked *client*.
 
 ## Page layouts
 
-### Board `/check/[id]` at 1920 × 1080 (projector)
+### Board `/check/[id]` at 1920 × 1080 (the projector: design here first)
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐ px-12
-│ CHECK · LUMEN SKINCARE · PAID REEL DEAL                        ● LIVE  [Replay]│
-│ 3 insiders, 3 warm paths                       (text-display)                  │
-├──────────────────────────────────────────────┬───────────────────────────────┤
-│                                              │ ROUTES                        │
-│                 NETWORK MAP                  │ PathTrail × 3 (horizontal)    │
-│           (force graph, 7 of 12 cols)        │ evidence chips under each     │
-│     warm paths in ember, context at 22 %     │                               │
-│                                              ├───────────────────────────────┤
-│                                              │ ANSWERS (Feed, newest first)  │
-│                                              │ AnswerCard fresh → glow       │
-├───────────────┬───────────────┬──────────────┴──┬────────────────────────────┤
-│ Stat rate     │ Stat days     │ Stat answers    │ Stat insiders              │
-└───────────────┴───────────────┴─────────────────┴────────────────────────────┘
+ field: dark, three soft lights drifting behind the sheet and the map
+ Lumen Skincare · paid reel deal                                  (● Live)   glass capsule
+ 1 answer in, 2 still on the way          (display 72, tracking -0.03em)
+ Each ask goes through someone they know. One tap to answer.
+ ( AI: Read the brand → Matched 4 records → Wrote 4 questions )      glass capsule, one line
+                                            ╭──────────────────────────────────────╮
+   NETWORK MAP, no box                      │ Answers                               │  glass sheet,
+   (see-through canvas on the field)        │ (JB) Judge B answered via Judge A now │  hugs its content,
+   warm paths in ember                      │   ╭ plate ──────────────────────────╮ │  scrolls inside
+                                            │   │ Paid $1,800   Days to pay 60d   │ │  (hidden bar,
+                                            │   ╰─────────────────────────────────╯ │  bottom edge fades)
+                                            │ (TO) Tessa …   $2,100 · 58d to pay › │  older answers fold
+                                            ╰──────────────────────────────────────╯
+ (Answered) Judge B via Judge A  Judge B answered      paths list under the map, bare
+ (Pending)  Noor Haddad via Maya Lindqvist
 ```
 
-- Grid: `grid-cols-12 gap-6`, map `col-span-7 row-span-2`, routes and feed `col-span-5`. The stats strip may sit on top instead if the map needs height; keep the map ≥ 560 px tall.
-- Only the header carries `LiveIndicator`; panels never repeat LIVE. The typical-rate stat is `ink`, not ember. Eyebrows (brand, opener) are `ink-subtle` or lilac, never ember.
-- Grid tracks are `minmax(0, …fr)` and `Panel` is `min-w-0`, so one long name can never widen a column. A panel whose content is shorter than its row neighbour (the feed) is `self-start`, or fills with an `EmptyState`.
-- At 3:00 the **brief replaces the routes panel** (same slot, `Card tone="focus"`), so the eye does not travel. At 3:30 the offer check (FlagRows) replaces the feed. One focal point at a time.
-- The map is the focal point at 1:00-1:45, the feed at 1:45-2:30, the stalled route at 2:30, the brief at 3:00, the flags at 3:30. Use ember only on the current one.
+- Before any news: map 7/12, sheet 5/12 with "Warm paths": the best open path shows its why (tie badges, two records); the others fold it behind "Why this path".
+- Once news arrives: map 5/12 with the paths listed under it (the map legend hides, the rows already carry the pills); sheet 7/12, newest first. Only the newest answer is open; older ones fold to "$1,800 · 60d to pay ›".
+- The close: Done + Share brief in one glass capsule; the subline and the pasted offer text go (the claims quote it; full text on the "Offer check" label's hover). The sheet holds "Your brief" (compact lines + the struck "Removed … no source" line when the screen is ≥ 1000 px tall, Expand) and "Offer check" (compact claims, worst first); answers sit below the fold. Paths still open when the brief is ready draw quiet (grey, dotted, no particles), never ember "Pending".
+- Verified with real-shaped data (5 brief lines, 7 claims): everything visible at 1920 × 1080, last claim at y = 984 in a sheet ending at 1056.
+- The stall headline holds 4.5 s before the next one replaces it.
 
-### Board at 1280 × 720
+### Board at 1440 × 900 and 1280 × 720
 
-Same grid with `px-8 gap-4`, map `col-span-7`, right column scrolls internally (`min-h-0 overflow-auto`). Hide the stats strip's `hint` lines. Type drops to the 1280 column above (still ≥ 18 px).
+1440 is a secondary check and should look the same, a little denser. 1280 × 720 is a must-not-break fallback: the close takes 8/12 for the sheet, the headline drops to `text-title`, and with real-shaped data the brief and claims scroll inside the sheet (no page overflow, nothing cut).
 
 ### Mobile `/f/[token]`, `/a/[token]`, `/join` at 375 × 667
 
@@ -283,6 +312,9 @@ Same grid with `px-8 gap-4`, map `col-span-7`, right column scrolls internally (
 
 | Do | Don't |
 | --- | --- |
+| Put one glass sheet per screen and plates on it | Stack glass on glass, blur chips, or blur over the map canvas |
+| Let space and one sentence-case label group things inside the sheet | Add a box, a border or an uppercase eyebrow to a group |
+| Keep readable text on the scrim of the glass or on bare `bg` | Put small text straight on a field light |
 | Use ember only for live: the forwarded path, the fresh answer, the primary tap | Use ember for headings, eyebrows, stats, decoration, a second LIVE, or a second CTA |
 | Pair every tone with an icon and a word (clock icon + "late" next to "60 days") | Let red numbers carry meaning alone |
 | Fade only decorative parts (avatars, lines) | Put `opacity` on any text, including stalled routes |
