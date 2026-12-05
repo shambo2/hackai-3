@@ -112,7 +112,7 @@ function Unlock({ onUnlock }: { onUnlock: (secret: string) => void }) {
         </Button>
       </form>
       <p className="text-caption text-ink-muted">
-        Presenting through the tunnel? Open this page on the tunnel address, so the board there can start checks.
+        Keep this page and the board on this laptop (localhost).
       </p>
     </Card>
   );
