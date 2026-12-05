@@ -32,11 +32,11 @@ export type Parsed<T> = { ok: true; data: T } | { ok: false; response: Response 
 
 type BodyText = { ok: true; text: string } | { ok: false; response: Response };
 
-/** Read the body as text, stopping as soon as it passes MAX_BODY_BYTES (413). */
-async function readCappedText(req: Request): Promise<BodyText> {
+/** Read the body as text, stopping as soon as it passes `maxBytes` (413). */
+async function readCappedText(req: Request, maxBytes: number): Promise<BodyText> {
   const tooLarge = () => ({ ok: false as const, response: errorResponse("payload_too_large", "Request body is too large.") });
   const declared = req.headers.get("content-length");
-  if (declared !== null && /^\d+$/.test(declared.trim()) && Number(declared) > MAX_BODY_BYTES) return tooLarge();
+  if (declared !== null && /^\d+$/.test(declared.trim()) && Number(declared) > maxBytes) return tooLarge();
   if (!req.body) return { ok: true, text: "" };
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -46,7 +46,7 @@ async function readCappedText(req: Request): Promise<BodyText> {
       const { value, done } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > MAX_BODY_BYTES) {
+      if (total > maxBytes) {
         await reader.cancel().catch(() => {});
         return tooLarge();
       }
@@ -71,10 +71,15 @@ function isJsonContentType(v: string | null): boolean {
 /**
  * Read a JSON body (capped at MAX_BODY_BYTES, 413) and safeParse it with `schema`. An empty
  * body is `{}`; a non-empty body must be `content-type: application/json` (415 otherwise,
- * which also blocks cross-site "simple" form/text POSTs).
+ * which also blocks cross-site "simple" form/text POSTs). `opts.maxBytes` raises the cap for
+ * one route (POST /api/connect/csv only).
  */
-export async function parseBody<S extends z.ZodType>(req: Request, schema: S): Promise<Parsed<z.output<S>>> {
-  const read = await readCappedText(req);
+export async function parseBody<S extends z.ZodType>(
+  req: Request,
+  schema: S,
+  opts: { maxBytes?: number } = {},
+): Promise<Parsed<z.output<S>>> {
+  const read = await readCappedText(req, opts.maxBytes ?? MAX_BODY_BYTES);
   if (!read.ok) return read;
   const text = read.text;
   let raw: unknown = {};
