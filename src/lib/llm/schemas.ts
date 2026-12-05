@@ -17,7 +17,7 @@ import {
 
 // ---------------------------------------------------------------- shared
 
-export const TargetKindSchema = z.enum(["brand", "agency"]);
+export const TargetKindSchema = z.enum(["brand", "agency", "manager"]);
 export type TargetKind = z.infer<typeof TargetKindSchema>;
 
 const id = z.string().trim().min(1).max(80);
@@ -108,7 +108,18 @@ export type Target = z.infer<typeof TargetSchema>;
 
 // ---------------------------------------------------------------- 2 designQuestions
 
-export const QuestionFieldSchema = z.enum(["rate_range", "days_to_pay", "contact", "again", "red_flags"]);
+export const QuestionFieldSchema = z.enum([
+  "rate_range",
+  "days_to_pay",
+  "contact",
+  "again",
+  "red_flags",
+  // Managers feature (backend-data; answers columns from migration 7).
+  "commission_range",
+  "contract_length",
+  "exit_terms",
+  "deals_came_in",
+]);
 export type QuestionField = z.infer<typeof QuestionFieldSchema>;
 
 export const REQUIRED_QUESTION_FIELDS: readonly QuestionField[] = ["rate_range", "days_to_pay", "contact", "again"];

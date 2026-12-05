@@ -7,6 +7,11 @@ export interface Migration {
   version: number;
   name: string;
   sql: string;
+  /**
+   * Run with PRAGMA foreign_keys = OFF (table rebuilds of FK parents: a DROP with FKs on would
+   * cascade-delete child rows). PRAGMA foreign_key_check must come back empty before commit.
+   */
+  foreignKeysOff?: boolean;
 }
 
 export const MIGRATIONS: readonly Migration[] = [
@@ -207,11 +212,84 @@ CREATE TABLE customers (
 CREATE INDEX idx_customers_hash ON customers(email_hash, creator_id);
 `,
   },
+  {
+    // Managers feature (docs/DECISIONS.md). A talent manager is a brands row with kind 'manager'
+    // (no parent); a signed agreement is 'contract' evidence; managerships link creator ->
+    // manager. Manager answers get their own one-tap columns. creators.network keeps the
+    // manager-world subgraph off brand boards. CHECK changes need a rebuild of brands and
+    // evidence (12-step ALTER procedure, FKs off; ids, values and row order preserved).
+    version: 7,
+    name: "managers",
+    foreignKeysOff: true,
+    sql: `
+CREATE TABLE brands_v7 (
+  id              TEXT PRIMARY KEY,
+  name            TEXT NOT NULL,
+  domain          TEXT NOT NULL UNIQUE,
+  kind            TEXT NOT NULL CHECK (kind IN ('brand','agency','manager')),
+  parent_brand_id TEXT REFERENCES brands(id) ON DELETE SET NULL,
+  CHECK (parent_brand_id IS NULL OR parent_brand_id <> id),
+  CHECK (kind <> 'manager' OR parent_brand_id IS NULL)
+);
+INSERT INTO brands_v7 (id, name, domain, kind, parent_brand_id)
+  SELECT id, name, domain, kind, parent_brand_id FROM brands ORDER BY rowid;
+DROP TABLE brands;
+ALTER TABLE brands_v7 RENAME TO brands;
+CREATE INDEX idx_brands_parent ON brands(parent_brand_id);
+
+CREATE TABLE evidence_v7 (
+  id          TEXT PRIMARY KEY,
+  creator_id  TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE,
+  brand_id    TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  type        TEXT NOT NULL CHECK (type IN ('email','invoice','post','answer','contract')),
+  detail      TEXT NOT NULL,
+  first_at    TEXT NOT NULL,
+  last_at     TEXT NOT NULL,
+  amount_usd  REAL,
+  days_to_pay INTEGER CHECK (days_to_pay IS NULL OR days_to_pay >= 0),
+  weight      REAL NOT NULL CHECK (weight >= 0)
+);
+INSERT INTO evidence_v7 (id, creator_id, brand_id, type, detail, first_at, last_at, amount_usd, days_to_pay, weight)
+  SELECT id, creator_id, brand_id, type, detail, first_at, last_at, amount_usd, days_to_pay, weight FROM evidence ORDER BY rowid;
+DROP TABLE evidence;
+ALTER TABLE evidence_v7 RENAME TO evidence;
+CREATE INDEX idx_evidence_brand ON evidence(brand_id);
+CREATE INDEX idx_evidence_creator ON evidence(creator_id);
+
+ALTER TABLE creators ADD COLUMN network TEXT NOT NULL DEFAULT 'brands' CHECK (network IN ('brands','managers'));
+
+ALTER TABLE answers ADD COLUMN commission_range TEXT;
+ALTER TABLE answers ADD COLUMN contract_length TEXT;
+ALTER TABLE answers ADD COLUMN exit_terms TEXT;
+ALTER TABLE answers ADD COLUMN deals_came_in TEXT CHECK (deals_came_in IS NULL OR deals_came_in IN ('yes','no','unsure'));
+
+CREATE TABLE managerships (
+  id                   TEXT PRIMARY KEY,
+  creator_id           TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE,
+  manager_id           TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  signed_at            TEXT NOT NULL,
+  ended_at             TEXT,
+  followers_at_signing INTEGER CHECK (followers_at_signing IS NULL OR followers_at_signing >= 0),
+  CHECK (ended_at IS NULL OR ended_at >= signed_at)
+);
+CREATE UNIQUE INDEX idx_managerships_pair ON managerships(creator_id, manager_id);
+CREATE INDEX idx_managerships_manager ON managerships(manager_id);
+
+-- A managership must point at a manager (kind is on another table, so a trigger, not a CHECK).
+CREATE TRIGGER trg_managerships_kind
+BEFORE INSERT ON managerships
+WHEN (SELECT kind FROM brands WHERE id = NEW.manager_id) IS NOT 'manager'
+BEGIN
+  SELECT RAISE(ABORT, 'managerships.manager_id must be a brands row with kind manager');
+END;
+`,
+  },
 ];
 
 /** All tables, in an order that is safe to DROP with foreign keys on. */
 export const TABLES_DROP_ORDER = [
   "app_state",
+  "managerships",
   "customers",
   "events",
   "brief_items",
@@ -233,10 +311,21 @@ export function migrate(db: Database.Database): number[] {
   const applied: number[] = [];
   for (const m of MIGRATIONS) {
     if (m.version <= currentVersion(db)) continue;
-    db.transaction(() => {
-      db.exec(m.sql);
-      db.pragma(`user_version = ${m.version}`);
-    })();
+    // foreign_keys cannot change inside a transaction, so it is switched around it.
+    const fkWasOn = (db.pragma("foreign_keys", { simple: true }) as number) === 1;
+    if (m.foreignKeysOff && fkWasOn) db.pragma("foreign_keys = OFF");
+    try {
+      db.transaction(() => {
+        db.exec(m.sql);
+        if (m.foreignKeysOff) {
+          const broken = db.pragma("foreign_key_check") as unknown[];
+          if (broken.length > 0) throw new Error(`migration ${m.version}: ${broken.length} foreign key violation(s)`);
+        }
+        db.pragma(`user_version = ${m.version}`);
+      })();
+    } finally {
+      if (m.foreignKeysOff && fkWasOn) db.pragma("foreign_keys = ON");
+    }
     applied.push(m.version);
   }
   return applied;

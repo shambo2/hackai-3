@@ -8,6 +8,7 @@ import type { Db } from "@/lib/db/open";
 import {
   getAnswer,
   getAnswerForRoute,
+  getBrand,
   getCheck,
   getRoute,
   insertAnswer,
@@ -198,6 +199,11 @@ export interface SubmitAnswerOptions {
 /** Store the tapped labels verbatim, transition, emit. 409 on a second answer or a closed route. */
 export function submitAnswer(db: Db, route: RouteRow, body: AnswerRequest, opts: SubmitAnswerOptions): { answerId: string; status: RouteStatus } {
   const now = opts.now ?? new Date();
+  // The one required tap depends on the check's kind (REQUIRED_ANSWER_FIELDS_BY_KIND).
+  const check = getCheck(db, route.check_id);
+  const isManager = check ? getBrand(db, check.brand_id)?.kind === "manager" : false;
+  if (isManager && !body.commissionRange) throw new ApiFailure("invalid_input", "Pick a commission", "commissionRange");
+  if (!isManager && !body.rateRange) throw new ApiFailure("invalid_input", "Pick a rate", "rateRange");
   if (!isOpen(route.status) || getAnswerForRoute(db, route.id)) throw conflict(closedMessage(route.status === "pending" ? "answered" : route.status));
   const next = transition(stateOf(route), { type: "answer", again: againForTransition(body.again) }, now);
   const id = opts.id ?? answerIdForInsider(db, route.insider_id);
@@ -215,6 +221,10 @@ export function submitAnswer(db: Db, route: RouteRow, body: AnswerRequest, opts:
         redFlags: body.redFlags ?? null,
         note: body.note?.trim() ? body.note.trim() : null,
         createdAt: now.toISOString(),
+        commissionRange: body.commissionRange ?? null,
+        contractLength: body.contractLength ?? null,
+        exitTerms: body.exitTerms ?? null,
+        dealsCameIn: body.dealsCameIn ?? null,
       });
       if (!updateRouteStatus(db, route.id, next.status, ["pending", "forwarded"], null)) throw conflict("This route already has an answer.");
       return a;

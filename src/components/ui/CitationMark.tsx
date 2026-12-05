@@ -44,7 +44,7 @@ export interface CitationMarkProps {
   className?: string;
 }
 
-const kindIcon: Record<EvidenceType, IconName> = { email: "mail", invoice: "invoice", post: "post", answer: "answer" };
+const kindIcon: Record<EvidenceType, IconName> = { email: "mail", invoice: "invoice", post: "post", answer: "answer", contract: "invoice" };
 
 /**
  * Inline citation with a source card.

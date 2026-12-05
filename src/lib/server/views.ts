@@ -92,6 +92,7 @@ const REDACTED_DETAIL: Record<EvidenceRow["type"], (brand: string) => string> = 
   email: (b) => `Email thread with ${b}`,
   post: (b) => `Post for ${b}`,
   answer: (b) => `Answer about ${b}`,
+  contract: (b) => `Contract with ${b}`,
 };
 
 /**
@@ -150,10 +151,18 @@ export function insiderView(db: Db, creatorId: string, ctx: InsiderContext, opts
 
 // ---------------------------------------------------------------- graph
 
-/** The whole map: every creator, the target family's brands, every tie, and insider -> brand evidence links. */
+/**
+ * The map: the requester plus every creator in the target's network ("brands" for a brand or
+ * agency, "managers" for a manager; see creators.network), the target family's brands, the
+ * ties between shown creators, and insider -> brand evidence links. A brand board never shows
+ * the manager world (and the reverse), so the Lumen board is the same as before managers.
+ */
 export function buildGraph(db: Db, check: CheckRow, ctx: InsiderContext): Graph {
   const family = new Set(ctx.familyIds);
-  const nodes: GraphNode[] = listCreators(db).map((c) => ({
+  const network = getBrand(db, check.brand_id)?.kind === "manager" ? "managers" : "brands";
+  const creators = listCreators(db).filter((c) => c.id === check.requester_id || c.network === network);
+  const shown = new Set(creators.map((c) => c.id));
+  const nodes: GraphNode[] = creators.map((c) => ({
     id: c.id,
     name: clip(c.name, CAP.brandName),
     kind: c.id === check.requester_id ? "you" : "creator",
@@ -163,7 +172,7 @@ export function buildGraph(db: Db, check: CheckRow, ctx: InsiderContext): Graph 
   for (const b of listBrands(db).filter((b) => family.has(b.id))) {
     nodes.push({ id: b.id, name: clip(b.name, CAP.brandName), kind: "brand", niche: null, followers: null });
   }
-  const links: GraphLink[] = listTies(db).map((t) => ({
+  const links: GraphLink[] = listTies(db).filter((t) => shown.has(t.a_id) && shown.has(t.b_id)).map((t) => ({
     id: t.id,
     source: t.a_id,
     target: t.b_id,
@@ -173,7 +182,7 @@ export function buildGraph(db: Db, check: CheckRow, ctx: InsiderContext): Graph 
   }));
   const seen = new Set<string>();
   for (const e of listAllEvidence(db)) {
-    if (!family.has(e.brand_id) || !ctx.normalised.has(e.creator_id)) continue;
+    if (!family.has(e.brand_id) || !ctx.normalised.has(e.creator_id) || !shown.has(e.creator_id)) continue;
     const id = `evl:${e.creator_id}:${e.brand_id}`;
     if (seen.has(id)) continue;
     seen.add(id);
@@ -252,9 +261,23 @@ export function answerView(db: Db, a: AnswerRow, route: RouteRow, opts: { live: 
     ...(a.again ? { again: a.again } : {}),
     redFlags: clipText(a.red_flags, CAP.redFlags),
     note: clipText(a.note, CAP.note),
+    ...managerAnswerFields(a),
     createdAt: opts.createdAt ?? a.created_at,
     live: opts.live,
   };
+}
+
+/** Manager answer fields, only those that are set (brand answers get none: payload unchanged). */
+function managerAnswerFields(a: AnswerRow): Partial<Pick<Answer, "commissionRange" | "contractLength" | "exitTerms" | "dealsCameIn">> {
+  const out: Partial<Pick<Answer, "commissionRange" | "contractLength" | "exitTerms" | "dealsCameIn">> = {};
+  const commission = clipText(a.commission_range, CAP.commissionRange);
+  const length = clipText(a.contract_length, CAP.contractLength);
+  const exit = clipText(a.exit_terms, CAP.exitTerms);
+  if (commission) out.commissionRange = commission;
+  if (length) out.contractLength = length;
+  if (exit) out.exitTerms = exit;
+  if (a.deals_came_in) out.dealsCameIn = a.deals_came_in;
+  return out;
 }
 
 function whenLabel(iso: string, now: Date): string {
@@ -265,8 +288,15 @@ function whenLabel(iso: string, now: Date): string {
 
 function answerExcerpt(a: AnswerRow): string {
   if (a.note?.trim()) return a.note.trim();
-  const parts = [a.rate_range, a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} days` : null), a.contact]
-    .filter((x): x is string => Boolean(x && x.trim()));
+  const parts = [
+    a.rate_range,
+    a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} days` : null),
+    a.contact,
+    // Manager answers (null on brand answers, so brand excerpts are unchanged).
+    a.commission_range,
+    a.contract_length,
+    a.exit_terms,
+  ].filter((x): x is string => Boolean(x && x.trim()));
   if (a.again) parts.push(`would work again: ${a.again}`);
   return parts.join(" · ");
 }
@@ -282,6 +312,7 @@ const EVIDENCE_LABEL: Record<string, (brand: string) => string> = {
   invoice: (b) => `Invoice to ${b}`,
   email: (b) => `Email thread with ${b}`,
   post: (b) => `Post for ${b}`,
+  contract: (b) => `Contract with ${b}`,
 };
 
 /** Human-readable source name for chips/footnotes (CitationSource.label, <= 80 chars). */
@@ -388,5 +419,6 @@ export function whySentence(db: Db, insiderId: string, brandId: string, now: Dat
   if (best.type === "invoice") return clip(`${insider} sent ${via} an invoice ${ago}.`, 300);
   if (best.type === "email") return clip(`${insider} emailed with ${via} ${ago}.`, 300);
   if (best.type === "post") return clip(`${insider} posted for ${via} ${ago}.`, 300);
+  if (best.type === "contract") return clip(`${insider} signed with ${via}.`, 300);
   return clip(`${insider} has worked with ${via}.`, 300);
 }

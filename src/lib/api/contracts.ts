@@ -52,7 +52,9 @@ import { IntroSchema, QuestionSchema, type QuestionField } from "@/lib/llm/schem
 import {
   ANSWER_AGAIN_VALUES,
   BRIEF_ITEM_KINDS,
+  CHECK_TARGET_KINDS,
   CLAIM_STATUSES,
+  DEALS_CAME_IN_VALUES,
   EVIDENCE_TYPES,
   ROUTE_STATUSES,
   TIE_TYPES,
@@ -435,6 +437,12 @@ export const AnswerSchema = z.object({
   again: AnswerAgainSchema.optional(),
   redFlags: z.string().max(FIELD_CAPS.redFlags).nullable(),
   note: z.string().max(FIELD_CAPS.note).nullable(),
+  // Managers feature: present only on answers about a manager (absent on brand answers, so
+  // brand payloads are unchanged).
+  commissionRange: z.string().max(FIELD_CAPS.commissionRange).optional(),
+  contractLength: z.string().max(FIELD_CAPS.contractLength).optional(),
+  exitTerms: z.string().max(FIELD_CAPS.exitTerms).optional(),
+  dealsCameIn: z.enum(DEALS_CAME_IN_VALUES).optional(),
   createdAt: IsoTime,
   /** True when typed live in this check (Judge B); false for seeded/scripted answers. Not shown on screen. */
   live: z.boolean(),
@@ -587,6 +595,11 @@ export const CreateCheckRequestSchema = z.object({
   goal: z.string().trim().min(1, "Add a goal").max(FIELD_CAPS.goal),
   /** Optional; the board UI does not send it (offers go through POST /api/checks/[id]/offer). For scripts. */
   offerText: z.string().trim().max(FIELD_CAPS.offerText).optional(),
+  /**
+   * Managers feature: "manager" checks a talent manager (`brand` then holds the manager's name
+   * or domain, e.g. "Starpath Talent Group"). Absent = "brand", the default (Lumen demo).
+   */
+  kind: z.enum(CHECK_TARGET_KINDS).optional(),
 });
 export type CreateCheckRequest = z.infer<typeof CreateCheckRequestSchema>;
 
@@ -710,20 +723,49 @@ export type InsiderPage = z.infer<typeof InsiderPageSchema>;
  * route -> 409 conflict; bad token -> 404; over-cap text -> 400 field_too_long.
  * `again: "unsure"` stalls the route (F7); no `again` counts as answered.
  */
-export const AnswerRequestSchema = z.object({
-  rateRange: z.string().trim().min(1, "Pick a rate").max(FIELD_CAPS.rateRange),
-  daysToPay: z.string().trim().min(1).max(FIELD_CAPS.daysToPayLabel).optional(),
-  contact: z.string().trim().min(1).max(FIELD_CAPS.contact).optional(),
-  again: AnswerAgainSchema.optional(),
-  redFlags: z.string().trim().min(1).max(FIELD_CAPS.redFlags).optional(),
-  note: z.string().trim().max(FIELD_CAPS.note).optional(),
-});
+export const AnswerRequestSchema = z
+  .object({
+    /** Required on a brand check (enforced per check kind by the server; see REQUIRED_ANSWER_FIELDS_BY_KIND). */
+    rateRange: z.string().trim().min(1, "Pick a rate").max(FIELD_CAPS.rateRange).optional(),
+    daysToPay: z.string().trim().min(1).max(FIELD_CAPS.daysToPayLabel).optional(),
+    contact: z.string().trim().min(1).max(FIELD_CAPS.contact).optional(),
+    again: AnswerAgainSchema.optional(),
+    redFlags: z.string().trim().min(1).max(FIELD_CAPS.redFlags).optional(),
+    note: z.string().trim().max(FIELD_CAPS.note).optional(),
+    // Managers feature (migration 7). commissionRange is the one required tap on a manager check.
+    commissionRange: z.string().trim().min(1, "Pick a commission").max(FIELD_CAPS.commissionRange).optional(),
+    contractLength: z.string().trim().min(1).max(FIELD_CAPS.contractLength).optional(),
+    exitTerms: z.string().trim().min(1).max(FIELD_CAPS.exitTerms).optional(),
+    /** Tapped label; the server stores yes|no|unsure (parseDealsCameIn). */
+    dealsCameIn: z.string().trim().min(1).max(FIELD_CAPS.dealsCameIn).optional(),
+  })
+  .superRefine((v, ctx) => {
+    // Every check kind needs its one tap; which one is checked again against the check's kind.
+    if (v.rateRange === undefined && v.commissionRange === undefined) {
+      ctx.addIssue({ code: "custom", path: ["rateRange"], message: "Pick a rate" });
+    }
+  });
 export type AnswerRequest = z.infer<typeof AnswerRequestSchema>;
 
-/** The one required tap on /a (see AnswerRequestSchema). */
+/** The one required tap on /a for a brand check (see AnswerRequestSchema). */
 export const REQUIRED_ANSWER_FIELDS = ["rate_range"] as const satisfies readonly QuestionField[];
+/** The one required tap per check kind. */
+export const REQUIRED_ANSWER_FIELDS_BY_KIND = {
+  brand: ["rate_range"],
+  manager: ["commission_range"],
+} as const satisfies Record<(typeof CHECK_TARGET_KINDS)[number], readonly QuestionField[]>;
 /** Order the server returns /a questions in: rate, contact, then the optional rest. */
 export const ANSWER_QUESTION_ORDER = ["rate_range", "contact", "days_to_pay", "again", "red_flags"] as const satisfies readonly QuestionField[];
+/** Manager checks: commission (the one required tap), contract length, exit terms, then the rest. */
+export const MANAGER_ANSWER_QUESTION_ORDER = [
+  "commission_range",
+  "contract_length",
+  "exit_terms",
+  "deals_came_in",
+  "again",
+  "red_flags",
+  "contact",
+] as const satisfies readonly QuestionField[];
 
 /** Question.field -> AnswerRequest key. */
 export const ANSWER_FIELD_KEYS = {
@@ -732,6 +774,10 @@ export const ANSWER_FIELD_KEYS = {
   contact: "contact",
   again: "again",
   red_flags: "redFlags",
+  commission_range: "commissionRange",
+  contract_length: "contractLength",
+  exit_terms: "exitTerms",
+  deals_came_in: "dealsCameIn",
 } as const satisfies Record<QuestionField, keyof AnswerRequest>;
 
 export const AnswerResponseSchema = z.object({ answerId: Id, status: RouteStatusSchema });

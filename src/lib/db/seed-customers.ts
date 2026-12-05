@@ -52,8 +52,16 @@ export function sharedCountFromDetail(detail: string): number {
   return m ? Number(m[1]) : 0;
 }
 
-/** Pure and deterministic. */
-export function buildSeedBuyerLists(data: Pick<SeedData, "creators" | "ties">): SeedBuyerLists {
+/**
+ * Pure and deterministic. Brand network only: manager-world creators (network "managers") and
+ * their ties are skipped, so the lists (and the committed sample CSV) match the pre-managers seed.
+ */
+export function buildSeedBuyerLists(all: Pick<SeedData, "creators" | "ties">): SeedBuyerLists {
+  const keep = new Set(all.creators.filter((c) => (c.network ?? "brands") === "brands").map((c) => c.id));
+  const data = {
+    creators: all.creators.filter((c) => keep.has(c.id)),
+    ties: all.ties.filter((t) => keep.has(t.a_id) && keep.has(t.b_id)),
+  };
   const rng = mulberry32(SEED_RNG_SEED + 14);
   let next = 100;
   const byCreator = new Map<string, string[]>(data.creators.map((c) => [c.id, []]));

@@ -104,6 +104,7 @@ const REDACTED_DETAIL: Record<EvidenceChip["type"], string> = {
   email: "Email thread with",
   post: "Post for",
   answer: "Answer about",
+  contract: "Contract with",
 };
 const redact = (c: EvidenceChip): EvidenceChip => ({
   ...c,

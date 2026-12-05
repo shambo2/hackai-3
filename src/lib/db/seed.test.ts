@@ -44,13 +44,16 @@ describe("seed data", () => {
   });
 
   it("has counts in range", () => {
-    expect(count("creators")).toBe(41); // 40 + requester
-    expect(count("brands")).toBe(8);
+    const brandNet = (t: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE network = 'brands'`).get() as { n: number }).n;
+    expect(brandNet("creators")).toBe(41); // 40 + requester (brand network, F2)
+    expect(count("creators")).toBe(52); // + 11 manager-world creators (managers feature)
+    expect(count("brands")).toBe(11); // 8 brands/agencies + 3 managers
+    expect(count("managerships")).toBe(9);
     expect(count("evidence")).toBeGreaterThanOrEqual(22);
-    expect(count("evidence")).toBeLessThanOrEqual(28);
+    expect(count("evidence")).toBeLessThanOrEqual(38); // 25 brand + 10 manager-world
     expect(count("ties")).toBeGreaterThanOrEqual(110);
-    expect(count("ties")).toBeLessThanOrEqual(130);
-    expect(count("answers")).toBe(2);
+    expect(count("ties")).toBeLessThanOrEqual(135); // 120 brand + 12 manager-world
+    expect(count("answers")).toBe(10); // 2 brand background + 8 manager client answers
   });
 
   it("covers every niche, tie type and evidence type; followers 1K-100K; Toronto-heavy", () => {
@@ -73,7 +76,7 @@ describe("seed data", () => {
 
   it("handles are unmistakably fictional (.demo suffix) and unique", () => {
     const handles = (db.prepare("SELECT handle FROM creators").all() as { handle: string }[]).map((r) => r.handle);
-    expect(handles).toHaveLength(41);
+    expect(handles).toHaveLength(52);
     for (const h of handles) expect(h).toMatch(/^[a-z0-9._]+\.demo$/);
   });
 

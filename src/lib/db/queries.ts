@@ -1,5 +1,5 @@
 import type { Db } from "./connection";
-import { parseDaysToPayOption } from "./answer-options";
+import { parseDaysToPayOption, parseDealsCameIn } from "./answer-options";
 import { assertMaxLength } from "./field-caps";
 import { newId, newToken } from "./ids";
 import type {
@@ -12,6 +12,7 @@ import type {
   CheckStatus,
   CreatorRow,
   EvidenceRow,
+  ManagershipRow,
   RouteRow,
   RouteStatus,
   TieRow,
@@ -54,12 +55,39 @@ export function listBrands(db: Db): BrandRow[] {
   return db.prepare("SELECT * FROM brands ORDER BY id").all() as BrandRow[];
 }
 
-/** Case-insensitive match on exact name or domain. */
+/** Case-insensitive match on exact name or domain, brands and agencies only (never a manager). */
 export function findBrandByNameOrDomain(db: Db, q: string): BrandRow | undefined {
   const s = q.trim().toLowerCase();
   return db
-    .prepare("SELECT * FROM brands WHERE lower(name) = ? OR lower(domain) = ? LIMIT 1")
+    .prepare("SELECT * FROM brands WHERE kind <> 'manager' AND (lower(name) = ? OR lower(domain) = ?) LIMIT 1")
     .get(s, s) as BrandRow | undefined;
+}
+
+/** Case-insensitive match on a manager's exact name or domain (managers feature). */
+export function findManagerByNameOrDomain(db: Db, q: string): BrandRow | undefined {
+  const s = q.trim().toLowerCase();
+  return db
+    .prepare("SELECT * FROM brands WHERE kind = 'manager' AND (lower(name) = ? OR lower(domain) = ?) LIMIT 1")
+    .get(s, s) as BrandRow | undefined;
+}
+
+/** Every manager (brands.kind = 'manager'), by id. */
+export function listManagers(db: Db): BrandRow[] {
+  return db.prepare("SELECT * FROM brands WHERE kind = 'manager' ORDER BY id").all() as BrandRow[];
+}
+
+// ---------- managerships (managers feature) ----------
+
+export function listManagerships(db: Db): ManagershipRow[] {
+  return db.prepare("SELECT * FROM managerships ORDER BY id").all() as ManagershipRow[];
+}
+
+export function listManagershipsForManager(db: Db, managerId: string): ManagershipRow[] {
+  return db.prepare("SELECT * FROM managerships WHERE manager_id = ? ORDER BY id").all(managerId) as ManagershipRow[];
+}
+
+export function listManagershipsForCreator(db: Db, creatorId: string): ManagershipRow[] {
+  return db.prepare("SELECT * FROM managerships WHERE creator_id = ? ORDER BY id").all(creatorId) as ManagershipRow[];
 }
 
 /**
@@ -265,6 +293,12 @@ export interface NewAnswer {
   note?: string | null;
   createdAt?: string;
   id?: string;
+  /** Manager answers (migration 7): tapped labels, verbatim. */
+  commissionRange?: string | null;
+  contractLength?: string | null;
+  exitTerms?: string | null;
+  /** Tapped label; stored as yes|no|unsure via parseDealsCameIn. */
+  dealsCameIn?: string | null;
 }
 
 /**
@@ -277,6 +311,10 @@ export function insertAnswer(db: Db, a: NewAnswer): AnswerRow {
   assertMaxLength("contact", a.contact);
   assertMaxLength("redFlags", a.redFlags);
   assertMaxLength("note", a.note);
+  assertMaxLength("commissionRange", a.commissionRange);
+  assertMaxLength("contractLength", a.contractLength);
+  assertMaxLength("exitTerms", a.exitTerms);
+  assertMaxLength("dealsCameIn", a.dealsCameIn);
   const row: AnswerRow = {
     id: a.id ?? newId("ans"),
     route_id: a.routeId,
@@ -288,10 +326,16 @@ export function insertAnswer(db: Db, a: NewAnswer): AnswerRow {
     note: a.note ?? null,
     created_at: a.createdAt ?? new Date().toISOString(),
     days_to_pay_label: a.daysToPayLabel?.trim() || null,
+    commission_range: a.commissionRange?.trim() || null,
+    contract_length: a.contractLength?.trim() || null,
+    exit_terms: a.exitTerms?.trim() || null,
+    deals_came_in: parseDealsCameIn(a.dealsCameIn),
   };
   db.prepare(
-    `INSERT INTO answers (id, route_id, rate_range, days_to_pay, contact, again, red_flags, note, created_at, days_to_pay_label)
-     VALUES (@id, @route_id, @rate_range, @days_to_pay, @contact, @again, @red_flags, @note, @created_at, @days_to_pay_label)`,
+    `INSERT INTO answers (id, route_id, rate_range, days_to_pay, contact, again, red_flags, note, created_at, days_to_pay_label,
+                          commission_range, contract_length, exit_terms, deals_came_in)
+     VALUES (@id, @route_id, @rate_range, @days_to_pay, @contact, @again, @red_flags, @note, @created_at, @days_to_pay_label,
+             @commission_range, @contract_length, @exit_terms, @deals_came_in)`,
   ).run(row);
   return row;
 }
