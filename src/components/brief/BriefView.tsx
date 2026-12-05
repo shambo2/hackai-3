@@ -97,7 +97,7 @@ export function BriefView({ checkId }: { checkId: string }) {
   return (
     <Shell>
       <header className="flex flex-col gap-3">
-        <p className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">{BRAND.name} · Brief</p>
+        <p className="text-caption font-medium text-ink-subtle">{BRAND.name} · Brief</p>
         <h1 className="font-serif text-display leading-tight text-ink text-balance">
           What to know before you pitch {d.brand.name}
         </h1>
@@ -114,36 +114,39 @@ export function BriefView({ checkId }: { checkId: string }) {
         </div>
       </header>
 
-      <Card as="section" aria-labelledby="points-h" padding="lg" className="flex flex-col gap-3">
+      {/* One glass sheet holds the whole brief; its parts are set apart by space, not by boxes. */}
+      <Card tone="glass" padding="lg" className="flex flex-col gap-12">
+      <section aria-labelledby="points-h" className="flex flex-col gap-3">
         <SectionHeader id="points-h" title="Talking points" description={d.brief.ready ? "Every line cites an answer or a record. Tap a number to see it." : "Still being written. This page updates by itself."} />
         <div aria-live="polite">
           <BriefList brief={d.brief} anchors={anchors} animate={false} sources={index ?? undefined} />
         </div>
-      </Card>
+      </section>
 
       {d.intro ? (
-        <Card as="section" aria-labelledby="intro-h" padding="lg" className="flex flex-col gap-3">
+        <section aria-labelledby="intro-h" className="flex flex-col gap-3">
           <SectionHeader id="intro-h" title={`Intro request through ${d.intro.mutualName}`} description={`To reach ${d.intro.insiderName}.`} />
           <Card tone="sunken" className="flex flex-col gap-2">
             <p className="text-body font-semibold text-ink">{d.intro.subject}</p>
             <p className="whitespace-pre-line text-body text-ink-muted text-pretty">{d.intro.body}</p>
           </Card>
-        </Card>
+        </section>
       ) : null}
 
       {d.offerFlags.length ? (
-        <Card as="section" aria-labelledby="offer-h" padding="lg" className="flex flex-col gap-3">
+        <section aria-labelledby="offer-h" className="flex flex-col gap-3">
           <SectionHeader id="offer-h" title="Offer check" description="Claims from the offer you pasted, checked against what insiders said." />
           <FlagList flags={d.offerFlags} anchors={anchors} animate={false} sources={index ?? undefined} />
-        </Card>
+        </section>
       ) : null}
+      </Card>
 
       {sources.length ? (
         <section aria-labelledby="sources-h" className="flex flex-col gap-3">
           <SectionHeader id="sources-h" title="Sources" />
           <ol className="flex flex-col gap-2">
             {sources.map((s, i) => (
-              <li key={s.id} id={s.id} className="scroll-mt-6 rounded-md border border-line bg-surface p-4 target:border-focus">
+              <li key={s.id} id={s.id} className="plate scroll-mt-6 rounded-lg p-4 target:shadow-[inset_0_0_0_2px_var(--focus)]">
                 <p className="flex flex-wrap items-baseline gap-x-3 text-caption">
                   <span className="tabular font-semibold text-ink">{i + 1}.</span>
                   <span className="font-semibold text-ink">{s.label ?? evidenceLabel[s.kind]}</span>

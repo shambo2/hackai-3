@@ -142,7 +142,7 @@ const tieTypes: TieType[] = ["shared_buyers", "email", "community", "contact", "
 function Specimen({ title, note, children, className }: { title: string; note?: string; children: ReactNode; className?: string }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-2">
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="text-caption font-semibold text-ink">{title}</h3>
         {note ? <p className="text-micro text-ink-subtle">{note}</p> : null}
       </div>
@@ -154,7 +154,7 @@ function Specimen({ title, note, children, className }: { title: string; note?: 
 function Swatch({ name, cssVar }: { name: string; cssVar: string }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="size-10 shrink-0 rounded-md border border-line" style={{ background: `var(${cssVar})` }} />
+      <span className="size-10 shrink-0 rounded-full shadow-[var(--specular-soft)]" style={{ background: `var(${cssVar})` }} />
       <span className="min-w-0">
         <span className="block truncate text-caption font-semibold text-ink">{name}</span>
         <span className="block truncate font-mono text-micro text-ink-subtle">{cssVar}</span>
@@ -171,12 +171,14 @@ function BoardShowcase() {
       {/* Board top bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-micro font-semibold uppercase tracking-[0.14em] text-ink-subtle">Check · Lumen Skincare · paid reel deal</p>
+          <p className="text-caption font-medium text-ink-subtle">Lumen Skincare · paid reel deal</p>
           <h2 className="mt-1 text-display font-semibold text-ink text-balance">3 insiders, 3 warm paths</h2>
         </div>
         <div className="flex items-center gap-4">
-          {/* The one LIVE on this screen. */}
-          <LiveIndicator state="live" />
+          {/* The one LIVE on this screen, in a floating capsule. */}
+          <span className="plate inline-flex h-11 items-center rounded-full px-4">
+            <LiveIndicator state="live" />
+          </span>
           <Button variant="secondary" size="md" iconStart="refresh">
             Replay
           </Button>
@@ -192,13 +194,14 @@ function BoardShowcase() {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Panel
-          title="Warm paths"
-          eyebrow="Routes"
+          tone="plain"
+          titleSize="xs"
+          title="Warm paths (on the field, no box)"
           headingId="routes-h"
           aside={<StatusPill status="forwarded" label="1 in flight" />}
         >
           <Replay label="Replay path light-up">
-            <ul className="flex flex-col divide-y divide-line">
+            <ul className="flex flex-col">
               <li className="pb-5">
                 <PathTrail hops={hopsLive} status="forwarded" caption="Strength 0.44 · 2 hops" />
               </li>
@@ -218,7 +221,8 @@ function BoardShowcase() {
           </Replay>
         </Panel>
 
-        <Panel title="Answers" eyebrow="Feed" headingId="feed-h" className="self-start">
+        <Card tone="glass" padding="lg" className="self-start">
+        <Panel tone="plain" titleSize="xs" title="Answers (inside the glass sheet)" headingId="feed-h">
           <Replay label="Replay arrival">
             <Feed label="Answers arriving">
               {/* tie.added: a network event, so an icon tile instead of an avatar. */}
@@ -249,12 +253,14 @@ function BoardShowcase() {
             </Feed>
           </Replay>
         </Panel>
+        </Card>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <Panel title="Talking points" eyebrow="Brief" headingId="brief-h" tone="focus" aside={<Chip color="var(--success)" icon="shield">All cited</Chip>}>
+      {/* The close: one glass sheet, the brief on top, the offer check under it, space between. */}
+      <Card tone="glass" padding="lg" className="grid grid-cols-[minmax(0,1fr)] gap-10 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <Panel tone="plain" title="Your brief" headingId="brief-h" aside={<Chip color="var(--success)" icon="shield">All cited</Chip>}>
           <Replay label="Replay brief">
-            <ol className="flex flex-col divide-y divide-line">
+            <ol className="flex flex-col gap-1">
               <BriefItem kind="opener" index={0} citations={[src.a1]}>
                 Judge A suggested I reach out. Sam worked with your team on the Glow Serum launch.
               </BriefItem>
@@ -271,7 +277,7 @@ function BoardShowcase() {
           </Replay>
         </Panel>
 
-        <Panel title="Offer check" eyebrow="Red flags" headingId="flags-h" aside={<StatusPill kind="claim" status="contradicted" label="2 flags" />}>
+        <Panel tone="plain" titleSize="xs" title="Offer check" headingId="flags-h" aside={<StatusPill kind="claim" status="contradicted" label="2 flags" />}>
           <Replay label="Replay flags">
             <ul className="flex flex-col gap-2">
               <FlagRow index={0} claim="Payment within 30 days of posting" status="contradicted" reason="Two insiders report 60 and 97 days." citations={[src.a1, src.a2]} />
@@ -281,6 +287,65 @@ function BoardShowcase() {
             </ul>
           </Replay>
         </Panel>
+      </Card>
+    </div>
+  );
+}
+
+/* ---------- Materials ---------- */
+
+/** The three layers, back to front: the field, one glass sheet, plates on the glass. */
+function MaterialsShowcase() {
+  return (
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <Card tone="glass" padding="lg" className="flex flex-col gap-6">
+        <SectionHeader title="Glass sheet" description="tone=glass. Blur 24 px + saturate 160 % over the field, under a tinted scrim that already meets the text contrast floor. One per screen, large and still." />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Card tone="default" padding="md">
+            <p className="text-caption font-semibold text-ink">Plate</p>
+            <p className="text-caption text-ink-muted">tone=default. Fill + specular edge, no blur. Use on glass.</p>
+          </Card>
+          <Card tone="raised" padding="md">
+            <p className="text-caption font-semibold text-ink">Raised plate</p>
+            <p className="text-caption text-ink-muted">tone=raised. A plate on a plate.</p>
+          </Card>
+          <Card tone="sunken" padding="md">
+            <p className="text-caption font-semibold text-ink">Well</p>
+            <p className="text-caption text-ink-muted">tone=sunken. Recessed: a quoted draft.</p>
+          </Card>
+          <Card tone="focus" padding="md">
+            <p className="text-caption font-semibold text-ink">Focus plate</p>
+            <p className="text-caption text-ink-muted">tone=focus. A warm rim. One per screen.</p>
+          </Card>
+        </div>
+        <Panel tone="plain" titleSize="xs" title="Plain group" headingId="mat-plain-h">
+          <p className="text-caption text-ink-muted">tone=plain. No box: space and one quiet label do the grouping.</p>
+        </Panel>
+      </Card>
+      <div className="flex flex-col gap-4">
+        <Specimen title="Fallbacks" note="prefers-reduced-transparency, prefers-contrast">
+          <div className="flex flex-col gap-3">
+            <div className="rounded-xl p-5" style={{ background: "var(--glass-solid)", boxShadow: "var(--specular), var(--glass-shadow)" }}>
+              <p className="text-caption font-semibold text-ink">Reduced transparency</p>
+              <p className="text-caption text-ink-muted">The same sheet as a solid tinted surface. No blur.</p>
+            </div>
+            <div className="rounded-xl p-5" style={{ background: "var(--glass-solid)", boxShadow: "inset 0 0 0 1px var(--line-strong)" }}>
+              <p className="text-caption font-semibold text-ink">More contrast</p>
+              <p className="text-caption text-ink-muted">A real edge replaces the specular light; the field turns flat.</p>
+            </div>
+          </div>
+        </Specimen>
+        <Specimen title="Capsules" note="chrome floats over content">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="plate inline-flex h-11 items-center rounded-full px-4">
+              <LiveIndicator state="live" />
+            </span>
+            <Button size="md">Share brief</Button>
+            <Button size="md" variant="secondary" iconStart="shield">
+              Paste an offer
+            </Button>
+          </div>
+        </Specimen>
       </div>
     </div>
   );
@@ -424,7 +489,7 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
       </Specimen>
 
       <Specimen title="BriefItem and FlagRow" note="kinds, citations, loading">
-        <ol className="flex flex-col divide-y divide-line">
+        <ol className="flex flex-col gap-1">
           <BriefItem kind="ask_for" citations={[src.a1]} animate={false}>
             Ask for $1,800 per reel.
           </BriefItem>
@@ -588,7 +653,7 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
       <Specimen title="Icons" note="one set, 24px grid, 2px stroke">
         <div className="grid grid-cols-6 gap-3 text-ink-muted sm:grid-cols-9">
           {iconNames.map((n) => (
-            <span key={n} title={n} className="flex aspect-square items-center justify-center rounded-md border border-line">
+            <span key={n} title={n} className="flex aspect-square items-center justify-center plate rounded-md">
               <Icon name={n} size={22} label={n} />
             </span>
           ))}
@@ -603,14 +668,14 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
 function PhoneFrame({ theme, label }: { theme: ThemeName; label: string }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-micro font-semibold uppercase tracking-[0.14em] text-ink-subtle">{label}</p>
+      <p className="text-caption font-medium text-ink-subtle">{label}</p>
       <Theme
         theme={theme}
-        className="w-full max-w-[375px] overflow-hidden rounded-[28px] border border-line shadow-3"
+        className="field w-full max-w-[375px] overflow-hidden rounded-[36px] shadow-3"
       >
         <div className="flex flex-col gap-5 px-4 pb-6 pt-5">
           <div className="flex items-center justify-between">
-            <span className="text-micro font-semibold uppercase tracking-[0.14em] text-ink-subtle">{BRAND.name}</span>
+            <span className="text-caption font-semibold text-ink-subtle">{BRAND.name}</span>
             <span className="tabular text-micro text-ink-subtle">1 of 2</span>
           </div>
           <div>
@@ -626,7 +691,6 @@ function PhoneFrame({ theme, label }: { theme: ThemeName; label: string }) {
             <Button size="tap" iconEnd="forwarded">Forward to Sam</Button>
             <Button size="tap" variant="ghost">Not now</Button>
           </div>
-          <hr className="border-line" />
           <QuestionGroup legend="How fast did they pay?" step="Question 2 of 5">
             <QuestionOption name={`days-${theme}`} value="30" label="Within 30 days" />
             <QuestionOption name={`days-${theme}`} value="60" label="31 to 60 days" defaultChecked />
@@ -725,21 +789,22 @@ function StyleGuide() {
     <Theme theme="board" root>
       <div className="mx-auto flex max-w-[1760px] flex-col gap-16 px-4 py-10 sm:px-8 lg:px-12">
         <header className="flex flex-col gap-4">
-          <p className="text-micro font-semibold uppercase tracking-[0.14em] text-ink-subtle">{BRAND.name} · Design system</p>
-          <h1 className="max-w-[22ch] font-serif text-hero text-ink text-balance">One warm line through a dark room.</h1>
+          <p className="text-caption font-medium text-ink-subtle">{BRAND.name} · Design system</p>
+          <h1 className="max-w-[22ch] text-hero font-semibold tracking-[-0.035em] text-ink text-balance">Glass over a quiet field.</h1>
           <p className="max-w-[60ch] text-lead text-ink-muted text-pretty">
-            Everything is quiet graphite until something is live. The ember accent is reserved for the warm path and the answer that just
-            arrived; status is always icon plus word plus colour.
+            The map sits on the field. One glass sheet holds what you read. Ember means live and nothing else; status is always icon
+            plus word plus colour.
           </p>
           <nav aria-label="Sections" className="flex flex-wrap gap-2">
             {[
               ["#board", "Board"],
+              ["#materials", "Materials"],
               ["#primitives", "Primitives"],
               ["#mobile", "Mobile"],
               ["#light", "Light matrix"],
               ["#tokens", "Tokens"],
             ].map(([href, label]) => (
-              <a key={href} href={href} className="inline-flex h-11 items-center rounded-full border border-line px-4 text-caption font-semibold text-ink-muted hover:border-line-strong hover:text-ink">
+              <a key={href} href={href} className="plate inline-flex h-11 items-center rounded-full px-4 text-caption font-semibold text-ink-muted hover:text-ink">
                 {label}
               </a>
             ))}
@@ -749,6 +814,15 @@ function StyleGuide() {
         <section id="board" aria-labelledby="board-h" className="flex flex-col gap-6 scroll-mt-6">
           <SectionHeader id="board-h" eyebrow="Board theme · projector" title="The live board" description="Demo moments 1:00 to 4:00: paths, arrival, stall and reroute, cited brief, red flags." size="md" />
           <BoardShowcase />
+        </section>
+
+        <section id="materials" aria-labelledby="materials-h" className="flex flex-col gap-6 scroll-mt-6">
+          <SectionHeader id="materials-h" eyebrow="Board theme" title="Materials" description="Field, glass, plate. No borders: edges are light." size="md" />
+          <MaterialsShowcase />
+          <Theme theme="light" className="field rounded-xl p-6 sm:p-8">
+            <SectionHeader eyebrow="Light theme" title="Materials" size="sm" className="mb-6" />
+            <MaterialsShowcase />
+          </Theme>
         </section>
 
         <section id="primitives" aria-labelledby="prim-h" className="flex flex-col gap-6 scroll-mt-6">
@@ -765,7 +839,7 @@ function StyleGuide() {
         </section>
 
         <section id="light" aria-labelledby="light-h" className="scroll-mt-6">
-          <Theme theme="light" className="-mx-4 rounded-none px-4 py-10 sm:-mx-8 sm:rounded-xl sm:px-8 lg:-mx-12 lg:px-12">
+          <Theme theme="light" className="field -mx-4 rounded-none px-4 py-10 sm:-mx-8 sm:rounded-xl sm:px-8 lg:-mx-12 lg:px-12">
             <SectionHeader id="light-h" eyebrow="Light theme" title="Primitives and states" size="md" className="mb-6" />
             <PrimitiveMatrix ns="light" />
           </Theme>
