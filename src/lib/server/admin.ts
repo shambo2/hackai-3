@@ -15,6 +15,7 @@ import { getActiveCheckId, getCheck, getCreator, insertCheckCopy, listRoutesForC
 import { resetAndSeed } from "@/lib/db/seed";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import { resetOfferLimits } from "./limits";
+import { bumpSessionEpoch } from "./session";
 import { briefDueAt, forgetBriefsInFlight, settleBriefs } from "./brief";
 import { isJudgePath, parsePath } from "./checks";
 import { emit } from "./emit";
@@ -139,6 +140,7 @@ export async function resetDemo(db: Db): Promise<void> {
   await settleBriefs();
   forgetBriefsInFlight();
   resetOfferLimits();
+  bumpSessionEpoch(); // old presenter sessions end; the reset route re-issues one
   resetAndSeed(db); // also clears judge slots (tokens) and the active check
 }
 

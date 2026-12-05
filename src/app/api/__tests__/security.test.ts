@@ -61,7 +61,7 @@ describe("presenter session", () => {
     await expectError(await session(postReq("/api/admin/session", {})), 401, "unauthorized");
     const res = await session(postReq("/api/admin/session", {}, adminHeaders));
     const set = res.headers.get("set-cookie")!;
-    expect(set).toMatch(/^witness_presenter=v1\./);
+    expect(set).toMatch(/^witness_presenter=v2\./);
     expect(set).toContain("HttpOnly");
     expect(set).toContain("SameSite=Strict");
     expect(set).toContain("Path=/");
@@ -73,13 +73,25 @@ describe("presenter session", () => {
     expect(JSON.stringify(b)).not.toContain(set.split("=")[1].split(";")[0]);
   });
 
+  it("admin reset ends old sessions and re-issues one to the admin browser", async () => {
+    const old = await presenterCookie();
+    expect((await createCheck(postReq("/api/checks", LUMEN, { cookie: old }))).status).toBe(201);
+    const reset = await adminReset(postReq("", {}, adminHeaders));
+    expect(reset.status).toBe(200);
+    const fresh = reset.headers.get("set-cookie")!;
+    expect(fresh).toContain("HttpOnly");
+    await expectError(await createCheck(postReq("/api/checks", LUMEN, { cookie: old })), 401, "unauthorized");
+    expect((await createCheck(postReq("/api/checks", LUMEN, { cookie: fresh.split(";")[0] }))).status).toBe(201);
+  });
+
   it("session values are signed and expire; changing ADMIN_SECRET invalidates them", () => {
     const now = new Date("2026-12-06T12:00:00Z");
     const s = createSessionValue(now)!;
     expect(verifySessionValue(s.value, now)).toBe(true);
     expect(verifySessionValue(s.value, new Date(now.getTime() + SESSION_TTL_MS + 1))).toBe(false);
-    const [v, exp, nonce, mac] = s.value.split(".");
-    expect(verifySessionValue(`${v}.${Number(exp) + 1000}.${nonce}.${mac}`, now)).toBe(false);
+    const [v, epoch, exp, nonce, mac] = s.value.split(".");
+    expect(verifySessionValue(`${v}.${epoch}.${Number(exp) + 1000}.${nonce}.${mac}`, now)).toBe(false);
+    expect(verifySessionValue(`${v}.${Number(epoch) + 1}.${exp}.${nonce}.${mac}`, now)).toBe(false);
     process.env.ADMIN_SECRET = "another-test-secret";
     expect(verifySessionValue(s.value, now)).toBe(false);
     process.env.ADMIN_SECRET = "";
