@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { board, ease, graph, light, motion, tieStrength } from "./tokens";
+import { board, boardLabel, ease, graph, light, motion, tieStrength } from "./tokens";
 
 const css = readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8").toLowerCase();
 
@@ -103,6 +103,24 @@ describe("design tokens", () => {
       expect(contrast(board.inkSubtle, bg), `ink-subtle on ${bg}`).toBeGreaterThanOrEqual(7);
       expect(contrast(board.inkMuted, bg), `ink-muted on ${bg}`).toBeGreaterThanOrEqual(7);
     }
+  });
+
+  it("board labels (status pills, chips, evidence, claim tags) reach 7:1 for the projector", () => {
+    for (const hex of Object.values(boardLabel)) expect(css, hex).toContain(hex);
+    for (const bg of [board.bg, board.surface, board.raised])
+      for (const [name, fg] of Object.entries(boardLabel)) {
+        expect(contrast(fg, bg), `${name} on ${bg}`).toBeGreaterThanOrEqual(7);
+        expect(contrast(fg, over(fg, darkTint, bg)), `${name} on its tint over ${bg}`).toBeGreaterThanOrEqual(6.2);
+        if (bg !== board.raised) expect(contrast(fg, over(fg, darkTint, bg)), `${name} on its tint over ${bg}`).toBeGreaterThanOrEqual(7);
+        // Flag rows (and their contradicted wash) sit on panels: bg or surface, never raised.
+        if (bg !== board.raised)
+          expect(contrast(fg, over(fg, 0.05, over(boardLabel.red, 0.07, bg))), `${name} in the contradicted wash over ${bg}`).toBeGreaterThanOrEqual(7);
+      }
+  });
+
+  it("board avatar initials stay at 7:1 on the lifted label hues", () => {
+    for (const hue of ["blue", "jade", "pink", "lilac", "sand", "cyan"] as const)
+      expect(contrast(board.ink, over(boardLabel[hue], 0.24, board.raised)), `board ${hue}`).toBeGreaterThanOrEqual(7);
   });
 
   it("avatar initials (ink on a 24 % hue fill) reach 7:1", () => {

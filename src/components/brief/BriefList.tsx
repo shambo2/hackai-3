@@ -25,13 +25,18 @@ export interface BriefListProps {
   sources?: SourceIndex;
   /** "compact": one line per talking point (board close, next to the offer check); removed lines are not repeated. */
   density?: "full" | "compact";
+  /**
+   * Compact only, when the screen has room (1920 x 1080): one more line, the first removed line
+   * struck through ("REMOVED ~~…~~ no source"), so the grounding check stays visible at the close.
+   */
+  showRemoved?: boolean;
 }
 
 /** The one label for every removed line, whatever the grounding check's reason. */
 export const REMOVED_LINE_LABEL = "removed: no source";
 
 /** The grounded talking points. Uncited lines never render (F9); the dropped count is said out loud. */
-export function BriefList({ brief, anchors, pendingLines = 3, animate = true, sources, density = "full" }: BriefListProps) {
+export function BriefList({ brief, anchors, pendingLines = 3, animate = true, sources, density = "full", showRemoved = false }: BriefListProps) {
   const compact = density === "compact";
   const idx = sources ?? indexSources(brief.items);
   const skeletons = brief.ready ? 0 : Math.max(1, pendingLines - brief.items.length);
@@ -39,7 +44,7 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
   const dropped = brief.dropped ?? [];
   const hiddenDrops = Math.max(0, brief.droppedCount - dropped.length);
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col", compact ? "gap-0.5" : "gap-2")}>
       <ul className={cn("flex flex-col", compact ? "gap-0.5" : "divide-y divide-line")} aria-busy={!brief.ready || undefined} aria-label="Talking points">
         {brief.items.map((item, i) => {
           const cites = item.citations.map((c) => toUiCitation(c, anchors));
@@ -51,7 +56,8 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
           );
         })}
         {Array.from({ length: skeletons }, (_, i) => (
-          <BriefItemSkeleton key={`sk${i}`} />
+          // Keyed by slot: a landing line replaces its own skeleton, so the skeletons below stay put.
+          <BriefItemSkeleton key={`sk${brief.items.length + i}`} />
         ))}
       </ul>
       {brief.ready && dropped.length && !compact ? (
@@ -69,6 +75,21 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
               </span>
             </li>
           ))}
+        </ul>
+      ) : null}
+      {brief.ready && dropped.length && compact && showRemoved ? (
+        <ul className="flex flex-col" aria-label="Removed line">
+          <li className="flex min-h-9 items-center gap-2">
+            <span className="flex w-34 shrink-0 items-center gap-2 text-danger">
+              <Icon name="shield" className="shrink-0" />
+              <span className="text-micro font-semibold uppercase tracking-[0.1em]">Removed</span>
+            </span>
+            <s className="min-w-0 flex-1 truncate text-body text-ink-subtle decoration-danger" title={dropped[0].text}>
+              <span className="sr-only">Removed line: </span>
+              {dropped[0].text}
+            </s>
+            <span className="shrink-0 text-caption font-semibold text-danger">no source</span>
+          </li>
         </ul>
       ) : null}
       {brief.ready && hiddenDrops > 0 && !compact ? (

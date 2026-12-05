@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Button,
   Card,
@@ -19,7 +19,9 @@ import {
   Theme,
   buttonClasses,
   cn,
+  useGrowOnly,
   useMediaQuery,
+  useScrollGlide,
   type LiveState,
 } from "@/components/ui";
 import type { BoardSnapshot, OfferFlag, RouteStatus } from "@/lib/api/contracts";
@@ -60,7 +62,7 @@ const GRID = "grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows
 /** Hidden-scrollbar column: wheel and focus still reach old items, nothing looks scrollable. */
 /** An offer the stream shows with no flags reads "Nothing to check" only after this long. */
 const OFFER_QUIET_MS = 30_000;
-const NEWS_COL ="flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden min-[1680px]:gap-6";
+const NEWS_COL = "flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden min-[1680px]:gap-6";
 
 export function Board({ checkId }: { checkId: string }) {
   const state = useBoardStream(checkId);
@@ -123,7 +125,8 @@ function Header({ eyebrow, headline, subline, aside }: { eyebrow: React.ReactNod
         <h1 className="mt-1 text-display font-semibold leading-tight text-ink text-balance lg:line-clamp-1">{headline}</h1>
         <p className="mt-1 text-body text-ink-muted text-pretty lg:line-clamp-1">{subline}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-4">{aside}</div>
+      {/* min-h-11: the Done + Share brief pair is as tall as the live dot, so the headline never shifts at the close. */}
+      <div className="flex min-h-11 shrink-0 items-center gap-4">{aside}</div>
     </header>
   );
 }
@@ -231,13 +234,13 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
   const showPaths = !brief.ready;
   const intro = snapshot.routes.find((r) => r.intro && r.status !== "rerouted");
 
-  // Newest on top, always in view: when something new lands at the top, bring the column back up.
+  // Newest on top, always in view. When news lands or grows above, the column absorbs the jump in its
+  // scroll offset and glides back to the top (no layout shift; instant under reduced motion).
   const newsCol = useRef<HTMLDivElement>(null);
-  const top = briefStarted ? "brief" : hasOffer ? "offer" : (news[0]?.key ?? "none");
-  const topKey = `${top}:${flags.length}:${brief.ready}`;
-  useEffect(() => {
-    newsCol.current?.scrollTo({ top: 0 });
-  }, [topKey]);
+  useScrollGlide(newsCol);
+  // The paths card under the map keeps its height when a caption gets shorter, so neither it nor the map jumps.
+  const pathsCard = useRef<HTMLElement>(null);
+  useGrowOnly(pathsCard, `${desktop}:${shortScreen}`);
 
   const map = (
     <Card
@@ -307,7 +310,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
         <div className={cn("flex min-h-0 min-w-0 flex-col gap-4 min-[1680px]:gap-6", hasNews ? "lg:col-span-5" : "lg:col-span-7")}>
           {map}
           {hasNews && showPaths ? (
-            <Card as="section" padding="sm" aria-labelledby="routes-h" className="relative flex shrink-0 flex-col gap-2">
+            <Card ref={pathsCard} as="section" padding="sm" aria-labelledby="routes-h" className="relative flex shrink-0 flex-col gap-2">
               {/* 1280x720: the map keeps 320 px; the pills already say each path's state, so this label goes to screen readers. */}
               <div className="flex items-baseline justify-between gap-3 [@media(max-height:799px)]:sr-only">
                 <h2 id="routes-h" className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
@@ -321,7 +324,8 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
         </div>
 
         {/* Right: before news, the paths and why; after, one news column, newest on top. */}
-        <div ref={newsCol} className={cn(NEWS_COL, hasNews ? "lg:col-span-7" : "lg:col-span-5")}>
+        {/* Keyed by phase: when news opens, the right column is a new column (its panels enter), not the old one jumping 2/12 left. */}
+        <div key={hasNews ? "news" : "paths"} ref={newsCol} className={cn(NEWS_COL, hasNews ? "lg:col-span-7" : "lg:col-span-5")}>
           {!hasNews ? (
             <Panel title="Warm paths" headingId="routes-h" className="shrink-0" aside={<span className="tabular text-caption text-ink-subtle">{live.length} live</span>}>
               <div className="flex flex-col gap-4">
@@ -352,7 +356,8 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
                   Expand
                 </Button>
               </div>
-              <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} density="compact" animate={false} />
+              {/* 1920 x 1080 has room for one more line: the struck-through removed line, proof the code checked the AI. */}
+              <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} density="compact" animate={false} showRemoved={!shortScreen} />
             </Card>
           ) : null}
           {briefStarted ? (

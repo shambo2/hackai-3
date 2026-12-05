@@ -28,6 +28,7 @@ import {
   initials,
   isLatePayment,
   parseNetTerms,
+  claimTag,
 } from "./index";
 import type { BriefItemProps } from "./Brief";
 
@@ -339,5 +340,35 @@ describe("primitives render", () => {
   it("Empty and Error states render; error is an alert", () => {
     expect(html(h(EmptyState, { title: "No insiders yet" }))).toContain("No insiders yet");
     expect(html(h(ErrorState, { title: "Lost connection" }))).toContain('role="alert"');
+  });
+
+  it("claimTag names each demo claim in 2-3 words, fee before rate, with a plain fallback", () => {
+    expect(claimTag("Sender is Lumen's official partner, writing from lumen-skincare-partners.example")).toBe("Sender");
+    expect(claimTag("A $149 starter-kit fee is required upfront")).toBe("Upfront fee");
+    expect(claimTag("Paid net-15")).toBe("Pay terms");
+    expect(claimTag("Pays $2,500 for one reel")).toBe("Rate");
+    expect(claimTag("Dana on the Lumen team approved you personally")).toBe("Approval");
+    expect(claimTag("The offer expires in 24 hours")).toBe("Deadline");
+    expect(claimTag("Exclusive for 6 months")).toBe("Exclusivity");
+    expect(claimTag("The brand ships product samples")).toBe("Brand ships");
+  });
+
+  it("compact contradicted claim leads with its topic tag, then the reason; other rows show the claim", () => {
+    const bad = html(h(FlagRow, { claim: "Paid net-15", status: "contradicted", reason: "Insiders were paid in 58 and 97 days.", density: "compact" }));
+    expect(bad).toMatch(/<span class="font-semibold">Pay terms<\/span><span class="text-ink-muted"> · <\/span>Insiders were paid/);
+    expect(html(h(FlagRow, { claim: "x", status: "contradicted", reason: "Why", density: "compact", tag: "Custom" }))).toContain(">Custom<");
+    const unverified = html(h(FlagRow, { claim: "Pays $2,500 for one reel", status: "unverified", reason: "r", density: "compact" }));
+    expect(unverified).not.toContain(">Rate<");
+    expect(html(h(FlagRow, { claim: "Paid net-15", status: "contradicted", reason: "r" }))).not.toContain(">Pay terms<");
+  });
+
+  it("AnswerCard never shows a raw id; the footer names people in the body face", () => {
+    const out = html(h(AnswerCard, { answerId: "ans_judgeB", rate: "$1,800", author: "Sam Okafor", via: "Judge A" }));
+    expect(out).toContain('data-answer-id="ans_judgeB"');
+    expect(out).not.toContain(">ans_judgeB");
+    expect(out).not.toContain("font-mono");
+    expect(out).toContain(">Sam Okafor via Judge A</span>");
+    // No author: no footer meta at all (the board's feed row already says who answered).
+    expect(html(h(AnswerCard, { answerId: "ans_3", rate: "$900" }))).not.toContain('title=""');
   });
 });

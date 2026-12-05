@@ -49,6 +49,9 @@ import {
   type ThemeName,
   type TieType,
 } from "@/components/ui";
+import { AiStrip } from "@/components/board/AiStrip";
+import { BriefList } from "@/components/brief/BriefList";
+import type { AiStep, Brief } from "@/lib/api/contracts";
 import { DismissibleToast, Replay } from "./Replay";
 import { devUiEnabled } from "./gate";
 
@@ -58,6 +61,39 @@ export const metadata: Metadata = {
 };
 
 /* ---------- Sample data (invented names only) ---------- */
+
+const AI_AT = "2026-01-01T12:00:00.000Z";
+/** The strip after the offer check: mixed sources, one dropped line (the grounding step is code). */
+const SAMPLE_AI_STEPS: AiStep[] = [
+  { id: "s1", step: "parseTarget", source: "cache", summary: "Read “Lumen Skincare” as lumenskincare.example (brand), agency Glow Agency", details: [], at: AI_AT },
+  {
+    id: "s2",
+    step: "matchEvidence",
+    source: "cache",
+    summary: "Matched 3 invoices to Lumen and Glow Agency",
+    details: [
+      { text: "Invoice: Lumen reel, $1,800", reason: "Same brand, paid in 58 days" },
+      { text: "Invoice: Glow Agency, $900", reason: "The agency that runs Lumen's creator deals" },
+      { text: "Invoice: Lumen story, $600", reason: "Same brand, older" },
+    ],
+    at: AI_AT,
+  },
+  { id: "s3", step: "designQuestions", source: "cache", summary: "Wrote 4 questions for the insider", details: [], at: AI_AT },
+  { id: "s4", step: "synthesizeBrief", source: "demo", summary: "Drafted 4 brief lines from 3 answers and 4 records", details: [], at: AI_AT },
+  { id: "s5", step: "grounding", source: "code", summary: "Removed 1 line, kept 3", details: [{ text: "Lumen usually pays bonuses for reels over 50K views.", reason: "No answer or record says this." }], at: AI_AT },
+  { id: "s6", step: "checkOffer", source: "cache", summary: "Checked 6 claims in the offer", details: [], at: AI_AT },
+];
+
+/** A ready brief with one removed line, for the compact close at 1920 x 1080. */
+const SAMPLE_BRIEF: Brief = {
+  ready: true,
+  items: [
+    { id: "b1", kind: "ask_for", text: "Ask for $1,800 for one reel; Lumen has paid that recently.", citations: [{ id: "ans_a", kind: "answer", label: "Sam's answer" }] },
+    { id: "b2", kind: "avoid", text: "Go direct to Lumen, not Glow Agency: the agency paid 97 days late.", citations: [{ id: "ev_2", kind: "invoice", label: "Glow invoice" }] },
+  ] as Brief["items"],
+  droppedCount: 1,
+  dropped: [{ kind: "ask_for", text: "Lumen usually pays bonuses for reels over 50K views.", reason: "no_source" }],
+};
 
 const src = {
   a1: { id: "ans_7", kind: "answer", author: "Sam Okafor, insider", when: "2 min ago", excerpt: "Paid $1,800 for one reel, net-60. Ask for Dana, not the agency.", href: "#ans_7" },
@@ -399,7 +435,17 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         </ul>
       </Specimen>
 
-      <Specimen title="The close: compact brief + compact claims" note="Desktop board once the offer check runs: talking points one line each (36 px) above the claims (40 px), worst first; a contradicted claim leads with its reason; tap any line for the full text">
+      <Specimen title="AI strip" note="one line, never wraps (short labels below 1400 px). Each step is a popover: tap or click toggles, keyboard focus opens, mouse hover previews, Esc or a tap outside closes">
+        <AiStrip steps={SAMPLE_AI_STEPS} />
+        <div className="mt-3">
+          <AiStrip steps={[]} />
+        </div>
+      </Specimen>
+
+      <Specimen title="The close: compact brief + compact claims" note="Desktop board once the offer check runs: talking points one line each (36 px) above the claims (40 px), worst first; a contradicted claim leads with a topic tag and its reason (Sender · …); tap any line for the full text. At 1920 x 1080 the compact brief adds the struck-through removed line">
+        <div className="mb-3">
+          <BriefList brief={SAMPLE_BRIEF} density="compact" animate={false} showRemoved />
+        </div>
         <ul className="mb-3 flex flex-col gap-0.5" aria-label="Talking points (compact specimen)">
           <BriefItem kind="ask_for" density="compact" animate={false} citations={[src.a1, src.ev4]}>
             Ask for $1,800 for one reel; Lumen has paid that recently.

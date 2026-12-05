@@ -53,7 +53,6 @@ export function NewsFeed({ entries, fresh, now }: { entries: readonly NewsEntry[
             <AnswerCard
               id={a.id}
               // No ids or names in the footer: the row above already says who answered and via whom.
-              answerId=""
               rate={quotedAmount(a.note) ?? a.rateRange ?? undefined}
               daysToPay={a.daysToPay ?? undefined}
               daysToPayLabel={a.daysToPayLabel ?? undefined}

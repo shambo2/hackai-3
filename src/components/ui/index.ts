@@ -32,7 +32,7 @@ export {
   type CounterMode,
 } from "./Field";
 export { Disclosure, type DisclosureProps } from "./Disclosure";
-export { BriefItem, BriefItemSkeleton, FlagRow, claimOrder, sortClaims, type BriefItemProps, type FlagRowProps } from "./Brief";
+export { BriefItem, BriefItemSkeleton, FlagRow, claimOrder, claimTag, sortClaims, type BriefItemProps, type FlagRowProps } from "./Brief";
 export { QuestionOption, QuestionGroup, type QuestionOptionProps, type QuestionGroupProps } from "./QuestionOption";
 export { PathTrail, type PathHop, type PathTrailProps } from "./PathTrail";
 export { Skeleton, SkeletonText, type SkeletonProps } from "./Skeleton";
@@ -41,3 +41,5 @@ export { Toast, ToastViewport, LiveRegion, type ToastProps, type LiveRegionProps
 export { Stat, StatGroup, type StatProps } from "./Stat";
 export { LiveIndicator, type LiveState } from "./LiveIndicator";
 export { useMediaQuery, SHORT_BOARD_QUERY } from "./useMediaQuery";
+export { useScrollGlide } from "./useScrollGlide";
+export { useGrowOnly } from "./useGrowOnly";

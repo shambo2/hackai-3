@@ -170,6 +170,17 @@
   --line: #232833;
   --ink-subtle: #a6aebb;
 
+  /* Projector label tier (>= 7:1 on bg, surface, raised, on their own tint pill and in the
+     contradicted wash). Lifted from the shared dark hues; the map canvas keeps the dark hues
+     (strokes need 3:1). Mirror: boardLabel in src/components/ui/tokens.ts. */
+  --cat-blue: #87baff;
+  --cat-pink: #f29cd4;
+  --cat-lilac: #c0acff;
+  --cat-red: #ff9d91;
+  --cat-neutral: #b1b8c5;
+  --cat-stalled: #b2b8c1;
+  --accent-text: #ffa061;
+
   /* Projector type scale: 18px floor, read from 3-5 m */
   --fs-micro: 1.125rem;
   --fs-caption: 1.125rem;

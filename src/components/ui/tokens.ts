@@ -41,6 +41,23 @@ export const board = {
   },
 } as const;
 
+/**
+ * Board label tier: the hues the board's HTML uses for status, chip and evidence labels
+ * (globals.css [data-theme="board"]). Lifted from board.cat so every label reads at >= 7:1 on
+ * a projector; jade, sand and cyan already did. The map canvas keeps board.cat (strokes 3:1).
+ */
+export const boardLabel = {
+  ...board.cat,
+  blue: "#87baff",
+  pink: "#f29cd4",
+  lilac: "#c0acff",
+  red: "#ff9d91",
+  neutral: "#b1b8c5",
+  stalled: "#b2b8c1",
+  /** Forwarded route label (ember family). */
+  accentText: "#ffa061",
+} as const;
+
 /** Light mobile palette (for OG images, QR, emails). */
 export const light = {
   bg: "#f6f5f2",

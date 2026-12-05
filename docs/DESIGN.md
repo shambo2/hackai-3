@@ -73,17 +73,20 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 
 ### Categorical hues (base for all semantic colours)
 
-| `--cat-*` | Board/dark | Light |
-| --- | --- | --- |
-| blue | `#7db4ff` | `#1b59b8` |
-| jade | `#4fd69c` | `#096b44` |
-| pink | `#f29bd4` | `#a63a7f` |
-| lilac | `#b9a3ff` | `#6448cc` |
-| sand | `#e6c46b` | `#7f5c0e` |
-| cyan | `#5ed3de` | `#08687a` |
-| red | `#ff7b72` | `#a8282a` |
-| neutral | `#a3acbb` | `#5a6372` |
-| stalled | `#8c93a0` | `#5e646e` |
+| `--cat-*` | Board (HTML labels) | Dark mobile, map canvas | Light |
+| --- | --- | --- | --- |
+| blue | `#87baff` | `#7db4ff` | `#1b59b8` |
+| jade | `#4fd69c` | `#4fd69c` | `#096b44` |
+| pink | `#f29cd4` | `#f29bd4` | `#a63a7f` |
+| lilac | `#c0acff` | `#b9a3ff` | `#6448cc` |
+| sand | `#e6c46b` | `#e6c46b` | `#7f5c0e` |
+| cyan | `#5ed3de` | `#5ed3de` | `#08687a` |
+| red | `#ff9d91` | `#ff7b72` | `#a8282a` |
+| neutral | `#b1b8c5` | `#a3acbb` | `#5a6372` |
+| stalled | `#b2b8c1` | `#8c93a0` | `#5e646e` |
+| `accent-text` | `#ffa061` | `#ff8f45` | `#a8460b` |
+
+**Projector label tier (board):** `[data-theme="board"]` lifts the hues that fell short so every status pill, chip, evidence and claim label is ≥ 7:1 on `bg`, `surface` and `raised`, ≥ 7:1 on its own tint pill over `bg`/`surface` (≥ 6.2:1 over `raised`), and ≥ 7:1 inside the contradicted wash. Jade, sand and cyan already were. Mirror: `boardLabel` in `tokens.ts`. The map canvas keeps the dark hues (`board.cat`): strokes only need 3:1 and the lit path must stay the brightest thing. Stalled and pending are both light grey on the board; the dashed pill outline, the pause icon and the word tell them apart (never colour alone).
 
 ### Semantic mappings
 
@@ -148,6 +151,10 @@ All durations are CSS variables (`--dur-*`) and exported in `motion` from `@/com
 | Brief line appears | `motion-stagger` + `style={{"--i": n}}` | 420 ms fade-up 8 px, `ease-enter`, 140 ms stagger. BriefItem and FlagRow do this by default. |
 | Live dot | `motion-pulse` | 1.8 s ring pulse in currentColor. Only the in-flight route and the connection indicator (live and connecting). Never Tailwind `animate-pulse`: it ignores reduced motion. |
 | Toast / popover in | `motion-toast` | 280 ms, `ease-enter`. |
+| News lands on top (board) | `useScrollGlide(columnRef)` | The news column absorbs the jump in its scroll offset in the same frame, then smooth-scrolls back to the top: older panels and answers glide down, the new one slides in from above. Scroll is not layout shift, so the planned phase changes stop counting toward CLS (0.4-0.5 before, 0.02-0.04 after at 1280/1440/1920). Anchors: the column's children and `[data-glide-anchor]` (every `FeedItem`). Reduced motion: the scroll back is instant. |
+| Card under a flexible neighbour | `useGrowOnly(ref, phase)` | Grows, never shrinks back within a phase (the warm-paths card under the map: a shorter caption keeps the card's height, so the card and the map never jump). |
+| Skeleton slots | key skeletons by slot (`sk${items.length + i}`) | A landing line replaces its own skeleton; the skeletons below stay put. |
+| Phase change that swaps a column | `key` the column by phase | The board's right column is keyed `paths`/`news`: when news opens it is a new column whose panels enter, not the old one jumping 2/12 sideways. |
 
 Tokens: `--dur-instant 120`, `--dur-fast 180`, `--dur-base 280`, `--dur-slow 420`, `--dur-path 600`, `--dur-arrive 1200`, `--dur-stall 400`, `--dur-reroute-delay 250`, `--stagger 140` (ms). Easings: `ease-standard (0.2,0,0,1)`, `ease-enter (0.05,0.7,0.1,1)`, `ease-exit (0.3,0,0.8,0.15)`, `ease-draw (0.65,0,0.35,1)`.
 
@@ -191,12 +198,14 @@ Server-component safe unless marked *client*.
 | `CitationMark` *client* | `source: {id, kind, author?, excerpt?, when?, href?}`, `index` | Floating UI. Tap/click/Enter opens; a second explicit tap closes; mouse hover (pointerType mouse only, `safePolygon`) and keyboard focus-visible preview; outside pointerdown or Escape closes. Card is portalled to `<body>` (never trapped under later panels), copies the trigger's `data-theme`, flips/shifts inside a 12 px gutter, always `font-sans not-italic`. Hit area ≥ 44 × 44 px; digits `--fs-cite`. `role="dialog"` when `href` is set, else `tooltip`. |
 | `PathTrail` | `hops[] {id,name,role,tie,tieWeight}`, `status`, `orientation: responsive/horizontal/vertical`, `animate`, `caption` | all 5 route states. The figure is an `@container`. **responsive** = stacked below a 30 rem trail width, horizontal above (container, not viewport). **Horizontal:** hops spread `justify-between` in `--hop`-wide columns (5 / 6.5 / 9.5 rem at < 22 / ≥ 22 / ≥ 40 rem); connectors are drawn centre to centre, absolutely, behind the avatars, so they never detach; tie badges get their own row under the names, centred between the two hops they join, sized to content (**the tie label never truncates on the board**); with 3+ links the badges alternate between two rows. Below a 26 rem trail the badge shows icon + weight and keeps the label for screen readers and in `title`. Names truncate with `title`. **Vertical:** hop, line + badge, hop. |
 | `Feed`, `FeedItem`, `FeedItemSkeleton` | `name`, `action`, `time`, `status`, `fresh`, `children` | fresh, stalled, loading |
-| `AnswerCard` | `answerId`, `id?`, `rate`, `daysToPay`, `daysToPayLabel`, `contact`, `again`, `redFlags`, `note`, `author`, `via`, `fresh`, `loading` | **late = slower than the stated terms**: `isLatePayment(days, label)` parses net-N from `daysToPayLabel` ("46-75 days (net-60)") and flags `days > N`; with no terms it flags `days > LATE_FALLBACK_DAYS` (75). Late turns red **and** prints an alert icon + "late"; on-terms pay prints a muted "on net-60". Net-60 paid in 60 d is on time (the brand kept its word); the agency's 97 d is late. Numbers never truncate |
+| `AnswerCard` | `answerId?` (data attribute only, never shown), `id?`, `rate`, `daysToPay`, `daysToPayLabel`, `contact`, `again`, `redFlags`, `note`, `author`, `via`, `fresh`, `loading` | **late = slower than the stated terms**: `isLatePayment(days, label)` parses net-N from `daysToPayLabel` ("46-75 days (net-60)") and flags `days > N`; with no terms it flags `days > LATE_FALLBACK_DAYS` (75). Late turns red **and** prints an alert icon + "late"; on-terms pay prints a muted "on net-60". Net-60 paid in 60 d is on time (the brand kept its word); the agency's 97 d is late. Numbers never truncate |
 | `BriefItem`, `BriefItemSkeleton` | `kind`, `citations[]` (required, F9), `index`, `animate` | |
-| `FlagRow` | `claim`, `status`, `reason`, `citations`, `index`, `density` | `density="compact"`: one 40 px line: pill in a fixed 9.5 rem column, then for a **contradicted** claim its reason (why), otherwise the claim, truncated with a `title`; citations right. The line is a native `<details>` summary (36 px, above the 24 px AA floor; board only): tap for the claim and reason in full. Claims always sort by `sortClaims`: contradicted, unverified, consistent. |
+| `FlagRow` | `claim`, `status`, `reason`, `citations`, `index`, `density`, `tag?` | `density="compact"`: one 40 px line: pill in a fixed 9.5 rem column, then for a **contradicted** claim a 1-3 word topic tag (semibold, `claimTag(claim)` unless `tag` is passed: Sender, Upfront fee, Pay terms, Rate, Approval, Deadline, Exclusivity, Usage rights, else the claim's first two words), a muted " · " and its reason (why), otherwise the claim, truncated with a `title`; citations right. The line is a native `<details>` summary (36 px, above the 24 px AA floor; board only): tap for the claim and reason in full. Claims always sort by `sortClaims`: contradicted, unverified, consistent. |
 | `BriefItem` compact | `density="compact"` | One 36 px line: kind icon + label in a fixed column, text truncated (tap for full), citation marks right. |
+| `useScrollGlide`, `useGrowOnly` *client* | a ref (+ phase) | Layout-shift tools, see Motion. |
+| `AiStrip` (board) *client* | `steps` | One line, never wraps; long labels shorten below 1400 px ("Drafted N lines" stays whole: it fits at 1280 with ≥ 88 px spare, even with "(demo)"); clipped on the board, swipes sideways below lg. Each step is a Floating UI popover (non-modal dialog, same model as `CitationMark`): tap/click toggles, keyboard focus opens, mouse hover previews, Esc or a tap outside closes; one open at a time; the card shows the summary, the source in words and the model's reasons (grounding lines struck through). No `title` tooltips. |
 
-**The close (board, desktop):** once the offer check runs, the brief stays on screen as a compact card ("Your brief", Expand) directly above a compact "Offer check" card; claims are compact at every desktop height. Below 1000 px tall the pasted offer text is dropped from the card (the claims quote it; full text on the heading's hover). Share brief appears once, in the header. Removed lines always read "removed: no source" and are not repeated in the compact card. All 3 talking points and all 6 claims fit without scrolling at 1280 × 720, 1440 × 900 and 1920 × 1080.
+**The close (board, desktop):** once the offer check runs, the brief stays on screen as a compact card ("Your brief", Expand) directly above a compact "Offer check" card; claims are compact at every desktop height. Below 1000 px tall the pasted offer text is dropped from the card (the claims quote it; full text on the heading's hover). Share brief appears once, in the header. Removed lines always read "removed: no source". The compact card repeats the first one only when the screen is ≥ 1000 px tall (1920 × 1080): one struck line, "REMOVED ~~…~~ no source", so the grounding check stays visible at the close. All 3 talking points and all 6 claims fit without scrolling at 1280 × 720, 1440 × 900 and 1920 × 1080.
 | `TextField`, `TextArea` | native input/textarea props + `id`, `label`, `labelClassName`, `hint`, `error`, `optional`, `showCount: true/"near"`, `maxLength`, `wrapperClassName`; TextField `size: md (48 px) / lg (56 px)` | hint, error (alert icon + text, `role="alert"`, `aria-invalid`), disabled, counter (`n / max`, counts `value` or `defaultValue`; `"near"` shows from 80 %; bold at the limit). Ids: `${id}-hint`, `${id}-error`, `${id}-count`, wired into `aria-describedby` |
 | `Select` | native select props + same field props, `options[] {value,label,disabled}`, `placeholder`, `size` | native picker on phones; chevron icon; error, disabled |
 | `Disclosure` | `summary`, `children`, `defaultOpen` | native `<details>`; 48 px summary; chevron right turns down (rotation skipped with reduced motion) |
@@ -281,7 +290,8 @@ Same grid with `px-8 gap-4`, map `col-span-7`, right column scrolls internally (
 | Make the key number the biggest text in its panel | Put three equally loud numbers in one card |
 | Use `font-serif` for quotes and the opener | Use serif for UI labels, numbers or anything under `lead` |
 | Cite every brief line with `CitationMark`s | Render a brief line without citations |
-| Keep the board layout fixed; swap panel content in place | Animate layout shifts or scroll the board during the demo |
+| Keep the board layout fixed; swap panel content in place; let planned phase changes glide (`useScrollGlide`, `useGrowOnly`, slot-keyed skeletons) | Let a panel jump; animate `height`/`top` (that is still layout shift); scroll the whole page during the demo |
+| Name people in an AnswerCard footer (author via mutual) in the body face | Show raw ids (`ans_7`) or monospace in any user-facing text |
 | Use `tabular` on numbers that change | Let live numbers jitter width |
 | Use tokens (`text-route-stalled`, `var(--evidence-invoice)`) | Write hex values or Tailwind palette colours (`text-orange-500`) in pages |
 | Import the name from `BRAND` | Type the product name |
