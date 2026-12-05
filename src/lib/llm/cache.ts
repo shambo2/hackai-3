@@ -79,7 +79,11 @@ export class SqliteLlmCache implements LlmCache {
   private readonly getStmt: BetterSqlite3.Statement<[string], { value_json: string }>;
   private readonly setStmt: BetterSqlite3.Statement<[string, string | null, string | null, string, string]>;
 
+  /** The app DB; the engine also reads the judges' current names from it (aliases.ts). */
+  readonly db: BetterSqlite3.Database;
+
   constructor(db: BetterSqlite3.Database) {
+    this.db = db;
     db.exec(LLM_CACHE_TABLE_SQL);
     this.getStmt = db.prepare<[string], { value_json: string }>("SELECT value_json FROM llm_cache WHERE key = ?");
     this.setStmt = db.prepare<[string, string | null, string | null, string, string]>(

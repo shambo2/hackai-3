@@ -174,15 +174,21 @@ export type MatchEvidenceOutput = z.infer<typeof MatchEvidenceOutputSchema>;
 
 // ---------------------------------------------------------------- 4 synthesizeBrief
 
+/** Every stored brief kind (shared enum; the DB and board still accept "opener"). */
 export const BriefItemKindSchema = z.enum(BRIEF_ITEM_KINDS);
 export type BriefItemKind = z.infer<typeof BriefItemKindSchema>;
+
+/** Kinds the model may write (synthesizeBrief@3). No "opener": it named the mutual but could only
+ *  cite an answer that did not support it; the intro (draftIntro) already goes through the mutual. */
+export const BriefLlmKindSchema = BriefItemKindSchema.exclude(["opener"]);
+export type BriefLlmKind = z.infer<typeof BriefLlmKindSchema>;
 
 /** Citations are required (min 1). The deterministic grounding check (src/lib/graph) then
  *  drops items whose citations don't reference existing answer/evidence ids (F9). */
 export const CitationsSchema = z.array(id).min(1, "every item needs at least one citation id").max(8);
 
 export const BriefItemSchema = z.object({
-  kind: BriefItemKindSchema,
+  kind: BriefLlmKindSchema,
   text: shortText(300),
   citations: CitationsSchema,
 });

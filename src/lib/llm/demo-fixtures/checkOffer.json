@@ -24,8 +24,8 @@
         },
         "terms": {
           "claim": "Paid net-15",
-          "withDays": "One insider was paid {{days}}, and Glow Agency paid another 97 days late.",
-          "none": "Glow Agency paid one insider 97 days late; nothing supports net-15."
+          "withDays": "One insider was paid {{days}}, and Glow Agency paid another 97 days late. Get net-15 in writing.",
+          "none": "Glow Agency paid one insider 97 days late, and nothing confirms net-15. Get it in writing."
         },
         "fee": {
           "claim": "A $149 starter-kit fee is required upfront",
