@@ -95,7 +95,14 @@ describe("applyEvent: full demo sequence", () => {
     expect(final.brief.items.map((i) => i.id)).toEqual(["bi_demo_1", "bi_demo_2", "bi_demo_3"]);
     expect(final.routes[0].intro?.subject).toMatch(/Judge B/);
     expect(final.check.offerText).toMatch(/starter-kit fee/);
-    expect(final.offerFlags.map((f) => f.status)).toEqual(["contradicted", "unverified", "contradicted", "contradicted", "unverified", "unverified"]);
+    expect(final.offerFlags.map((f) => f.status)).toEqual(["contradicted", "unverified", "unverified", "contradicted", "unverified", "unverified"]);
+    // Same as the real checkOffer output: only the look-alike domain and the $149 fee are contradicted.
+    expect(final.offerFlags.filter((f) => f.status === "contradicted").map((f) => f.id)).toEqual(["of_demo_domain", "of_demo_fee"]);
+    // No opener line (synthesizeBrief@3), and every brief citation is a known seed/live id.
+    expect(final.brief.items.some((i) => (i.kind as string) === "opener")).toBe(false);
+    for (const c of final.brief.items.flatMap((i) => i.citations)) {
+      expect(["ans_judgeB", "ans_seed_late", "ev_lumen_invoice_1"]).toContain(c.id);
+    }
     expect(final.insiders.map((i) => i.id)).toEqual(["cr_judge_b", "cr_01", "cr_02", "cr_04"]);
     expect(final.aiSteps.map((s) => s.step)).toEqual([
       "parseTarget",
