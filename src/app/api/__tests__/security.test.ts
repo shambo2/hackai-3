@@ -146,7 +146,7 @@ describe("judge slots and the active check", () => {
     expect(env.db.prepare("SELECT value FROM app_state WHERE key = 'active_check_id'").pluck().get()).toBe(mine.check_id);
 
     await adminReset(postReq("", {}, adminHeaders));
-    expect(env.db.prepare("SELECT count(*) FROM app_state").pluck().get()).toBe(0);
+    expect(env.db.prepare("SELECT count(*) FROM app_state WHERE key <> 'session_epoch'").pluck().get()).toBe(0);
   });
 });
 
@@ -158,14 +158,14 @@ describe("rate limits", () => {
   });
 
   it("an unknown brand does not use up a check slot", async () => {
-    (globalThis as { __witnessLimits?: unknown }).__witnessLimits = { checks: MAX_CHECKS_PER_PROCESS - 1, offers: new Map() };
+    (globalThis as { __appLimits?: unknown }).__appLimits = { checks: MAX_CHECKS_PER_PROCESS - 1, offers: new Map() };
     await expectError(await createCheck(postReq("/api/checks", { brand: "Nowhere Brand Co", goal: "x" }, presenter)), 404, "not_found");
     expect((await createCheck(postReq("/api/checks", LUMEN, presenter))).status).toBe(201);
     await expectError(await createCheck(postReq("/api/checks", LUMEN, presenter)), 429, "rate_limited");
   });
 
   it("a hard cap on checks per process -> 429", async () => {
-    (globalThis as { __witnessLimits?: unknown }).__witnessLimits = { checks: MAX_CHECKS_PER_PROCESS, offers: new Map() };
+    (globalThis as { __appLimits?: unknown }).__appLimits = { checks: MAX_CHECKS_PER_PROCESS, offers: new Map() };
     await expectError(await createCheck(postReq("/api/checks", LUMEN, presenter)), 429, "rate_limited");
   });
 });

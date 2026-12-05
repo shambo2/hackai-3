@@ -77,6 +77,8 @@ describe("POST /api/checks", () => {
     const types = env.db.prepare("SELECT type FROM events WHERE check_id = ? ORDER BY id").pluck().all(checkId);
     expect(types).toEqual([
       "check.created",
+      "ai.step",
+      "ai.step",
       "insider.found",
       "insider.found",
       "insider.found",
@@ -402,7 +404,7 @@ describe("admin", () => {
     await expectError(await adminReplay(postReq("", { checkId: "chk_nope" }, adminHeaders)), 404, "not_found");
     const res = await body<{ checkId: string; eventCount: number; durationMs: number }>(await adminReplay(postReq("", { checkId, speed: 20 }, adminHeaders)));
     expect(res.checkId).not.toBe(checkId);
-    expect(res.eventCount).toBe(8);
+    expect(res.eventCount).toBe(10); // 8 skeleton events + 2 ai.step (parse, match)
     await new Promise((r) => setTimeout(r, res.durationMs + 50));
     const orig = BoardSnapshotSchema.parse(await body(await getCheck(getReq(""), ctx({ id: checkId }))));
     const copy = BoardSnapshotSchema.parse(await body(await getCheck(getReq(""), ctx({ id: res.checkId }))));

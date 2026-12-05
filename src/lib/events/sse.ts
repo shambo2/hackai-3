@@ -31,8 +31,8 @@ interface SseCounts {
   total: number;
   perCheck: Map<string, number>;
 }
-const g = globalThis as unknown as { __witnessSse?: SseCounts };
-const counts = (): SseCounts => (g.__witnessSse ??= { total: 0, perCheck: new Map() });
+const g = globalThis as unknown as { __appSse?: SseCounts };
+const counts = (): SseCounts => (g.__appSse ??= { total: 0, perCheck: new Map() });
 
 export interface SseLimits {
   total: number;
@@ -141,5 +141,5 @@ export function checkEventStream(db: Db, opts: SseOptions): ReadableStream<Uint8
 
 /** Tests only: forget all connection counts. */
 export function resetSseCountsForTests(): void {
-  g.__witnessSse = undefined;
+  g.__appSse = undefined;
 }

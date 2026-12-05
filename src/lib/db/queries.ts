@@ -206,9 +206,24 @@ export function listStalledRoutesAwaitingReroute(db: Db, stalledBeforeIso: strin
          AND EXISTS (SELECT 1 FROM events e
                      WHERE e.check_id = r.check_id AND e.type = 'route.stalled'
                        AND json_extract(e.payload_json, '$.routeId') = r.id AND e.ts <= ?)
+         AND NOT EXISTS (SELECT 1 FROM app_state s WHERE s.key = '${NO_REROUTE_PREFIX}' || r.id)
        ORDER BY r.id`,
     )
     .all(stalledBeforeIso) as RouteRow[];
+}
+
+const NO_REROUTE_PREFIX = "no_reroute_candidate:";
+
+/**
+ * Remember that a stalled route has no candidate left, so the scheduler stops re-ranking it
+ * every tick (merge-review note 3). In app_state, so it is restart-safe; reset clears it.
+ */
+export function markNoRerouteCandidate(db: Db, routeId: string, atIso: string): void {
+  setAppState(db, NO_REROUTE_PREFIX + routeId, atIso);
+}
+
+export function hasNoRerouteCandidate(db: Db, routeId: string): boolean {
+  return getAppState(db, NO_REROUTE_PREFIX + routeId) !== undefined;
 }
 
 /**

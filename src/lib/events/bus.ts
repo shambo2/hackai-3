@@ -9,15 +9,15 @@ import { isEventType, type EventType, type WitnessEvent } from "./types";
 const ALL_CHANNEL = "*";
 
 // Survive Next dev HMR: one emitter per process.
-const globalForBus = globalThis as unknown as { __witnessBus?: EventEmitter };
+const globalForBus = globalThis as unknown as { __appBus?: EventEmitter };
 
 export function getBus(): EventEmitter {
-  if (!globalForBus.__witnessBus) {
+  if (!globalForBus.__appBus) {
     const e = new EventEmitter();
     e.setMaxListeners(0); // one listener per open SSE connection
-    globalForBus.__witnessBus = e;
+    globalForBus.__appBus = e;
   }
-  return globalForBus.__witnessBus;
+  return globalForBus.__appBus;
 }
 
 function channel(checkId: string | null): string {

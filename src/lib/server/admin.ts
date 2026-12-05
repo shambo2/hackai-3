@@ -86,8 +86,8 @@ export function adminState(db: Db): AdminStateResponse {
 
 // ---------------------------------------------------------------- replay
 
-const g = globalThis as unknown as { __witnessReplays?: Set<ReturnType<typeof setTimeout>> };
-const replays = () => (g.__witnessReplays ??= new Set());
+const g = globalThis as unknown as { __appReplays?: Set<ReturnType<typeof setTimeout>> };
+const replays = () => (g.__appReplays ??= new Set());
 
 export function stopReplays(): void {
   for (const t of replays()) clearTimeout(t);
@@ -157,8 +157,8 @@ export async function resetDemo(db: Db): Promise<void> {
   await settleBriefs();
   forgetBriefsInFlight();
   resetOfferLimits();
-  bumpSessionEpoch(); // old presenter sessions end; the reset route re-issues one
-  resetAndSeed(db); // also clears judge slots (tokens) and the active check
+  resetAndSeed(db); // also clears judge slots (tokens), the active check and app_state
+  bumpSessionEpoch(db); // old presenter sessions end (persisted); the reset route re-issues one
 }
 
 // ---------------------------------------------------------------- scripted answers + stall
