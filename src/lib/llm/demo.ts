@@ -10,7 +10,7 @@ import draftIntroFx from "./demo-fixtures/draftIntro.json";
 import matchEvidenceFx from "./demo-fixtures/matchEvidence.json";
 import parseTargetFx from "./demo-fixtures/parseTarget.json";
 import synthesizeBriefFx from "./demo-fixtures/synthesizeBrief.json";
-import { DEMO_IDS } from "./demo-ids";
+import { DEMO_IDS, DEMO_UNSOURCED_ID } from "./demo-ids";
 import {
   INTRO_MAX_WORDS,
   wordCount,
@@ -277,7 +277,8 @@ interface DraftItem {
  * Deterministic DEMO_MODE brief. Lines about the live insider are filled from her actual
  * answer fields (rate, days to pay, contact, again, red flags, note) and cite her answer id;
  * lines about the seeded answers/evidence are fixed. Every line has >= 1 citation, and a line
- * cites the live answer only when its text uses something she said.
+ * cites the live answer only when its text uses something she said. Exactly one line cites
+ * DEMO_UNSOURCED_ID (no such row exists) so grounding visibly removes it.
  */
 export function buildDemoBrief(
   t: BriefTemplates,
@@ -299,15 +300,19 @@ export function buildDemoBrief(
     items.push({ kind: "ask_for", text: fill(tpl, { rate }), citations: [L, ids.lumenInvoice, ids.seedOk] });
   }
 
-  // 2. contact
-  const ck = contactKind(live.contact);
-  const notAgency = /not (the )?(agency|glow)/i.test(live.note ?? "") ? ", not Glow Agency" : "";
-  const contactCites = ck === "dana" || ck === "unsure" ? [L, ids.lumenEmail] : [L];
-  items.push({
-    kind: "contact",
-    text: fill(t.contact[ck], { contact: clip(live.contact ?? "", 80), notAgency }),
-    citations: contactCites,
-  });
+  // 2. contact (skipped tap: fall back to the email thread, never claim she was unsure)
+  if (!present(live.contact)) {
+    items.push({ kind: "contact", text: fill(t.contact.none), citations: [ids.lumenEmail] });
+  } else {
+    const ck = contactKind(live.contact);
+    const notAgency = /not (the )?(agency|glow)/i.test(live.note ?? "") ? ", not Glow Agency" : "";
+    const contactCites = ck === "dana" || ck === "unsure" ? [L, ids.lumenEmail] : [L];
+    items.push({
+      kind: "contact",
+      text: fill(t.contact[ck], { contact: clip(live.contact ?? "", 80), notAgency }),
+      citations: contactCites,
+    });
+  }
 
   // 3. the conflict line (always present; cites both sides when the live answer adds a side)
   const days = daysPhrase(live.daysToPay);
@@ -327,6 +332,14 @@ export function buildDemoBrief(
     kind: "ask_for",
     text: fill(t.terms),
     citations: longWait || lateFlag ? [L, ids.seedLate, ids.glowInvoice] : [ids.seedLate, ids.glowInvoice],
+  });
+
+  // 4b. one plausible line with no real source (cites DEMO_UNSOURCED_ID). Grounding always
+  //     drops it as unknown_source: the visible "AI drafts, code removes" moment.
+  items.push({
+    kind: t.unsourced.kind as BriefItem["kind"],
+    text: fill(t.unsourced.text),
+    citations: [DEMO_UNSOURCED_ID],
   });
 
   // 5. seeded agency warning (unchanged content)

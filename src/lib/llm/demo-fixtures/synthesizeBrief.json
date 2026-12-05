@@ -30,7 +30,8 @@
           "agency": "An insider says to go through Glow Agency. If you do, get Lumen to confirm payment terms in writing.",
           "affiliate": "An insider says Lumen books creators through an affiliate platform. Ask which platform pays you, and when.",
           "unsure": "An insider was not sure who to contact. Lumen's brand partnerships team (dana@lumenskincare.example) shows up in a past email thread.",
-          "other": "An insider says to ask for: {{contact}}."
+          "other": "An insider says to ask for: {{contact}}.",
+          "none": "Lumen's brand partnerships team (dana@lumenskincare.example) shows up in a past email thread; start there."
         },
         "conflict": {
           "yes": "Conflict: one insider {{paidClause}}would work with Lumen again, but Glow Agency paid another 97 days late. Ask who pays you before you sign.",
@@ -40,6 +41,10 @@
           "unknown": "Glow Agency paid one insider 97 days late. Ask who pays you before you sign."
         },
         "terms": "Ask for net-30 or 50% upfront, with a late-payment clause in writing.",
+        "unsourced": {
+          "kind": "ask_for",
+          "text": "Lumen offers a $500 bonus when a reel passes 1M views; ask for it in the contract."
+        },
         "avoid": "Avoid routing the deal through Glow Agency; it paid one creator 97 days after the invoice.",
         "redFlag": {
           "late": "An insider flagged late payment. Put a due date and a late fee in the contract.",

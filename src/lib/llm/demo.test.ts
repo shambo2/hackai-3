@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { checkOffer, designQuestions, draftIntro, matchEvidence, parseTarget, synthesizeBrief } from "./calls";
 import { buildIdRemap, ruleMatches } from "./demo";
-import { DEMO_CITATION_IDS, DEMO_IDS, DEMO_OFFER_TEXT } from "./demo-ids";
+import { DEMO_CITATION_IDS, DEMO_IDS, DEMO_OFFER_TEXT, DEMO_UNSOURCED_ID } from "./demo-ids";
 import { resetLlmRuntime } from "./engine";
 import { LlmError } from "./errors";
 import { dataBlock } from "./prompts/shared";
@@ -36,8 +36,13 @@ describe("DEMO_MODE", () => {
     const qs = await designQuestions(REHEARSED_BRAND, "paid reel deal");
     expect(qs.map((q) => q.field)).toEqual(["rate_range", "days_to_pay", "contact", "again", "red_flags"]);
 
+    // The server's real candidates (routed insiders' records, across all brands).
+    expect(REHEARSED_CANDIDATES.length).toBeGreaterThanOrEqual(3);
     const matches = await matchEvidence(REHEARSED_BRAND, REHEARSED_CANDIDATES);
-    expect(matches.map((m) => m.relation)).toEqual(["brand", "agency", "brand", "none"]);
+    expect(matches.map((m) => m.candidateId)).toEqual(REHEARSED_CANDIDATES.map((c) => c.id));
+    const relations = new Set(matches.map((m) => m.relation));
+    expect(relations).toContain("brand");
+    expect(relations).toContain("agency");
 
     const brief = await synthesizeBrief(REHEARSED_ANSWERS, REHEARSED_EVIDENCE, {
       brand: "Lumen Skincare",
@@ -69,7 +74,11 @@ describe("DEMO_MODE", () => {
     const brief = await synthesizeBrief([], [], { brand: "Lumen Skincare" });
     const claims = await checkOffer(DEMO_OFFER_TEXT, [], []);
     const cited = [...brief, ...claims].flatMap((i) => i.citations);
-    for (const id of cited) expect(DEMO_CITATION_IDS).toContain(id);
+    // Exactly one brief line cites the deliberately unsourced id (grounding removes it).
+    expect(DEMO_CITATION_IDS).not.toContain(DEMO_UNSOURCED_ID);
+    expect(brief.filter((i) => i.citations.includes(DEMO_UNSOURCED_ID))).toHaveLength(1);
+    expect(claims.flatMap((c) => c.citations)).not.toContain(DEMO_UNSOURCED_ID);
+    for (const id of cited) if (id !== DEMO_UNSOURCED_ID) expect(DEMO_CITATION_IDS).toContain(id);
   });
 
   it("remaps placeholders to live ids by content (e.g. Judge B's runtime answer id)", async () => {
@@ -109,12 +118,25 @@ describe("DEMO_MODE", () => {
     expect(t.requests).toHaveLength(0);
   });
 
-  it("warmDemoCache runs all 6 rehearsed calls against the configured client", async () => {
+  it("warmDemoCache runs every rehearsed call and answer variant against the configured client", async () => {
     // In DEMO_MODE the warmer is a no-network smoke test of every rehearsed input.
     demoRuntime();
     const results = await warmDemoCache();
-    expect(results).toHaveLength(6);
-    expect(results.every((r) => r.ok)).toBe(true);
+    expect(results.map((r) => r.call)).toEqual([
+      "parseTarget",
+      "parseTarget:lumen skincare",
+      "parseTarget:Lumen",
+      "designQuestions",
+      "matchEvidence",
+      "synthesizeBrief",
+      "checkOffer",
+      "synthesizeBrief:rateContact",
+      "checkOffer:rateContact",
+      "synthesizeBrief:rateOnly",
+      "checkOffer:rateOnly",
+      "draftIntro",
+    ]);
+    expect(results.filter((r) => !r.ok)).toEqual([]);
   });
 });
 

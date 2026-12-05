@@ -14,10 +14,11 @@ import { buildCheckOfferInput, buildDraftIntroInput, buildSynthesisInput } from 
 import { checkOffer, draftIntro, synthesizeBrief } from "./calls";
 import { distinctShortNames, shortName } from "./demo";
 import designQuestionsFx from "./demo-fixtures/designQuestions.json";
-import { DEMO_IDS, DEMO_OFFER_TEXT } from "./demo-ids";
+import { DEMO_IDS, DEMO_OFFER_TEXT, DEMO_UNSOURCED_ID } from "./demo-ids";
 import { resetLlmRuntime } from "./engine";
 import { INTRO_MAX_WORDS, wordCount, type AnswerForLlm, type BriefItem, type Again } from "./schemas";
 import { mockTransport, setupRuntime } from "./test-helpers";
+import { REHEARSED_ANSWER_VARIANTS } from "./warm";
 
 const QUESTIONS = designQuestionsFx.entries[0].output.questions;
 const options = (field: string) => QUESTIONS.find((q) => q.field === field)?.options ?? [];
@@ -64,11 +65,22 @@ function contactLine(items: BriefItem[]): BriefItem {
   return c as BriefItem;
 }
 
+/**
+ * Grounding removes exactly the one deliberately unsourced line (cites DEMO_UNSOURCED_ID,
+ * the "$500 bonus" claim) as an unknown source, and keeps every other line.
+ */
+function expectOnlyUnsourcedDropped(items: BriefItem[], citable: Set<string>) {
+  expect(citable.has(DEMO_UNSOURCED_ID)).toBe(false);
+  const { kept, dropped } = groundBrief(items, citable);
+  expect(dropped).toHaveLength(1);
+  expect(dropped[0]).toMatchObject({ reason: "unknown_citation", unknownIds: [DEMO_UNSOURCED_ID] });
+  expect(dropped[0].item.text).toMatch(/\$500 bonus/);
+  expect(kept).toEqual(items.filter((i) => !i.citations.includes(DEMO_UNSOURCED_ID)));
+}
+
 /** Checks one brief against the live answer the judge gave. */
 function expectBriefFollowsAnswer(items: BriefItem[], live: AnswerForLlm, citable: Set<string>) {
-  const { kept, dropped } = groundBrief(items, citable);
-  expect(dropped).toEqual([]);
-  expect(kept).toHaveLength(items.length);
+  expectOnlyUnsourcedDropped(items, citable);
   for (const i of items) expect(i.citations.length).toBeGreaterThan(0);
   expect(items.some((i) => i.citations.includes(live.id))).toBe(true);
   if (live.id !== DEMO_IDS.answers.judgeB) {
@@ -175,10 +187,55 @@ describe("DEMO_MODE brief: every designQuestions option combination", () => {
     const { answers, evidence } = buildSynthesisInput(db, checkId) as NonNullable<ReturnType<typeof buildSynthesisInput>>;
     const live: AnswerForLlm = { id: "ans_live_num", daysToPay: 60, contact: null, again: null, live: true };
     const items = await synthesizeBrief([...answers, live], evidence, { mutualName: "Judge A", liveAnswerIds: [live.id] });
-    const { dropped } = groundBrief(items, new Set([...listCitableIdsForCheck(db, checkId), live.id]));
-    expect(dropped).toEqual([]);
+    expectOnlyUnsourcedDropped(items, new Set([...listCitableIdsForCheck(db, checkId), live.id]));
     expect(items.find((i) => i.kind === "red_flag")?.text).toContain("in 60 days");
-    expect(contactLine(items).text).toMatch(/not sure/);
+    // No contact tap: point at the email thread, never claim she was unsure.
+    expect(contactLine(items).text).toMatch(/past email thread/);
+    expect(contactLine(items).text).not.toMatch(/not sure/);
+    expect(contactLine(items).citations).toEqual([DEMO_IDS.evidence.lumenEmail]);
+  });
+
+  it("partial /a answers (no again; rate+contact; rate only) via submitAnswer's storage: grounded, nothing invented", async () => {
+    for (const [variant, tap] of Object.entries(REHEARSED_ANSWER_VARIANTS)) {
+      resetAndSeed(db);
+      const checkId = newCheck();
+      const routeId = routeToJudgeB(checkId);
+      const liveId = insertAnswer(db, { ...tap, routeId }).id;
+      const input = buildSynthesisInput(db, checkId) as NonNullable<ReturnType<typeof buildSynthesisInput>>;
+      const live = input.answers.find((a) => a.id === liveId) as AnswerForLlm;
+      if (variant !== "full") expect(live.again ?? null).toBeNull();
+      const items = await synthesizeBrief(input.answers, input.evidence, input.context);
+      expectOnlyUnsourcedDropped(items, listCitableIdsForCheck(db, checkId));
+      const text = items.map((i) => i.text).join("\n");
+      for (const i of items) expect(i.text).not.toMatch(/\{\{|\}\}|undefined|null/);
+
+      // Her rate line always cites her answer.
+      const rate = items.find((i) => i.kind === "ask_for" && /\$1,800 for one reel/.test(i.text));
+      expect(rate?.citations).toContain(liveId);
+
+      // The 97-days conflict is always there; with no `again` it never says she would (not) work with them again.
+      const conflict = items.find((i) => i.kind === "red_flag");
+      expect(conflict?.text).toMatch(/97 days late/);
+      expect(conflict?.citations).toContain(DEMO_IDS.answers.seedLate);
+      if (live.again == null) expect(conflict?.text).not.toMatch(/work with Lumen again|unsure/);
+
+      const contact = contactLine(items);
+      if (live.contact) {
+        expect(contact.text).toMatch(/Ask for Dana/);
+        expect(contact.citations).toContain(liveId);
+      } else {
+        expect(contact.text).toMatch(/past email thread/);
+        expect(contact.citations).not.toContain(liveId);
+      }
+      // Lines citing her answer only when they use something she said.
+      if (!live.daysToPay) expect(items.find((i) => /net-30 or 50% upfront/.test(i.text))?.citations).not.toContain(liveId);
+      expect(text).toContain("Judge A");
+
+      const offer = buildCheckOfferInput(db, checkId, { offerText: DEMO_OFFER_TEXT }) as NonNullable<ReturnType<typeof buildCheckOfferInput>>;
+      const claims = await checkOffer(offer.offerText, offer.answers, offer.publicFacts);
+      for (const c of claims) expect(c.reason).not.toMatch(/\{\{|\}\}/);
+      expect(claims.find((c) => c.claim.startsWith("Dana"))?.citations.includes(liveId)).toBe(Boolean(live.contact));
+    }
   });
 });
 
