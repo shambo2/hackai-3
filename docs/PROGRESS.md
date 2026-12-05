@@ -95,3 +95,12 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - product-judge 8/10@e6a53b5 (pre-Block 6)
 - Glass redesign: separate worktree branch worktree-agent-a58c5bd681929cbeb (e39604b), awaiting user approval.
 - merge-reviewer REQUEST_CHANGES@bca3fa0 (DECISIONS entries, fixed c851453; PR checks). Backlog: join.ts catch emit errors after commit; log fitToSchema fallback; /dev/ui still shows opener kind.
+
+## Glass redesign (branch worktree-agent-a58c5bd681929cbeb) gate results
+- User approved landing glass 2026-12-05 evening ("Yes, land it"), incl. softened primary button and neutral brief (red only for Contradicted + removed).
+- main (Block 5+6) merged in: 459d3ad. Neutral brief d534ba6, review fixes d5ba563.
+- ui PASS@d534ba6 (fixes in d5ba563: red flag 3 lines compact, citation groups nowrap, grey /dev/ui counter)
+- qa PASS@d5ba563 (633 tests incl. folding.test.ts 655e3af; e2e 4 tests ×3 = 12/12)
+- sec PASS@655e3af (UI-only diff, no findings)
+- Backlog (qa minors): extract + test stall headline hold (Board.tsx:162); export edgeStyle for test (GraphMap.tsx:54); "Why this path"/"Show answer" summaries <44px (board only); open "Show answer" summary needs sr-only label when gist empty; compact close hides pasted offer text at all sizes (confirm at 1920). Copy: labels repeat line verbs ("Ask for / Ask for…"), needs prompt change, post-demo.
+- 1440×900: red flag 3rd line pushes last Unverified offer claim below the panel fold (accepted; 1920 shows all).
