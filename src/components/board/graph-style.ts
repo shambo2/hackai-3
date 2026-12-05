@@ -46,17 +46,245 @@ export function pathKey(routes: readonly Route[]): string {
 }
 
 /**
- * Nodes that always carry a name on the map: you, the target brand, insiders found, and everyone
- * on a path that is not closed. People only on a closed (rerouted) path go quiet.
+ * Nodes that carry a name on the map: you, the target brand, and everyone on a path still in
+ * play (pending, forwarded, answered, stalled). People only on a closed (rerouted) path, insiders
+ * without a path, and all context go unlabelled; they are named on hover.
  */
 export function namedNodes(s: BoardSnapshot): Set<string> {
   const out = new Set<string>([s.target.id]);
   for (const n of s.graph.nodes) if (n.kind === "you") out.add(n.id);
-  const closedOnly = (id: string) => {
-    const on = s.routes.filter((r) => r.insiderId === id);
-    return on.length > 0 && on.every((r) => r.status === "rerouted");
-  };
-  for (const i of s.insiders) if (!closedOnly(i.id)) out.add(i.id);
   for (const r of s.routes) if (r.status !== "rerouted") for (const h of r.hops) out.add(h.id);
   return out;
+}
+
+/** Label priority when space is short: you, the brand, insiders, then the people between. */
+export function labelPriority(role: NodeRole): number {
+  return role === "you" ? 0 : role === "brand" ? 1 : role === "insider" ? 2 : role === "mutual" ? 3 : 4;
+}
+
+/* ------------------------------------------------------------------ */
+/* Geometry for the projector map: label placement and fit-to-bounds. */
+/* Pure and unit-tested (graph-style.test.ts). Units are graph units.  */
+/* ------------------------------------------------------------------ */
+
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** Overlap area of two boxes. */
+export const overlap = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+
+/** Area of `a` that falls outside `v`. */
+export const outside = (a: Box, v: Box) => (a.x1 - a.x0) * (a.y1 - a.y0) - overlap(a, v);
+
+/** True when the segment (x0,y0)-(x1,y1) crosses the box (Liang-Barsky clip). */
+export function segmentHitsBox(x0: number, y0: number, x1: number, y1: number, b: Box): boolean {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const clip = (p: number, q: number) => {
+    if (p === 0) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+  return clip(-dx, x0 - b.x0) && clip(dx, b.x1 - x0) && clip(-dy, y0 - b.y0) && clip(dy, b.y1 - y0);
+}
+
+export interface LabelRequest {
+  id: string;
+  /** Node centre. */
+  x: number;
+  y: number;
+  /** Node radius (graph units). */
+  r: number;
+  /** Text box (graph units). */
+  w: number;
+  h: number;
+}
+
+export interface LabelSpot {
+  /** Text anchor (use with align/baseline). */
+  x: number;
+  y: number;
+  align: CanvasTextAlign;
+  baseline: CanvasTextBaseline;
+  box: Box;
+  /** Set when the label sits away from its node: draw a hairline from node edge to label. */
+  leader: { x0: number; y0: number; x1: number; y1: number } | null;
+}
+
+/** 8 compass spots in preference order: below, above, right, left, then the diagonals. */
+const DIRS: readonly [number, number][] = [
+  [0, 1],
+  [0, -1],
+  [1, 0],
+  [-1, 0],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+
+function spotFor(req: LabelRequest, dx: number, dy: number, dist: number, far: boolean): LabelSpot {
+  const { x, y, w, h } = req;
+  const diag = dx !== 0 && dy !== 0 ? Math.SQRT1_2 : 1;
+  const ax = x + dx * dist * diag;
+  const ay = y + dy * dist * diag;
+  const align: CanvasTextAlign = dx > 0 ? "left" : dx < 0 ? "right" : "center";
+  const baseline: CanvasTextBaseline = dy > 0 ? "top" : dy < 0 ? "bottom" : "middle";
+  const bx0 = align === "left" ? ax : align === "right" ? ax - w : ax - w / 2;
+  const by0 = baseline === "top" ? ay : baseline === "bottom" ? ay - h : ay - h / 2;
+  const box = { x0: bx0, y0: by0, x1: bx0 + w, y1: by0 + h };
+  const leader = far ? { x0: x + dx * req.r * diag, y0: y + dy * req.r * diag, x1: ax, y1: ay } : null;
+  return { x: ax, y: ay, align, baseline, box, leader };
+}
+
+export interface PlaceOptions {
+  /** Gap between node edge and label (graph units). */
+  gap: number;
+  /** Visible area; labels outside it are heavily penalised. */
+  view: Box;
+  /** Every node's disc as a box (labels avoid covering any node). */
+  nodes: readonly (Box & { id: string })[];
+  /** Lit path segments; labels prefer not to sit on the warm path. */
+  segments: readonly [number, number, number, number][];
+}
+
+/**
+ * Collision-avoiding label placement. Labels arrive in priority order (most important first) and
+ * each takes its cheapest spot among 8 near and 8 far (leader-line) candidates, given the labels
+ * already placed, every node, the lit path and the view edge. A second pass lets each label move
+ * once with all others fixed. Deterministic, ~16 x n x (n + nodes) box tests: cheap for < 30 labels.
+ */
+export function placeLabels(reqs: readonly LabelRequest[], o: PlaceOptions): Map<string, LabelSpot> {
+  const cands = reqs.map((r) => {
+    const near = r.r + o.gap;
+    const far = near + Math.max(r.h * 1.6, o.gap * 4);
+    return [...DIRS.map(([dx, dy]) => spotFor(r, dx, dy, near, false)), ...DIRS.map(([dx, dy]) => spotFor(r, dx, dy, far, true))];
+  });
+  const chosen: (LabelSpot | null)[] = reqs.map(() => null);
+  const cost = (i: number, s: LabelSpot) => {
+    const area = (s.box.x1 - s.box.x0) * (s.box.y1 - s.box.y0);
+    let c = outside(s.box, o.view) * 40;
+    for (let j = 0; j < chosen.length; j++) {
+      const other = chosen[j];
+      if (j !== i && other) c += overlap(s.box, other.box) * 25;
+    }
+    for (const n of o.nodes) c += overlap(s.box, n) * (n.id === reqs[i].id ? 10 : 8);
+    for (const [x0, y0, x1, y1] of o.segments) if (segmentHitsBox(x0, y0, x1, y1, s.box)) c += area * 0.6;
+    if (s.leader) c += area * 0.9;
+    return c;
+  };
+  const best = (i: number) => {
+    let pick = cands[i][0];
+    let low = Infinity;
+    cands[i].forEach((s, k) => {
+      const c = cost(i, s) + k * 1e-3 * (s.box.x1 - s.box.x0) * (s.box.y1 - s.box.y0);
+      if (c < low) {
+        low = c;
+        pick = s;
+      }
+    });
+    return pick;
+  };
+  for (let i = 0; i < reqs.length; i++) chosen[i] = best(i);
+  for (let i = 0; i < reqs.length; i++) chosen[i] = best(i);
+  return new Map(reqs.map((r, i) => [r.id, chosen[i]!]));
+}
+
+export interface FitPoint {
+  x: number;
+  y: number;
+  /** Screen pixels to keep clear left/right of this point (half a label plus margin). */
+  padX: number;
+  /** Screen pixels to keep clear above/below this point. */
+  padY: number;
+}
+
+/** Screen pixels the camera keeps clear on each side (e.g. the status legend along the bottom). */
+export interface Inset {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+const NO_INSET: Inset = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/**
+ * Camera that fits every point (plus its screen-pixel padding) into a w x h viewport minus `inset`.
+ * Solves per axis for the largest zoom k such that the padded extent fits, then clamps. Returns
+ * the graph point to centre the camera on (shifted so the cast centres in the inset area).
+ */
+export function fitView(
+  points: readonly FitPoint[],
+  w: number,
+  h: number,
+  minK: number,
+  maxK: number,
+  inset: Inset = NO_INSET,
+): { cx: number; cy: number; k: number } {
+  if (!points.length || w <= 0 || h <= 0) return { cx: 0, cy: 0, k: 1 };
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs);
+  const y0 = Math.min(...ys);
+  const y1 = Math.max(...ys);
+  const padX = Math.max(...points.map((p) => p.padX));
+  const padY = Math.max(...points.map((p) => p.padY));
+  const aw = w - inset.left - inset.right;
+  const ah = h - inset.top - inset.bottom;
+  const kx = x1 > x0 ? Math.max(1, aw - 2 * padX) / (x1 - x0) : Infinity;
+  const ky = y1 > y0 ? Math.max(1, ah - 2 * padY) / (y1 - y0) : Infinity;
+  const raw = Math.min(maxK, Math.max(minK, Math.min(kx, ky)));
+  const k = Number.isFinite(raw) ? raw : maxK;
+  return { cx: (x0 + x1) / 2 - (inset.left - inset.right) / 2 / k, cy: (y0 + y1) / 2 - (inset.top - inset.bottom) / 2 / k, k };
+}
+
+/** Rotate a point about the origin ("you" is pinned at the origin). */
+export function rotate(x: number, y: number, angle: number): { x: number; y: number } {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return { x: x * c - y * s, y: x * s + y * c };
+}
+
+/**
+ * Quarter turn that best fills a w x h frame: 0 (as laid out) or PI/2 (turned a quarter). A wide
+ * cast in a tall panel (the brief-ready board) turns, so it fills the panel instead of sitting as
+ * a strip in an empty box. Hysteresis: the map only turns when the other orientation zooms at
+ * least `gain` times closer, so it never flips back and forth.
+ */
+export function bestTurn(
+  points: readonly FitPoint[],
+  w: number,
+  h: number,
+  current: number,
+  minK: number,
+  maxK: number,
+  inset: Inset = NO_INSET,
+  gain = 1.3,
+): number {
+  const at = (angle: number) =>
+    fitView(
+      points.map((p) => ({ ...rotate(p.x, p.y, angle), padX: p.padX, padY: p.padY })),
+      w,
+      h,
+      minK,
+      maxK,
+      inset,
+    ).k;
+  const other = current === 0 ? Math.PI / 2 : 0;
+  return at(other) >= at(current) * gain ? other : current;
 }

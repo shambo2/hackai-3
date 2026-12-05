@@ -117,6 +117,13 @@ export const tieLabel: Record<TieType, string> = {
   contact: "Contact",
   met: "Met in person",
 };
+/** Tie strength in plain words (the board never shows raw tie weights). */
+export type TieStrength = "strong" | "medium" | "weak";
+export const tieStrengthLabel: Record<TieStrength, string> = { strong: "strong tie", medium: "medium tie", weak: "weak tie" };
+/** Weight 0..1 to a word: >= 0.75 strong (met, emailed often), >= 0.45 medium, else weak. */
+export function tieStrength(weight: number): TieStrength {
+  return weight >= 0.75 ? "strong" : weight >= 0.45 ? "medium" : "weak";
+}
 export const briefKindLabel: Record<BriefKind, string> = {
   ask_for: "Ask for",
   avoid: "Avoid",
@@ -189,34 +196,47 @@ export const graph = {
     requesterFill: board.ink,
     insiderRing: board.accent,
     insiderRingWidth: 2.5,
-    contextAlpha: 0.28,
+    /** Nodes grow with zoom up to this scale, then hold their screen size (no giant discs when the camera fits a small cast). */
+    maxScale: 1.4,
+  },
+  /** Camera: fit the named cast with label-sized padding (screen px) on every phase change. */
+  fit: {
+    minZoom: 0.4,
+    maxZoom: 3,
+    margin: 24,
+    /** Screen px kept clear: the route-status legend sits along the bottom-left of the map panel. */
+    inset: { top: 8, right: 8, bottom: 56, left: 8 },
   },
   label: {
     font: "600 18px var(--font-sans-face), system-ui, sans-serif",
     fontFallback: "600 18px system-ui, sans-serif",
     size: 18,
-    minZoomForContext: 1.6,
     color: board.ink,
     mutedColor: board.inkMuted,
     haloColor: board.bg,
     haloWidth: 4,
     offsetY: 8,
+    /** Hairline from a node to a label that had to move away from it (collision avoidance). */
+    leaderColor: board.lineStrong,
+    leaderWidth: 1.5,
   },
   edge: {
     context: { color: "#2a303b", width: 1 },
-    /** Pending: ember at 60 % alpha, thin, no glow (not yet live). */
-    pending: { color: board.accent, width: 2.5, alpha: 0.6 },
-    /** Forwarded (in flight): the one glowing line on screen. */
-    path: { color: board.accent, width: 6, glow: 14 },
-    answered: { color: board.cat.jade, width: 5 },
+    /** Pending: solid ember, 4 px, no glow. Reads as "a warm path" from the back row; not yet live. */
+    pending: { color: board.accent, width: 4, alpha: 0.9 },
+    /** Forwarded (in flight): the thickest line on screen and the only one that glows. */
+    path: { color: board.accent, width: 7, glow: 14 },
+    answered: { color: board.cat.jade, width: 6 },
     /** Stalled: full-strength grey, 4 px, long dashes, so it reads at 5 m. */
     stalled: { color: board.cat.stalled, width: 4, dash: [10, 8] as number[] },
     rerouted: { color: board.cat.cyan, width: 2, dash: [2, 8] as number[], alpha: 0.5 },
     particle: { color: board.accent, width: 4, speed: 0.012, count: 2 },
+    /** Dark casing drawn under every lit path so it separates from crossing context edges. */
+    casing: { color: board.bg, extra: 4 },
   },
   focus: {
     /** Non-path nodes and edges fade to this alpha when a path is focused. */
-    dimAlpha: 0.22,
+    dimAlpha: 0.18,
     hoverRing: board.ink,
   },
 } as const;

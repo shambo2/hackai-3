@@ -87,9 +87,12 @@ describe("primitives render", () => {
     expect(out).toContain("var(--fs-cite)");
   });
 
-  it("TieBadge never truncates the weight", () => {
+  it("TieBadge never truncates the tie strength and says it in words, not percent", () => {
     const out = html(h(TieBadge, { type: "met", weight: 0.8 }));
-    expect(out).toContain('<span class="min-w-0 truncate">Met in person</span><span class="tabular shrink-0">80%</span>');
+    expect(out).toContain('<span class="min-w-0 truncate">Met in person</span><span class="tabular shrink-0"><span aria-hidden="true" class="mr-1.5">·</span>strong tie</span>');
+    expect(out).not.toContain("80%");
+    expect(html(h(TieBadge, { type: "community", weight: 0.5 }))).toContain("medium tie");
+    expect(html(h(TieBadge, { type: "contact", weight: 0.3 }))).toContain("weak tie");
     expect(out).not.toContain("opacity");
   });
 
@@ -268,8 +271,7 @@ describe("primitives render", () => {
     expect(out).toContain("left:calc(var(--hop) / 2 + 0 * (100% - var(--hop)) / 2)");
     expect(out).toContain("left:calc(var(--hop) / 2 + 0.5 * (100% - var(--hop)) / 2)");
     expect(out).toContain("w-max min-w-max");
-    expect(out).not.toMatch(/Community<\/span>[^]*truncate[^"]*">72%/);
-    expect(out).toContain('<span class="whitespace-nowrap @max-[26rem]:sr-only">Community</span><span class="tabular shrink-0">72%</span>');
+    expect(out).toContain('<span class="whitespace-nowrap @max-[26rem]:sr-only">Community</span><span class="tabular shrink-0"><span aria-hidden="true" class="mr-1.5 @max-[26rem]:sr-only">·</span>medium tie</span>');
   });
 
   it("PathTrail responsive switches on its own container width", () => {
