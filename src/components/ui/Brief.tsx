@@ -27,11 +27,13 @@ export interface BriefItemProps {
   index?: number;
   /** Animate in (stagger) when the brief first appears. */
   animate?: boolean;
+  /** Global source number per citation (matches a Sources list); defaults to 1..n per line. */
+  citationNumbers?: readonly (number | string)[];
   className?: string;
 }
 
 /** One talking point with visible citations. */
-export function BriefItem({ kind, children, citations, index = 0, animate = true, className }: BriefItemProps) {
+export function BriefItem({ kind, children, citations, index = 0, animate = true, citationNumbers, className }: BriefItemProps) {
   // F9: never show an uncited brief line, even if untyped data slips through.
   if (!Array.isArray(citations) || citations.length === 0) return null;
   const k = kindStyle[kind];
@@ -54,7 +56,7 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
         <p className={cn("mt-0.5 text-ink text-pretty", kind === "opener" ? "font-serif text-lead leading-snug" : "text-body")}>
           {children}
           {citations.map((c, i) => (
-            <CitationMark key={c.id} source={c} index={i + 1} />
+            <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />
           ))}
         </p>
       </div>
@@ -84,11 +86,13 @@ export interface FlagRowProps {
   citations?: CitationSource[];
   index?: number;
   animate?: boolean;
+  /** Global source number per citation; defaults to 1..n per row. */
+  citationNumbers?: readonly (number | string)[];
   className?: string;
 }
 
 /** One checked claim in the red-flags panel. */
-export function FlagRow({ claim, status, reason, citations = [], index = 0, animate = true, className }: FlagRowProps) {
+export function FlagRow({ claim, status, reason, citations = [], index = 0, animate = true, citationNumbers, className }: FlagRowProps) {
   const bar = `var(--claim-${status})`;
   return (
     <li
@@ -107,7 +111,7 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
           <p className="mt-1 text-caption text-ink-muted text-pretty">
             {reason}
             {citations.map((c, i) => (
-              <CitationMark key={c.id} source={c} index={i + 1} />
+              <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />
             ))}
           </p>
         ) : null}

@@ -2,6 +2,7 @@
 
 import { BriefItem, BriefItemSkeleton, FlagRow, Icon, type CitationSource as UiCitation } from "@/components/ui";
 import type { Brief, CitationSource, OfferFlag } from "@/lib/api/contracts";
+import { indexSources, numbersFor, type SourceIndex } from "@/lib/client/citations";
 
 /** Contract citation -> CitationMark source; links to the cited answer when it is on this page. */
 export function toUiCitation(c: CitationSource, anchors?: ReadonlySet<string>): UiCitation {
@@ -19,10 +20,13 @@ export interface BriefListProps {
   /** Skeleton lines while the brief is being written. */
   pendingLines?: number;
   animate?: boolean;
+  /** Page-wide source numbering (brief + offer flags); defaults to this brief alone. */
+  sources?: SourceIndex;
 }
 
 /** The grounded talking points. Uncited lines never render (F9); the dropped count is said out loud. */
-export function BriefList({ brief, anchors, pendingLines = 3, animate = true }: BriefListProps) {
+export function BriefList({ brief, anchors, pendingLines = 3, animate = true, sources }: BriefListProps) {
+  const idx = sources ?? indexSources(brief.items);
   const skeletons = brief.ready ? 0 : Math.max(1, pendingLines - brief.items.length);
   return (
     <div className="flex flex-col gap-2">
@@ -31,7 +35,7 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true }: 
           const cites = item.citations.map((c) => toUiCitation(c, anchors));
           if (!nonEmpty(cites)) return null;
           return (
-            <BriefItem key={item.id} kind={item.kind} citations={cites} index={i} animate={animate}>
+            <BriefItem key={item.id} kind={item.kind} citations={cites} citationNumbers={numbersFor(item.citations, idx)} index={i} animate={animate}>
               {item.text}
             </BriefItem>
           );
@@ -52,7 +56,8 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true }: 
   );
 }
 
-export function FlagList({ flags, anchors, animate = true }: { flags: readonly OfferFlag[]; anchors?: ReadonlySet<string>; animate?: boolean }) {
+export function FlagList({ flags, anchors, animate = true, sources }: { flags: readonly OfferFlag[]; anchors?: ReadonlySet<string>; animate?: boolean; sources?: SourceIndex }) {
+  const idx = sources ?? indexSources([], flags);
   return (
     <ul className="flex flex-col gap-2" aria-label="Claims in the offer">
       {flags.map((f, i) => (
@@ -62,6 +67,7 @@ export function FlagList({ flags, anchors, animate = true }: { flags: readonly O
           status={f.status}
           reason={f.reason}
           citations={f.citations.map((c) => toUiCitation(c, anchors))}
+          citationNumbers={numbersFor(f.citations, idx)}
           index={i}
           animate={animate}
         />

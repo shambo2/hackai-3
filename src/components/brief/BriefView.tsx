@@ -6,16 +6,14 @@ import { BRAND } from "@/config/brand";
 import { Button, Card, ErrorState, SectionHeader, Skeleton, SkeletonText, Theme, buttonClasses, evidenceLabel, type ThemeName } from "@/components/ui";
 import type { BriefPage, CitationSource } from "@/lib/api/contracts";
 import { getBrief } from "@/lib/client/api";
+import { indexSources } from "@/lib/client/citations";
 import { formatDate } from "@/lib/client/format";
 import { useLoad } from "@/lib/client/hooks";
 import { BriefList, FlagList } from "./BriefList";
 
 /** Every distinct source cited by the brief and the offer flags, in first-cited order. */
 export function collectSources(page: BriefPage): CitationSource[] {
-  const seen = new Map<string, CitationSource>();
-  for (const item of page.brief.items) for (const c of item.citations) if (!seen.has(c.id)) seen.set(c.id, c);
-  for (const f of page.offerFlags) for (const c of f.citations) if (!seen.has(c.id)) seen.set(c.id, c);
-  return [...seen.values()];
+  return indexSources(page.brief.items, page.offerFlags).sources;
 }
 
 /** The board theme on screen; the light theme on paper (beforeprint/afterprint). */
@@ -58,8 +56,9 @@ export function BriefViewSkeleton() {
 export function BriefView({ checkId }: { checkId: string }) {
   const page = useLoad<BriefPage>(() => getBrief(checkId), { pollWhile: (d) => !d.brief.ready, pollMs: 3000 });
   const [copied, setCopied] = useState(false);
-  const sources = useMemo(() => (page.data ? collectSources(page.data) : []), [page.data]);
-  const anchors = useMemo(() => new Set(sources.map((s) => s.id)), [sources]);
+  const index = useMemo(() => (page.data ? indexSources(page.data.brief.items, page.data.offerFlags) : null), [page.data]);
+  const sources = index?.sources ?? [];
+  const anchors = useMemo(() => new Set(index?.sources.map((s) => s.id) ?? []), [index]);
 
   if (page.loading && !page.data) return <BriefViewSkeleton />;
   if (page.error && !page.data) {
@@ -118,7 +117,7 @@ export function BriefView({ checkId }: { checkId: string }) {
       <Card as="section" aria-labelledby="points-h" padding="lg" className="flex flex-col gap-3">
         <SectionHeader id="points-h" title="Talking points" description={d.brief.ready ? "Every line cites an answer or a receipt. Tap a number to see it." : "Still being written. This page updates by itself."} />
         <div aria-live="polite">
-          <BriefList brief={d.brief} anchors={anchors} animate={false} />
+          <BriefList brief={d.brief} anchors={anchors} animate={false} sources={index ?? undefined} />
         </div>
       </Card>
 
@@ -135,7 +134,7 @@ export function BriefView({ checkId }: { checkId: string }) {
       {d.offerFlags.length ? (
         <Card as="section" aria-labelledby="offer-h" padding="lg" className="flex flex-col gap-3">
           <SectionHeader id="offer-h" title="Offer check" description="Claims from the offer you pasted, checked against what insiders said." />
-          <FlagList flags={d.offerFlags} anchors={anchors} animate={false} />
+          <FlagList flags={d.offerFlags} anchors={anchors} animate={false} sources={index ?? undefined} />
         </Card>
       ) : null}
 

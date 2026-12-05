@@ -150,8 +150,8 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
       aria-busy={loading || undefined}
       className={cn("@container rounded-md border border-line bg-raised p-4", fresh && "motion-arrive", className)}
     >
-      {/* Numbers never truncate; only "Ask for" may. Three columns once the card is wide enough. */}
-      <div className="flex flex-wrap gap-x-8 gap-y-4 @[26rem]:grid @[26rem]:grid-cols-[auto_auto_minmax(0,1fr)]">
+      {/* Numbers never truncate. "Ask for" is free text: always its own row, wrapping, never cut. */}
+      <div className="flex flex-wrap gap-x-8 gap-y-4">
         <Field label="Paid">{loading ? <Skeleton shape="text" width="5ch" /> : rate ?? "—"}</Field>
         <Field
           label="Days to pay"
@@ -169,7 +169,7 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
         >
           {loading ? <Skeleton shape="text" width="3ch" /> : daysToPay !== undefined ? `${daysToPay}d` : "—"}
         </Field>
-        <Field label="Ask for" truncate className="basis-full @[26rem]:basis-auto">
+        <Field label="Ask for" wrap className="basis-full">
           {loading ? <Skeleton shape="text" width="7ch" /> : contact ?? "—"}
         </Field>
       </div>
@@ -204,24 +204,23 @@ interface FieldProps {
   tone?: "danger";
   /** Inline qualifier after the value, e.g. an icon + "late". */
   after?: ReactNode;
-  /** Only free text (a contact name) may truncate; numbers never do. */
-  truncate?: boolean;
+  /** Free text (a contact name) wraps onto more lines; numbers never break. */
+  wrap?: boolean;
   className?: string;
 }
 
-function Field({ label, children, tone, after, truncate, className }: FieldProps) {
+function Field({ label, children, tone, after, wrap, className }: FieldProps) {
   return (
-    <div className={cn(truncate && "min-w-0", className)}>
+    <div className={cn(wrap && "min-w-0", className)}>
       <p className="whitespace-nowrap text-micro font-semibold uppercase tracking-[0.1em] text-ink-subtle">{label}</p>
       <p
         className={cn(
           "tabular mt-0.5 text-title font-semibold tracking-tight",
-          truncate ? "truncate" : "flex flex-wrap items-baseline gap-x-2 whitespace-nowrap",
+          wrap ? "break-words text-pretty" : "flex flex-wrap items-baseline gap-x-2 whitespace-nowrap",
           tone === "danger" ? "text-danger" : "text-ink",
         )}
-        title={truncate && typeof children === "string" ? children : undefined}
       >
-        {truncate ? children : <span>{children}</span>}
+        {wrap ? children : <span>{children}</span>}
         {after}
       </p>
     </div>

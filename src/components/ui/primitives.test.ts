@@ -148,13 +148,28 @@ describe("primitives render", () => {
     expect(html(h(FlagRow, { claim: "Pay a fee", status: "contradicted" }))).toContain("Contradicted");
   });
 
+  it("BriefItem and FlagRow show global citation numbers when given", () => {
+    const cites = [
+      { id: "ans_7", kind: "answer" as const },
+      { id: "ev_14", kind: "invoice" as const },
+    ] as const;
+    const item = html(h(BriefItem, { kind: "ask_for", citations: [...cites], citationNumbers: [3, 1], children: "x" }));
+    expect(item.indexOf(">3<")).toBeGreaterThan(-1);
+    expect(item.indexOf(">3<")).toBeLessThan(item.indexOf(">1<"));
+    const flag = html(h(FlagRow, { claim: "Fee", status: "contradicted", reason: "No fees", citations: [...cites], citationNumbers: [4, 2] }));
+    expect(flag).toContain(">4<");
+    expect(flag).toContain(">2<");
+  });
+
   it("AnswerCard flags late payment in words and never truncates numbers", () => {
     const out = html(h(AnswerCard, { answerId: "ans_3", rate: "$1,800", daysToPay: 97, contact: "Brand-Partnerships-Team" }));
     expect(out).toContain("text-danger");
     expect(out).toContain("late");
     expect(out).toContain("<span>$1,800</span>");
     expect(out).not.toMatch(/truncate[^"]*"><span>\$1,800/);
-    expect(out).toContain('title="Brand-Partnerships-Team"');
+    // "Ask for" is free text: its own full-width row, wrapping, never cut to "Dana…".
+    expect(out).toMatch(/basis-full[^>]*><p[^>]*>Ask for<\/p><p class="[^"]*break-words[^"]*">Brand-Partnerships-Team<\/p>/);
+    expect(out).not.toContain("truncate\">Brand");
     expect(html(h(AnswerCard, { answerId: "ans_3", loading: true }))).toContain('aria-busy="true"');
   });
 
