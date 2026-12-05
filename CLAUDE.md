@@ -36,6 +36,12 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 | `product-judge` | End of each build block: scores the app against the brief, PRD scope and the 4-minute demo as a judge would |
 | `merge-reviewer` | Before **every** merge to `main`: full diff review, verdict APPROVE / REQUEST_CHANGES |
 
+### Oversight (on top of everything)
+
+| Agent | When |
+| --- | --- |
+| `overseer` | At every milestone: after each batch of builder hand-offs, before every `/merge-main`, at the end of each block, and whenever something feels off. Reviews the whole process: gates actually followed, layers integrating, demo simplicity, schedule, unowned risks. Appends to `docs/OVERSIGHT.md`. A RED health stops feature work until fixed or escalated to the user. |
+
 ### Gates (non-negotiable)
 
 1. Builder finishes → `qa-engineer` passes → (UI touched) `ui-reviewer` passes → (sensitive area) `security-privacy` passes.
