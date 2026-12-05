@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiStep } from "@/lib/api/contracts";
-import { aiStepLabel, orderedSteps, sharedSource } from "./ai-steps";
+import { aiSourceSummary, aiStepLabel, orderedSteps, sharedSource } from "./ai-steps";
 
 const at = "2026-12-06T15:00:00.000Z";
 const step = (p: Partial<AiStep> & Pick<AiStep, "step">): AiStep => ({
@@ -21,7 +21,7 @@ describe("ai-steps", () => {
     expect(aiStepLabel(step({ step: "matchEvidence", details: [d("Post for Lumen")] }))).toBe("Matched 1 post");
     expect(aiStepLabel(step({ step: "designQuestions", details: [d("a"), d("b"), d("c"), d("d")] }))).toBe("Wrote 4 questions");
     expect(aiStepLabel(step({ step: "synthesizeBrief", summary: "Drafted 6 lines" }))).toBe("Drafted 6 lines");
-    expect(aiStepLabel(step({ step: "grounding", source: "code", details: [d("Lumen loves you", "No source")] }))).toBe("Dropped 1 uncited");
+    expect(aiStepLabel(step({ step: "grounding", source: "code", details: [d("Lumen loves you", "No source")] }))).toBe("Dropped 1 line with no source");
     expect(aiStepLabel(step({ step: "grounding", source: "code", summary: "Checked every citation: all 6 lines cite a real answer or record" }))).toBe("Every line cited");
     expect(aiStepLabel(step({ step: "checkOffer", details: [d("1"), d("2"), d("3"), d("4"), d("5"), d("6")] }))).toBe("Checked 6 claims");
   });
@@ -43,5 +43,13 @@ describe("ai-steps", () => {
     expect(sharedSource([step({ step: "parseTarget", source: "model" })])).toBe("live");
     expect(sharedSource([step({ step: "parseTarget", source: "demo" }), step({ step: "matchEvidence", source: "model" })])).toBeNull();
     expect(sharedSource([])).toBeNull();
+  });
+});
+
+describe("aiSourceSummary (/admin)", () => {
+  it("says where the AI output came from", () => {
+    expect(aiSourceSummary([])).toBe("No AI steps yet");
+    expect(aiSourceSummary([step({ step: "parseTarget" }), step({ step: "matchEvidence" }), step({ step: "grounding", source: "code" })])).toBe("All cached (2 steps)");
+    expect(aiSourceSummary([step({ step: "parseTarget", source: "demo" }), step({ step: "matchEvidence", source: "model" }), step({ step: "checkOffer", source: "model" })])).toBe("1 demo, 2 live");
   });
 });

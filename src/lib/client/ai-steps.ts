@@ -47,11 +47,19 @@ export function aiStepLabel(s: AiStep): string {
       return `Drafted ${plural(n, "line")}`;
     case "grounding":
       // Only the listed lines count: the summary also mentions how many were kept.
-      return s.details.length ? `Dropped ${s.details.length} uncited` : "Every line cited";
+      return s.details.length ? `Dropped ${plural(s.details.length, "line")} with no source` : "Every line cited";
     case "checkOffer":
       return `Checked ${plural(n, "claim")}`;
   }
 }
+
+/** Where a step's output came from, in plain words (detail card, tooltip and /admin). */
+export const AI_SOURCE_DETAIL: Record<AiStepSource, string> = {
+  model: "Live: the model ran just now.",
+  cache: "Cached: real model output, saved earlier.",
+  demo: "Demo: a prepared answer, no model call.",
+  code: "Checked by code, not the model.",
+};
 
 /** Latest step of each kind, in pipeline order. */
 export function orderedSteps(steps: readonly AiStep[]): AiStep[] {
@@ -68,4 +76,15 @@ export function sharedSource(steps: readonly AiStep[]): string | null {
   const sources = new Set(steps.filter((s) => s.source !== "code").map((s) => s.source));
   if (sources.size !== 1) return null;
   return AI_SOURCE_LABEL[[...sources][0]];
+}
+
+/** One line for /admin: where this check's AI output came from ("All cached (5 steps)", "3 cached, 2 live"). */
+export function aiSourceSummary(steps: readonly AiStep[]): string {
+  const model = orderedSteps(steps).filter((s) => s.source !== "code");
+  if (!model.length) return "No AI steps yet";
+  const shared = sharedSource(model);
+  if (shared) return `All ${shared} (${model.length} ${model.length === 1 ? "step" : "steps"})`;
+  const counts = new Map<string, number>();
+  for (const s of model) counts.set(AI_SOURCE_LABEL[s.source], (counts.get(AI_SOURCE_LABEL[s.source]) ?? 0) + 1);
+  return [...counts].map(([label, n]) => `${n} ${label}`).join(", ");
 }
