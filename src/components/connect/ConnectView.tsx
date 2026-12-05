@@ -148,7 +148,7 @@ export function ConnectView() {
       <LiveRegion message={result ? `${summaryLine(result)}. ${resultHeadline(result)}.` : ""} />
 
       {result ? (
-        <Card as="section" tone="focus" padding="lg" aria-labelledby="connect-result" className="flex flex-col gap-6">
+        <Card as="section" tone="glass" padding="lg" aria-labelledby="connect-result" className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
             <h2 id="connect-result" className="text-title font-semibold text-ink">
               {resultHeadline(result)}
@@ -159,7 +159,7 @@ export function ConnectView() {
 
 
           {matches.length ? (
-            <ul className="flex flex-col divide-y divide-line" aria-label="Creators you share buyers with">
+            <ul className="flex flex-col gap-1" aria-label="Creators you share buyers with">
               {matches.map((m) => (
                 <li key={m.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
                   <p className="min-w-0 text-lead text-ink text-pretty">

@@ -10,15 +10,16 @@ export function PhoneShell({ children, action, eyebrow }: { children: ReactNode;
   return (
     <Theme theme="auto" root className="flex flex-col">
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-6 pt-6">
-        <p className="flex items-center justify-between gap-3 text-micro font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+        <p className="flex items-center justify-between gap-3 text-caption font-semibold text-ink-subtle">
           <span>{BRAND.name}</span>
-          {eyebrow ? <span className="min-w-0 truncate normal-case tracking-normal">{eyebrow}</span> : null}
+          {eyebrow ? <span className="min-w-0 truncate font-medium">{eyebrow}</span> : null}
         </p>
         {children}
       </main>
       {action ? (
-        <div className="sticky bottom-0 z-10 border-t border-line bg-bg">
-          <div className="mx-auto w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">{action}</div>
+        // The action floats in a glass tray over the content (thumb zone, safe-area aware); the tap target is unchanged.
+        <div className="sticky bottom-0 z-10 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+          <div className="glass mx-auto w-full max-w-md rounded-[34px] p-2">{action}</div>
         </div>
       ) : null}
     </Theme>
@@ -50,7 +51,7 @@ export function PhoneMessage({
 }) {
   return (
     <Card
-      tone={tone === "success" ? "raised" : "default"}
+      tone="glass"
       padding="lg"
       className="motion-arrive flex flex-col items-start gap-3"
       role="status"
