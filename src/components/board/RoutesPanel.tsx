@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState, EvidenceChip, Skeleton, StatusPill, TieBadge, cn } from "@/components/ui";
+import { EmptyState, EvidenceChip, Icon, Skeleton, StatusPill, TieBadge, cn } from "@/components/ui";
 import type { BoardSnapshot, Route } from "@/lib/api/contracts";
 import { ageDays, countdown } from "@/lib/client/format";
 
@@ -77,6 +77,8 @@ export function RoutesPanelBody({ snapshot, now, variant = "full" }: { snapshot:
       />
     );
   }
+  // Detailed: only the best open path shows its "why" (ties and records); the others fold it away, one tap to open.
+  const firstOpen = routes.find((r) => r.status === "pending" || r.status === "forwarded")?.id;
   return (
     <ol className="flex flex-col" aria-label="Warm paths, best first">
       {routes.map((r) => {
@@ -100,6 +102,7 @@ export function RoutesPanelBody({ snapshot, now, variant = "full" }: { snapshot:
             </div>
             {compact ? null : <p className="tabular min-w-0 text-caption text-ink-muted text-pretty">{routeCaption(r, all, now)}</p>}
             {ties.length || chips.length ? (
+              <WhyFold folded={r.id !== firstOpen}>
               <div className="flex min-w-0 flex-wrap gap-2" aria-label={`Why ${r.insiderName}`}>
                 {ties.map((h) => (
                   <TieBadge key={h.id} type={h.tie!} weight={h.tieWeight ?? undefined} size="sm" fit />
@@ -115,11 +118,26 @@ export function RoutesPanelBody({ snapshot, now, variant = "full" }: { snapshot:
                   />
                 ))}
               </div>
+              </WhyFold>
             ) : null}
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/** Folded: a native disclosure ("Why this path"), so it works without JS and by keyboard. */
+function WhyFold({ folded, children }: { folded: boolean; children: React.ReactNode }) {
+  if (!folded) return <>{children}</>;
+  return (
+    <details className="group">
+      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-full text-caption font-medium text-ink-subtle hover:text-ink [&::-webkit-details-marker]:hidden">
+        Why this path
+        <Icon name="chevronRight" className="shrink-0 group-open:rotate-90 motion-safe:transition-transform" />
+      </summary>
+      <div className="pt-1">{children}</div>
+    </details>
   );
 }
 

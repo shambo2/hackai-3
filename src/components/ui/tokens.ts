@@ -79,6 +79,32 @@ export const light = {
   },
 } as const;
 
+/**
+ * Materials (globals.css "Materials", docs/DESIGN.md). The numbers the contrast tests use:
+ * the field's two lights (colour + peak alpha over bg), the glass scrim (fill + alpha) and the
+ * plate alpha (white on dark, over whatever is under it). Keep in sync with globals.css.
+ */
+export const materials = {
+  board: {
+    fieldLights: [
+      { rgb: "255 143 69", hex: "#ff8f45", alpha: 0.1 },
+      { rgb: "125 180 255", hex: "#7db4ff", alpha: 0.08 },
+    ],
+    glass: { rgb: "16 19 26", hex: "#10131a", alpha: 0.82 },
+    glassSolid: "#11141b",
+    /** plate-strong (the brighter plate); plate is 0.04. */
+    plateAlpha: 0.06,
+  },
+  light: {
+    fieldLights: [
+      { rgb: "240 122 42", hex: "#f07a2a", alpha: 0.07 },
+      { rgb: "27 89 184", hex: "#1b59b8", alpha: 0.06 },
+    ],
+    glass: { rgb: "255 255 255", hex: "#ffffff", alpha: 0.9 },
+    glassSolid: "#ffffff",
+  },
+} as const;
+
 export const routeStatusColor: Record<RouteStatus, string> = {
   pending: board.cat.neutral,
   forwarded: board.accent,

@@ -29,6 +29,9 @@ import {
   isLatePayment,
   parseNetTerms,
   claimTag,
+  Card,
+  Panel,
+  Theme,
 } from "./index";
 import type { BriefItemProps } from "./Brief";
 
@@ -388,5 +391,45 @@ describe("primitives render", () => {
     expect(out).toContain(">Sam Okafor via Judge A</span>");
     // No author: no footer meta at all (the board's feed row already says who answered).
     expect(html(h(AnswerCard, { answerId: "ans_3", rate: "$900" }))).not.toContain('title=""');
+  });
+});
+
+describe("materials (glass redesign)", () => {
+  it("Card tones map to materials, never to a border", () => {
+    const tones = ["glass", "default", "raised", "sunken", "focus", "plain"] as const;
+    const cls = { glass: "glass", default: "plate", raised: "plate-strong", sunken: "well", focus: "plate-focus" } as const;
+    for (const tone of tones) {
+      const out = html(h(Card, { tone }, "x"));
+      expect(out, tone).not.toMatch(/border|border-line/);
+      if (tone !== "plain") expect(out, tone).toContain(cls[tone]);
+    }
+    // Only the glass sheet takes the larger sheet radius.
+    expect(html(h(Card, { tone: "glass" }, "x"))).toContain("rounded-xl");
+  });
+
+  it("Panel plain is a titled group with no box; its quiet label is sentence case", () => {
+    const out = html(h(Panel, { tone: "plain", title: "Answers", titleSize: "xs", headingId: "a-h" }, "body"));
+    expect(out).toContain('aria-labelledby="a-h"');
+    expect(out).toContain('id="a-h"');
+    expect(out).not.toContain("plate");
+    expect(out).not.toContain("uppercase");
+    expect(out).not.toContain("p-4");
+  });
+
+  it("buttons are capsules and the one-tap target stays 56 px", () => {
+    for (const size of ["sm", "md", "lg", "tap"] as const) expect(html(h(Button, { size }, "Go")), size).toContain("rounded-full");
+    expect(html(h(Button, { variant: "secondary" }, "Go"))).toContain("plate-strong");
+    expect(html(h(Button, { size: "tap" }, "Send"))).toContain("min-h-14");
+  });
+
+  it("a page root paints the ambient field; a nested theme paints a flat background", () => {
+    expect(html(h(Theme, { theme: "board", root: true }))).toContain("field");
+    expect(html(h(Theme, { theme: "light" }))).toContain("bg-bg");
+  });
+
+  it("no primitive shouts: labels are sentence case", () => {
+    expect(html(h(LiveIndicator, { state: "live" }))).not.toContain("uppercase");
+    expect(html(h(Stat, { label: "Paid", value: "$1,800" }))).not.toContain("uppercase");
+    expect(html(h(AnswerCard, { rate: "$900", daysToPay: 60 }))).not.toContain("uppercase");
   });
 });
