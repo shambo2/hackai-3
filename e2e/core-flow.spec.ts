@@ -234,7 +234,7 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   // Revealed on the board: the brief now quotes Judge B's invoice amount.
   await expect(points).toContainText("$1,800");
 
-  // The model's one unsourced line is shown struck through, labelled as removed.
+  // The one unsourced line planted by the DEMO_MODE fixture is shown struck through, labelled as removed.
   const removed = board.getByRole("list", { name: "Lines removed because they had no source" });
   await expect(removed.getByRole("listitem")).toHaveCount(1);
   await expect(removed.locator("s")).toHaveCount(1);
