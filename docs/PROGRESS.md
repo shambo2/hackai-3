@@ -78,3 +78,12 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - **Block 6:** two-phone rehearsal ×3 with the user, `golden.ps1 -Save`.
 - **Waiting on the user:** OpenRouter key in .env.local (then `npm run demo:warm` + walk `next start`, expect no "(demo)" on the strip, re-run product-judge); product name (by Sun 11 AM); LICENSE (MIT suggested); Build-in-Public post #1; a 20-minute two-phone slot.
 - Deadline Sun Dec 6, 4:00 PM ET (target 3 PM). About 20 h ahead of the Build Plan at pause.
+
+## Block 5 (branch block/5-launch) gate results
+- qa PASS@343f4f0 (e2e 3/3, b736902) + delta PASS@35ee9eb (580 tests, e2e) ; later commits docs/config only (062e317, b2802f2, 406b276 lint/tsc exclude .claude, 53debf6, c37cbf9)
+- ui PASS@c5dc745 (CLS 0.014/0.017/0.036, no regression)
+- sec PASS@c5dc745 (no findings)
+- Real AI: OpenRouter key set (.env.local), models openai/gpt-6.2-sol + openai/gpt-6-luna, data/app.db warmed 12/12; walk on next start: every model step "cached", no "(demo)". Default path: brief 5 lines, offer 7 claims (2 contradicted: $149 fee, net-15).
+- Decisions: license MIT (LICENSE); product name deferred ([NAME] kept).
+- Backlog: brief header scrolls briefly at 1920; "You"/"Kofi Mensah" labels close at 1280; reroute text left after its upload tie is removed (off-script edge case).
+- Glass redesign in progress in a worktree (ui-designer), pending user approval of screenshots.
