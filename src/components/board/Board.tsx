@@ -28,6 +28,7 @@ import { newsEntries } from "@/lib/client/news";
 import { BriefList, FlagList } from "@/components/brief/BriefList";
 import { NewsFeed } from "./FeedPanel";
 import { GraphMapLazy } from "./GraphMapLazy";
+import { AiStrip } from "./AiStrip";
 import { OfferBox } from "./OfferBox";
 import { RoutesPanelBody, RoutesSkeleton } from "./RoutesPanel";
 
@@ -255,6 +256,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
           )
         }
       />
+      <AiStrip steps={snapshot.aiSteps ?? []} />
       {check.stage === "failed" ? (
         <ErrorState
           layout="inline"

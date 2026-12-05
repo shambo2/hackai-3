@@ -24,9 +24,10 @@ describe("format", () => {
 
   it("stage headlines are plain words", () => {
     const at = (n: number) => stageHeadline(applyEvents(null, DEMO_EVENTS.slice(0, n))!);
+    const after = (type: string) => DEMO_EVENTS.findIndex((e) => e.type === type) + 1;
     expect(at(1)).toBe("Looking for creators who worked with Lumen Skincare");
-    expect(at(8)).toBe("3 insiders, 3 warm paths");
-    expect(at(10)).toBe("1 answer in, 2 still on the way");
+    expect(at(after("check.status"))).toBe("3 insiders, 3 warm paths");
+    expect(at(after("route.answered"))).toBe("1 answer in, 2 still on the way");
     expect(at(DEMO_EVENTS.length)).toBe("Your brief is ready");
   });
 

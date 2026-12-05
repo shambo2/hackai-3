@@ -79,7 +79,7 @@ describe("boardReducer", () => {
   });
 
   it("marks answers that arrive over the stream as fresh, not the ones in the first snapshot", () => {
-    const mid = applyEvents(null, DEMO_EVENTS.slice(0, 10))!; // includes the Judge B answer
+    const mid = applyEvents(null, DEMO_EVENTS.slice(0, DEMO_EVENTS.findIndex((e) => e.type === "route.answered") + 1))!; // includes the Judge B answer
     let s = boardReducer(initialBoardState, { type: "snapshot", snapshot: mid });
     s = fold(DEMO_EVENTS, s);
     expect(s.fresh).toEqual(["ans_seed_late"]);

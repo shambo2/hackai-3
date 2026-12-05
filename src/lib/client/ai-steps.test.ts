@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import type { AiStep } from "@/lib/api/contracts";
+import { aiStepLabel, orderedSteps, sharedSource } from "./ai-steps";
+
+const at = "2026-12-06T15:00:00.000Z";
+const step = (p: Partial<AiStep> & Pick<AiStep, "step">): AiStep => ({
+  id: `ai_${p.step}`,
+  source: "cache",
+  summary: "x",
+  details: [],
+  at,
+  ...p,
+});
+const d = (text: string, reason: string | null = null) => ({ text, reason });
+
+describe("ai-steps", () => {
+  it("labels each step in plain words with its count", () => {
+    expect(aiStepLabel(step({ step: "parseTarget" }))).toBe("Read the brand");
+    expect(aiStepLabel(step({ step: "matchEvidence", details: [d("Invoice to Lumen Beauty Inc.", "same brand"), d("Invoice #2"), d("invoice 3")] }))).toBe("Matched 3 invoices");
+    expect(aiStepLabel(step({ step: "matchEvidence", details: [d("Invoice to Lumen"), d("Email from Dana")] }))).toBe("Matched 2 records");
+    expect(aiStepLabel(step({ step: "matchEvidence", details: [d("Post for Lumen")] }))).toBe("Matched 1 post");
+    expect(aiStepLabel(step({ step: "designQuestions", details: [d("a"), d("b"), d("c"), d("d")] }))).toBe("Wrote 4 questions");
+    expect(aiStepLabel(step({ step: "synthesizeBrief", summary: "Drafted 6 lines" }))).toBe("Drafted 6 lines");
+    expect(aiStepLabel(step({ step: "grounding", source: "code", details: [d("Lumen loves you", "No source")] }))).toBe("Dropped 1 uncited");
+    expect(aiStepLabel(step({ step: "grounding", source: "code", summary: "Removed 0 lines" }))).toBe("Every line cited");
+    expect(aiStepLabel(step({ step: "checkOffer", details: [d("1"), d("2"), d("3"), d("4"), d("5"), d("6")] }))).toBe("Checked 6 offer claims");
+  });
+
+  it("orders steps by the pipeline and keeps the latest of each kind", () => {
+    const steps = [
+      step({ step: "checkOffer", id: "o1", summary: "Checked 2 claims" }),
+      step({ step: "parseTarget" }),
+      step({ step: "checkOffer", id: "o2", summary: "Checked 6 claims" }),
+      step({ step: "matchEvidence" }),
+    ];
+    const out = orderedSteps(steps);
+    expect(out.map((s) => s.step)).toEqual(["parseTarget", "matchEvidence", "checkOffer"]);
+    expect(out[2].id).toBe("o2");
+  });
+
+  it("one honest source label when the model steps agree; code steps never count", () => {
+    expect(sharedSource([step({ step: "parseTarget", source: "cache" }), step({ step: "grounding", source: "code" })])).toBe("cached");
+    expect(sharedSource([step({ step: "parseTarget", source: "model" })])).toBe("live");
+    expect(sharedSource([step({ step: "parseTarget", source: "demo" }), step({ step: "matchEvidence", source: "model" })])).toBeNull();
+    expect(sharedSource([])).toBeNull();
+  });
+});

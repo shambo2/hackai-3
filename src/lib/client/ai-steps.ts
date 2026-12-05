@@ -1,0 +1,70 @@
+/**
+ * "What the AI did" strip: short plain-word labels for each ai.step, in pipeline order, and
+ * an honest source label. Pure; unit-tested.
+ */
+import type { AiStep, AiStepName, AiStepSource } from "@/lib/api/contracts";
+
+/** Pipeline order on screen, whatever order the events arrived in. */
+const ORDER: readonly AiStepName[] = ["parseTarget", "matchEvidence", "designQuestions", "synthesizeBrief", "grounding", "checkOffer"];
+
+/** Honest source words: a live call, real model output from the cache, a demo template, or plain code. */
+export const AI_SOURCE_LABEL: Record<AiStepSource, string> = {
+  model: "live",
+  cache: "cached",
+  demo: "demo",
+  code: "code",
+};
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The step's count: its details, else the first number in its summary ("Drafted 6 lines"). */
+function count(s: AiStep): number {
+  if (s.details.length) return s.details.length;
+  const m = s.summary.match(/\d+/);
+  return m ? Number(m[0]) : 0;
+}
+
+/** "invoices" when every matched record is an invoice, else "records". */
+function recordNoun(s: AiStep): [string, string] {
+  const kinds = ["invoice", "email", "post"] as const;
+  const kind = kinds.find((k) => s.details.length > 0 && s.details.every((d) => d.text.toLowerCase().startsWith(k)));
+  return kind ? [kind, `${kind}s`] : ["record", "records"];
+}
+
+/** One short label per step for the strip. */
+export function aiStepLabel(s: AiStep): string {
+  const n = count(s);
+  switch (s.step) {
+    case "parseTarget":
+      return "Read the brand";
+    case "matchEvidence": {
+      const [one, many] = recordNoun(s);
+      return `Matched ${plural(n, one, many)}`;
+    }
+    case "designQuestions":
+      return `Wrote ${plural(n, "question")}`;
+    case "synthesizeBrief":
+      return `Drafted ${plural(n, "line")}`;
+    case "grounding":
+      return n ? `Dropped ${n} uncited` : "Every line cited";
+    case "checkOffer":
+      return `Checked ${plural(n, "offer claim")}`;
+  }
+}
+
+/** Latest step of each kind, in pipeline order. */
+export function orderedSteps(steps: readonly AiStep[]): AiStep[] {
+  const latest = new Map<AiStepName, AiStep>();
+  for (const s of steps) latest.set(s.step, s);
+  return ORDER.flatMap((name) => {
+    const s = latest.get(name);
+    return s ? [s] : [];
+  });
+}
+
+/** One label for the whole strip when every step shares a source, else null (label each step). */
+export function sharedSource(steps: readonly AiStep[]): string | null {
+  const sources = new Set(steps.filter((s) => s.source !== "code").map((s) => s.source));
+  if (sources.size !== 1) return null;
+  return AI_SOURCE_LABEL[[...sources][0]];
+}

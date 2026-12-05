@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Button, Disclosure, ErrorState, QuestionGroup, QuestionOption, TextArea } from "@/components/ui";
 import type { InsiderPage, InsiderPageReady } from "@/lib/api/contracts";
 import { answerRoute, getInsiderPage, isApiError, plainError } from "@/lib/client/api";
-import { buildAnswer, type Picks } from "@/lib/client/answer-form";
+import { UPFRONT_FIELDS, buildAnswer, isRequiredField, type Picks } from "@/lib/client/answer-form";
 import { optionLabel } from "@/lib/client/format";
 import { useLoad } from "@/lib/client/hooks";
 import { PhoneHeadline, PhoneMessage, PhoneShell, PhoneSkeleton } from "./PhoneShell";
@@ -56,16 +56,16 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const againRef = useRef<HTMLDivElement>(null);
-  // One tap: the required question first; everything else folds under "Add details".
-  const again = page.questions.find((q) => q.field === "again");
-  const details = page.questions.filter((q) => q.field !== "again");
+  const upfrontRef = useRef<HTMLDivElement>(null);
+  // One tap: the rate (required), then who to ask for; everything else folds under "Add details".
+  const upfront = UPFRONT_FIELDS.flatMap((f) => page.questions.filter((q) => q.field === f));
+  const details = page.questions.filter((q) => !UPFRONT_FIELDS.includes(q.field));
 
-  const renderQuestion = (q: InsiderPageReady["questions"][number], required: boolean) => (
+  const renderQuestion = (q: InsiderPageReady["questions"][number], required: boolean, optionalTag = false) => (
     <QuestionGroup
       key={q.id}
-      legend={q.label}
-      error={required && missing && !picks.again ? "Pick one to send your answer." : undefined}
+      legend={optionalTag ? `${q.label} (optional)` : q.label}
+      error={required && missing && !picks[q.field] ? "Pick one to send your answer." : undefined}
     >
       {q.options.map((opt) => (
         <QuestionOption
@@ -87,8 +87,9 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
     const built = buildAnswer(page.questions, picks, note);
     if (!built.ok) {
       setMissing(true);
-      againRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      againRef.current?.querySelector("input")?.focus({ preventScroll: true });
+      const group = upfrontRef.current?.querySelector(`[data-field="${built.missing}"]`) ?? upfrontRef.current;
+      group?.scrollIntoView({ behavior: "smooth", block: "center" });
+      group?.querySelector("input")?.focus({ preventScroll: true });
       return;
     }
     setBusy(true);
@@ -124,8 +125,15 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
         <PhoneHeadline sub={sub}>
           {page.requester.name} is asking about {page.brand.name}
         </PhoneHeadline>
-        <div ref={againRef}>
-          {again ? renderQuestion(again, true) : null}
+        <div ref={upfrontRef} className="flex flex-col gap-6">
+          {upfront.map((q) => {
+            const required = isRequiredField(q.field);
+            return (
+              <div key={q.id} data-field={q.field}>
+                {renderQuestion(q, required, !required)}
+              </div>
+            );
+          })}
         </div>
         {details.length ? (
           <Disclosure summary="Add details (optional)">

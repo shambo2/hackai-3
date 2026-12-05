@@ -1,7 +1,7 @@
 "use client";
 
 import { BriefItem, BriefItemSkeleton, FlagRow, Icon, evidenceLabel, type CitationSource as UiCitation } from "@/components/ui";
-import type { Brief, CitationSource, OfferFlag } from "@/lib/api/contracts";
+import { DROPPED_LINE_REASON_TEXT, type Brief, type CitationSource, type OfferFlag } from "@/lib/api/contracts";
 import { indexSources, numbersFor, type SourceIndex } from "@/lib/client/citations";
 
 /** Contract citation -> CitationMark source; links to the cited answer when it is on this page. */
@@ -29,6 +29,9 @@ export interface BriefListProps {
 export function BriefList({ brief, anchors, pendingLines = 3, animate = true, sources }: BriefListProps) {
   const idx = sources ?? indexSources(brief.items);
   const skeletons = brief.ready ? 0 : Math.max(1, pendingLines - brief.items.length);
+  // Older recorded runs carry only the count; show the lines we have, count the rest.
+  const dropped = brief.dropped ?? [];
+  const hiddenDrops = Math.max(0, brief.droppedCount - dropped.length);
   return (
     <div className="flex flex-col gap-2">
       <ul className="flex flex-col divide-y divide-line" aria-busy={!brief.ready || undefined} aria-label="Talking points">
@@ -45,12 +48,29 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
           <BriefItemSkeleton key={`sk${i}`} />
         ))}
       </ul>
-      {brief.ready && brief.droppedCount > 0 ? (
+      {brief.ready && dropped.length ? (
+        // The model's uncited lines, struck through: proof that code checked what the AI wrote.
+        <ul className="flex flex-col gap-1" aria-label="Lines removed because they had no source">
+          {dropped.map((d, i) => (
+            <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-caption">
+              <s className="text-ink-subtle decoration-danger text-pretty">
+                <span className="sr-only">Removed line: </span>
+                {d.text}
+              </s>
+              <span className="inline-flex items-center gap-1 font-semibold text-danger">
+                <Icon name="shield" className="shrink-0" />
+                removed: {DROPPED_LINE_REASON_TEXT[d.reason].toLowerCase()}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {brief.ready && hiddenDrops > 0 ? (
         <p className="flex items-center gap-2 text-caption text-ink-muted">
           <Icon name="shield" className="shrink-0" />
-          {brief.droppedCount === 1
-            ? "1 line was left out because it had no source."
-            : `${brief.droppedCount} lines were left out because they had no source.`}
+          {hiddenDrops === 1
+            ? `${dropped.length ? "1 more line" : "1 line"} was left out because it had no source.`
+            : `${hiddenDrops} ${dropped.length ? "more lines" : "lines"} were left out because they had no source.`}
         </p>
       ) : null}
     </div>
