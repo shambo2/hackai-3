@@ -19,5 +19,5 @@ export function useMediaQuery(query: string, fallback = false): boolean {
   );
 }
 
-/** Board on a short projector screen (1280 x 720 class): desktop layout, under 800 px tall. */
-export const SHORT_BOARD_QUERY = "(min-width: 1024px) and (max-height: 799px)";
+/** Board on a projector-height screen (1280 x 720, 1440 x 900): desktop layout, under 1000 px tall. */
+export const SHORT_BOARD_QUERY = "(min-width: 1024px) and (max-height: 999px)";

@@ -194,7 +194,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
   const news = useMemo(() => newsEntries(snapshot, stalls), [snapshot, stalls]);
   const sources = useMemo(() => indexSources(brief.items, flags), [brief.items, flags]);
   const anchors = useMemo(() => new Set(snapshot.answers.map((a) => a.id)), [snapshot.answers]);
-  // 1280 x 720 projector: one-line claims so all six fit without scrolling.
+  // Projector heights (720, 900): one-line claims so all six fit without scrolling.
   const shortScreen = useMediaQuery(SHORT_BOARD_QUERY);
   const live = activeRoutes(snapshot);
   // Once the brief is being written nobody is waiting on a path, so "Pending" leaves the legend.
@@ -312,18 +312,23 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
           ) : null}
 
           {/*
-            Short projector (1280x720): once the offer check starts, the brief folds to one line on top
-            so the claims are fully in view without scrolling. Taller screens keep the full brief.
+            Once the offer check starts, the brief (already presented) folds to one line on top at every
+            screen size, so all the claims are in view without scrolling. Show opens it again.
           */}
           {briefStarted && offerActive && !briefOpen ? (
-            <Card as="section" tone="focus" padding="sm" aria-label="Your brief, folded" className="hidden shrink-0 items-center justify-between gap-3 lg:[@media(max-height:799px)]:flex">
+            <Card as="section" tone="focus" padding="sm" aria-label="Your brief, folded" className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <p className="min-w-0 text-body text-ink">
                 <span className="font-semibold">Your brief</span>
                 <span className="text-ink-muted"> · {brief.items.length} talking {brief.items.length === 1 ? "point" : "points"}</span>
               </p>
-              <Button variant="ghost" size="sm" iconEnd="chevronDown" onClick={() => setBriefOpen(true)} aria-controls="brief-panel" aria-expanded={false}>
-                Show
-              </Button>
+              <span className="flex shrink-0 items-center gap-2">
+                <Link href={`/brief/${encodeURIComponent(checkId)}`} className={buttonClasses({ variant: "secondary", size: "sm" })} target="_blank" rel="noopener">
+                  Share brief
+                </Link>
+                <Button variant="ghost" size="sm" iconEnd="chevronDown" onClick={() => setBriefOpen(true)} aria-controls="brief-panel" aria-expanded={false}>
+                  Show
+                </Button>
+              </span>
             </Card>
           ) : null}
           {briefStarted ? (
@@ -332,10 +337,10 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
               tone="focus"
               title={brief.ready ? "Your brief" : "Writing your brief…"}
               headingId="brief-h"
-              className={cn("shrink-0", offerActive && !briefOpen && "lg:[@media(max-height:799px)]:hidden")}
+              className={cn("shrink-0", offerActive && !briefOpen && "hidden")}
               aside={
                 offerActive && briefOpen ? (
-                  <Button variant="ghost" size="sm" onClick={() => setBriefOpen(false)} aria-controls="brief-panel" aria-expanded className="hidden lg:[@media(max-height:799px)]:inline-flex">
+                  <Button variant="ghost" size="sm" onClick={() => setBriefOpen(false)} aria-controls="brief-panel" aria-expanded>
                     Hide
                   </Button>
                 ) : null
@@ -369,8 +374,12 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
           {hasOffer ? (
             <Panel tone={briefStarted ? undefined : "focus"} title="Offer check" headingId="offer-h" className="shrink-0">
               <div className="flex flex-col gap-3" aria-live="polite">
-                {/* Short projector: the pasted text shrinks to one line so all the claims fit without scrolling. */}
-                {offerText ? <p className="text-caption text-ink-muted text-pretty lg:[@media(max-height:799px)]:line-clamp-1">&ldquo;{offerText}&rdquo;</p> : null}
+                {/* Desktop board: the pasted text shrinks to one line (full text on hover) so all the claims fit without scrolling. */}
+                {offerText ? (
+                  <p className="text-caption text-ink-muted text-pretty lg:line-clamp-1" title={offerText}>
+                    &ldquo;{offerText}&rdquo;
+                  </p>
+                ) : null}
                 {flags.length ? (
                   <FlagList flags={flags} anchors={anchors} sources={sources} density={shortScreen ? "compact" : "full"} />
                 ) : offerEmpty ? (

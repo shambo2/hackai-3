@@ -233,6 +233,9 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await expect(admin.getByText("Your brief is ready")).toBeVisible({ timeout: 60_000 });
   await expect(admin.getByText("Trying Dev Arora through Owen Takahashi instead.")).toBeVisible();
   await expect(admin.locator("#ans_seed_late")).toContainText("97");
+  // The replay includes the offer check, so the brief is folded to its one-line bar: open it.
+  const folded = admin.getByRole("region", { name: "Your brief, folded" });
+  if (await folded.isVisible()) await folded.getByRole("button", { name: "Show" }).click();
   const replayPoints = admin.getByRole("list", { name: "Talking points" });
   expect(await replayPoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
   expect(errors, errors.join("\n")).toEqual([]);
