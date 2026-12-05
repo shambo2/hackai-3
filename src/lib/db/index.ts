@@ -7,3 +7,5 @@ export { migrate, dropAll, MIGRATIONS } from "./migrations";
 export { seedDatabase, resetAndSeed, type SeedCounts } from "./seed";
 export { DEMO_NOW, SEED_IDS } from "./seed-data";
 export * from "./answer-options";
+export * from "./field-caps";
+export * from "./brief-items";

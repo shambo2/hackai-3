@@ -126,6 +126,39 @@ CREATE INDEX idx_events_check_id ON events(check_id, id);
     name: "answers_days_to_pay_label",
     sql: `ALTER TABLE answers ADD COLUMN days_to_pay_label TEXT;`,
   },
+  {
+    // F9 at the DB layer: a brief item must cite at least one id. SQLite cannot add a CHECK
+    // to an existing table without a rebuild, so BEFORE INSERT/UPDATE triggers enforce
+    // "citations_json is a non-empty JSON array of strings". Existing rows are untouched;
+    // the triggers drop with the table on reset. Id existence is checked in insertBriefItem.
+    version: 3,
+    name: "brief_items_require_citations",
+    sql: `
+CREATE TRIGGER trg_brief_items_citations_insert
+BEFORE INSERT ON brief_items
+WHEN NOT (
+  json_valid(NEW.citations_json)
+  AND json_type(NEW.citations_json) = 'array'
+  AND json_array_length(NEW.citations_json) > 0
+  AND NOT EXISTS (SELECT 1 FROM json_each(NEW.citations_json) WHERE type <> 'text' OR trim(value) = '')
+)
+BEGIN
+  SELECT RAISE(ABORT, 'brief_items.citations_json must be a non-empty JSON array of ids');
+END;
+
+CREATE TRIGGER trg_brief_items_citations_update
+BEFORE UPDATE OF citations_json ON brief_items
+WHEN NOT (
+  json_valid(NEW.citations_json)
+  AND json_type(NEW.citations_json) = 'array'
+  AND json_array_length(NEW.citations_json) > 0
+  AND NOT EXISTS (SELECT 1 FROM json_each(NEW.citations_json) WHERE type <> 'text' OR trim(value) = '')
+)
+BEGIN
+  SELECT RAISE(ABORT, 'brief_items.citations_json must be a non-empty JSON array of ids');
+END;
+`,
+  },
 ];
 
 /** All tables, in an order that is safe to DROP with foreign keys on. */

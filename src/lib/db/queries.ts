@@ -307,13 +307,40 @@ export interface NewBriefItem {
   id?: string;
 }
 
-export function insertBriefItem(db: Db, b: NewBriefItem): BriefItemRow {
+/** Thrown when a brief item would be stored without valid citations (F9). */
+export class UngroundedBriefItemError extends Error {
+  readonly code = "ungrounded_brief_item" as const;
+  readonly reason: "no_citations" | "unknown_citation";
+  readonly unknownIds: string[];
+  constructor(reason: "no_citations" | "unknown_citation", unknownIds: string[] = []) {
+    super(
+      reason === "no_citations"
+        ? "brief item has no citations"
+        : `brief item cites unknown id(s): ${unknownIds.slice(0, 5).join(", ")}`,
+    );
+    this.name = "UngroundedBriefItemError";
+    this.reason = reason;
+    this.unknownIds = unknownIds;
+  }
+}
+
+/**
+ * Low-level insert, grounded by construction: throws UngroundedBriefItemError when
+ * `citations` is empty or cites an id outside `citable` (default listCitableIdsForCheck).
+ * Prefer insertGroundedBriefItems (src/lib/db/brief-items.ts), which drops instead of throwing.
+ */
+export function insertBriefItem(db: Db, b: NewBriefItem, citable?: ReadonlySet<string>): BriefItemRow {
+  const citations: unknown = b.citations;
+  if (!Array.isArray(citations) || citations.length === 0) throw new UngroundedBriefItemError("no_citations");
+  const valid = citable ?? listCitableIdsForCheck(db, b.checkId);
+  const unknownIds = citations.map(String).filter((c) => !valid.has(c));
+  if (unknownIds.length > 0) throw new UngroundedBriefItemError("unknown_citation", unknownIds);
   const row: BriefItemRow = {
     id: b.id ?? newId("bi"),
     check_id: b.checkId,
     kind: b.kind,
     text: b.text,
-    citations_json: JSON.stringify(b.citations),
+    citations_json: JSON.stringify(citations.map(String)),
   };
   db.prepare(
     `INSERT INTO brief_items (id, check_id, kind, text, citations_json)
