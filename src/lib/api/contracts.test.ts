@@ -279,14 +279,20 @@ describe("connect (F14)", () => {
       matches: [
         { creatorId: "cr_18", name: "Ravi Menon", sharedCount: 18, tie: "added", tieId: "tie_sb_cr_18_cr_you", weight: 0.84 },
         { creatorId: "cr_05", name: "Maya Lindqvist", sharedCount: 14, tie: "unchanged", tieId: "tie_002", weight: 0.72 },
-        { creatorId: "cr_30", name: "Maren Holt", sharedCount: 1, tie: "too_few", tieId: null, weight: null },
       ],
       newTies: 1,
       updatedTies: 0,
+      belowThreshold: 1,
     };
     roundTrip(ConnectResponseSchema, res);
     expect(ConnectResponseSchema.safeParse({ ...res, matches: [{ ...res.matches[0], sharedCount: 0 }] }).success).toBe(false);
     expect(ConnectResponseSchema.safeParse({ ...res, matches: [{ ...res.matches[0], tie: "merged" }] }).success).toBe(false);
+    // Below-threshold creators are never listed (no name, no exact small count).
+    expect(ConnectResponseSchema.safeParse({ ...res, matches: [{ ...res.matches[0], sharedCount: 2 }] }).success).toBe(false);
+    expect(ConnectResponseSchema.safeParse({ ...res, matches: [{ ...res.matches[0], tie: "too_few", tieId: null, weight: null }] }).success).toBe(false);
+    const { belowThreshold: _b, ...noBelow } = res;
+    void _b;
+    expect(ConnectResponseSchema.safeParse(noBelow).success).toBe(false);
   });
 });
 

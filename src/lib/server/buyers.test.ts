@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findPaths } from "@/lib/graph";
 import type { Db } from "@/lib/db/open";
-import { countSharedBuyers, hashEmail, normalizeEmail } from "@/lib/db/customers";
+import { countCustomers, countSharedBuyers, hashEmail, normalizeEmail } from "@/lib/db/customers";
 import { loadTieInputs } from "@/lib/db/graph-input";
 import { resetAndSeed } from "@/lib/db/seed";
 import { buildSeedBuyerLists, SAMPLE_MATCH_CREATOR } from "@/lib/db/seed-customers";
@@ -122,7 +122,7 @@ describe("connectBuyers (service)", () => {
   it("the sample adds you <-> Ravi (15 shared) and leaves Maya's tie as is; a second upload changes nothing", () => {
     const before = (db.prepare("SELECT COUNT(*) n FROM ties").get() as { n: number }).n;
     const r = connectBuyers(db, SAMPLE, new Date(DEMO_NOW));
-    expect(r).toMatchObject({ rows: 58, uniqueEmails: 54, duplicates: 2, invalid: 2, truncated: false, newTies: 1, updatedTies: 0 });
+    expect(r).toMatchObject({ rows: 58, uniqueEmails: 54, duplicates: 2, invalid: 2, truncated: false, newTies: 1, updatedTies: 0, belowThreshold: 0 });
     expect(r.matches).toEqual([
       { creatorId: SAMPLE_MATCH_CREATOR, name: "Ravi Menon", sharedCount: 15, tie: "added", tieId: "tie_sb_cr_18_cr_you", weight: 0.75 },
       { creatorId: "cr_05", name: "Maya Lindqvist", sharedCount: 14, tie: "unchanged", tieId: "tie_002", weight: 0.72 },
@@ -131,21 +131,45 @@ describe("connectBuyers (service)", () => {
     expect((db.prepare("SELECT COUNT(*) n FROM ties").get() as { n: number }).n).toBe(before + 1);
 
     const again = connectBuyers(db, SAMPLE, new Date(DEMO_NOW));
-    expect(again).toMatchObject({ newTies: 0, updatedTies: 0 });
+    expect(again).toMatchObject({ newTies: 0, updatedTies: 0, belowThreshold: 0 });
+    expect(again.matches.map((m) => [m.creatorId, m.sharedCount])).toEqual(r.matches.map((m) => [m.creatorId, m.sharedCount]));
     expect(again.matches.map((m) => m.tie)).toEqual(["unchanged", "unchanged"]);
     expect((db.prepare("SELECT COUNT(*) n FROM ties").get() as { n: number }).n).toBe(before + 1);
     expect(countSharedBuyers(db, SEED_IDS.requester)[0]).toEqual({ creatorId: SAMPLE_MATCH_CREATOR, name: "Ravi Menon", shared: 15 });
   });
 
-  it("counts overlaps from hashes: small overlaps are reported but make no tie", () => {
+  it("small overlaps are only an anonymous belowThreshold count: no name, no exact count, no tie", () => {
     // Two of Maren's (cr_30) seeded buyers: below SHARED_BUYERS_MIN.
     const marenEmails = buildSeedBuyerLists(buildSeedData()).own.get("cr_30")!.slice(0, 2);
     const stored = (db.prepare("SELECT email_hash FROM customers WHERE creator_id = 'cr_30'").all() as { email_hash: string }[]).map((x) => x.email_hash);
     expect(stored).toEqual(expect.arrayContaining(marenEmails.map((e) => hashEmail(SALT, normalizeEmail(e)!))));
     const r = connectBuyers(db, `email\n${marenEmails.join("\n")}\n`, new Date(DEMO_NOW));
-    expect(r.matches).toContainEqual({ creatorId: "cr_30", name: "Maren Holt", sharedCount: 2, tie: "too_few", tieId: null, weight: null });
+    expect(r.matches).toEqual([]); // the upload replaced your list, so Maya's 14 are gone too
+    expect(r.belowThreshold).toBe(1);
+    expect(JSON.stringify(r)).not.toContain("cr_30");
+    expect(JSON.stringify(r)).not.toContain("Maren");
     expect(r.newTies).toBe(0);
     expect(tie(SEED_IDS.requester, "cr_30")).toBeUndefined();
+  });
+
+  it("each upload replaces your list instead of accumulating (no difference attacks across uploads)", () => {
+    connectBuyers(db, SAMPLE, new Date(DEMO_NOW));
+    const raviOnly = buildSeedBuyerLists(buildSeedData()).own.get(SAMPLE_MATCH_CREATOR)!.slice(0, 4);
+    const r = connectBuyers(db, `email\n${raviOnly.join("\n")}\n`, new Date(DEMO_NOW));
+    expect(countCustomers(db, SEED_IDS.requester)).toBe(4);
+    expect(r.matches).toEqual([{ creatorId: SAMPLE_MATCH_CREATOR, name: "Ravi Menon", sharedCount: 4, tie: "updated", tieId: "tie_sb_cr_18_cr_you", weight: 0.42 }]);
+    // Uploading the full sample again restores the same result.
+    const back = connectBuyers(db, SAMPLE, new Date(DEMO_NOW));
+    expect(back.matches.map((m) => [m.creatorId, m.sharedCount, m.weight])).toEqual([
+      [SAMPLE_MATCH_CREATOR, 15, 0.75],
+      ["cr_05", 14, 0.72],
+    ]);
+    expect(countCustomers(db, SEED_IDS.requester)).toBe(54);
+  });
+
+  it("caps uploads per process at 10", () => {
+    for (let i = 0; i < 10; i++) connectBuyers(db, "email\na@mail.example\n", new Date(DEMO_NOW));
+    expect(() => connectBuyers(db, "email\na@mail.example\n")).toThrow(expect.objectContaining({ code: "rate_limited" }));
   });
 
   it("rejects when EMAIL_HASH_SALT is unset", () => {

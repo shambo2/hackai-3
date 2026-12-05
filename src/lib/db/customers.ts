@@ -50,6 +50,23 @@ export function insertCustomerHashes(db: Db, creatorId: string, hashes: Iterable
   return added;
 }
 
+/**
+ * Replace one creator's whole list with `hashes` (call inside a transaction). Hashes already
+ * stored keep their first_seen; new ones get `firstSeen`. Returns rows now stored.
+ */
+export function replaceCustomerHashes(db: Db, creatorId: string, hashes: readonly string[], firstSeen: string): number {
+  const prev = new Map(
+    (db.prepare("SELECT email_hash, first_seen FROM customers WHERE creator_id = ?").all(creatorId) as { email_hash: string; first_seen: string }[]).map(
+      (r) => [r.email_hash, r.first_seen],
+    ),
+  );
+  db.prepare("DELETE FROM customers WHERE creator_id = ?").run(creatorId);
+  const ins = db.prepare("INSERT OR IGNORE INTO customers (creator_id, email_hash, first_seen) VALUES (?, ?, ?)");
+  let n = 0;
+  for (const h of hashes) n += ins.run(creatorId, h, prev.get(h) ?? firstSeen).changes;
+  return n;
+}
+
 export function countCustomers(db: Db, creatorId?: string): number {
   const row = creatorId
     ? db.prepare("SELECT COUNT(*) AS n FROM customers WHERE creator_id = ?").get(creatorId)

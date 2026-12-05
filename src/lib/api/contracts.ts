@@ -905,7 +905,13 @@ export type AdminDemoModeResponse = z.infer<typeof AdminDemoModeResponseSchema>;
  * CONNECT_CSV_MAX_BYTES (413 above). POST /api/connect/sample takes `{}` and loads the
  * committed sample (public/sample-buyers.csv) server-side, so the demo needs no file picker.
  *
- * Overlap: shared hashes between "you" and every other creator. sharedCount >=
+ * Each upload REPLACES your stored list (it does not add to the previous one), so the same
+ * file always gives the same result.
+ *
+ * Overlap: shared hashes between "you" and every other creator. Creators below
+ * SHARED_BUYERS_MIN are never named or counted individually (privacy: one uploaded email
+ * must not prove membership in a named creator's list); only `belowThreshold` says how many
+ * there are. sharedCount >=
  * SHARED_BUYERS_MIN upserts a `shared_buyers` tie, weight = min(0.9, 0.3 + 0.03 x n), detail
  * "N shared buyers". One tie per pair: a pair that already has another tie type keeps it
  * ("kept"). Each added/updated tie emits `tie.added` on the ACTIVE check (if any), so the
@@ -920,7 +926,7 @@ export const ConnectSampleRequestSchema = z.object({}).strict();
 export type ConnectSampleRequest = z.infer<typeof ConnectSampleRequestSchema>;
 
 /** What happened to the tie for one match. */
-export const TIE_CHANGES = ["added", "updated", "unchanged", "kept", "too_few"] as const;
+export const TIE_CHANGES = ["added", "updated", "unchanged", "kept"] as const;
 export const TieChangeSchema = z.enum(TIE_CHANGES);
 export type TieChange = z.infer<typeof TieChangeSchema>;
 
@@ -928,18 +934,17 @@ export const BuyerMatchSchema = z.object({
   /** Creator id (also the map node id). */
   creatorId: Id,
   name: Name,
-  /** Buyers you both have. A count only, never who they are. */
-  sharedCount: z.number().int().positive(),
+  /** Buyers you both have (always >= SHARED_BUYERS_MIN). A count only, never who they are. */
+  sharedCount: z.number().int().min(SHARED_BUYERS_MIN),
   /**
    * added = new shared_buyers tie; updated = existing shared_buyers tie got a new count/weight;
-   * unchanged = same as before; kept = the pair already has another kind of tie (left as is);
-   * too_few = fewer than SHARED_BUYERS_MIN, no tie.
+   * unchanged = same as before; kept = the pair already has another kind of tie (left as is).
    */
   tie: TieChangeSchema,
-  /** The tie (GraphLink id) for added/updated/unchanged/kept; null for too_few. */
-  tieId: Id.nullable(),
-  /** That tie's weight now; null for too_few. */
-  weight: Score01.nullable(),
+  /** The tie (GraphLink id). */
+  tieId: Id,
+  /** That tie's weight now. */
+  weight: Score01,
 });
 export type BuyerMatch = z.infer<typeof BuyerMatchSchema>;
 
@@ -954,8 +959,10 @@ export const ConnectResponseSchema = z.object({
   invalid: z.number().int().nonnegative(),
   /** True when the file had more than CONNECT_CSV_MAX_ROWS data rows. */
   truncated: z.boolean(),
-  /** Creators you share buyers with, most shared first (max 20). */
+  /** Creators you share at least SHARED_BUYERS_MIN buyers with, most shared first (max 20). */
   matches: z.array(BuyerMatchSchema).max(20),
+  /** How many creators share 1..SHARED_BUYERS_MIN-1 buyers with you. A number only: no names, no counts. */
+  belowThreshold: z.number().int().nonnegative(),
   /** Ties created by this upload. */
   newTies: z.number().int().nonnegative(),
   /** Existing shared_buyers ties whose count/weight changed. */

@@ -17,7 +17,7 @@ import {
   type ConnectResponse,
   type TieChange,
 } from "@/lib/api/contracts";
-import { countSharedBuyers, emailHashSalt, ensureSeedCustomers, hashEmail, insertCustomerHashes, normalizeEmail } from "@/lib/db/customers";
+import { countSharedBuyers, emailHashSalt, ensureSeedCustomers, hashEmail, normalizeEmail, replaceCustomerHashes } from "@/lib/db/customers";
 import type { Db } from "@/lib/db/open";
 import { getActiveCheckId } from "@/lib/db/queries";
 import { SEED_IDS } from "@/lib/db/seed-data";
@@ -185,7 +185,7 @@ export function parseBuyerCsv(csvText: string, toHash: (normalizedEmail: string)
 
 // ---------------------------------------------------------------- ties
 
-type Upserted = { change: Exclude<TieChange, "too_few">; tie: TieRow };
+type Upserted = { change: TieChange; tie: TieRow };
 
 /** Upsert the shared_buyers tie for (you, other). One tie per pair: another tie type is kept as is. */
 export function upsertSharedBuyersTie(db: Db, youId: string, otherId: string, n: number, weight: number): Upserted {
@@ -230,13 +230,18 @@ export function connectBuyers(db: Db, csvText: string, now: Date = new Date()): 
   const ts = now.toISOString();
   const changed: { match: BuyerMatch; tie: TieRow }[] = [];
   const matches: BuyerMatch[] = [];
+  let belowThreshold = 0;
 
   db.transaction(() => {
-    insertCustomerHashes(db, you, parsed.hashes, ts);
+    // Replace, not accumulate: your stored list is exactly this file (security LOW). Rows
+    // that survive keep their first_seen.
+    replaceCustomerHashes(db, you, parsed.hashes, ts);
     for (const o of countSharedBuyers(db, you)) {
       const weight = sharedBuyersWeight(o.shared);
       if (weight === null) {
-        matches.push({ creatorId: o.creatorId, name: o.name, sharedCount: o.shared, tie: "too_few", tieId: null, weight: null });
+        // Never named or counted individually: a tiny overlap would prove that a given email
+        // is in a named creator's list (security MEDIUM).
+        belowThreshold++;
         continue;
       }
       const r = upsertSharedBuyersTie(db, you, o.creatorId, o.shared, weight);
@@ -268,6 +273,7 @@ export function connectBuyers(db: Db, csvText: string, now: Date = new Date()): 
     matches: matches.slice(0, MAX_MATCHES),
     newTies: changed.filter((c) => c.match.tie === "added").length,
     updatedTies: changed.filter((c) => c.match.tie === "updated").length,
+    belowThreshold,
   };
 }
 

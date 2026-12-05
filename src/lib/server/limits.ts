@@ -56,7 +56,7 @@ export function resetOfferLimits(): void {
 }
 
 /** Buyer uploads (CSV or sample) one server process accepts (defence in depth; 429 above). */
-export const BUYER_UPLOADS_PER_PROCESS = 100;
+export const BUYER_UPLOADS_PER_PROCESS = 10;
 
 /** Count one buyer upload; 429 once the process cap is reached. */
 export function takeUploadSlot(): void {

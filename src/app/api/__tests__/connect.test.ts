@@ -57,7 +57,7 @@ describe("with EMAIL_HASH_SALT", () => {
     expect(res.status).toBe(200);
     const text = await res.text();
     const r = ConnectResponseSchema.parse(JSON.parse(text));
-    expect(r).toMatchObject({ rows: 58, uniqueEmails: 54, duplicates: 2, invalid: 2, truncated: false, newTies: 1, updatedTies: 0 });
+    expect(r).toMatchObject({ rows: 58, uniqueEmails: 54, duplicates: 2, invalid: 2, truncated: false, newTies: 1, updatedTies: 0, belowThreshold: 0 });
     expect(r.matches[0]).toEqual({ creatorId: "cr_18", name: "Ravi Menon", sharedCount: 15, tie: "added", tieId: RAVI_TIE, weight: 0.75 });
     expect(text).not.toContain("@");
   });
