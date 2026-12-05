@@ -50,6 +50,12 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 4. Merge to `main` only via `/merge-main`: local `merge-reviewer` verdict + green GitHub checks (`ci`, `secret-scan`, optional `claude-review`).
 5. End of each build block: `product-judge` scores it; its top 3 gaps feed the next block's plan.
 
+### Commit often (user directive)
+
+- Builders commit their own work at every step that passes typecheck and its tests, not just at the end. Stage only your owned paths (`git add <your paths>`), never `git add -A` or `.` — other agents share the tree. Small, clear messages ending with the Co-Authored-By line. If `index.lock` is busy, wait a few seconds and retry.
+- Never commit on `main`, never push, never rewrite history. The orchestrator pushes the branch to GitHub after commits so work is safe off-machine.
+- Quality agents commit only the test files they wrote, the same way.
+
 ### Parallelism
 
 Run independent builders in parallel only when their files don't overlap (e.g. `graph-algorithms` on `src/lib/graph/**` while `llm-engineer` works in `src/lib/llm/**`). Use `isolation: "worktree"` when two writers run at once. Quality agents can always run in parallel with each other.
