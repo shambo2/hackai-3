@@ -1,12 +1,13 @@
 "use client";
 
-import { BriefItem, BriefItemSkeleton, FlagRow, Icon, type CitationSource as UiCitation } from "@/components/ui";
+import { BriefItem, BriefItemSkeleton, FlagRow, Icon, evidenceLabel, type CitationSource as UiCitation } from "@/components/ui";
 import type { Brief, CitationSource, OfferFlag } from "@/lib/api/contracts";
 import { indexSources, numbersFor, type SourceIndex } from "@/lib/client/citations";
 
 /** Contract citation -> CitationMark source; links to the cited answer when it is on this page. */
 export function toUiCitation(c: CitationSource, anchors?: ReadonlySet<string>): UiCitation {
-  return { ...c, href: anchors?.has(c.id) ? `#${c.id}` : undefined };
+  // Never show a raw id: a source without a label reads as its kind ("Answer", "Invoice").
+  return { ...c, label: c.label ?? evidenceLabel[c.kind], href: anchors?.has(c.id) ? `#${c.id}` : undefined };
 }
 
 function nonEmpty<T>(xs: T[]): xs is [T, ...T[]] {

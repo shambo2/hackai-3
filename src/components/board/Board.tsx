@@ -54,7 +54,9 @@ const liveLabel: Record<ConnState, string> = {
  */
 const GRID = "grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] min-[1680px]:gap-6";
 /** Hidden-scrollbar column: wheel and focus still reach old items, nothing looks scrollable. */
-const NEWS_COL = "flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden min-[1680px]:gap-6";
+/** An offer the stream shows with no flags reads "Nothing to check" only after this long. */
+const OFFER_QUIET_MS = 30_000;
+const NEWS_COL ="flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden min-[1680px]:gap-6";
 
 export function Board({ checkId }: { checkId: string }) {
   const state = useBoardStream(checkId);
@@ -170,10 +172,16 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
   const { check, target, brief } = snapshot;
   const briefStarted = check.stage === "writing_brief" || check.stage === "done" || brief.items.length > 0;
 
-  const [offerState, setOfferState] = useState<{ checking: boolean; text: string | null; flags: OfferFlag[] }>({ checking: false, text: null, flags: [] });
+  const [offerState, setOfferState] = useState<{ checking: boolean; text: string | null; flags: OfferFlag[]; empty: boolean }>({ checking: false, text: null, flags: [], empty: false });
   const flags = snapshot.offerFlags.length ? snapshot.offerFlags : offerState.flags;
   const offerText = offerState.text ?? check.offerText;
   const hasOffer = offerState.checking || flags.length > 0 || check.offerText !== null;
+  // The stream has no "offer done" event: an offer with no flags yet is still being checked.
+  // "Nothing to check" only after our own paste came back empty, or the stream stayed quiet.
+  const [offerSeen, setOfferSeen] = useState<{ text: string; at: number } | null>(null);
+  if (check.offerText && offerSeen?.text !== check.offerText) setOfferSeen({ text: check.offerText, at: now });
+  const offerQuiet = offerSeen !== null && now - offerSeen.at > OFFER_QUIET_MS;
+  const offerEmpty = flags.length === 0 && !offerState.checking && (offerState.empty || offerQuiet);
   // The paste box stays mounted while checking (so a failure can show its message), gone once flags exist.
   const showOfferBox = flags.length === 0 && check.offerText === null;
 
@@ -181,7 +189,9 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
   const sources = useMemo(() => indexSources(brief.items, flags), [brief.items, flags]);
   const anchors = useMemo(() => new Set(snapshot.answers.map((a) => a.id)), [snapshot.answers]);
   const live = activeRoutes(snapshot);
-  const statuses = [...new Set(snapshot.routes.map((r) => r.status))] as RouteStatus[];
+  // Once the brief is being written nobody is waiting on a path, so "Pending" leaves the legend.
+  const waiting = check.stage === "finding_insiders" || check.stage === "waiting_for_answers";
+  const statuses = ([...new Set(snapshot.routes.map((r) => r.status))] as RouteStatus[]).filter((s) => waiting || s !== "pending");
 
   const hasNews = news.length > 0 || briefStarted || hasOffer;
   // Paths stay on screen until the brief is ready.
@@ -297,13 +307,13 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
                 {offerText ? <p className="text-caption text-ink-muted text-pretty">&ldquo;{offerText}&rdquo;</p> : null}
                 {flags.length ? (
                   <FlagList flags={flags} anchors={anchors} sources={sources} />
-                ) : offerState.checking ? (
+                ) : offerEmpty ? (
+                  <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
+                ) : (
                   <div aria-busy className="flex flex-col gap-3">
                     <p className="text-caption text-ink-muted">Checking each claim against what insiders said…</p>
                     <SkeletonText lines={2} />
                   </div>
-                ) : (
-                  <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
                 )}
               </div>
             </Panel>
@@ -312,14 +322,14 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
           {briefStarted ? (
             <Panel tone={hasOffer ? undefined : "focus"} title={brief.ready ? "Your brief" : "Writing your brief…"} headingId="brief-h" className="shrink-0">
               <div className="flex flex-col gap-4" aria-live="polite">
-                <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={1} />
+                <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} />
                 {brief.ready && (intro?.intro || showOfferBox) ? (
                   <div className="flex flex-wrap items-start gap-3">
                     {showOfferBox ? (
                       <OfferBox
                         checkId={checkId}
-                        onChecking={(text) => setOfferState({ checking: true, text, flags: [] })}
-                        onFlags={(f) => setOfferState((s) => ({ ...s, checking: false, flags: f }))}
+                        onChecking={(text) => setOfferState({ checking: true, text, flags: [], empty: false })}
+                        onFlags={(f) => setOfferState((s) => ({ ...s, checking: false, flags: f, empty: f.length === 0 }))}
                         onFailed={() => setOfferState((s) => ({ ...s, checking: false, text: null }))}
                       />
                     ) : null}
