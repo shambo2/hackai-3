@@ -1,6 +1,7 @@
-// POST /api/admin/replay { checkId, speed? }: re-emit a stored run under a new check id.
+// POST /api/admin/replay { source?: "check"|"golden", checkId?, speed? }: re-emit a stored run
+// (or the golden file) under a new check id.
 import { AdminReplayRequestSchema, type AdminReplayResponse } from "@/lib/api/contracts";
-import { isAdminRequest, startReplay } from "@/lib/server/admin";
+import { isAdminRequest, startGoldenReplay, startReplay } from "@/lib/server/admin";
 import { errorResponse, handleError, json, parseBody } from "@/lib/server/http";
 import { initServer } from "@/lib/server/init";
 
@@ -10,7 +11,9 @@ export async function POST(req: Request): Promise<Response> {
     if (!isAdminRequest(req)) return errorResponse("unauthorized", "Admin secret required.");
     const body = await parseBody(req, AdminReplayRequestSchema);
     if (!body.ok) return body.response;
-    return json(startReplay(db, body.data.checkId, body.data.speed) satisfies AdminReplayResponse);
+    const { source, checkId, speed } = body.data;
+    const res = source === "golden" ? startGoldenReplay(db, speed) : startReplay(db, checkId ?? "", speed);
+    return json(res satisfies AdminReplayResponse);
   } catch (err) {
     return handleError(err);
   }

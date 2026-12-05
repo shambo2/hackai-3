@@ -253,6 +253,36 @@ function answerExcerpt(a: AnswerRow): string {
   return parts.join(" · ");
 }
 
+/** "Tessa Okafor" -> "Tessa"; a judge seat name like "Judge A" stays whole. */
+function shortName(name: string): string {
+  const n = name.trim();
+  if (!n || /^judge\s+[ab]$/i.test(n)) return n || "Someone";
+  return n.split(/\s+/)[0];
+}
+
+const EVIDENCE_LABEL: Record<string, (brand: string) => string> = {
+  invoice: (b) => `Invoice to ${b}`,
+  email: (b) => `Email with ${b}`,
+  post: (b) => `Post for ${b}`,
+};
+
+/** Human-readable source name for chips/footnotes (CitationSource.label, <= 80 chars). */
+export function citationLabel(db: Db, id: string, publicFacts: readonly PublicFact[] = []): string | null {
+  const a = getAnswer(db, id);
+  if (a) {
+    const r = getRoute(db, a.route_id);
+    return clip(`${shortName(creatorName(db, r?.insider_id))}'s answer`, 80);
+  }
+  const e = db.prepare("SELECT type, brand_id FROM evidence WHERE id = ?").get(id) as Pick<EvidenceRow, "type" | "brand_id"> | undefined;
+  if (e) {
+    const brand = getBrand(db, e.brand_id)?.name ?? "the brand";
+    return clip((EVIDENCE_LABEL[e.type] ?? ((b: string) => `Record with ${b}`))(brand), 80);
+  }
+  const f = publicFacts.find((p) => p.id === id);
+  if (f) return clip(f.source ? `Public source: ${f.source}` : "Public source", 80);
+  return null;
+}
+
 /** Resolve one citation id (answer, evidence, or a public fact) to a CitationSource; null if unknown. */
 export function citationSource(db: Db, id: string, now: Date, publicFacts: readonly PublicFact[] = []): CitationSource | null {
   const a = getAnswer(db, id);
@@ -261,6 +291,7 @@ export function citationSource(db: Db, id: string, now: Date, publicFacts: reado
     return {
       id,
       kind: "answer",
+      label: citationLabel(db, id) ?? undefined,
       author: clip(`${creatorName(db, r?.insider_id)} (insider)`, 200),
       excerpt: clip(answerExcerpt(a), 500),
       when: whenLabel(a.created_at, now),
@@ -268,10 +299,10 @@ export function citationSource(db: Db, id: string, now: Date, publicFacts: reado
   }
   const e = db.prepare("SELECT * FROM evidence WHERE id = ?").get(id) as EvidenceRow | undefined;
   if (e) {
-    return { id, kind: e.type, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(e.detail, 500), when: whenLabel(e.last_at, now) };
+    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(e.detail, 500), when: whenLabel(e.last_at, now) };
   }
   const f = publicFacts.find((p) => p.id === id);
-  if (f) return { id, kind: "post", author: clip(f.source ?? "public source", 200), excerpt: clip(f.fact, 500) };
+  if (f) return { id, kind: "post", label: citationLabel(db, id, publicFacts) ?? undefined, author: clip(f.source ?? "public source", 200), excerpt: clip(f.fact, 500) };
   return null;
 }
 

@@ -128,6 +128,12 @@ export const DEMO_TIMING = {
   judgeRouteTimeout: { env: "JUDGE_ROUTE_TIMEOUT_MS", defaultMs: 0 },
   /** Scheduler tick. */
   schedulerTick: { env: "SCHEDULER_TICK_MS", defaultMs: 1_000 },
+  /**
+   * Gap between route.stalled and route.rerouted, so the board shows "Stalled" first.
+   * 0 = reroute in the same tick. Restart-safe: the scheduler reroutes any stalled route
+   * whose route.stalled event is at least this old.
+   */
+  rerouteGap: { env: "DEMO_REROUTE_GAP_MS", defaultMs: 2_500 },
 } as const;
 
 /** The hand-fireable demo timers, as shown on /admin. */
@@ -155,6 +161,7 @@ export const API_PATHS = {
   adminSession: "/api/admin/session",
   adminReset: "/api/admin/reset",
   adminReplay: "/api/admin/replay",
+  adminGoldenSave: "/api/admin/golden/save",
   adminTriggerAnswer: "/api/admin/trigger-answer",
   adminStall: "/api/admin/stall",
   adminBuildBrief: "/api/admin/build-brief",
@@ -416,6 +423,8 @@ export type Answer = z.infer<typeof AnswerSchema>;
 export const CitationSourceSchema = z.object({
   id: Id,
   kind: EvidenceTypeSchema,
+  /** Human-readable source name for chips and footnotes, e.g. "Tessa's answer", "Invoice to Lumen Skincare". Show instead of the id. */
+  label: z.string().max(80).optional(),
   author: z.string().max(200).optional(),
   excerpt: z.string().max(500).optional(),
   when: z.string().max(40).optional(),
@@ -688,12 +697,35 @@ export type AdminOkResponse = z.infer<typeof AdminOkResponseSchema>;
 /**
  * POST /api/admin/replay: copy a stored run under a NEW check id and re-emit its events with
  * the original relative timing / speed (no timers, no LLM calls). Open /check/<checkId>.
+ * source "check" (default) replays `checkId` from the events table; source "golden" replays
+ * the run saved by POST /api/admin/golden/save (survives reset; `checkId` is ignored).
+ * Judge seats and the active check are not touched. 404 not_found when there is nothing to replay.
  */
-export const AdminReplayRequestSchema = z.object({
-  checkId: Id,
-  speed: z.number().min(REPLAY_SPEED_MIN).max(REPLAY_SPEED_MAX).default(1),
-});
+export const REPLAY_SOURCES = ["check", "golden"] as const;
+export const AdminReplayRequestSchema = z
+  .object({
+    source: z.enum(REPLAY_SOURCES).default("check"),
+    checkId: Id.optional(),
+    speed: z.number().min(REPLAY_SPEED_MIN).max(REPLAY_SPEED_MAX).default(1),
+  })
+  .refine((b) => b.source === "golden" || Boolean(b.checkId), { message: "checkId is required", path: ["checkId"] });
 export type AdminReplayRequest = z.input<typeof AdminReplayRequestSchema>;
+
+/**
+ * POST /api/admin/golden/save { checkId }: export that check's stored events (and the check row
+ * fields replay needs) to the golden file (default data/demo/golden.json, env DEMO_GOLDEN_PATH).
+ * Overwrites any previous golden run. Reset never deletes it. 404 not_found for a check with no events.
+ */
+export const AdminGoldenSaveRequestSchema = z.object({ checkId: Id });
+export type AdminGoldenSaveRequest = z.infer<typeof AdminGoldenSaveRequestSchema>;
+export const AdminGoldenSaveResponseSchema = z.object({
+  checkId: Id,
+  eventCount: z.number().int().nonnegative(),
+  /** Run length at speed 1. */
+  durationMs: z.number().int().nonnegative(),
+  savedAt: IsoTime,
+});
+export type AdminGoldenSaveResponse = z.infer<typeof AdminGoldenSaveResponseSchema>;
 export const AdminReplayResponseSchema = z.object({
   checkId: Id,
   eventCount: z.number().int().nonnegative(),
@@ -715,10 +747,19 @@ export type AdminTriggerAnswerRequest = z.input<typeof AdminTriggerAnswerRequest
 export const AdminTriggerAnswerResponseSchema = z.object({ routeId: Id, answerId: Id });
 export type AdminTriggerAnswerResponse = z.infer<typeof AdminTriggerAnswerResponseSchema>;
 
-/** POST /api/admin/stall: stall a route now and start the next-ranked one. routeId omitted = the stall target. */
+/**
+ * POST /api/admin/stall: stall a route now and start the next-ranked one. routeId omitted = the stall target.
+ * With DEMO_REROUTE_GAP_MS > 0 the reroute happens after the gap: nextRouteId is null and
+ * rerouteAt says when (watch for route.rerouted). With gap 0: nextRouteId is set (null = no path left), rerouteAt null.
+ */
 export const AdminStallRequestSchema = z.object({ checkId: Id, routeId: Id.optional() });
 export type AdminStallRequest = z.infer<typeof AdminStallRequestSchema>;
-export const AdminStallResponseSchema = z.object({ routeId: Id, nextRouteId: Id.nullable() });
+export const AdminStallResponseSchema = z.object({
+  routeId: Id,
+  nextRouteId: Id.nullable(),
+  /** Always sent by the server (optional only so older fixtures still type-check). */
+  rerouteAt: IsoTime.nullable().optional(),
+});
 export type AdminStallResponse = z.infer<typeof AdminStallResponseSchema>;
 
 /** POST /api/admin/build-brief: "Build brief now" with whatever answers are in. 409 if a brief is already ready. */

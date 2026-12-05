@@ -4,6 +4,7 @@ import {
   ADMIN_SECRET_HEADER,
   DEMO_TIMERS,
   type AdminReplayResponse,
+  type AdminStallResponse,
   type AdminStateResponse,
   type AdminTriggerAnswerResponse,
   type BoardEvent,
@@ -11,7 +12,7 @@ import {
 import { isOpen } from "@/lib/graph";
 import type { Db } from "@/lib/db/open";
 import { newId } from "@/lib/db/ids";
-import { getActiveCheckId, getCheck, getCreator, insertCheckCopy, listRoutesForCheck, setCheckStatus } from "@/lib/db/queries";
+import { getActiveCheckId, getCheck, getCreator, insertCheck, listRoutesForCheck, setCheckStatus } from "@/lib/db/queries";
 import { resetAndSeed } from "@/lib/db/seed";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import { resetOfferLimits } from "./limits";
@@ -21,8 +22,9 @@ import { isJudgePath, parsePath } from "./checks";
 import { emit } from "./emit";
 import { addMs, demoMs } from "./env";
 import { ApiFailure, conflict, notFound } from "./errors";
+import { loadGolden, type GoldenCheck } from "./golden";
 import { isDemoMode } from "./init";
-import { fireLateAnswer, routeToInsider, stallRoute, submitAnswer } from "./route-flow";
+import { fireLateAnswer, routeToInsider, stallRoute, stopPendingReroutes, submitAnswer } from "./route-flow";
 import { hasEvent, storedEvents } from "./snapshot";
 
 // ---------------------------------------------------------------- auth
@@ -100,9 +102,20 @@ export function startReplay(db: Db, sourceId: string, speed: number, now: Date =
   const src = getCheck(db, sourceId);
   const events = src ? storedEvents(db, sourceId) : [];
   if (!src || events.length === 0) throw notFound("Check");
+  return replayRun(db, { requesterId: src.requester_id, brandId: src.brand_id, goal: src.goal, offerText: src.offer_text }, events, speed, now);
+}
+
+/** Replay the golden file (saved by /api/admin/golden/save; survives reset) into a fresh check. */
+export function startGoldenReplay(db: Db, speed: number, now: Date = new Date()): AdminReplayResponse {
+  const golden = loadGolden(db);
+  return replayRun(db, golden.check, golden.events, speed, now);
+}
+
+function replayRun(db: Db, check: GoldenCheck, events: readonly BoardEvent[], speed: number, now: Date): AdminReplayResponse {
+  if (events.length === 0) throw notFound("Check");
   const id = newId("chk");
   const createdAt = now.toISOString();
-  insertCheckCopy(db, src, id, createdAt);
+  insertCheck(db, { id, requesterId: check.requesterId, brandId: check.brandId, goal: check.goal, offerText: check.offerText, createdAt });
   const t0 = Date.parse(events[0].ts);
   const steps = events.map((e) => ({ e, delay: Math.max(0, Math.round((Date.parse(e.ts) - t0) / speed)) }));
 
@@ -134,9 +147,13 @@ export function startReplay(db: Db, sourceId: string, speed: number, now: Date =
 
 // ---------------------------------------------------------------- reset
 
-/** Drop, migrate, seed in-process (LLM cache kept). Stops replays and forgets in-flight briefs. */
+/**
+ * Drop, migrate, seed in-process (LLM cache kept). Stops replays and forgets in-flight briefs.
+ * Never touches the golden run file (src/lib/server/golden.ts), so it can be replayed after.
+ */
 export async function resetDemo(db: Db): Promise<void> {
   stopReplays();
+  stopPendingReroutes();
   await settleBriefs();
   forgetBriefsInFlight();
   resetOfferLimits();
@@ -172,7 +189,7 @@ export async function triggerAnswer(db: Db, checkId: string, who: "judge_b" | "l
 }
 
 /** Stall a route now (default: the stall target, else the best open non-judge route) and reroute. */
-export function stallNow(db: Db, checkId: string, routeId?: string, now: Date = new Date()): { routeId: string; nextRouteId: string | null } {
+export function stallNow(db: Db, checkId: string, routeId?: string, now: Date = new Date()): AdminStallResponse {
   if (!getCheck(db, checkId)) throw notFound("Check");
   let id = routeId;
   if (id) {

@@ -100,7 +100,12 @@ export function rerouteAfterStall(db: Db, stalledId: string, now: Date = new Dat
  * Stall an open route on its timer (or now, with `force`, from /admin) and start the next one.
  * Throws ApiFailure conflict if the route is not open (or, without force, not yet due).
  */
-export function stallRoute(db: Db, routeId: string, now: Date = new Date(), opts: { force?: boolean } = {}): { routeId: string; nextRouteId: string | null } {
+export function stallRoute(
+  db: Db,
+  routeId: string,
+  now: Date = new Date(),
+  opts: { force?: boolean } = {},
+): { routeId: string; nextRouteId: string | null; rerouteAt: string | null } {
   const route = getRoute(db, routeId);
   if (!route) throw notFound("Route");
   if (!isOpen(route.status)) throw conflict(closedMessage(route.status));
@@ -113,7 +118,43 @@ export function stallRoute(db: Db, routeId: string, now: Date = new Date(), opts
   }
   if (!updateRouteStatus(db, route.id, next.status, ["pending", "forwarded"])) throw conflict("This route changed; try again.");
   emit(db, route.check_id, "route.stalled", { routeId: route.id, reason: "timeout" as StallReason, answer: null }, now.toISOString());
-  return { routeId: route.id, nextRouteId: rerouteAfterStall(db, route.id, now) };
+  return { routeId: route.id, ...rerouteAfterGap(db, route.id, now) };
+}
+
+// ---------------------------------------------------------------- reroute gap (DEMO_REROUTE_GAP_MS)
+
+const g = globalThis as unknown as { __witnessRerouteTimers?: Set<ReturnType<typeof setTimeout>> };
+const rerouteTimers = () => (g.__witnessRerouteTimers ??= new Set());
+
+/** Cancel pending gap timers (reset, tests). The scheduler sweep still finishes them from DB state. */
+export function stopPendingReroutes(): void {
+  for (const t of rerouteTimers()) clearTimeout(t);
+  rerouteTimers().clear();
+}
+
+/**
+ * After route.stalled: reroute now (gap 0) or after DEMO_REROUTE_GAP_MS so the board can show
+ * "Stalled" first. The timer is the fast path; `schedulerTick` also reroutes every stalled
+ * route whose route.stalled event is at least the gap old, so a restart in the gap is safe.
+ * rerouteAfterStall is compare-and-set, so the two never double-reroute.
+ */
+export function rerouteAfterGap(db: Db, stalledId: string, now: Date): { nextRouteId: string | null; rerouteAt: string | null } {
+  const gap = demoMs("rerouteGap");
+  if (gap <= 0) return { nextRouteId: rerouteAfterStall(db, stalledId, now), rerouteAt: null };
+  const t = setTimeout(() => {
+    rerouteTimers().delete(t);
+    if (!db.open) return;
+    try {
+      // Never earlier than stall + gap, so route.rerouted always sorts after route.stalled.
+      rerouteAfterStall(db, stalledId, new Date(Math.max(Date.now(), now.getTime() + gap)));
+    } catch (err) {
+      const code = (err as { code?: unknown } | null)?.code;
+      console.error(`[reroute] ${stalledId}: ${err instanceof Error ? err.name : "error"}${typeof code === "string" ? ` (${code})` : ""}`);
+    }
+  }, gap);
+  (t as { unref?: () => void }).unref?.();
+  rerouteTimers().add(t);
+  return { nextRouteId: null, rerouteAt: addMs(now.toISOString(), gap) };
 }
 
 // ---------------------------------------------------------------- answer (F5 insider)
@@ -161,7 +202,7 @@ export function submitAnswer(db: Db, route: RouteRow, body: AnswerRequest, opts:
     emit(db, route.check_id, "route.answered", { routeId: route.id, answer }, ts);
   } else {
     emit(db, route.check_id, "route.stalled", { routeId: route.id, reason: "unsure", answer }, ts);
-    rerouteAfterStall(db, route.id, now);
+    rerouteAfterGap(db, route.id, now);
   }
   return { answerId: row.id, status: getRoute(db, route.id)?.status ?? next.status };
 }
@@ -192,7 +233,7 @@ export function fireLateAnswer(db: Db, checkId: string, now: Date = new Date()):
     emit(db, checkId, "route.answered", { routeId: route.id, answer }, ts);
   } else {
     emit(db, checkId, "route.stalled", { routeId: route.id, reason: "unsure", answer }, ts);
-    rerouteAfterStall(db, route.id, now);
+    rerouteAfterGap(db, route.id, now);
   }
   return { routeId: route.id, answerId: seeded.id };
 }

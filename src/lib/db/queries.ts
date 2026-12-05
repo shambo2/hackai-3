@@ -194,6 +194,24 @@ export function listDueRoutes(db: Db, nowIso: string): RouteRow[] {
 }
 
 /**
+ * Stalled routes still waiting for their reroute (DEMO_REROUTE_GAP_MS): status stalled, in a
+ * running check, whose route.stalled event is at or before `stalledBeforeIso`. A stalled
+ * route with no candidate left stays stalled, so callers must tolerate repeats.
+ */
+export function listStalledRoutesAwaitingReroute(db: Db, stalledBeforeIso: string): RouteRow[] {
+  return db
+    .prepare(
+      `SELECT r.* FROM routes r JOIN checks c ON c.id = r.check_id
+       WHERE r.status = 'stalled' AND c.status = 'running'
+         AND EXISTS (SELECT 1 FROM events e
+                     WHERE e.check_id = r.check_id AND e.type = 'route.stalled'
+                       AND json_extract(e.payload_json, '$.routeId') = r.id AND e.ts <= ?)
+       ORDER BY r.id`,
+    )
+    .all(stalledBeforeIso) as RouteRow[];
+}
+
+/**
  * Compare-and-set status update. Returns false if the route was not in one of `from`,
  * which lets callers reject double answers / racing transitions.
  */
@@ -404,17 +422,6 @@ export function listEventRowsOfType(db: Db, checkId: string, type: string): { id
     .prepare("SELECT id, ts, payload_json FROM events WHERE check_id = ? AND type = ? ORDER BY id")
     .all(checkId, type) as { id: number; ts: string; payload_json: string }[];
   return rows.map((r) => ({ id: r.id, ts: r.ts, payload: JSON.parse(r.payload_json) as unknown }));
-}
-
-export function insertCheckCopy(db: Db, src: CheckRow, id: string, createdAt: string): CheckRow {
-  return insertCheck(db, {
-    id,
-    requesterId: src.requester_id,
-    brandId: src.brand_id,
-    goal: src.goal,
-    offerText: src.offer_text,
-    createdAt,
-  });
 }
 
 // ---------- app_state (migration 4) ----------

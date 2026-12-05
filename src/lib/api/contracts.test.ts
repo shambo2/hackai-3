@@ -10,6 +10,8 @@ import {
   AdminBuildBriefRequestSchema,
   AdminBuildBriefResponseSchema,
   AdminDemoModeRequestSchema,
+  AdminGoldenSaveRequestSchema,
+  AdminGoldenSaveResponseSchema,
   AdminDemoModeResponseSchema,
   AdminSessionRequestSchema,
   AdminSessionResponseSchema,
@@ -126,14 +128,23 @@ describe("request/response schemas round-trip realistic demo bodies", () => {
     roundTrip(AdminStateResponseSchema, DEMO_ADMIN_STATE);
     roundTrip(AdminResetRequestSchema, {});
     roundTrip(AdminOkResponseSchema, { ok: true });
-    roundTrip(AdminReplayRequestSchema, { checkId: DEMO_CHECK_ID, speed: 2 });
-    expect(AdminReplayRequestSchema.parse({ checkId: DEMO_CHECK_ID })).toEqual({ checkId: DEMO_CHECK_ID, speed: 1 });
+    roundTrip(AdminReplayRequestSchema, { source: "check", checkId: DEMO_CHECK_ID, speed: 2 });
+    expect(AdminReplayRequestSchema.parse({ checkId: DEMO_CHECK_ID })).toEqual({ source: "check", checkId: DEMO_CHECK_ID, speed: 1 });
+    expect(AdminReplayRequestSchema.parse({ source: "golden", speed: 4 })).toEqual({ source: "golden", speed: 4 });
+    expect(AdminReplayRequestSchema.safeParse({ source: "check" }).success).toBe(false);
+    expect(AdminReplayRequestSchema.safeParse({}).success).toBe(false);
+    expect(AdminReplayRequestSchema.safeParse({ source: "disk" }).success).toBe(false);
+    roundTrip(AdminGoldenSaveRequestSchema, { checkId: DEMO_CHECK_ID });
+    expect(AdminGoldenSaveRequestSchema.safeParse({}).success).toBe(false);
+    roundTrip(AdminGoldenSaveResponseSchema, { checkId: DEMO_CHECK_ID, eventCount: 24, durationMs: 76_500, savedAt: "2026-12-06T15:05:00.000Z" });
+    expect(API_PATHS.adminGoldenSave).toBe("/api/admin/golden/save");
     roundTrip(AdminReplayResponseSchema, { checkId: "chk_replay01", eventCount: 24, durationMs: 76_500 });
     roundTrip(AdminTriggerAnswerRequestSchema, { checkId: DEMO_CHECK_ID, who: "late" });
     expect(AdminTriggerAnswerRequestSchema.parse({ checkId: DEMO_CHECK_ID }).who).toBe("judge_b");
     roundTrip(AdminTriggerAnswerResponseSchema, { routeId: "rt_demo_judgeb", answerId: "ans_judgeB" });
     roundTrip(AdminStallRequestSchema, { checkId: DEMO_CHECK_ID });
-    roundTrip(AdminStallResponseSchema, { routeId: "rt_demo_noor", nextRouteId: "rt_demo_dev" });
+    roundTrip(AdminStallResponseSchema, { routeId: "rt_demo_noor", nextRouteId: "rt_demo_dev", rerouteAt: null });
+    roundTrip(AdminStallResponseSchema, { routeId: "rt_demo_noor", nextRouteId: null, rerouteAt: "2026-12-06T15:02:32.500Z" });
     roundTrip(AdminBuildBriefRequestSchema, { checkId: DEMO_CHECK_ID });
     roundTrip(AdminBuildBriefResponseSchema, { itemCount: 3, droppedCount: 1 });
     roundTrip(AdminDemoModeRequestSchema, { on: true });

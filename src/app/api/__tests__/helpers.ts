@@ -11,6 +11,7 @@ import { forgetBriefsInFlight, settleBriefs } from "@/lib/server/brief";
 import { stopReplays } from "@/lib/server/admin";
 import { initServer, resetServerInitForTests } from "@/lib/server/init";
 import { stopScheduler } from "@/lib/server/scheduler";
+import { stopPendingReroutes } from "@/lib/server/route-flow";
 import { resetAllLimitsForTests } from "@/lib/server/limits";
 import { resetSseCountsForTests } from "@/lib/events/sse";
 
@@ -27,6 +28,8 @@ const ENV_KEYS = [
   "DEMO_LATE_ANSWER_AFTER_MS",
   "DEMO_BRIEF_SETTLE_MS",
   "JUDGE_ROUTE_TIMEOUT_MS",
+  "DEMO_REROUTE_GAP_MS",
+  "DEMO_GOLDEN_PATH",
 ] as const;
 
 export interface TestEnv {
@@ -45,6 +48,9 @@ export function setupApiTest(env: Partial<Record<(typeof ENV_KEYS)[number], stri
     ADMIN_SECRET: ADMIN,
     SCHEDULER_TICK_MS: "0",
     SSE_HEARTBEAT_MS: "0",
+    // Immediate reroute unless a test sets the gap; the gap has its own tests.
+    DEMO_REROUTE_GAP_MS: "0",
+    DEMO_GOLDEN_PATH: path.join(dir, "demo", "golden.json"),
     ...env,
   });
   closeDb();
@@ -61,6 +67,7 @@ export function setupApiTest(env: Partial<Record<(typeof ENV_KEYS)[number], stri
     restore: async () => {
       stopScheduler();
       stopReplays();
+      stopPendingReroutes();
       await settleBriefs();
       forgetBriefsInFlight();
       closeDb();

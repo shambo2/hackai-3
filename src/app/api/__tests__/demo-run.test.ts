@@ -29,7 +29,7 @@ let env: TestEnv;
 
 beforeEach(() => {
   vi.useFakeTimers({ now: T0 });
-  env = setupApiTest({ SCHEDULER_TICK_MS: "1000" });
+  env = setupApiTest({ SCHEDULER_TICK_MS: "1000", DEMO_REROUTE_GAP_MS: "2500" });
 });
 
 afterEach(async () => {
@@ -95,8 +95,15 @@ describe("scripted demo run", () => {
     await vi.advanceTimersByTimeAsync(68_000); // t0 + 98 s
     expect(db.prepare("SELECT count(*) AS n FROM events WHERE type = 'route.stalled'").get()).toEqual({ n: 0 });
 
-    // t0 + 100 s: Noor stalls, Dev (via Owen) takes over; Mira is skipped (Judge A is busy).
-    await vi.advanceTimersByTimeAsync(3_000);
+    // t0 + 100 s: Noor stalls; the board shows "Stalled" for DEMO_REROUTE_GAP_MS (2.5 s).
+    await vi.advanceTimersByTimeAsync(3_000); // t0 + 101 s
+    const beat = db.prepare("SELECT type, ts FROM events WHERE check_id = ? AND type IN ('route.stalled','route.rerouted') ORDER BY id").all(checkId);
+    expect(beat).toEqual([{ type: "route.stalled", ts: new Date(T0.getTime() + 100_000).toISOString() }]);
+
+    // t0 + 102.5 s: Dev (via Owen) takes over; Mira is skipped (Judge A is busy).
+    await vi.advanceTimersByTimeAsync(2_000); // t0 + 103 s
+    const rrTs = db.prepare("SELECT ts FROM events WHERE check_id = ? AND type = 'route.rerouted'").pluck().get(checkId);
+    expect(rrTs).toBe(new Date(T0.getTime() + 102_500).toISOString());
     const stalled = db.prepare("SELECT payload_json FROM events WHERE check_id = ? AND type = 'route.rerouted'").all(checkId) as { payload_json: string }[];
     expect(stalled).toHaveLength(1);
     const rerouted = JSON.parse(stalled[0].payload_json) as { newRoute: { insiderId: string; mutualId: string; rank: number; deadlineAt: string | null } };

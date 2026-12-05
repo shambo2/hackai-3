@@ -1,16 +1,17 @@
 // The single demo scheduler (F7, DEMO_TIMING). One interval (SCHEDULER_TICK_MS, 0 = off)
 // runs `schedulerTick`, which reads everything it needs from the DB, so a restart picks up
 // exactly where the last process left off:
-//   1. routes past deadline_at (pending/forwarded) -> stall + reroute;
+//   1. routes past deadline_at (pending/forwarded) -> stall (+ reroute after DEMO_REROUTE_GAP_MS);
+//      stalled routes whose route.stalled is at least the gap old -> reroute (restart-safe);
 //   2. running checks past t0 + DEMO_LATE_ANSWER_AFTER_MS with an open late-answer route -> late answer;
 //   3. running checks whose brief is due (briefDueAt) -> buildBrief (async, tracked).
 import type { Db } from "@/lib/db/open";
-import { listChecksByStatus, listDueRoutes } from "@/lib/db/queries";
+import { listChecksByStatus, listDueRoutes, listStalledRoutesAwaitingReroute } from "@/lib/db/queries";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import { isOpen } from "@/lib/graph";
 import { briefDueAt, buildBrief, isBriefInFlight } from "./brief";
 import { addMs, demoMs } from "./env";
-import { fireLateAnswer, routeToInsider, stallRoute } from "./route-flow";
+import { fireLateAnswer, rerouteAfterStall, routeToInsider, stallRoute } from "./route-flow";
 import { hasEvent } from "./snapshot";
 
 function logTickError(what: string, err: unknown): void {
@@ -28,6 +29,18 @@ export function schedulerTick(db: Db, now: Date = new Date()): void {
       stallRoute(db, r.id, now);
     } catch (err) {
       logTickError(`stall ${r.id}`, err);
+    }
+  }
+
+  const gapMs = demoMs("rerouteGap");
+  if (gapMs > 0) {
+    for (const r of listStalledRoutesAwaitingReroute(db, addMs(nowIso, -gapMs))) {
+      if (r.check_id === SEED_IDS.backgroundCheck) continue;
+      try {
+        rerouteAfterStall(db, r.id, now);
+      } catch (err) {
+        logTickError(`reroute ${r.id}`, err);
+      }
     }
   }
 
