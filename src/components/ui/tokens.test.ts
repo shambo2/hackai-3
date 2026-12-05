@@ -1,0 +1,158 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { board, ease, light, motion } from "./tokens";
+
+const css = readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8").toLowerCase();
+
+function contrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/** fg drawn at `alpha` over bg, composited in sRGB (what color-mix(c x%, transparent) does). */
+function over(fg: string, alpha: number, bg: string): string {
+  const ch = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return (
+    "#" +
+    [1, 3, 5]
+      .map((i) => Math.round(ch(fg, i) * alpha + ch(bg, i) * (1 - alpha)))
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+
+/** The --tint percentage per theme, read from globals.css. */
+const tints = [...css.matchAll(/--tint:\s*(\d+)%/g)].map((m) => Number(m[1]) / 100);
+const lightTint = tints[0];
+const darkTint = Math.max(...tints);
+
+describe("design tokens", () => {
+  it("mirrors every canvas colour in globals.css", () => {
+    const all = [...Object.values(board.cat), ...Object.values(light.cat), board.bg, board.surface, board.ink, board.accent, light.bg, light.ink, light.accentText];
+    for (const hex of all) expect(css, hex).toContain(hex);
+  });
+
+  it("mirrors motion durations in globals.css", () => {
+    expect(css).toContain(`--dur-path: ${motion.duration.path}ms`);
+    expect(css).toContain(`--dur-arrive: ${motion.duration.arrive}ms`);
+    expect(css).toContain(`--stagger: ${motion.duration.stagger}ms`);
+  });
+
+  it("meets WCAG AA 4.5:1 for every board text colour on board surfaces", () => {
+    const fgs = [board.ink, board.inkMuted, board.inkSubtle, board.accent, ...Object.values(board.cat)];
+    for (const bg of [board.bg, board.surface, board.raised])
+      for (const fg of fgs) expect(contrast(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("meets WCAG AA 4.5:1 for light text colours on light surfaces", () => {
+    const fgs = [light.ink, light.inkMuted, light.accentText, ...Object.values(light.cat)];
+    for (const bg of [light.bg, light.surface])
+      for (const fg of fgs) expect(contrast(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("every hue reads as text on its own tint-bg pill (light, 4.5:1)", () => {
+    expect(lightTint).toBeGreaterThan(0);
+    const fgs = { ...light.cat, accentText: light.accentText };
+    for (const bg of [light.bg, light.surface])
+      for (const [name, fg] of Object.entries(fgs)) {
+        const pill = over(fg, lightTint, bg);
+        expect(contrast(fg, pill), `${name} ${fg} on tint over ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+  });
+
+  it("every hue reads as text on its own tint-bg pill (board, 4.5:1)", () => {
+    const fgs = { ...board.cat, accent: board.accent };
+    for (const bg of [board.bg, board.surface, board.raised])
+      for (const [name, fg] of Object.entries(fgs)) {
+        const pill = over(fg, darkTint, bg);
+        expect(contrast(fg, pill), `${name} ${fg} on tint over ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+  });
+
+  it("danger text holds 4.5:1 on the contradicted flag-row wash (7 %)", () => {
+    expect(contrast(light.ink, over(light.cat.red, 0.07, light.surface))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(light.cat.red, over(light.cat.red, 0.07, light.surface))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(board.cat.red, over(board.cat.red, 0.07, board.surface))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(board.inkMuted, over(board.cat.red, 0.07, board.surface))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("stacked tints inside a contradicted row (7 % wash, nested --tint 5 %) keep 4.5:1", () => {
+    const nested = 0.05;
+    for (const bg of [light.bg, light.surface]) {
+      const row = over(light.cat.red, 0.07, bg);
+      for (const [name, fg] of Object.entries({ ...light.cat, accentText: light.accentText }))
+        expect(contrast(fg, over(fg, nested, row)), `light ${name} in red row over ${bg}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(light.inkMuted, row)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const bg of [board.bg, board.surface, board.raised]) {
+      const row = over(board.cat.red, 0.07, bg);
+      for (const [name, fg] of Object.entries(board.cat))
+        expect(contrast(fg, over(fg, nested, row)), `board ${name} in red row over ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("board secondary text reaches 7:1 for the projector", () => {
+    for (const bg of [board.bg, board.surface, board.raised]) {
+      expect(contrast(board.inkSubtle, bg), `ink-subtle on ${bg}`).toBeGreaterThanOrEqual(7);
+      expect(contrast(board.inkMuted, bg), `ink-muted on ${bg}`).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it("avatar initials (ink on a 24 % hue fill) reach 7:1", () => {
+    for (const hue of ["blue", "jade", "pink", "lilac", "sand", "cyan"] as const) {
+      expect(contrast(board.ink, over(board.cat[hue], 0.24, board.raised)), `board ${hue}`).toBeGreaterThanOrEqual(7);
+      expect(contrast(light.ink, over(light.cat[hue], 0.24, light.surface)), `light ${hue}`).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it("the popover overlay separates from raised and keeps text contrast", () => {
+    expect(css).toContain(`--overlay: ${board.overlay}`);
+    expect(contrast(board.overlay, board.raised)).toBeGreaterThan(1.1);
+    expect(contrast(board.ink, board.overlay)).toBeGreaterThanOrEqual(7);
+    expect(contrast(board.inkSubtle, board.overlay)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("never fades text with opacity (only disabled controls and decorative avatars/lines/meters)", () => {
+    const dir = path.resolve(__dirname);
+    const allowed = [/disabled:opacity-45/, /has-\[:disabled\]:opacity-50/, /status === "rerouted" && "opacity-60"/, /opacity: s <= steps \? 1 : 0\.5/];
+    for (const f of readdirSync(dir).filter((n) => n.endsWith(".tsx"))) {
+      const src = readFileSync(path.join(dir, f), "utf8");
+      for (const line of src.split(String.fromCharCode(10)).filter((l) => /opacity/.test(l)))
+        expect(allowed.some((re) => re.test(line)), `${f}: ${line.trim()}`).toBe(true);
+    }
+  });
+
+  it("stalled keyframe desaturates only (no opacity on stalled text)", () => {
+    const stall = css.slice(css.indexOf("@keyframes w-stall"), css.indexOf("}", css.indexOf("to {", css.indexOf("@keyframes w-stall"))));
+    expect(stall).not.toContain("opacity");
+  });
+
+  it("keeps graph strokes at >= 3:1 against the board background", () => {
+    expect(contrast(board.lineStrong, board.bg)).toBeGreaterThanOrEqual(3);
+    expect(contrast(board.cat.stalled, board.bg)).toBeGreaterThanOrEqual(3);
+    expect(contrast(light.cat.stalled, light.bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("accent button text is readable on the accent fill", () => {
+    expect(contrast(board.accentInk, board.accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(board.accentInk, light.accent)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("ease() hits the endpoints and is monotonic", () => {
+    expect(ease(motion.bezier.enter, 0)).toBe(0);
+    expect(ease(motion.bezier.enter, 1)).toBe(1);
+    let prev = 0;
+    for (let t = 0.05; t < 1; t += 0.05) {
+      const v = ease(motion.bezier.standard, t);
+      expect(v).toBeGreaterThanOrEqual(prev - 1e-9);
+      prev = v;
+    }
+  });
+});

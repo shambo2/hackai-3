@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.app.outputs.present == 'true'
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - name: Install
         if: steps.app.outputs.present == 'true'

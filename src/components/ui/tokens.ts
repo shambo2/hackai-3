@@ -1,0 +1,220 @@
+/**
+ * Design tokens for code that cannot read CSS variables cheaply
+ * (react-force-graph-2d canvas, Web Animations API). Mirrors
+ * src/app/globals.css; tokens.test.ts keeps the hex values in sync.
+ * Spec: docs/DESIGN.md.
+ */
+
+export type RouteStatus = "pending" | "forwarded" | "answered" | "stalled" | "rerouted";
+export type ClaimStatus = "consistent" | "contradicted" | "unverified";
+export type EvidenceType = "email" | "invoice" | "post" | "answer";
+export type TieType = "shared_buyers" | "email" | "community" | "contact" | "met";
+export type BriefKind = "ask_for" | "avoid" | "contact" | "opener" | "red_flag";
+export type Tone = "neutral" | "accent" | "info" | "success" | "danger";
+
+/** Board (projector) palette. Canvas code should use these. */
+export const board = {
+  bg: "#090b0f",
+  surface: "#10131a",
+  raised: "#171b23",
+  /** Popovers: one step above raised so they separate on a projector. */
+  overlay: "#222834",
+  line: "#232833",
+  lineStrong: "#5a6475",
+  ink: "#f2f4f7",
+  inkMuted: "#b3bbc8",
+  inkSubtle: "#a6aebb",
+  accent: "#ff8f45",
+  accentInk: "#1a0d04",
+  cat: {
+    blue: "#7db4ff",
+    jade: "#4fd69c",
+    pink: "#f29bd4",
+    lilac: "#b9a3ff",
+    sand: "#e6c46b",
+    cyan: "#5ed3de",
+    red: "#ff7b72",
+    neutral: "#a3acbb",
+    stalled: "#8c93a0",
+  },
+} as const;
+
+/** Light mobile palette (for OG images, QR, emails). */
+export const light = {
+  bg: "#f6f5f2",
+  surface: "#ffffff",
+  ink: "#15171c",
+  inkMuted: "#4f5663",
+  accent: "#f07a2a",
+  accentText: "#a8460b",
+  cat: {
+    blue: "#1b59b8",
+    jade: "#096b44",
+    pink: "#a63a7f",
+    lilac: "#6448cc",
+    sand: "#7f5c0e",
+    cyan: "#08687a",
+    red: "#a8282a",
+    neutral: "#5a6372",
+    stalled: "#5e646e",
+  },
+} as const;
+
+export const routeStatusColor: Record<RouteStatus, string> = {
+  pending: board.cat.neutral,
+  forwarded: board.accent,
+  answered: board.cat.jade,
+  stalled: board.cat.stalled,
+  rerouted: board.cat.cyan,
+};
+
+export const claimStatusColor: Record<ClaimStatus, string> = {
+  consistent: board.cat.jade,
+  contradicted: board.cat.red,
+  unverified: board.cat.neutral,
+};
+
+export const evidenceColor: Record<EvidenceType, string> = {
+  email: board.cat.blue,
+  invoice: board.cat.jade,
+  post: board.cat.pink,
+  answer: board.cat.lilac,
+};
+
+export const tieColor: Record<TieType, string> = {
+  shared_buyers: board.cat.jade,
+  email: board.cat.blue,
+  community: board.cat.pink,
+  contact: board.cat.lilac,
+  met: board.cat.sand,
+};
+
+/** Human labels. Never show a status by colour alone. */
+export const routeStatusLabel: Record<RouteStatus, string> = {
+  pending: "Pending",
+  forwarded: "Forwarded",
+  answered: "Answered",
+  stalled: "Stalled",
+  rerouted: "Rerouted",
+};
+export const claimStatusLabel: Record<ClaimStatus, string> = {
+  consistent: "Consistent",
+  contradicted: "Contradicted",
+  unverified: "Unverified",
+};
+export const evidenceLabel: Record<EvidenceType, string> = {
+  email: "Email",
+  invoice: "Invoice",
+  post: "Paid post",
+  answer: "Answer",
+};
+export const tieLabel: Record<TieType, string> = {
+  shared_buyers: "Shared buyers",
+  email: "Emailed",
+  community: "Community",
+  contact: "Contact",
+  met: "Met in person",
+};
+export const briefKindLabel: Record<BriefKind, string> = {
+  ask_for: "Ask for",
+  avoid: "Avoid",
+  contact: "Contact",
+  opener: "Opener",
+  red_flag: "Red flag",
+};
+
+/** Motion. Durations in ms; easings as CSS strings and as bezier tuples. */
+export const motion = {
+  duration: {
+    instant: 120,
+    fast: 180,
+    base: 280,
+    slow: 420,
+    path: 600,
+    arrive: 1200,
+    stall: 400,
+    rerouteDelay: 250,
+    stagger: 140,
+  },
+  easing: {
+    standard: "cubic-bezier(0.2, 0, 0, 1)",
+    enter: "cubic-bezier(0.05, 0.7, 0.1, 1)",
+    exit: "cubic-bezier(0.3, 0, 0.8, 0.15)",
+    draw: "cubic-bezier(0.65, 0, 0.35, 1)",
+  },
+  bezier: {
+    standard: [0.2, 0, 0, 1],
+    enter: [0.05, 0.7, 0.1, 1],
+    exit: [0.3, 0, 0.8, 0.15],
+    draw: [0.65, 0, 0.35, 1],
+  },
+} as const;
+
+/** Evaluate a cubic-bezier easing at t in [0,1] (for canvas tweens). */
+export function ease(curve: readonly [number, number, number, number], t: number): number {
+  const [x1, y1, x2, y2] = curve;
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  // Solve x(s) = t with Newton steps, then return y(s).
+  let s = t;
+  for (let i = 0; i < 8; i++) {
+    const x = 3 * (1 - s) ** 2 * s * x1 + 3 * (1 - s) * s ** 2 * x2 + s ** 3 - t;
+    const dx = 3 * (1 - s) ** 2 * x1 + 6 * (1 - s) * s * (x2 - x1) + 3 * s ** 2 * (1 - x2);
+    if (Math.abs(dx) < 1e-6) break;
+    s = Math.min(1, Math.max(0, s - x / dx));
+  }
+  return 3 * (1 - s) ** 2 * s * y1 + 3 * (1 - s) * s ** 2 * y2 + s ** 3;
+}
+
+/** True when the user asked for reduced motion. Safe on the server (false). */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Graph styling for react-force-graph-2d on the board. Sizes are in
+ * screen pixels at zoom 1; divide by globalScale inside nodeCanvasObject
+ * to keep labels a constant on-screen size.
+ */
+export const graph = {
+  background: board.bg,
+  node: {
+    radius: { context: 5, person: 7, insider: 10, requester: 12 },
+    fill: board.raised,
+    stroke: board.lineStrong,
+    strokeWidth: 1.5,
+    requesterFill: board.ink,
+    insiderRing: board.accent,
+    insiderRingWidth: 2.5,
+    contextAlpha: 0.28,
+  },
+  label: {
+    font: "600 18px var(--font-sans-face), system-ui, sans-serif",
+    fontFallback: "600 18px system-ui, sans-serif",
+    size: 18,
+    minZoomForContext: 1.6,
+    color: board.ink,
+    mutedColor: board.inkMuted,
+    haloColor: board.bg,
+    haloWidth: 4,
+    offsetY: 8,
+  },
+  edge: {
+    context: { color: "#2a303b", width: 1 },
+    /** Pending: ember at 60 % alpha, thin, no glow (not yet live). */
+    pending: { color: board.accent, width: 2.5, alpha: 0.6 },
+    /** Forwarded (in flight): the one glowing line on screen. */
+    path: { color: board.accent, width: 6, glow: 14 },
+    answered: { color: board.cat.jade, width: 5 },
+    /** Stalled: full-strength grey, 4 px, long dashes, so it reads at 5 m. */
+    stalled: { color: board.cat.stalled, width: 4, dash: [10, 8] as number[] },
+    rerouted: { color: board.cat.cyan, width: 2, dash: [2, 8] as number[], alpha: 0.5 },
+    particle: { color: board.accent, width: 4, speed: 0.012, count: 2 },
+  },
+  focus: {
+    /** Non-path nodes and edges fade to this alpha when a path is focused. */
+    dimAlpha: 0.22,
+    hoverRing: board.ink,
+  },
+} as const;

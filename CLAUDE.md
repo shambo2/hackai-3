@@ -48,6 +48,18 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 
 Run independent builders in parallel only when their files don't overlap (e.g. `graph-algorithms` on `src/lib/graph/**` while `llm-engineer` works in `src/lib/llm/**`). Use `isolation: "worktree"` when two writers run at once. Quality agents can always run in parallel with each other.
 
+## Keep the demo simple (user directive)
+
+The user wants the **demo** to be not too complicated, smooth and straightforward. (The rigorous build/review process stays as is.)
+
+- Every screen has one obvious next step. A judge should get it in 5 seconds without explanation.
+- Minimal input: brand + goal starts a check; everything else is optional or tucked away.
+- Judges' phone pages are one tap: open link → tap → done. No sign-up, no typing unless optional.
+- Plain words on screen. No jargon a judge would need explained.
+- The 4-minute demo flows without hiccups: no waiting on spinners without feedback, no dead ends, every fallback invisible to the audience.
+- Fewer, clearer elements beat more features. If something makes the main demo flow harder to follow, cut it or hide it.
+- ui-reviewer and product-judge flag anything that makes the demo confusing or clunky as a finding.
+
 ## Engineering rules
 
 - **Product name is not final.** "Witness" is a working name. The user-facing name, tagline and short description live ONLY in `src/config/brand.ts` (`BRAND.name`, `BRAND.tagline`, `BRAND.description`) and are imported everywhere: page titles, metadata, copy, OG images, emails, QR pages. Never hard-code the name in UI text, package names, DB names, routes or env vars. Docs and agent files may say "Witness" until the user picks a name.

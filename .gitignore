@@ -31,3 +31,12 @@ test-results/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# misc
+.vercel
+npm-debug.log*
+*.db-wal
+*.db-shm
+data/
+.playwright-mcp/
+docs/screenshots/

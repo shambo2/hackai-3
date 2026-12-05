@@ -1,0 +1,205 @@
+import type { ReactNode } from "react";
+import { cn } from "./cn";
+import { Avatar } from "./Avatar";
+import { StatusPill } from "./StatusPill";
+import { Skeleton } from "./Skeleton";
+import { Icon } from "./Icon";
+import type { RouteStatus } from "./tokens";
+
+export interface FeedItemProps {
+  /** Who the event is about (insider or mutual). */
+  name: string;
+  seed?: string;
+  /** e.g. "answered via Judge A" */
+  action: ReactNode;
+  /** Time label, e.g. "now", "12s". */
+  time?: string;
+  status?: RouteStatus;
+  /** Body: a quote, an AnswerCard, a note. */
+  children?: ReactNode;
+  /** Just arrived over SSE: slide in + warm highlight that fades in 1.2 s. */
+  fresh?: boolean;
+  /** For aria-setsize / aria-posinset inside role="feed". */
+  index?: number;
+  total?: number;
+  id?: string;
+  className?: string;
+}
+
+/** One event in the live feed (answer arriving, route forwarded, stalled). */
+export function FeedItem({ name, seed, action, time, status, children, fresh, index, total, id, className }: FeedItemProps) {
+  return (
+    <article
+      id={id}
+      aria-posinset={index}
+      aria-setsize={total}
+      className={cn(
+        "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-md px-3 py-3",
+        fresh && "motion-arrive",
+        className,
+      )}
+    >
+      <Avatar
+        name={name}
+        seed={seed}
+        size="md"
+        decorative
+        ring={fresh ? "live" : "none"}
+        className={status === "stalled" ? "motion-stall" : undefined}
+      />
+      <div className="min-w-0">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="min-w-0 max-w-full truncate font-semibold text-ink" title={name}>
+              {name}
+            </span>
+            <span className="min-w-0 text-ink-muted">{action}</span>
+          </p>
+          {time ? <span className="tabular shrink-0 whitespace-nowrap text-caption text-ink-subtle">{time}</span> : null}
+        </div>
+        {status ? <StatusPill status={status} size="sm" className="mt-1.5" /> : null}
+      </div>
+      {children ? <div className="col-start-2 min-w-0">{children}</div> : null}
+    </article>
+  );
+}
+
+export function FeedItemSkeleton() {
+  return (
+    <div aria-hidden className="grid grid-cols-[auto_1fr] gap-3 px-3 py-3">
+      <Skeleton shape="circle" width={36} height={36} />
+      <div className="flex flex-col gap-2 pt-1">
+        <Skeleton shape="text" width="55%" />
+        <Skeleton shape="text" width="80%" />
+      </div>
+    </div>
+  );
+}
+
+export interface FeedProps {
+  children: ReactNode;
+  label: string;
+  busy?: boolean;
+  className?: string;
+}
+
+/** Live feed container (role="feed"); newest first. */
+export function Feed({ children, label, busy, className }: FeedProps) {
+  return (
+    <div role="feed" aria-label={label} aria-busy={busy || undefined} className={cn("flex flex-col gap-1", className)}>
+      {children}
+    </div>
+  );
+}
+
+export type AnswerAgain = "yes" | "no" | "unsure";
+
+export interface AnswerCardProps {
+  answerId: string;
+  /** DOM id so citations can link here (e.g. href="#ans_7"). Must be unique. */
+  id?: string;
+  rate?: string;
+  daysToPay?: number;
+  contact?: string;
+  again?: AnswerAgain;
+  redFlags?: string;
+  note?: string;
+  /** Insider name and the mutual it came through. */
+  author?: string;
+  via?: string;
+  fresh?: boolean;
+  loading?: boolean;
+  className?: string;
+}
+
+const againCopy: Record<AnswerAgain, { text: string; color: string }> = {
+  yes: { text: "Would work with again", color: "var(--success)" },
+  no: { text: "Would not work with again", color: "var(--danger)" },
+  unsure: { text: "Unsure about working again", color: "var(--ink-muted)" },
+};
+
+/** A structured insider answer. The numbers are the focal point. */
+export function AnswerCard({ answerId, id, rate, daysToPay, contact, again, redFlags, note, author, via, fresh, loading, className }: AnswerCardProps) {
+  const late = daysToPay !== undefined && daysToPay > 45;
+  const meta = [answerId, author].filter(Boolean).join(" · ") + (via ? ` via ${via}` : "");
+  return (
+    <div
+      id={id}
+      aria-busy={loading || undefined}
+      className={cn("@container rounded-md border border-line bg-raised p-4", fresh && "motion-arrive", className)}
+    >
+      {/* Numbers never truncate; only "Ask for" may. Three columns once the card is wide enough. */}
+      <div className="flex flex-wrap gap-x-8 gap-y-4 @[26rem]:grid @[26rem]:grid-cols-[auto_auto_minmax(0,1fr)]">
+        <Field label="Paid">{loading ? <Skeleton shape="text" width="5ch" /> : rate ?? "—"}</Field>
+        <Field
+          label="Days to pay"
+          tone={late ? "danger" : undefined}
+          after={
+            late && !loading ? (
+              <span className="inline-flex items-center gap-1 text-caption font-semibold tracking-normal">
+                <Icon name="alert" className="shrink-0" />
+                late
+              </span>
+            ) : null
+          }
+        >
+          {loading ? <Skeleton shape="text" width="3ch" /> : daysToPay !== undefined ? `${daysToPay}d` : "—"}
+        </Field>
+        <Field label="Ask for" truncate className="basis-full @[26rem]:basis-auto">
+          {loading ? <Skeleton shape="text" width="7ch" /> : contact ?? "—"}
+        </Field>
+      </div>
+      {note ? (
+        <blockquote className="mt-3 border-l-2 border-line-strong pl-3 font-serif text-lead leading-snug text-ink text-pretty">
+          &ldquo;{note}&rdquo;
+        </blockquote>
+      ) : null}
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
+        {again ? (
+          <span className="font-semibold" style={{ color: againCopy[again].color }}>
+            {againCopy[again].text}
+          </span>
+        ) : null}
+        {redFlags ? (
+          <span className="inline-flex items-center gap-1 text-danger">
+            <Icon name="flag" className="shrink-0" />
+            Flag: {redFlags}
+          </span>
+        ) : null}
+        <span className="ml-auto min-w-0 max-w-full truncate font-mono text-micro text-ink-subtle" title={meta}>
+          {meta}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+interface FieldProps {
+  label: string;
+  children: ReactNode;
+  tone?: "danger";
+  /** Inline qualifier after the value, e.g. an icon + "late". */
+  after?: ReactNode;
+  /** Only free text (a contact name) may truncate; numbers never do. */
+  truncate?: boolean;
+  className?: string;
+}
+
+function Field({ label, children, tone, after, truncate, className }: FieldProps) {
+  return (
+    <div className={cn(truncate && "min-w-0", className)}>
+      <p className="whitespace-nowrap text-micro font-semibold uppercase tracking-[0.1em] text-ink-subtle">{label}</p>
+      <p
+        className={cn(
+          "tabular mt-0.5 text-title font-semibold tracking-tight",
+          truncate ? "truncate" : "flex flex-wrap items-baseline gap-x-2 whitespace-nowrap",
+          tone === "danger" ? "text-danger" : "text-ink",
+        )}
+        title={truncate && typeof children === "string" ? children : undefined}
+      >
+        {truncate ? children : <span>{children}</span>}
+        {after}
+      </p>
+    </div>
+  );
+}

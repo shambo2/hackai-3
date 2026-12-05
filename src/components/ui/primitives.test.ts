@@ -1,0 +1,208 @@
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import {
+  AnswerCard,
+  Avatar,
+  BriefItem,
+  Button,
+  CitationMark,
+  EmptyState,
+  ErrorState,
+  EvidenceChip,
+  FeedItem,
+  FlagRow,
+  LiveIndicator,
+  PathTrail,
+  QuestionOption,
+  Stat,
+  StatusPill,
+  TieBadge,
+  avatarHue,
+  formatAge,
+  initials,
+} from "./index";
+import type { BriefItemProps } from "./Brief";
+
+const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+
+describe("primitives render", () => {
+  it("Button: loading disables and marks busy; tap size is 56px", () => {
+    const out = html(h(Button, { loading: true, loadingLabel: "Sending", size: "tap" }, "Send"));
+    expect(out).toContain("disabled");
+    expect(out).toContain('aria-busy="true"');
+    expect(out).toContain("Sending");
+    expect(out).toContain("min-h-14");
+  });
+
+  it("StatusPill: always prints a word, not colour alone", () => {
+    for (const status of ["pending", "forwarded", "answered", "stalled", "rerouted"] as const) {
+      const out = html(h(StatusPill, { status }));
+      expect(out).toMatch(/>(Pending|Forwarded|Answered|Stalled|Rerouted)</);
+      expect(out).toContain(`var(--route-${status})`);
+    }
+    expect(html(h(StatusPill, { kind: "claim", status: "contradicted" }))).toContain("Contradicted");
+  });
+
+  it("EvidenceChip: type label, age and strength meter", () => {
+    const out = html(h(EvidenceChip, { type: "invoice", ageDays: 120, score: 0.9 }));
+    expect(out).toContain("Invoice");
+    expect(out).toContain("4mo");
+    expect(out).toContain("Strength 4 of 4");
+  });
+
+  it("TieBadge maps underscores to the css token", () => {
+    expect(html(h(TieBadge, { type: "shared_buyers" }))).toContain("var(--tie-shared-buyers)");
+  });
+
+  it("Avatar: initials and a stable colour", () => {
+    expect(initials("Sam Okafor")).toBe("SO");
+    expect(initials("@rin")).toBe("RI");
+    expect(initials("Alexandria Konstantinopoulou-Whitfield 🌞")).toBe("AW");
+    expect(initials("🌞")).toBe("?");
+    expect(avatarHue("sam")).toBe(avatarHue("sam"));
+    expect(html(h(Avatar, { name: "Sam Okafor" }))).toContain('aria-label="Sam Okafor"');
+  });
+
+  it("formatAge buckets", () => {
+    expect(formatAge(0)).toBe("today");
+    expect(formatAge(5)).toBe("5d");
+    expect(formatAge(21)).toBe("3w");
+    expect(formatAge(400)).toBe("1.1y");
+  });
+
+  it("CitationMark renders an accessible trigger, closed, with a >= 44px hit area", () => {
+    const out = html(h(CitationMark, { source: { id: "ans_7", kind: "answer", author: "Sam" }, index: 1 }));
+    expect(out).toContain('aria-expanded="false"');
+    expect(out).toContain("Source 1: Answer from Sam");
+    expect(out).toContain('data-state="closed"');
+    expect(out).not.toContain('role="tooltip"');
+    expect(out).toContain("after:w-[max(44px,100%)]");
+    expect(out).toContain("var(--fs-cite)");
+  });
+
+  it("TieBadge never truncates the weight", () => {
+    const out = html(h(TieBadge, { type: "met", weight: 0.8 }));
+    expect(out).toContain('<span class="min-w-0 truncate">Met in person</span><span class="tabular shrink-0">80%</span>');
+    expect(out).not.toContain("opacity");
+  });
+
+  it("Stat: values never truncate and a qualifier pairs colour with icon + word", () => {
+    const out = html(h(Stat, { label: "Days to pay", value: "60", unit: "days", tone: "danger", qualifier: { icon: "clock", label: "late" } }));
+    expect(out).toContain('<span class="whitespace-nowrap">60</span>');
+    expect(out).toContain("late");
+    expect(out).not.toContain("truncate");
+  });
+
+  it("FeedItem: long names truncate with a title; time never shrinks", () => {
+    const name = "Maximiliana_DeLaCruzVillanueva_Studios";
+    const out = html(h(FeedItem, { name, action: "answered", time: "now" }));
+    expect(out).toContain(`title="${name}"`);
+    expect(out).toMatch(/min-w-0 max-w-full truncate/);
+    expect(out).toMatch(/shrink-0 whitespace-nowrap[^"]*">now</);
+  });
+
+  it("LiveIndicator: AA text colour, reduced-motion-safe pulse", () => {
+    const live = html(h(LiveIndicator, { state: "live" }));
+    expect(live).toContain("color:var(--accent-text)");
+    const connecting = html(h(LiveIndicator, { state: "connecting" }));
+    expect(connecting).toContain("motion-pulse");
+    expect(connecting).not.toContain("animate-pulse");
+  });
+
+  it("Button sm keeps a 44px hit area", () => {
+    expect(html(h(Button, { size: "sm" }, "Retry"))).toContain("after:h-11");
+  });
+
+  it("BriefItem renders each citation", () => {
+    const out = html(
+      h(BriefItem, {
+        kind: "ask_for",
+        citations: [
+          { id: "ans_7", kind: "answer" },
+          { id: "ev_14", kind: "invoice" },
+        ],
+        children: "Ask for $1,800",
+      }),
+    );
+    expect(out).toContain("Ask for");
+    expect(out.match(/aria-expanded/g)).toHaveLength(2);
+  });
+
+  it("BriefItem never renders an uncited line (F9)", () => {
+    // Compile-time: an empty citations array is a type error.
+    // @ts-expect-error citations must be a non-empty tuple
+    const uncited: BriefItemProps = { kind: "ask_for", citations: [], children: "Ask for $1,800" };
+    // Runtime: data that bypassed the types still renders nothing.
+    expect(html(h(BriefItem, uncited))).toBe("");
+    expect(html(h(BriefItem, { ...uncited, citations: undefined as unknown as BriefItemProps["citations"] }))).toBe("");
+  });
+
+  it("FlagRow shows claim status in words", () => {
+    expect(html(h(FlagRow, { claim: "Pay a fee", status: "contradicted" }))).toContain("Contradicted");
+  });
+
+  it("AnswerCard flags late payment in words and never truncates numbers", () => {
+    const out = html(h(AnswerCard, { answerId: "ans_3", rate: "$1,800", daysToPay: 97, contact: "Brand-Partnerships-Team" }));
+    expect(out).toContain("text-danger");
+    expect(out).toContain("late");
+    expect(out).toContain("<span>$1,800</span>");
+    expect(out).not.toMatch(/truncate[^"]*"><span>\$1,800/);
+    expect(out).toContain('title="Brand-Partnerships-Team"');
+    expect(html(h(AnswerCard, { answerId: "ans_3", loading: true }))).toContain('aria-busy="true"');
+  });
+
+  it("Stat: loading, empty and value", () => {
+    expect(html(h(Stat, { label: "Rate", loading: true }))).toContain("skeleton");
+    expect(html(h(Stat, { label: "Rate", emptyText: "Not yet" }))).toContain("Not yet");
+    expect(html(h(Stat, { label: "Rate", value: "$1,800" }))).toContain("tabular");
+  });
+
+  it("QuestionOption is a native radio inside a label", () => {
+    const out = html(h(QuestionOption, { name: "q", value: "a", label: "A" }));
+    expect(out).toContain('type="radio"');
+    expect(out).toMatch(/^<label/);
+  });
+
+  it("PathTrail: only forwarded glows; long names truncate with a title", () => {
+    const hops = [{ id: "a", name: "Ava", tie: "met" as const }, { id: "b", name: "Alexandria Konstantinopoulou-Whitfield 🌞" }];
+    expect(html(h(PathTrail, { status: "pending", hops }))).not.toContain("0 0 16px");
+    expect(html(h(PathTrail, { status: "forwarded", hops }))).toContain("0 0 16px");
+    expect(html(h(PathTrail, { status: "forwarded", hops }))).toContain('title="Alexandria Konstantinopoulou-Whitfield 🌞"');
+  });
+
+  it("PathTrail horizontal: centre-to-centre connectors and untruncated tie badges in their own row", () => {
+    const hops = [
+      { id: "a", name: "Ava", tie: "community" as const, tieWeight: 0.72 },
+      { id: "b", name: "Judge A", tie: "shared_buyers" as const, tieWeight: 0.61 },
+      { id: "c", name: "Sam" },
+    ];
+    const out = html(h(PathTrail, { status: "forwarded", orientation: "horizontal", hops }));
+    expect(out).toContain("left:calc(var(--hop) / 2 + 0 * (100% - var(--hop)) / 2)");
+    expect(out).toContain("left:calc(var(--hop) / 2 + 0.5 * (100% - var(--hop)) / 2)");
+    expect(out).toContain("w-max min-w-max");
+    expect(out).not.toMatch(/Community<\/span>[^]*truncate[^"]*">72%/);
+    expect(out).toContain('<span class="whitespace-nowrap @max-[26rem]:sr-only">Community</span><span class="tabular shrink-0">72%</span>');
+  });
+
+  it("PathTrail responsive switches on its own container width", () => {
+    const out = html(h(PathTrail, { status: "answered", hops: [{ id: "a", name: "Ava", tie: "met" }, { id: "b", name: "Sam" }] }));
+    expect(out).toContain("@min-[30rem]:hidden");
+    expect(out).toContain("hidden @min-[30rem]:block");
+  });
+
+  it("PathTrail labels the whole path for screen readers", () => {
+    const out = html(h(PathTrail, { status: "stalled", hops: [{ id: "a", name: "Ava", tie: "met" }, { id: "b", name: "Sam" }] }));
+    expect(out).toContain("Path: Ava to Sam. Status stalled.");
+    expect(out).toContain('data-line="dashed"');
+    expect(out).toContain("10px");
+    // Text and pill stay full strength; only avatars and the line desaturate.
+    expect(out).not.toMatch(/<figure[^>]*motion-stall/);
+    expect(out).not.toContain("opacity");
+  });
+
+  it("Empty and Error states render; error is an alert", () => {
+    expect(html(h(EmptyState, { title: "No insiders yet" }))).toContain("No insiders yet");
+    expect(html(h(ErrorState, { title: "Lost connection" }))).toContain('role="alert"');
+  });
+});

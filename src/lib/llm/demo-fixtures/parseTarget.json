@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "matchAny": ["lumen"],
+      "output": {
+        "brand": "Lumen Skincare",
+        "domain": "lumenskincare.example",
+        "kind": "brand",
+        "category": "skincare",
+        "goal": "paid reel deal"
+      }
+    },
+    {
+      "matchAny": ["glow agency", "glowagency", "glow-agency"],
+      "output": {
+        "brand": "Glow Agency",
+        "domain": "glowagency.example",
+        "kind": "agency",
+        "category": "influencer agency",
+        "goal": "paid reel deal"
+      }
+    }
+  ]
+}

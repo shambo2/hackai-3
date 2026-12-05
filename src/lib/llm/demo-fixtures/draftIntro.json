@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "matchAny": ["lumen", "reel"],
+      "output": {
+        "subject": "Quick forward to {{insiderFirst}}?",
+        "body": "Hi {{mutualFirst}}, could you forward this to {{insiderFirst}}? I'm {{requesterFirst}}, and I'm talking to Lumen Skincare about a paid reel. {{insiderFirst}} has worked with them, and two minutes on rates and who to contact would help me a lot. No pressure at all, and thanks either way. {{requesterFirst}}"
+      },
+      "short": {
+        "subject": "Quick forward?",
+        "body": "Hi {{mutualFirst}}, could you forward this to {{insiderFirst}}? I'm asking about a paid reel with Lumen Skincare. Thanks either way. {{requesterFirst}}"
+      }
+    }
+  ]
+}
