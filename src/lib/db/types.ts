@@ -5,23 +5,32 @@
 export const BRAND_KINDS = ["brand", "agency"] as const;
 export type BrandKind = (typeof BRAND_KINDS)[number];
 
-export const EVIDENCE_TYPES = ["email", "invoice", "post", "answer"] as const;
-export type EvidenceType = (typeof EVIDENCE_TYPES)[number];
-
-export const TIE_TYPES = ["shared_buyers", "email", "community", "contact", "met"] as const;
-export type TieType = (typeof TIE_TYPES)[number];
+// Shared enums: single source in src/lib/api/enums.ts (re-exported here, old names kept).
+import { ANSWER_AGAIN_VALUES, BRIEF_ITEM_KINDS, type AnswerAgain, type BriefItemKind } from "@/lib/api/enums";
+export {
+  ANSWER_AGAIN_VALUES,
+  BRIEF_ITEM_KINDS,
+  EVIDENCE_TYPES,
+  ROUTE_STATUSES,
+  TIE_TYPES,
+  type AnswerAgain,
+  type BriefItemKind,
+  type EvidenceType,
+  type RouteStatus,
+  type TieType,
+} from "@/lib/api/enums";
+import type { EvidenceType, RouteStatus, TieType } from "@/lib/api/enums";
 
 export const CHECK_STATUSES = ["running", "complete", "failed"] as const;
 export type CheckStatus = (typeof CHECK_STATUSES)[number];
 
-export const ROUTE_STATUSES = ["pending", "forwarded", "answered", "stalled", "rerouted"] as const;
-export type RouteStatus = (typeof ROUTE_STATUSES)[number];
+/** Alias of ANSWER_AGAIN_VALUES (src/lib/api/enums.ts). */
+export const AGAIN_VALUES = ANSWER_AGAIN_VALUES;
+export type AgainValue = AnswerAgain;
 
-export const AGAIN_VALUES = ["yes", "no", "unsure"] as const;
-export type AgainValue = (typeof AGAIN_VALUES)[number];
-
-export const BRIEF_KINDS = ["ask_for", "avoid", "contact", "opener", "red_flag"] as const;
-export type BriefKind = (typeof BRIEF_KINDS)[number];
+/** Alias of BRIEF_ITEM_KINDS (src/lib/api/enums.ts). */
+export const BRIEF_KINDS = BRIEF_ITEM_KINDS;
+export type BriefKind = BriefItemKind;
 
 export const NICHES = ["beauty", "fitness", "food", "tech"] as const;
 export type Niche = (typeof NICHES)[number];

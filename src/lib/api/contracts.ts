@@ -1,0 +1,775 @@
+/**
+ * API + live-event contract between the server (src/app/api/**) and the pages.
+ * Single source of truth: route handlers, event senders, the SSE route and the board
+ * reducer all import their request/response/payload types from here.
+ *
+ * CLIENT-SAFE: zod and types only. Allowed imports: zod, ./enums, @/lib/llm/schemas,
+ * @/lib/db/field-caps, @/lib/db/types, @/lib/events/types (all import-free or zod-only).
+ * Never import @/lib/db (index), queries, connection or anything guarded by
+ * `server-only` here. contracts.test.ts enforces this.
+ *
+ * Conventions
+ * - All bodies are JSON. Timestamps are ISO-8601 strings. IDs are opaque strings.
+ * - Every non-2xx response is ApiError: `{ error: { code, message, field? } }`.
+ * - Route tokens and judge creator tokens appear ONLY in URLs (/f/[token], /a/[token],
+ *   /api/f|a/[token], /api/routes/[token]/..., /api/join/[token]) and in JoinResponse /
+ *   JoinStatusResponse. Never in snapshots, events or any other body.
+ * - "[token]" in /api/f, /api/a and /api/routes/[token]/... accepts a route token OR a
+ *   judge's creator token from POST /api/join. A creator token resolves server-side to that
+ *   judge's newest route in the matching role (slot A = mutual, slot B = insider). While no
+ *   check has reached them yet, the GET returns `{ state: "waiting" }`.
+ *
+ * Admin routes (/api/admin/*) require the header `x-admin-secret: <ADMIN_SECRET env>`
+ * (ADMIN_SECRET_HEADER), checked in constant time; deliberately not in any body schema.
+ * Missing or wrong secret -> 401 `unauthorized`.
+ *
+ * Live updates: GET /api/checks/[id]/stream is Server-Sent Events.
+ * - Each message: `id: <event.id>` + `data: <JSON BoardEvent>`; no `event:` field, so a
+ *   plain `EventSource.onmessage` receives everything. Parse with parseBoardEvent.
+ * - Heartbeat: a comment line `: ping` every SSE_HEARTBEAT_MS.
+ * - Reconnect: the browser sends `Last-Event-ID`; the server replays rows with a larger id.
+ *   `?after=<id>` does the same for a fresh EventSource (use snapshot.lastEventId).
+ * - Fold events with applyEvent (./board-reducer). It ignores ids <= snapshot.lastEventId,
+ *   so overlap after a reconnect is harmless. The server builds GET /api/checks/[id] by
+ *   folding the check's stored events with the same reducer, so both always agree.
+ */
+import { z } from "zod";
+import { FIELD_CAPS } from "@/lib/db/field-caps";
+import { BRAND_KINDS, CHECK_STATUSES, NICHES } from "@/lib/db/types";
+import { EVENT_TYPES, type EventType } from "@/lib/events/types";
+import { IntroSchema, QuestionSchema, type QuestionField } from "@/lib/llm/schemas";
+import {
+  ANSWER_AGAIN_VALUES,
+  BRIEF_ITEM_KINDS,
+  CLAIM_STATUSES,
+  EVIDENCE_TYPES,
+  ROUTE_STATUSES,
+  TIE_TYPES,
+} from "./enums";
+
+export { EVENT_TYPES, type EventType };
+/** The shared domain enums (RouteStatus, AnswerAgain, BriefItemKind, ...); single source ./enums. */
+export * from "./enums";
+
+// ================================================================ constants
+
+export const ADMIN_SECRET_HEADER = "x-admin-secret";
+export const SSE_HEARTBEAT_MS = 15_000;
+/** How often the /join waiting room and waiting /f, /a pages poll. */
+export const WAITING_POLL_MS = 2_000;
+/** Judge display names at /join (QA carry-over: long names break the intro fixture). */
+export const JOIN_NAME_MAX = 40;
+/** Admin replay speed factor bounds (2 = twice as fast). */
+export const REPLAY_SPEED_MIN = 0.25;
+export const REPLAY_SPEED_MAX = 20;
+
+// ================================================================ demo timing spec (F7)
+
+/**
+ * Demo timing. All timers count from the check's created_at (t0), live in the DB (restart
+ * safe) and are run by the single server scheduler tick. Each is set by its env variable
+ * (milliseconds; 0 disables the automatic timer) and each can be fired by hand from /admin.
+ *
+ * Planned demo clock: the check is created at ~0:50, so t0 + 100 s lands at ~2:30.
+ *
+ * Route deadlines (set by createCheckWithRoutes, src/lib/server/checks.ts):
+ * - Judge routes (insider or any hop is a judge): deadline_at = null unless
+ *   JUDGE_ROUTE_TIMEOUT_MS > 0; then t0 + it, reset to forwardedAt + it on forward.
+ *   A judge can never be rerouted away before they tap.
+ * - The STALL TARGET: the best-ranked route with no judge on it whose insider is not the
+ *   late-answer insider (seed: Noor via Maya). deadline_at = t0 + DEMO_STALL_AFTER_MS. When it
+ *   passes, the scheduler applies graph `transition(timeout)`, emits route.stalled, then
+ *   `nextRoute(queue, used, activeFirstHops)` (seed: Dev via Owen; Mira is skipped because
+ *   Judge A is already an active first hop) and emits route.rerouted.
+ * - Every other route, including reroute replacements: deadline_at = null. Exactly one
+ *   route stalls per demo run. `again: "unsure"` still stalls a route (state machine).
+ *
+ * Late answer ("agency paid 97 days late"): at t0 + DEMO_LATE_ANSWER_AFTER_MS, the route to
+ * the late-answer insider (seed: Tessa, SEED_IDS.insiderLate) goes answered via
+ * `transition(answer "no")` and the server emits a normal route.answered whose answer is the
+ * seeded background row (id ans_seed_late, live false, routeId = Tessa's route). No new
+ * answers row is written, so synthesis inputs and warmed LLM cache keys are unchanged.
+ *
+ * Brief: builds automatically DEMO_BRIEF_SETTLE_MS after BOTH (a) Judge B's route is closed
+ * (answered, or stalled by "unsure") and (b) the late answer is in. Sequence:
+ * check.status(writing_brief) -> brief.item x n -> intro.drafted (the route through Judge A)
+ * -> brief.ready -> check.status(done). /admin "Build brief now" skips the wait.
+ *
+ * No change to src/lib/graph/reroute.ts is needed: a null deadline never times out
+ * (msUntilDeadline = +Infinity) and the forward reset is a caller-side deadline write.
+ */
+export const DEMO_TIMING = {
+  stallAfter: { env: "DEMO_STALL_AFTER_MS", defaultMs: 100_000 },
+  lateAnswerAfter: { env: "DEMO_LATE_ANSWER_AFTER_MS", defaultMs: 110_000 },
+  briefSettle: { env: "DEMO_BRIEF_SETTLE_MS", defaultMs: 4_000 },
+  /** 0 = judge routes have no deadline. */
+  judgeRouteTimeout: { env: "JUDGE_ROUTE_TIMEOUT_MS", defaultMs: 0 },
+  /** Scheduler tick. */
+  schedulerTick: { env: "SCHEDULER_TICK_MS", defaultMs: 1_000 },
+} as const;
+
+/** The hand-fireable demo timers, as shown on /admin. */
+export const DEMO_TIMERS = ["stall", "late_answer", "judge_b_answer", "brief"] as const;
+export const DemoTimerSchema = z.enum(DEMO_TIMERS);
+export type DemoTimer = z.infer<typeof DemoTimerSchema>;
+
+// ================================================================ paths
+
+/** Relative URLs, so pages and the server agree on paths. */
+export const API_PATHS = {
+  checks: "/api/checks",
+  check: (id: string) => `/api/checks/${encodeURIComponent(id)}`,
+  checkStream: (id: string, after?: number) =>
+    `/api/checks/${encodeURIComponent(id)}/stream${after ? `?after=${after}` : ""}`,
+  checkOffer: (id: string) => `/api/checks/${encodeURIComponent(id)}/offer`,
+  brief: (id: string) => `/api/brief/${encodeURIComponent(id)}`,
+  mutualPage: (token: string) => `/api/f/${encodeURIComponent(token)}`,
+  insiderPage: (token: string) => `/api/a/${encodeURIComponent(token)}`,
+  forward: (token: string) => `/api/routes/${encodeURIComponent(token)}/forward`,
+  answer: (token: string) => `/api/routes/${encodeURIComponent(token)}/answer`,
+  join: "/api/join",
+  joinStatus: (token: string) => `/api/join/${encodeURIComponent(token)}`,
+  adminState: "/api/admin/state",
+  adminReset: "/api/admin/reset",
+  adminReplay: "/api/admin/replay",
+  adminTriggerAnswer: "/api/admin/trigger-answer",
+  adminStall: "/api/admin/stall",
+  adminBuildBrief: "/api/admin/build-brief",
+  adminDemoMode: "/api/admin/demo-mode",
+} as const;
+
+// ================================================================ errors
+
+export const API_ERROR_CODES = [
+  "invalid_input",
+  "field_too_long",
+  "not_found",
+  "conflict",
+  "unauthorized",
+  "llm_unavailable",
+  "internal",
+] as const;
+export const ApiErrorCodeSchema = z.enum(API_ERROR_CODES);
+export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
+
+/** HTTP status for each error code. */
+export const API_ERROR_STATUS: Record<ApiErrorCode, number> = {
+  invalid_input: 400,
+  field_too_long: 400,
+  not_found: 404,
+  conflict: 409,
+  unauthorized: 401,
+  llm_unavailable: 503,
+  internal: 500,
+};
+
+export const ApiErrorSchema = z.object({
+  error: z.object({
+    code: ApiErrorCodeSchema,
+    /** Plain words, safe to show on screen. Never contains secrets or tokens. */
+    message: z.string(),
+    /** Dotted path of the offending input field (invalid_input / field_too_long). */
+    field: z.string().optional(),
+  }),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;
+
+export function apiError(code: ApiErrorCode, message: string, field?: string): ApiError {
+  return { error: field ? { code, message, field } : { code, message } };
+}
+
+/** Map a failed safeParse to the shared error: a too-long string -> field_too_long, else invalid_input. */
+export function apiErrorFromZod(err: z.ZodError): ApiError {
+  const issue = err.issues[0];
+  const field = issue && issue.path.length ? issue.path.map(String).join(".") : undefined;
+  if (issue && issue.code === "too_big" && issue.origin === "string") {
+    return apiError("field_too_long", `${field ?? "A field"} is too long (max ${String(issue.maximum)} characters).`, field);
+  }
+  return apiError("invalid_input", issue ? `${field ? `${field}: ` : ""}${issue.message}` : "Invalid input.", field);
+}
+
+// ================================================================ shared enums + atoms
+
+export const RouteStatusSchema = z.enum(ROUTE_STATUSES);
+export const AnswerAgainSchema = z.enum(ANSWER_AGAIN_VALUES);
+export const BriefItemKindSchema = z.enum(BRIEF_ITEM_KINDS);
+export const EvidenceTypeSchema = z.enum(EVIDENCE_TYPES);
+export const TieTypeSchema = z.enum(TIE_TYPES);
+export const ClaimStatusSchema = z.enum(CLAIM_STATUSES);
+export const CheckStatusSchema = z.enum(CHECK_STATUSES);
+export type CheckStatus = z.infer<typeof CheckStatusSchema>;
+export const NicheSchema = z.enum(NICHES);
+export type Niche = z.infer<typeof NicheSchema>;
+export const BrandKindSchema = z.enum(BRAND_KINDS);
+export type BrandKind = z.infer<typeof BrandKindSchema>;
+
+/** Where the check is, in plain words for the board header (one obvious state at a time). */
+export const CHECK_STAGES = ["finding_insiders", "waiting_for_answers", "writing_brief", "done", "failed"] as const;
+export const CheckStageSchema = z.enum(CHECK_STAGES);
+export type CheckStage = z.infer<typeof CheckStageSchema>;
+
+export const StallReasonSchema = z.enum(["timeout", "unsure"]);
+export type StallReason = z.infer<typeof StallReasonSchema>;
+
+const Id = z.string().min(1).max(80);
+const IsoTime = z.string().min(1).max(40);
+const Name = z.string().min(1).max(FIELD_CAPS.personName);
+const BrandName = z.string().min(1).max(FIELD_CAPS.brandName);
+const Score01 = z.number().min(0).max(1);
+const Token = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/);
+
+// ================================================================ board snapshot pieces
+
+export const CheckInfoSchema = z.object({
+  id: Id,
+  status: CheckStatusSchema,
+  stage: CheckStageSchema,
+  goal: z.string().max(FIELD_CAPS.goal),
+  /** Latest pasted offer (F12), null until one is pasted. */
+  offerText: z.string().max(FIELD_CAPS.offerText).nullable(),
+  createdAt: IsoTime,
+  requester: z.object({ id: Id, name: Name }),
+});
+export type CheckInfo = z.infer<typeof CheckInfoSchema>;
+
+/** The brand or agency being checked, plus its family (agency <-> client brand). */
+export const TargetBrandSchema = z.object({
+  id: Id,
+  name: BrandName,
+  domain: z.string().max(200).nullable(),
+  kind: BrandKindSchema,
+  related: z.array(z.object({ id: Id, name: BrandName, kind: BrandKindSchema })).max(10),
+});
+export type TargetBrand = z.infer<typeof TargetBrandSchema>;
+
+/**
+ * Map node. Shaped for react-force-graph-2d (`nodeId: "id"`, the default).
+ * kind "you" = the requester, "creator" = everyone else in the network, "brand" = the
+ * target brand/agency nodes (insiders link to them with kind "evidence" links).
+ */
+export const GraphNodeSchema = z.object({
+  id: Id,
+  name: BrandName,
+  kind: z.enum(["you", "creator", "brand"]),
+  niche: NicheSchema.nullable(),
+  followers: z.number().int().nonnegative().nullable(),
+});
+export type GraphNode = z.infer<typeof GraphNodeSchema>;
+
+/**
+ * Map link (undirected). `source`/`target` are node ids, as react-force-graph-2d expects.
+ * kind "tie": a ties row (id = tie id, tieType set). kind "evidence": insider -> brand
+ * (id = `evl:<creatorId>:<brandId>`, tieType null, weight = that insider's evidence score).
+ */
+export const GraphLinkSchema = z.object({
+  id: Id.max(200),
+  source: Id,
+  target: Id,
+  kind: z.enum(["tie", "evidence"]),
+  tieType: TieTypeSchema.nullable(),
+  weight: Score01,
+});
+export type GraphLink = z.infer<typeof GraphLinkSchema>;
+
+/** Ids lit up on the map: the union of the paths of routes that are pending, forwarded or answered. */
+export const GraphHighlightSchema = z.object({
+  nodeIds: z.array(Id),
+  linkIds: z.array(Id.max(200)),
+});
+export type GraphHighlight = z.infer<typeof GraphHighlightSchema>;
+
+export const GraphSchema = z.object({
+  nodes: z.array(GraphNodeSchema).max(500),
+  links: z.array(GraphLinkSchema).max(2000),
+});
+export type Graph = z.infer<typeof GraphSchema>;
+
+export const BoardGraphSchema = GraphSchema.extend({ highlight: GraphHighlightSchema });
+export type BoardGraph = z.infer<typeof BoardGraphSchema>;
+
+/** One evidence chip (EvidenceChip props: type, score, detail, evidenceId = id; ageDays from lastAt). */
+export const EvidenceChipSchema = z.object({
+  id: Id,
+  type: EvidenceTypeSchema,
+  brandId: Id,
+  brandName: BrandName,
+  detail: z.string().min(1).max(FIELD_CAPS.evidenceDetail),
+  lastAt: IsoTime,
+  /** Strength x recency, 0..1 (EvidenceChip meter). */
+  score: Score01,
+  amountUsd: z.number().nonnegative().nullable(),
+  daysToPay: z.number().int().nonnegative().nullable(),
+});
+export type EvidenceChip = z.infer<typeof EvidenceChipSchema>;
+
+export const InsiderSchema = z.object({
+  /** Creator id (also the graph node id). */
+  id: Id,
+  name: Name,
+  handle: z.string().max(80),
+  niche: NicheSchema.nullable(),
+  followers: z.number().int().nonnegative(),
+  /** Insider score, normalized 0..1 for display. */
+  score: Score01,
+  evidence: z.array(EvidenceChipSchema).min(1).max(20),
+});
+export type Insider = z.infer<typeof InsiderSchema>;
+
+/**
+ * One person on a route's path (PathTrail's PathHop plus link ids).
+ * `tie`/`tieWeight`/`linkId` describe the tie FROM this hop TO the next one (null on the last hop).
+ */
+export const RouteHopSchema = z.object({
+  id: Id,
+  name: Name,
+  role: z.enum(["you", "mutual", "insider"]),
+  tie: TieTypeSchema.nullable(),
+  tieWeight: Score01.nullable(),
+  linkId: Id.nullable(),
+});
+export type RouteHop = z.infer<typeof RouteHopSchema>;
+
+export const RouteSchema = z.object({
+  id: Id,
+  /** 1 = best. Reroute replacements continue the numbering. */
+  rank: z.number().int().positive(),
+  score: z.number().nonnegative(),
+  status: RouteStatusSchema,
+  insiderId: Id,
+  insiderName: Name,
+  /** The first hop after you: the person who gets the forward. Null for a direct tie. */
+  mutualId: Id.nullable(),
+  mutualName: Name.nullable(),
+  /** You first, insider last; 2..4 entries (max 3 hops). */
+  hops: z.array(RouteHopSchema).min(2).max(4),
+  /** Tie ids along the path, in order (also GraphLink ids). */
+  linkIds: z.array(Id),
+  /** Countdown to an automatic stall. Null = no timer (judge routes, most routes; see DEMO_TIMING). */
+  deadlineAt: IsoTime.nullable(),
+  forwardedAt: IsoTime.nullable(),
+  answeredAt: IsoTime.nullable(),
+  stallReason: StallReasonSchema.nullable(),
+  /** Set on a route started by a reroute: the stalled route it replaces. */
+  replacesRouteId: Id.nullable(),
+  /** Set on a rerouted route: the route that took over. */
+  replacedByRouteId: Id.nullable(),
+  /** Drafted intro request through the mutual (intro.drafted, with the brief). */
+  intro: IntroSchema.nullable(),
+});
+export type Route = z.infer<typeof RouteSchema>;
+
+/** Props-compatible with AnswerCard (rate = rateRange, author = insiderName, via = viaName). */
+export const AnswerSchema = z.object({
+  id: Id,
+  /** This check's route it arrived on; null for answers not tied to this check's routes. */
+  routeId: Id.nullable(),
+  insiderId: Id,
+  insiderName: Name,
+  /** Mutual it came through, if any. */
+  viaName: Name.nullable(),
+  rateRange: z.string().max(FIELD_CAPS.rateRange).nullable(),
+  daysToPay: z.number().int().nonnegative().nullable(),
+  /** The tapped label as shown to the insider, e.g. "46-75 days (net-60)". */
+  daysToPayLabel: z.string().max(FIELD_CAPS.daysToPayLabel).nullable(),
+  contact: z.string().max(FIELD_CAPS.contact).nullable(),
+  again: AnswerAgainSchema,
+  redFlags: z.string().max(FIELD_CAPS.redFlags).nullable(),
+  note: z.string().max(FIELD_CAPS.note).nullable(),
+  createdAt: IsoTime,
+  /** True when typed live in this check (Judge B); false for seeded/scripted answers. Not shown on screen. */
+  live: z.boolean(),
+});
+export type Answer = z.infer<typeof AnswerSchema>;
+
+/** Matches CitationSource in src/components/ui/CitationMark.tsx (href is built by the page: `#${id}`). */
+export const CitationSourceSchema = z.object({
+  id: Id,
+  kind: EvidenceTypeSchema,
+  author: z.string().max(200).optional(),
+  excerpt: z.string().max(500).optional(),
+  when: z.string().max(40).optional(),
+});
+export type CitationSource = z.infer<typeof CitationSourceSchema>;
+
+/** A grounded brief line: always at least one resolved citation (F9). */
+export const BriefItemSchema = z.object({
+  id: Id,
+  kind: BriefItemKindSchema,
+  text: z.string().min(1).max(300),
+  citations: z.array(CitationSourceSchema).min(1).max(8),
+});
+export type BriefItem = z.infer<typeof BriefItemSchema>;
+
+export const BriefSchema = z.object({
+  /** True after brief.ready; before that, show skeleton lines with a plain "Writing your brief..." label. */
+  ready: z.boolean(),
+  items: z.array(BriefItemSchema).max(12),
+  /** Lines the model wrote that cited nothing real and were dropped (F9). */
+  droppedCount: z.number().int().nonnegative(),
+});
+export type Brief = z.infer<typeof BriefSchema>;
+
+/** One checked claim from the pasted offer (FlagRow props). */
+export const OfferFlagSchema = z.object({
+  id: Id,
+  claim: z.string().min(1).max(200),
+  status: ClaimStatusSchema,
+  reason: z.string().min(1).max(240),
+  citations: z.array(CitationSourceSchema).max(8),
+});
+export type OfferFlag = z.infer<typeof OfferFlagSchema>;
+
+// ================================================================ GET /api/checks/[id]
+
+/** Everything /check/[id] needs on first load and after a reconnect. 404 not_found for an unknown id. */
+export const BoardSnapshotSchema = z.object({
+  check: CheckInfoSchema,
+  target: TargetBrandSchema,
+  graph: BoardGraphSchema,
+  /** Best first. */
+  insiders: z.array(InsiderSchema),
+  /** In rank order; rerouted ones stay (status "rerouted") so the board can show the hand-off. */
+  routes: z.array(RouteSchema),
+  /** Oldest first. */
+  answers: z.array(AnswerSchema),
+  brief: BriefSchema,
+  /** Flags for the latest pasted offer (cleared by offer.submitted). */
+  offerFlags: z.array(OfferFlagSchema),
+  /** Id of the last event folded in; 0 if none. Open the stream with ?after=lastEventId. */
+  lastEventId: z.number().int().nonnegative(),
+});
+export type BoardSnapshot = z.infer<typeof BoardSnapshotSchema>;
+export const GetCheckResponseSchema = BoardSnapshotSchema;
+export type GetCheckResponse = BoardSnapshot;
+
+// ================================================================ POST /api/checks
+
+/** Requester is the seeded "you". 201 -> CreateCheckResponse. 404 not_found: unknown brand. 503 llm_unavailable. */
+export const CreateCheckRequestSchema = z.object({
+  /** Brand or agency name or domain, free text ("Lumen Skincare", "lumenskincare.example"). */
+  brand: z.string().trim().min(1, "Pick a brand").max(FIELD_CAPS.brandName),
+  goal: z.string().trim().min(1, "Add a goal").max(FIELD_CAPS.goal),
+  /** Optional; the board UI does not send it (offers go through POST /api/checks/[id]/offer). For scripts. */
+  offerText: z.string().trim().max(FIELD_CAPS.offerText).optional(),
+});
+export type CreateCheckRequest = z.infer<typeof CreateCheckRequestSchema>;
+
+export const CreateCheckResponseSchema = z.object({ checkId: Id });
+export type CreateCheckResponse = z.infer<typeof CreateCheckResponseSchema>;
+
+// ================================================================ POST /api/checks/[id]/offer (F12)
+
+/**
+ * "Paste an offer" box on the brief panel. Any time after the check exists. Each paste
+ * replaces the previous flags: the server emits offer.submitted, then offer.flag per claim,
+ * and also returns the flags (the reducer upserts by id, so double delivery is harmless).
+ * 404 not_found, 400 field_too_long, 503 llm_unavailable.
+ */
+export const OfferRequestSchema = z.object({
+  offerText: z.string().trim().min(1, "Paste the offer").max(FIELD_CAPS.offerText),
+});
+export type OfferRequest = z.infer<typeof OfferRequestSchema>;
+
+export const OfferResponseSchema = z.object({ flags: z.array(OfferFlagSchema).max(10) });
+export type OfferResponse = z.infer<typeof OfferResponseSchema>;
+
+// ================================================================ GET /api/brief/[id]
+
+/** The shareable /brief/[id] page (id = check id). Read-only; 404 not_found. */
+export const BriefPageSchema = z.object({
+  checkId: Id,
+  brand: z.object({ name: BrandName, kind: BrandKindSchema }),
+  goal: z.string().max(FIELD_CAPS.goal),
+  requesterName: Name,
+  createdAt: IsoTime,
+  brief: BriefSchema,
+  offerFlags: z.array(OfferFlagSchema),
+  /** The drafted intro request through the mutual, once ready. */
+  intro: z.object({ mutualName: Name, insiderName: Name, subject: z.string(), body: z.string() }).nullable(),
+});
+export type BriefPage = z.infer<typeof BriefPageSchema>;
+
+// ================================================================ phone pages: shared
+
+export const PersonCardSchema = z.object({
+  name: Name,
+  handle: z.string().max(80).nullable(),
+  niche: NicheSchema.nullable(),
+  followers: z.number().int().nonnegative().nullable(),
+});
+export type PersonCard = z.infer<typeof PersonCardSchema>;
+
+/** A joined judge whose ask has not been created yet. Poll every WAITING_POLL_MS. */
+export const WaitingPageSchema = z.object({
+  state: z.literal("waiting"),
+  you: z.object({ name: Name }),
+});
+export type WaitingPage = z.infer<typeof WaitingPageSchema>;
+
+// ================================================================ GET /api/f/[token] + POST /api/routes/[token]/forward
+
+/**
+ * The mutual's page: "Riley wants to reach Judge B about Lumen Skincare. Forward?"
+ * state: open = can forward; forwarded = already done (show "Sent, thanks");
+ * closed = the route no longer needs them (show "No longer needed, thanks").
+ */
+export const MutualPageReadySchema = z.object({
+  state: z.enum(["open", "forwarded", "closed"]),
+  /** The mutual (the person holding the phone). */
+  you: z.object({ name: Name }),
+  requester: PersonCardSchema,
+  /** Whom to forward to. */
+  insider: PersonCardSchema,
+  brand: z.object({ name: BrandName }),
+  goal: z.string().max(FIELD_CAPS.goal),
+  /** One plain sentence: why this insider, e.g. "Judge B invoiced Lumen Skincare $1,800 this fall." */
+  why: z.string().min(1).max(300),
+  /** The forward message (draftIntro; the server falls back to a plain template, never an error). */
+  intro: IntroSchema,
+});
+export type MutualPageReady = z.infer<typeof MutualPageReadySchema>;
+
+export const MutualPageSchema = z.discriminatedUnion("state", [WaitingPageSchema, MutualPageReadySchema]);
+export type MutualPage = z.infer<typeof MutualPageSchema>;
+
+/** Body `{}`. Idempotent: forwarding twice returns 200 again. 409 conflict if the route is closed; 404 bad token. */
+export const ForwardRequestSchema = z.object({}).strict();
+export type ForwardRequest = z.infer<typeof ForwardRequestSchema>;
+
+export const ForwardResponseSchema = z.object({ status: RouteStatusSchema });
+export type ForwardResponse = z.infer<typeof ForwardResponseSchema>;
+
+// ================================================================ GET /api/a/[token] + POST /api/routes/[token]/answer
+
+/**
+ * The insider's page: one-tap questions from designQuestions plus an optional note.
+ * state: open = can answer; answered = already done; closed = route stalled/rerouted.
+ */
+export const InsiderPageReadySchema = z.object({
+  state: z.enum(["open", "answered", "closed"]),
+  you: z.object({ name: Name }),
+  requester: PersonCardSchema,
+  /** The person it came through; null for a direct tie. */
+  mutual: z.object({ name: Name }).nullable(),
+  brand: z.object({ name: BrandName }),
+  goal: z.string().max(FIELD_CAPS.goal),
+  /** 4-5 questions; each `field` maps to an AnswerRequest key via ANSWER_FIELD_KEYS. */
+  questions: z.array(QuestionSchema).min(1).max(5),
+  /** Max characters for the optional note (FIELD_CAPS.note). */
+  noteMax: z.number().int().positive(),
+});
+export type InsiderPageReady = z.infer<typeof InsiderPageReadySchema>;
+
+export const InsiderPageSchema = z.discriminatedUnion("state", [WaitingPageSchema, InsiderPageReadySchema]);
+export type InsiderPage = z.infer<typeof InsiderPageSchema>;
+
+/**
+ * Answer body: the tapped option labels, verbatim, keyed by question field, plus an optional
+ * note. Only `again` is required. Second answer for the same route -> 409 conflict; bad
+ * token -> 404; over-cap text -> 400 field_too_long. `again: "unsure"` stalls the route (F7).
+ */
+export const AnswerRequestSchema = z.object({
+  rateRange: z.string().trim().min(1).max(FIELD_CAPS.rateRange).optional(),
+  daysToPay: z.string().trim().min(1).max(FIELD_CAPS.daysToPayLabel).optional(),
+  contact: z.string().trim().min(1).max(FIELD_CAPS.contact).optional(),
+  again: AnswerAgainSchema,
+  redFlags: z.string().trim().min(1).max(FIELD_CAPS.redFlags).optional(),
+  note: z.string().trim().max(FIELD_CAPS.note).optional(),
+});
+export type AnswerRequest = z.infer<typeof AnswerRequestSchema>;
+
+/** Question.field -> AnswerRequest key. */
+export const ANSWER_FIELD_KEYS = {
+  rate_range: "rateRange",
+  days_to_pay: "daysToPay",
+  contact: "contact",
+  again: "again",
+  red_flags: "redFlags",
+} as const satisfies Record<QuestionField, keyof AnswerRequest>;
+
+export const AnswerResponseSchema = z.object({ answerId: Id, status: RouteStatusSchema });
+export type AnswerResponse = z.infer<typeof AnswerResponseSchema>;
+
+// ================================================================ POST /api/join + GET /api/join/[token]
+
+export const JudgeSlotSchema = z.enum(["A", "B"]);
+export type JudgeSlot = z.infer<typeof JudgeSlotSchema>;
+
+/** Claim a judge slot (A = the mutual, B = the insider). Re-joining renames the slot and returns the same link. */
+export const JoinRequestSchema = z.object({
+  slot: JudgeSlotSchema,
+  name: z.string().trim().min(1, "Add your first name").max(JOIN_NAME_MAX),
+});
+export type JoinRequest = z.infer<typeof JoinRequestSchema>;
+
+export const JoinResponseSchema = z.object({
+  slot: JudgeSlotSchema,
+  name: Name,
+  /** The judge's creator token (URL-safe). Lives only in this response and the urls. */
+  token: Token,
+  /** Relative page for the ask: `/f/<token>` for slot A, `/a/<token>` for slot B. */
+  url: z.string().regex(/^\/[fa]\/[A-Za-z0-9_-]{22,64}$/),
+});
+export type JoinResponse = z.infer<typeof JoinResponseSchema>;
+
+/**
+ * "Your ask is ready" signal for the /join waiting room: poll GET /api/join/[token] every
+ * WAITING_POLL_MS; when `ready` turns true, navigate to `url`. 404 not_found for a bad token.
+ * ready = this judge has an open route in their role in the newest check (slot A: a pending
+ * route through them; slot B: a route to them that is pending or forwarded).
+ */
+export const JoinStatusResponseSchema = JoinResponseSchema.omit({ token: true }).extend({ ready: z.boolean() });
+export type JoinStatusResponse = z.infer<typeof JoinStatusResponseSchema>;
+
+// ================================================================ admin (header x-admin-secret)
+
+/** GET /api/admin/state: what /admin shows. */
+export const AdminStateResponseSchema = z.object({
+  demoMode: z.boolean(),
+  /** Newest check, for the buttons; null after reset. */
+  latestCheckId: Id.nullable(),
+  judges: z.array(z.object({ slot: JudgeSlotSchema, name: Name, joined: z.boolean() })).max(2),
+  /** The latest check's demo timers: when each fires automatically (null = disabled or n/a) and whether it has run. */
+  timers: z.array(z.object({ timer: DemoTimerSchema, dueAt: IsoTime.nullable(), done: z.boolean() })),
+});
+export type AdminStateResponse = z.infer<typeof AdminStateResponseSchema>;
+
+/** POST /api/admin/reset `{}`: drop, migrate, seed (LLM cache kept). -> AdminOkResponse. */
+export const AdminResetRequestSchema = z.object({}).strict();
+export type AdminResetRequest = z.infer<typeof AdminResetRequestSchema>;
+export const AdminOkResponseSchema = z.object({ ok: z.literal(true) });
+export type AdminOkResponse = z.infer<typeof AdminOkResponseSchema>;
+
+/**
+ * POST /api/admin/replay: copy a stored run under a NEW check id and re-emit its events with
+ * the original relative timing / speed (no timers, no LLM calls). Open /check/<checkId>.
+ */
+export const AdminReplayRequestSchema = z.object({
+  checkId: Id,
+  speed: z.number().min(REPLAY_SPEED_MIN).max(REPLAY_SPEED_MAX).default(1),
+});
+export type AdminReplayRequest = z.input<typeof AdminReplayRequestSchema>;
+export const AdminReplayResponseSchema = z.object({
+  checkId: Id,
+  eventCount: z.number().int().nonnegative(),
+  durationMs: z.number().int().nonnegative(),
+});
+export type AdminReplayResponse = z.infer<typeof AdminReplayResponseSchema>;
+
+/**
+ * POST /api/admin/trigger-answer: fire a scripted answer now.
+ * who "judge_b" = the rehearsed Judge B taps on the route to Judge B (fallback if the judge
+ * doesn't answer; same id ans_judgeB, so the warmed brief still hits). who "late" = the
+ * "97 days late" timer now. 409 conflict if that route is already answered/closed.
+ */
+export const AdminTriggerAnswerRequestSchema = z.object({
+  checkId: Id,
+  who: z.enum(["judge_b", "late"]).default("judge_b"),
+});
+export type AdminTriggerAnswerRequest = z.input<typeof AdminTriggerAnswerRequestSchema>;
+export const AdminTriggerAnswerResponseSchema = z.object({ routeId: Id, answerId: Id });
+export type AdminTriggerAnswerResponse = z.infer<typeof AdminTriggerAnswerResponseSchema>;
+
+/** POST /api/admin/stall: stall a route now and start the next-ranked one. routeId omitted = the stall target. */
+export const AdminStallRequestSchema = z.object({ checkId: Id, routeId: Id.optional() });
+export type AdminStallRequest = z.infer<typeof AdminStallRequestSchema>;
+export const AdminStallResponseSchema = z.object({ routeId: Id, nextRouteId: Id.nullable() });
+export type AdminStallResponse = z.infer<typeof AdminStallResponseSchema>;
+
+/** POST /api/admin/build-brief: "Build brief now" with whatever answers are in. 409 if a brief is already ready. */
+export const AdminBuildBriefRequestSchema = z.object({ checkId: Id });
+export type AdminBuildBriefRequest = z.infer<typeof AdminBuildBriefRequestSchema>;
+export const AdminBuildBriefResponseSchema = z.object({
+  itemCount: z.number().int().nonnegative(),
+  droppedCount: z.number().int().nonnegative(),
+});
+export type AdminBuildBriefResponse = z.infer<typeof AdminBuildBriefResponseSchema>;
+
+/** POST /api/admin/demo-mode: serve cached/fixture LLM output only. */
+export const AdminDemoModeRequestSchema = z.object({ on: z.boolean() });
+export type AdminDemoModeRequest = z.infer<typeof AdminDemoModeRequestSchema>;
+export const AdminDemoModeResponseSchema = z.object({ on: z.boolean() });
+export type AdminDemoModeResponse = z.infer<typeof AdminDemoModeResponseSchema>;
+
+// ================================================================ live events
+
+/**
+ * Payload per event type: the ONE definition the senders (emitEvent callers), the SSE route
+ * and the reducer share. Self-contained: folding a run's events from check.created onward
+ * into `null` rebuilds the full board (replay, and the server's snapshot). No tokens, ever.
+ */
+export const EVENT_PAYLOAD_SCHEMAS = {
+  /** Board skeleton: check, target and the whole map. Resets the board. */
+  "check.created": z.object({ check: CheckInfoSchema, target: TargetBrandSchema, graph: GraphSchema }),
+  /** Stage change (finding_insiders -> waiting_for_answers -> writing_brief -> done | failed). */
+  "check.status": z.object({ status: CheckStatusSchema, stage: CheckStageSchema }),
+  /** One insider with evidence chips (upsert by id). */
+  "insider.found": z.object({ insider: InsiderSchema }),
+  /** One selected route (upsert by id). */
+  "route.ranked": z.object({ route: RouteSchema }),
+  /** The mutual tapped forward; deadlineAt is the (possibly reset) deadline, usually null. */
+  "route.forwarded": z.object({ routeId: Id, deadlineAt: IsoTime.nullable() }),
+  /** The route got its answer (again yes|no): live from the insider, or the scripted late answer. */
+  "route.answered": z.object({ routeId: Id, answer: AnswerSchema }),
+  /** Timed out, or answered "unsure" (answer included then). */
+  "route.stalled": z.object({ routeId: Id, reason: StallReasonSchema, answer: AnswerSchema.nullable() }),
+  /** The stalled route is closed and the next-ranked route starts (newRoute.replacesRouteId = routeId). */
+  "route.rerouted": z.object({ routeId: Id, newRoute: RouteSchema }),
+  /** An answer not tied to this check's routes (reserved; the demo script does not use it). */
+  "answer.added": z.object({ answer: AnswerSchema }),
+  /** Drafted intro request for a route (emitted with the brief). */
+  "intro.drafted": z.object({ routeId: Id, intro: IntroSchema }),
+  /** One grounded brief line (upsert by id). */
+  "brief.item": z.object({ item: BriefItemSchema }),
+  /** Brief complete. */
+  "brief.ready": z.object({ itemCount: z.number().int().nonnegative(), droppedCount: z.number().int().nonnegative() }),
+  /** A new offer was pasted: clears the previous flags. */
+  "offer.submitted": z.object({ offerText: z.string().min(1).max(FIELD_CAPS.offerText) }),
+  /** One checked offer claim (upsert by id). */
+  "offer.flag": z.object({ flag: OfferFlagSchema }),
+} as const satisfies Record<EventType, z.ZodType>;
+
+export type EventPayloads = { [K in EventType]: z.infer<(typeof EVENT_PAYLOAD_SCHEMAS)[K]> };
+export type EventPayload<K extends EventType> = EventPayloads[K];
+
+/** One stored/streamed event for a check. `id` is the SSE id / Last-Event-ID cursor. */
+export type BoardEvent = {
+  [K in EventType]: { id: number; checkId: string; ts: string; type: K; payload: EventPayloads[K] };
+}[EventType];
+export type BoardEventOf<K extends EventType> = Extract<BoardEvent, { type: K }>;
+
+function eventSchema<K extends EventType>(type: K) {
+  return z.object({
+    id: z.number().int().positive(),
+    checkId: Id,
+    ts: IsoTime,
+    type: z.literal(type),
+    payload: EVENT_PAYLOAD_SCHEMAS[type],
+  });
+}
+
+const EVENT_SCHEMAS = EVENT_TYPES.map((t) => eventSchema(t));
+
+// zod cannot infer a discriminated union from a mapped tuple; the type is asserted, and
+// contracts.test.ts round-trips every event type to keep the two in step.
+export const BoardEventSchema = z.discriminatedUnion(
+  "type",
+  EVENT_SCHEMAS as unknown as [ReturnType<typeof eventSchema>, ...ReturnType<typeof eventSchema>[]],
+) as unknown as z.ZodType<BoardEvent>;
+
+/** Parse one SSE `data:` JSON string. Returns null for malformed or unknown events (ignore them). */
+export function parseBoardEvent(data: string): BoardEvent | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  const r = BoardEventSchema.safeParse(raw);
+  return r.success ? r.data : null;
+}
+
+/** Validate a payload before emitting (server side): `emitEvent(db, { type, payload: eventPayload(type, p) })`. */
+export function eventPayload<K extends EventType>(type: K, payload: EventPayloads[K]): EventPayloads[K] {
+  return EVENT_PAYLOAD_SCHEMAS[type].parse(payload) as EventPayloads[K];
+}

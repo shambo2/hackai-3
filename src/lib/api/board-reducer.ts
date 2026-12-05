@@ -1,0 +1,164 @@
+/**
+ * Pure board reducer: fold one BoardEvent into a BoardSnapshot. CLIENT-SAFE.
+ *
+ * - Never mutates its input; returns a new snapshot (or the same reference when the
+ *   event is ignored, so React can skip a render).
+ * - Ignores events with id <= snapshot.lastEventId (reconnect overlap) and events for
+ *   another check.
+ * - check.created builds a fresh board, so replay can start from `null`.
+ * - The server builds GET /api/checks/[id] as applyEvents(null, storedEvents), so a
+ *   snapshot and "snapshot + later events" always agree.
+ */
+import type {
+  Answer,
+  BoardEvent,
+  BoardEventOf,
+  BoardSnapshot,
+  GraphHighlight,
+  Route,
+  RouteStatus,
+} from "./contracts";
+
+/** Route statuses whose path is lit on the map. */
+export const HIGHLIGHTED_ROUTE_STATUSES: readonly RouteStatus[] = ["pending", "forwarded", "answered"];
+
+/** Union of the paths (node ids + tie link ids) of live/answered routes, in first-seen order. */
+export function highlightFor(routes: readonly Route[]): GraphHighlight {
+  const nodeIds = new Set<string>();
+  const linkIds = new Set<string>();
+  for (const r of routes) {
+    if (!HIGHLIGHTED_ROUTE_STATUSES.includes(r.status)) continue;
+    for (const h of r.hops) nodeIds.add(h.id);
+    for (const l of r.linkIds) linkIds.add(l);
+  }
+  return { nodeIds: [...nodeIds], linkIds: [...linkIds] };
+}
+
+/** The board right after check.created. */
+export function snapshotFromCreated(e: BoardEventOf<"check.created">): BoardSnapshot {
+  const { check, target, graph } = e.payload;
+  return {
+    check,
+    target,
+    graph: { nodes: graph.nodes, links: graph.links, highlight: { nodeIds: [], linkIds: [] } },
+    insiders: [],
+    routes: [],
+    answers: [],
+    brief: { ready: false, items: [], droppedCount: 0 },
+    offerFlags: [],
+    lastEventId: e.id,
+  };
+}
+
+function upsert<T extends { id: string }>(list: readonly T[], item: T): T[] {
+  const i = list.findIndex((x) => x.id === item.id);
+  if (i === -1) return [...list, item];
+  const next = list.slice();
+  next[i] = item;
+  return next;
+}
+
+function patchRoute(routes: readonly Route[], id: string, patch: Partial<Route>): Route[] {
+  return routes.map((r) => (r.id === id ? { ...r, ...patch } : r));
+}
+
+function withRoutes(s: BoardSnapshot, routes: Route[]): BoardSnapshot {
+  return { ...s, routes, graph: { ...s.graph, highlight: highlightFor(routes) } };
+}
+
+function addAnswer(answers: readonly Answer[], a: Answer | null): Answer[] {
+  return a ? upsert(answers, a) : answers.slice();
+}
+
+export function applyEvent(snapshot: BoardSnapshot, event: BoardEvent): BoardSnapshot;
+export function applyEvent(snapshot: BoardSnapshot | null, event: BoardEvent): BoardSnapshot | null;
+export function applyEvent(snapshot: BoardSnapshot | null, event: BoardEvent): BoardSnapshot | null {
+  if (event.type === "check.created") {
+    if (snapshot && (snapshot.check.id !== event.checkId || event.id <= snapshot.lastEventId)) return snapshot;
+    return snapshotFromCreated(event);
+  }
+  if (!snapshot) return null;
+  if (event.checkId !== snapshot.check.id || event.id <= snapshot.lastEventId) return snapshot;
+
+  const s: BoardSnapshot = { ...snapshot, lastEventId: event.id };
+
+  switch (event.type) {
+    case "check.status":
+      return { ...s, check: { ...s.check, status: event.payload.status, stage: event.payload.stage } };
+
+    case "insider.found":
+      return { ...s, insiders: upsert(s.insiders, event.payload.insider) };
+
+    case "route.ranked":
+      return withRoutes(s, upsert(s.routes, event.payload.route));
+
+    case "route.forwarded":
+      return withRoutes(
+        s,
+        patchRoute(s.routes, event.payload.routeId, {
+          status: "forwarded",
+          forwardedAt: event.ts,
+          deadlineAt: event.payload.deadlineAt,
+        }),
+      );
+
+    case "route.answered": {
+      const next = withRoutes(
+        s,
+        patchRoute(s.routes, event.payload.routeId, {
+          status: "answered",
+          answeredAt: event.ts,
+          deadlineAt: null,
+        }),
+      );
+      return { ...next, answers: addAnswer(s.answers, event.payload.answer) };
+    }
+
+    case "route.stalled": {
+      const next = withRoutes(
+        s,
+        patchRoute(s.routes, event.payload.routeId, {
+          status: "stalled",
+          stallReason: event.payload.reason,
+          deadlineAt: null,
+        }),
+      );
+      return { ...next, answers: addAnswer(s.answers, event.payload.answer) };
+    }
+
+    case "route.rerouted": {
+      const { routeId, newRoute } = event.payload;
+      const closed = patchRoute(s.routes, routeId, { status: "rerouted", deadlineAt: null, replacedByRouteId: newRoute.id });
+      return withRoutes(s, upsert(closed, { ...newRoute, replacesRouteId: newRoute.replacesRouteId ?? routeId }));
+    }
+
+    case "answer.added":
+      return { ...s, answers: addAnswer(s.answers, event.payload.answer) };
+
+    case "intro.drafted":
+      return { ...s, routes: patchRoute(s.routes, event.payload.routeId, { intro: event.payload.intro }) };
+
+    case "brief.item":
+      return { ...s, brief: { ...s.brief, items: upsert(s.brief.items, event.payload.item) } };
+
+    case "brief.ready":
+      return { ...s, brief: { ...s.brief, ready: true, droppedCount: event.payload.droppedCount } };
+
+    case "offer.submitted":
+      return { ...s, check: { ...s.check, offerText: event.payload.offerText }, offerFlags: [] };
+
+    case "offer.flag":
+      return { ...s, offerFlags: upsert(s.offerFlags, event.payload.flag) };
+
+    default: {
+      const never: never = event;
+      void never;
+      return snapshot;
+    }
+  }
+}
+
+/** Fold a list of events (e.g. a replay, or a Last-Event-ID catch-up batch). */
+export function applyEvents(snapshot: BoardSnapshot | null, events: readonly BoardEvent[]): BoardSnapshot | null {
+  return events.reduce<BoardSnapshot | null>((acc, e) => applyEvent(acc, e), snapshot);
+}

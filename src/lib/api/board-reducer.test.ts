@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import { applyEvent, applyEvents, highlightFor } from "./board-reducer";
+import type { BoardEvent, BoardSnapshot } from "./contracts";
+import { DEMO_ANSWERS, DEMO_CHECK_ID, DEMO_EVENTS, DEMO_ROUTES } from "./demo-fixture";
+
+const upTo = (type: BoardEvent["type"], nth = 1) => {
+  let n = 0;
+  const i = DEMO_EVENTS.findIndex((e) => e.type === type && ++n === nth);
+  return applyEvents(null, DEMO_EVENTS.slice(0, i + 1))!;
+};
+
+describe("applyEvent: full demo sequence", () => {
+  const final = applyEvents(null, DEMO_EVENTS)!;
+
+  it("check.created builds an empty board", () => {
+    const s = upTo("check.created");
+    expect(s.check).toMatchObject({ id: DEMO_CHECK_ID, stage: "finding_insiders", status: "running" });
+    expect(s.target.name).toBe("Lumen Skincare");
+    expect(s.graph.nodes.length).toBe(11);
+    expect(s.graph.highlight).toEqual({ nodeIds: [], linkIds: [] });
+    expect(s).toMatchObject({ insiders: [], routes: [], answers: [], offerFlags: [], brief: { ready: false, items: [], droppedCount: 0 }, lastEventId: 1 });
+  });
+
+  it("insiders and routes light the map", () => {
+    const s = upTo("route.ranked", 3);
+    expect(s.insiders.map((i) => i.name)).toEqual(["Judge B", "Noor Haddad", "Tessa Okafor"]);
+    expect(s.routes.map((r) => [r.id, r.status])).toEqual([
+      ["rt_demo_judgeb", "pending"],
+      ["rt_demo_noor", "pending"],
+      ["rt_demo_tessa", "pending"],
+    ]);
+    expect(s.graph.highlight.linkIds).toEqual(["tie_001", "tie_009", "tie_002", "tie_020", "tie_003", "tie_021"]);
+  });
+
+  it("forward then answer", () => {
+    const f = upTo("route.forwarded");
+    expect(f.routes[0]).toMatchObject({ status: "forwarded", forwardedAt: "2026-12-06T15:01:45.000Z", deadlineAt: null });
+    const a = upTo("route.answered", 1);
+    expect(a.routes[0]).toMatchObject({ status: "answered", answeredAt: "2026-12-06T15:02:10.000Z" });
+    expect(a.answers).toEqual([DEMO_ANSWERS.judgeB]);
+  });
+
+  it("stall then reroute", () => {
+    const st = upTo("route.stalled");
+    expect(st.routes[1]).toMatchObject({ status: "stalled", stallReason: "timeout", deadlineAt: null });
+    expect(st.graph.highlight.linkIds).not.toContain("tie_020");
+    const rr = upTo("route.rerouted");
+    expect(rr.routes.map((r) => [r.id, r.status])).toEqual([
+      ["rt_demo_judgeb", "answered"],
+      ["rt_demo_noor", "rerouted"],
+      ["rt_demo_tessa", "pending"],
+      ["rt_demo_dev", "pending"],
+    ]);
+    expect(rr.routes[1].replacedByRouteId).toBe("rt_demo_dev");
+    expect(rr.routes[3].replacesRouteId).toBe("rt_demo_noor");
+    expect(rr.graph.highlight.linkIds).toEqual(["tie_001", "tie_009", "tie_003", "tie_021", "tie_005", "tie_022"]);
+  });
+
+  it("ends at the expected snapshot", () => {
+    const expected: BoardSnapshot = {
+      check: { ...upTo("check.created").check, status: "complete", stage: "done", offerText: final.check.offerText },
+      target: upTo("check.created").target,
+      graph: {
+        ...upTo("check.created").graph,
+        highlight: {
+          nodeIds: ["cr_you", "cr_judge_a", "cr_judge_b", "cr_06", "cr_02", "cr_08", "cr_04"],
+          linkIds: ["tie_001", "tie_009", "tie_003", "tie_021", "tie_005", "tie_022"],
+        },
+      },
+      insiders: upTo("insider.found", 4).insiders,
+      routes: [
+        {
+          ...DEMO_ROUTES.judgeB,
+          status: "answered",
+          forwardedAt: "2026-12-06T15:01:45.000Z",
+          answeredAt: "2026-12-06T15:02:10.000Z",
+          intro: final.routes[0].intro,
+        },
+        { ...DEMO_ROUTES.noor, status: "rerouted", stallReason: "timeout", deadlineAt: null, replacedByRouteId: "rt_demo_dev" },
+        { ...DEMO_ROUTES.tessa, status: "answered", answeredAt: "2026-12-06T15:02:40.000Z" },
+        DEMO_ROUTES.dev,
+      ],
+      answers: [DEMO_ANSWERS.judgeB, DEMO_ANSWERS.late],
+      brief: { ready: true, items: final.brief.items, droppedCount: 1 },
+      offerFlags: final.offerFlags,
+      lastEventId: DEMO_EVENTS.length,
+    };
+    expect(final).toEqual(expected);
+    expect(final.brief.items.map((i) => i.id)).toEqual(["bi_demo_1", "bi_demo_2", "bi_demo_3"]);
+    expect(final.routes[0].intro?.subject).toMatch(/Judge B/);
+    expect(final.check.offerText).toMatch(/onboarding fee/);
+    expect(final.offerFlags.map((f) => f.status)).toEqual(["contradicted"]);
+    expect(final.insiders.map((i) => i.id)).toEqual(["cr_judge_b", "cr_01", "cr_02", "cr_04"]);
+  });
+
+  it("highlightFor matches the reducer's highlight", () => {
+    expect(highlightFor(final.routes)).toEqual(final.graph.highlight);
+  });
+});
+
+describe("applyEvent: robustness", () => {
+  const final = applyEvents(null, DEMO_EVENTS)!;
+
+  it("is pure (does not mutate its input)", () => {
+    const before = upTo("route.ranked", 3);
+    const frozen = JSON.stringify(before);
+    applyEvent(before, DEMO_EVENTS[8]);
+    expect(JSON.stringify(before)).toBe(frozen);
+  });
+
+  it("ignores already-applied ids (reconnect overlap) and returns the same reference", () => {
+    expect(applyEvent(final, DEMO_EVENTS[5])).toBe(final);
+    expect(applyEvents(final, DEMO_EVENTS)).toBe(final);
+  });
+
+  it("snapshot + remaining events == folding everything", () => {
+    const mid = applyEvents(null, DEMO_EVENTS.slice(0, 10))!;
+    expect(applyEvents(mid, DEMO_EVENTS)).toEqual(final);
+  });
+
+  it("ignores other checks and events before check.created", () => {
+    expect(applyEvent(final, { ...DEMO_EVENTS[9], id: 999, checkId: "chk_other" })).toBe(final);
+    expect(applyEvent(null, DEMO_EVENTS[3])).toBeNull();
+  });
+
+  it("an unsure answer stalls with the answer attached", () => {
+    const s = upTo("route.ranked", 3);
+    const unsure = { ...DEMO_ANSWERS.judgeB, id: "ans_x", again: "unsure" as const };
+    const next = applyEvent(s, {
+      id: 50,
+      checkId: DEMO_CHECK_ID,
+      ts: "2026-12-06T15:02:00.000Z",
+      type: "route.stalled",
+      payload: { routeId: "rt_demo_judgeb", reason: "unsure", answer: unsure },
+    });
+    expect(next.routes[0]).toMatchObject({ status: "stalled", stallReason: "unsure" });
+    expect(next.answers).toEqual([unsure]);
+  });
+
+  it("a new offer clears the old flags", () => {
+    const next = applyEvent(final, {
+      id: 500,
+      checkId: DEMO_CHECK_ID,
+      ts: "2026-12-06T15:05:00.000Z",
+      type: "offer.submitted",
+      payload: { offerText: "Another offer" },
+    });
+    expect(next.offerFlags).toEqual([]);
+    expect(next.check.offerText).toBe("Another offer");
+  });
+});
