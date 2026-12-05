@@ -146,6 +146,12 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
       }
       let ties = state.ties;
       if (ev.type === "tie.added" && text) ties = { ...ties, [ev.payload.link.id]: { at: ev.ts, text } };
+      if (ev.type === "tie.removed" && ties[ev.payload.linkId]) {
+        // The link left the map, so its news line goes too.
+        const rest = { ...ties };
+        delete rest[ev.payload.linkId];
+        ties = rest;
+      }
       return {
         ...state,
         snapshot: after,

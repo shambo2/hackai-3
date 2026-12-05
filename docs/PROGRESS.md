@@ -10,7 +10,7 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 | 3 OpenRouter client, calls 1–4, cache | Sat 9 AM–12 PM | done, all 6 calls (in #1) | qa PASS@c4f0199 | yes (#1) |
 | 4–7 Live demo (branch block/2-live-demo): contracts + demo timing spec (backend-data) → API routes, SSE, timers, admin (backend-data) ∥ pages incl. one-tap /join waiting room, board, /f, /a, brief + offer box (frontend-engineer, worktree) → tunnel on a real phone (demo-ops) | Sat 12 PM–Sun 1 AM | done | qa PASS@06e0e15 (+e2e 8fb33b7, 4/4 green) / ui PASS@06e0e15 / sec PASS@06e0e15 / judge 6/10@06e0e15 / merge APPROVE@cce4fe8 | yes (#2, fcffd08) |
 | 3 Demo strength (judge gaps: punchline tap, visible AI, projector map, close state) | Sat | merging | qa PASS@74a349d (+e2e 99595da 3/3; delta PASS@882268d, strip fix e2e green@7cd08d7) / ui PASS@74a349d + PASS@7cd08d7 (strip, 12 cases) / sec PASS@3318023 + delta PASS@deedf72 (confirmed at df68183) / judge 7/10@3318023 / overseer GREEN | |
-| 4 Network + polish (F14 CSV upload, Block 9 polish, unslop copy, launch drafts) | Sat | merging | qa PASS@a671807 (+e2e 2ad3ebe, 3/3) / ui PASS@d92339a (a671807 server-only) / sec PASS@d92339a + PASS@a671807 / judge 7/10@778bb7e (Functionality, Design, Creators 8) | |
+| 4 Network + polish (F14 CSV upload, Block 9 polish, unslop copy, launch drafts) | Sat | done | qa PASS@a671807 (+e2e 2ad3ebe, 3/3) / ui PASS@d92339a (a671807 server-only) / sec PASS@d92339a + PASS@a671807 / judge 7/10@778bb7e (Functionality, Design, Creators 8) | |
 | 8 P1 red flags, Gmail/CSV | Sun 8–11 AM | F12 + F14 done (block 4); F13 cut | | |
 | 9 Design polish | Sun 11 AM–1 PM | todo | | |
 | 10 Video, README, Devpost | Sun 1–3 PM | todo | | |
@@ -67,3 +67,23 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - Map at 1280: "Lumen Skincare" label touches Judge B's node; "Owen Takahashi" on a dotted line.
 - AI strip: return keyboard focus to the step button after Escape.
 - Optional small "Offer check" caption at 1280.
+
+## Resume point (paused by user, Sat 2026-12-05 afternoon)
+
+- main = a27c3fc: Blocks 1–4 merged (#1–#4). All gates green. Working branch for next work: `block/5-launch` (this commit only).
+- **Block 5 (launch), not started:**
+  1. Merge-review suggestions from #4: limits.ts 429 message ("Reset the demo in /admin"), ConnectView "No one sees your buyers" → "Only the counts are shown", useScrollGlide spacer cleanup on unmount/scroll-away, sub-3 overlap tie handling (DECISIONS note or downgrade).
+  2. Polish backlog: map label crowding at 1280, AI strip focus return after Escape, optional "Offer check" caption at 1280.
+  3. Final name everywhere (README, Devpost, video script, BRAND.name) once the user picks; LICENSE once chosen; README screenshot.
+- **Block 6:** two-phone rehearsal ×3 with the user, `golden.ps1 -Save`.
+- **Waiting on the user:** OpenRouter key in .env.local (then `npm run demo:warm` + walk `next start`, expect no "(demo)" on the strip, re-run product-judge); product name (by Sun 11 AM); LICENSE (MIT suggested); Build-in-Public post #1; a 20-minute two-phone slot.
+- Deadline Sun Dec 6, 4:00 PM ET (target 3 PM). About 20 h ahead of the Build Plan at pause.
+
+## Block 5 (branch block/5-launch) gate results
+- qa PASS@343f4f0 (e2e 3/3, b736902) + delta PASS@35ee9eb (580 tests, e2e) ; later commits docs/config only (062e317, b2802f2, 406b276 lint/tsc exclude .claude, 53debf6, c37cbf9)
+- ui PASS@c5dc745 (CLS 0.014/0.017/0.036, no regression)
+- sec PASS@c5dc745 + PASS@3876daa (no findings; key only in .env.local)
+- Real AI: OpenRouter key set (.env.local), models openai/gpt-6.2-sol + openai/gpt-6-luna, data/app.db warmed 12/12; walk on next start: every model step "cached", no "(demo)". Default path: brief 5 lines, offer 7 claims (2 contradicted: $149 fee, net-15).
+- Decisions: license MIT (LICENSE); product name deferred ([NAME] kept).
+- Backlog: brief header scrolls briefly at 1920; "You"/"Kofi Mensah" labels close at 1280; reroute text left after its upload tie is removed (off-script edge case).
+- Glass redesign in progress in a worktree (ui-designer), pending user approval of screenshots.

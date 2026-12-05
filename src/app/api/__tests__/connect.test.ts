@@ -120,6 +120,29 @@ describe("with EMAIL_HASH_SALT", () => {
     expect(after.graph.links.find((l) => l.id === RAVI_TIE)).toMatchObject({ tieType: "shared_buyers", weight: 0.75 });
   });
 
+  it("a later list sharing 1 buyer with Ravi removes the upload-made tie (tie.removed, gone from the board); seeded ties stay", async () => {
+    const seededTies = () => JSON.stringify(env.db.prepare("SELECT * FROM ties WHERE substr(id, 1, 7) <> 'tie_sb_' ORDER BY id").all());
+    const seeded = seededTies();
+    const { checkId } = await body<{ checkId: string }>(await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "paid reel deal" }, presenter)));
+    await connectSample(postReq("/api/connect/sample", {}, presenter));
+    const mid = BoardSnapshotSchema.parse(await body(await getCheck(getReq(""), ctx({ id: checkId }))));
+    expect(mid.graph.links.some((l) => l.id === RAVI_TIE)).toBe(true);
+
+    const oneOfRavis = buildSeedBuyerLists(buildSeedData()).own.get("cr_18")![0];
+    const r = ConnectResponseSchema.parse(await body(await connectCsv(postReq("/api/connect/csv", { csvText: `email\n${oneOfRavis}\n` }, presenter))));
+    expect(r).toMatchObject({ matches: [], newTies: 0, updatedTies: 0, removedTies: 1, belowThreshold: 1 });
+    expect(JSON.stringify(r)).not.toContain("cr_18");
+    expect(env.db.prepare("SELECT COUNT(*) n FROM ties WHERE id = ?").get(RAVI_TIE)).toEqual({ n: 0 });
+    expect(seededTies()).toBe(seeded);
+
+    const types = (env.db.prepare("SELECT type, payload_json FROM events WHERE check_id = ? ORDER BY id").all(checkId) as { type: string; payload_json: string }[]);
+    const removed = types.filter((e) => e.type === "tie.removed");
+    expect(removed.map((e) => JSON.parse(e.payload_json))).toEqual([{ linkId: RAVI_TIE }]);
+    const after = BoardSnapshotSchema.parse(await body(await getCheck(getReq(""), ctx({ id: checkId }))));
+    expect(after.graph.links.some((l) => l.id === RAVI_TIE)).toBe(false);
+    expect(after.graph.links.length).toBe(mid.graph.links.length - 1);
+  });
+
   it("a check created after the upload has the tie in its map, and the reroute to Dev runs over it", async () => {
     await connectSample(postReq("/api/connect/sample", {}, presenter));
     const { checkId } = await body<{ checkId: string }>(await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "paid reel deal" }, presenter)));
@@ -188,7 +211,9 @@ describe("admin reset clears the buyer-upload cap", () => {
     for (let i = 0; i < BUYER_UPLOADS_PER_PROCESS; i++) {
       expect((await connectCsv(postReq("/api/connect/csv", { csvText: "email\na@mail.example\n" }, presenter))).status).toBe(200);
     }
-    await expectError(await connectSample(postReq("/api/connect/sample", {}, presenter)), 429, "rate_limited");
+    const limited = await connectSample(postReq("/api/connect/sample", {}, presenter));
+    expect(limited.status).toBe(429);
+    expect((await body<ApiError>(limited)).error.message).toBe("Too many uploads. Reset the demo in /admin to continue.");
     expect((await adminReset(postReq("/api/admin/reset", {}, adminHeaders))).status).toBe(200);
     expect((await connectSample(postReq("/api/connect/sample", {}, adminHeaders))).status).toBe(200);
   });

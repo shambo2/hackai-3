@@ -3,6 +3,7 @@ import { API_PATHS, CONNECT_CSV_MAX_BYTES, type BuyerMatch } from "@/lib/api/con
 import { ApiRequestError, requestJson } from "./api";
 import {
   belowThresholdLine,
+  removedLine,
   connectErrorMessage,
   getActiveCheck,
   matchLine,
@@ -166,6 +167,13 @@ describe("matches", () => {
     expect(belowThresholdLine({ belowThreshold: 0 })).toBeNull();
     expect(belowThresholdLine({ belowThreshold: 1 })).toBe("1 other creator shares a few buyers");
     expect(belowThresholdLine({ belowThreshold: 3 })).toBe("3 other creators share a few buyers");
+  });
+
+  it("removed connections are one quiet count, never named", () => {
+    expect(removedLine({})).toBeNull();
+    expect(removedLine({ removedTies: 0 })).toBeNull();
+    expect(removedLine({ removedTies: 1 })).toBe("1 connection removed: you no longer share enough buyers.");
+    expect(removedLine({ removedTies: 2 })).toBe("2 connections removed: you no longer share enough buyers.");
   });
 
   it("headline counts new connections", () => {

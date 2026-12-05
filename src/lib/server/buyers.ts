@@ -204,6 +204,23 @@ export function upsertSharedBuyersTie(db: Db, youId: string, otherId: string, n:
   return { change: "updated", tie };
 }
 
+/** Id prefix of ties a buyer upload created. Seeded ties (tie_001...) never carry it. */
+export const UPLOAD_TIE_PREFIX = "tie_sb_";
+
+/**
+ * Upload-made shared_buyers ties of `youId` whose other creator is not in `keep` (overlap now
+ * below SHARED_BUYERS_MIN). Deletes them and returns the removed rows. Seeded ties are left alone.
+ */
+export function removeStaleUploadTies(db: Db, youId: string, keep: ReadonlySet<string>): TieRow[] {
+  const rows = db
+    .prepare("SELECT * FROM ties WHERE type = 'shared_buyers' AND substr(id, 1, ?) = ? AND (a_id = ? OR b_id = ?)")
+    .all(UPLOAD_TIE_PREFIX.length, UPLOAD_TIE_PREFIX, youId, youId) as TieRow[];
+  const stale = rows.filter((t) => !keep.has(t.a_id === youId ? t.b_id : t.a_id));
+  const del = db.prepare("DELETE FROM ties WHERE id = ?");
+  for (const t of stale) del.run(t.id);
+  return stale;
+}
+
 // ---------------------------------------------------------------- service
 
 /** The salt, or ApiFailure(unavailable). Routes call it before reading the body, so no email is read without one. */
@@ -215,7 +232,8 @@ export function requireSalt(): string {
 
 /**
  * Hash-and-match an uploaded buyer list for the requester ("you"). Emits tie.added on the
- * active check for every added/updated tie. Throws ApiFailure: unavailable (no salt),
+ * active check for every added/updated tie, and tie.removed for every tie an earlier upload
+ * created whose overlap is now below SHARED_BUYERS_MIN (removed, not kept at a stale count). Throws ApiFailure: unavailable (no salt),
  * invalid_input (no email column), rate_limited.
  */
 export function connectBuyers(db: Db, csvText: string, now: Date = new Date()): ConnectResponse {
@@ -230,6 +248,7 @@ export function connectBuyers(db: Db, csvText: string, now: Date = new Date()): 
   const ts = now.toISOString();
   const changed: { match: BuyerMatch; tie: TieRow }[] = [];
   const matches: BuyerMatch[] = [];
+  let removed: TieRow[] = [];
   let belowThreshold = 0;
 
   db.transaction(() => {
@@ -249,6 +268,7 @@ export function connectBuyers(db: Db, csvText: string, now: Date = new Date()): 
       matches.push(match);
       if (r.change === "added" || r.change === "updated") changed.push({ match, tie: r.tie });
     }
+    removed = removeStaleUploadTies(db, you, new Set(matches.map((m) => m.creatorId)));
   })();
 
   // Live map update for the open board. A check created later has the tie in its map already.
@@ -262,6 +282,7 @@ export function connectBuyers(db: Db, csvText: string, now: Date = new Date()): 
         label: `You and ${match.name} share ${match.sharedCount} buyers`.slice(0, 120),
       }, ts);
     }
+    for (const tie of removed) emit(db, active, "tie.removed", { linkId: tie.id }, ts);
   }
 
   return {
@@ -273,6 +294,7 @@ export function connectBuyers(db: Db, csvText: string, now: Date = new Date()): 
     matches: matches.slice(0, MAX_MATCHES),
     newTies: changed.filter((c) => c.match.tie === "added").length,
     updatedTies: changed.filter((c) => c.match.tie === "updated").length,
+    removedTies: removed.length,
     belowThreshold,
   };
 }

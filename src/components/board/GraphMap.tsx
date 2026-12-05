@@ -7,7 +7,8 @@
  * - Only the story is named: you, the brand, and the people on paths still in play. Everyone
  *   else is an unlabelled dot, named on hover.
  * - Labels are placed with collision avoidance (graph-style `placeLabels`): 16 candidate spots
- *   each, priority order, avoiding other labels, every node, the lit path and the frame edge.
+ *   each, priority order, avoiding other labels, every node (with a clear gap round its ring),
+ *   the lit path, other drawn edges (never lying along one) and the frame edge.
  *   Labels are drawn last, on top of everything.
  * - The camera fits the story (not the whole network) with label-sized padding, and refits
  *   whenever the panel size or the set of named people changes (one 600 ms glide; instant
@@ -328,7 +329,11 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     const placed = data.nodes.filter((n) => n.x !== undefined && n.y !== undefined);
     const nodeBoxes = placed.map((n) => {
       const id = String(n.id);
-      const r = nodeRadius(s.roles.get(id) ?? "context", s.lit.has(id), scale);
+      const role = s.roles.get(id) ?? "context";
+      const onPath = s.lit.has(id);
+      // A lit insider's ring sits outside the disc (see drawNode): count it as part of the node.
+      const ring = role === "insider" && onPath ? (3 + graph.node.insiderRingWidth / 2) / scale : 0;
+      const r = nodeRadius(role, onPath, scale) + ring;
       return { id, x0: n.x! - r, y0: n.y! - r, x1: n.x! + r, y1: n.y! + r };
     });
     const reqs: (LabelRequest & { p: number })[] = [];
@@ -349,13 +354,25 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     }
     reqs.sort((a, b) => a.p - b.p || a.id.localeCompare(b.id));
     const segments: [number, number, number, number][] = [];
+    // Edges drawn at full strength off the path (see drawLink): dotted evidence ties of lit insiders,
+    // or every edge before anything is lit. Dimmed context edges sit under the label halo.
+    const lines: [number, number, number, number][] = [];
+    const anyLit = s.paths.size > 0;
     for (const l of data.links) {
-      if (!s.paths.has(String(l.id))) continue;
       const a = l.source as N;
       const b = l.target as N;
-      if (a.x !== undefined && a.y !== undefined && b.x !== undefined && b.y !== undefined) segments.push([a.x, a.y, b.x, b.y]);
+      if (a.x === undefined || a.y === undefined || b.x === undefined || b.y === undefined) continue;
+      if (s.paths.has(String(l.id))) segments.push([a.x, a.y, b.x, b.y]);
+      else if (!anyLit || (l.kind === "evidence" && s.lit.has(endId(l.source)))) lines.push([a.x, a.y, b.x, b.y]);
     }
-    s.labels = placeLabels(reqs, { gap: graph.label.offsetY / scale, view, nodes: nodeBoxes, segments });
+    s.labels = placeLabels(reqs, {
+      gap: graph.label.offsetY / scale,
+      view,
+      nodes: nodeBoxes,
+      segments,
+      lines,
+      clearance: graph.label.clearance / scale,
+    });
     ctx.restore();
   };
 

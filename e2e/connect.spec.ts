@@ -6,10 +6,15 @@
  * buyers"; the open board receives tie.added over SSE without a reload, shows a visible "New
  * connection" news row (Ravi Menon, 15 buyers), and the snapshot has
  * the new shared_buyers link. No email address appears anywhere on /connect or the board.
+ * Then a later list sharing only 2 buyers with Ravi: /connect says "1 connection removed" (no
+ * name, no list, no emails), and the board gets tie.removed live: the news row and the link go.
+ * The sample is uploaded again to restore the tie.
  * Ends with a demo reset so the next spec starts from the plain seed.
  */
 import { expect, request, test, type BrowserContext, type Page } from "@playwright/test";
-import { E2E_ADMIN_SECRET, E2E_BASE_URL } from "./env";
+import { buildSeedBuyerLists, SAMPLE_MATCH_CREATOR } from "../src/lib/db/seed-customers";
+import { buildSeedData, SEED_IDS } from "../src/lib/db/seed-data";
+import { E2E_ADMIN_SECRET, E2E_BASE_URL, E2E_TIMERS } from "./env";
 
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
 const RAVI_LINE = "You and Ravi Menon share 15 buyers";
@@ -24,6 +29,14 @@ function watchErrors(ctx: BrowserContext, label: string, sink: string[]) {
   ctx.pages().forEach(attach);
   ctx.on("page", attach);
 }
+
+// A failed run must not leave the uploaded tie behind for core-flow (it would reroute through Ravi).
+test.afterEach(async () => {
+  const api = await request.newContext({ baseURL: E2E_BASE_URL });
+  const res = await api.post("/api/admin/reset", { data: {}, headers: { "x-admin-secret": E2E_ADMIN_SECRET } });
+  await api.dispose();
+  expect(res.status(), "demo reset after connect.spec").toBe(200);
+});
 
 /** Records every SSE message the board's EventSource receives (parsed JSON). */
 const SSE_RECORDER = () => {
@@ -44,6 +57,25 @@ const SSE_RECORDER = () => {
   }
   w.EventSource = Recording as typeof EventSource;
 };
+
+/** Times `needle` occurs in the page's visible text. */
+async function countText(page: Page, needle: string): Promise<number> {
+  const text = await page.evaluate(() => document.body.innerText);
+  return text.split(needle).length - 1;
+}
+
+/**
+ * A later export that shares exactly 2 buyers with Ravi Menon (below SHARED_BUYERS_MIN = 3), plus
+ * 10 of your own buyers and none of Maya's. Built from the deterministic seed lists, the same source
+ * as public/sample-buyers.csv; .example addresses only.
+ */
+function lowOverlapCsv(): string {
+  const lists = buildSeedBuyerLists(buildSeedData());
+  const you = (lists.own.get(SEED_IDS.requester) ?? []).slice(0, 10);
+  const ravi = (lists.own.get(SAMPLE_MATCH_CREATOR) ?? []).slice(0, 2);
+  if (you.length !== 10 || ravi.length !== 2) throw new Error("seed buyer lists changed shape");
+  return ["Email", ...you, ...ravi].join("\n") + "\n";
+}
 
 /** Email-shaped strings in visible text, attribute values, and the full HTML. */
 async function emailsOnPage(page: Page): Promise<string[]> {
@@ -130,6 +162,14 @@ test("F14 connect: sample list -> Ravi Menon shares 15 buyers, live tie.added on
   await expect(tieRow).toBeVisible();
   await expect(tieRow).toBeInViewport();
   await expect(tieRow).toContainText("15 buyers");
+
+  // Let the scripted demo stall (DEMO_STALL_AFTER_MS after the check) and its reroute land before the
+  // drop below. When the tie arrived first (the usual case) the reroute rides on it ("Dev Arora
+  // through Ravi Menon"), so the drop removes a tie an open route uses; the console-error check at
+  // the end covers that. Either order must pass: nothing below depends on which mutual it picked.
+  await expect(news.getByText(/^Trying Dev Arora through .+ instead\.$/)).toBeVisible({ timeout: E2E_TIMERS.DEMO_STALL_AFTER_MS + 15_000 });
+  const reroute = (await news.getByText(/^Trying Dev Arora through .+ instead\.$/).first().innerText()).trim();
+  test.info().annotations.push({ type: "reroute before drop", description: reroute });
   // Same document: the tie came over the open stream, not a reload.
   expect(await board.evaluate(() => (window as unknown as { __sameDoc?: boolean }).__sameDoc)).toBe(true);
   await expect(board.getByText("Live", { exact: true }).first()).toBeVisible();
@@ -143,6 +183,47 @@ test("F14 connect: sample list -> Ravi Menon shares 15 buyers, live tie.added on
   const connectApi = await presenter.request.get("/api/connect/active");
   expect(JSON.stringify(await connectApi.json()).match(EMAIL_RE)).toBeNull();
   expect(JSON.stringify(afterLinks).match(EMAIL_RE)).toBeNull();
+
+  // ---------------------------------------------------------------- a later list shares only 2 buyers with Ravi
+  const raviLinkId = ravi.payload.link!.id;
+  await connect.locator("#buyers-file").setInputFiles({ name: "buyers-small.csv", mimeType: "text/csv", buffer: Buffer.from(lowOverlapCsv()) });
+  // /connect: a count only. Ravi is not named, nothing is listed, no addresses.
+  const removedText = connect.getByText(/^1 connection removed\b/);
+  await expect(removedText).toBeVisible({ timeout: 30_000 });
+  await expect(connect.getByRole("list", { name: "Creators you share buyers with" })).toHaveCount(0);
+  await expect(connect.getByText("No creator shares enough of your buyers to connect yet.")).toBeVisible();
+  expect(await countText(connect, "Ravi Menon"), "Ravi named on /connect after the drop").toBe(0);
+  expect(await countText(connect, "Ravi"), "Ravi named on /connect after the drop").toBe(0);
+  expect(await emailsOnPage(connect), "emails on /connect after the drop").toEqual([]);
+
+  // Board: tie.removed arrives live, the news row goes, the link leaves the snapshot.
+  await expect
+    .poll(
+      async () =>
+        (await board.evaluate(() => (window as unknown as { __sse: { type: string; payload: { linkId?: string } }[] }).__sse))
+          .filter((e) => e.type === "tie.removed")
+          .map((e) => e.payload.linkId),
+      { timeout: 15_000, message: "board EventSource never received tie.removed for the Ravi link" },
+    )
+    .toEqual([raviLinkId]);
+  await expect(tieRow).toHaveCount(0);
+  await expect(news.getByRole("article").filter({ hasText: "New connection" })).toHaveCount(0);
+  expect(await board.evaluate(() => (window as unknown as { __sameDoc?: boolean }).__sameDoc)).toBe(true);
+  const dropped = (await (await presenter.request.get(`/api/checks/${encodeURIComponent(checkId)}`)).json()).graph.links as { id: string }[];
+  expect(dropped.map((l) => l.id)).not.toContain(raviLinkId);
+  expect(dropped.map((l) => l.id).sort()).toEqual([...beforeLinks].sort());
+  // The removal names no one: no shared-buyers line or "removed" notice is left on the board.
+  // (Ravi can still appear legitimately: if the scripted stall fired while the tie existed, the
+  // reroute goes "Dev Arora through Ravi Menon". So this checks tie lines, not every mention.)
+  const boardText = await board.evaluate(() => document.body.innerText);
+  expect(boardText).not.toMatch(/share \d+ buyers/i);
+  expect(boardText).not.toMatch(/connection removed/i);
+  expect(await emailsOnPage(board), "emails on the board after the drop").toEqual([]);
+
+  // ---------------------------------------------------------------- restore with the sample
+  await connect.getByRole("button", { name: "Use sample list" }).click();
+  await expect(connect.getByRole("list", { name: "Creators you share buyers with" }).getByText(RAVI_LINE, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(news.getByRole("article").filter({ hasText: "New connection" }).filter({ hasText: "Ravi Menon" })).toHaveCount(1, { timeout: 15_000 });
 
   // ---------------------------------------------------------------- reset for the next spec
   await Promise.all([board.close(), connect.close()]);

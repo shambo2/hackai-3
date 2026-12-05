@@ -83,6 +83,14 @@ export const outside = (a: Box, v: Box) => (a.x1 - a.x0) * (a.y1 - a.y0) - overl
 
 /** True when the segment (x0,y0)-(x1,y1) crosses the box (Liang-Barsky clip). */
 export function segmentHitsBox(x0: number, y0: number, x1: number, y1: number, b: Box): boolean {
+  return segmentInBox(x0, y0, x1, y1, b) > 0 || (x0 === x1 && y0 === y1 && x0 >= b.x0 && x0 <= b.x1 && y0 >= b.y0 && y0 <= b.y1);
+}
+
+/**
+ * Length of the segment (x0,y0)-(x1,y1) that lies inside the box (Liang-Barsky clip); 0 if it misses.
+ * A label lying along an edge covers a long stretch of it; one an edge merely crosses covers a short one.
+ */
+export function segmentInBox(x0: number, y0: number, x1: number, y1: number, b: Box): number {
   let t0 = 0;
   let t1 = 1;
   const dx = x1 - x0;
@@ -99,7 +107,8 @@ export function segmentHitsBox(x0: number, y0: number, x1: number, y1: number, b
     }
     return true;
   };
-  return clip(-dx, x0 - b.x0) && clip(dx, b.x1 - x0) && clip(-dy, y0 - b.y0) && clip(dy, b.y1 - y0);
+  if (!(clip(-dx, x0 - b.x0) && clip(dx, b.x1 - x0) && clip(-dy, y0 - b.y0) && clip(dy, b.y1 - y0))) return 0;
+  return Math.max(0, t1 - t0) * Math.hypot(dx, dy);
 }
 
 export interface LabelRequest {
@@ -160,12 +169,36 @@ export interface PlaceOptions {
   nodes: readonly (Box & { id: string })[];
   /** Lit path segments; labels prefer not to sit on the warm path. */
   segments: readonly [number, number, number, number][];
+  /** Other drawn edges (e.g. dotted evidence ties): labels avoid lying along them, a little less strongly. */
+  lines?: readonly [number, number, number, number][];
+  /**
+   * Clear space kept around every other node's disc (graph units), so a label never touches a
+   * neighbour's ring. Defaults to 0.
+   */
+  clearance?: number;
+}
+
+/**
+ * Edge penalties (x label area): `cross` when an edge just crosses the label, rising to `along` when
+ * it runs the label's full length. The thick lit path through a name costs about as much as a leader
+ * line (0.9); lying along it costs more. A thin dotted tie crossing a haloed name is cheap.
+ */
+const EDGE_COST = { path: { cross: 0.7, along: 1.3 }, line: { cross: 0.25, along: 0.8 } } as const;
+
+/** Cost of a label box on an edge: a crossing is cheap, lying along it is expensive. */
+function edgeCost(seg: readonly [number, number, number, number], box: Box, k: { cross: number; along: number }): number {
+  const inside = segmentInBox(seg[0], seg[1], seg[2], seg[3], box);
+  if (inside <= 0) return 0;
+  const w = box.x1 - box.x0;
+  const h = box.y1 - box.y0;
+  return w * h * (k.cross + (k.along - k.cross) * Math.min(1, inside / Math.max(w, h)));
 }
 
 /**
  * Collision-avoiding label placement. Labels arrive in priority order (most important first) and
  * each takes its cheapest spot among 8 near and 8 far (leader-line) candidates, given the labels
- * already placed, every node, the lit path and the view edge. A second pass lets each label move
+ * already placed, every node (plus `clearance` around the others), the lit path, other drawn edges
+ * (lying along an edge costs far more than crossing it) and the view edge. A second pass lets each label move
  * once with all others fixed. Deterministic, ~16 x n x (n + nodes) box tests: cheap for < 30 labels.
  */
 export function placeLabels(reqs: readonly LabelRequest[], o: PlaceOptions): Map<string, LabelSpot> {
@@ -182,8 +215,17 @@ export function placeLabels(reqs: readonly LabelRequest[], o: PlaceOptions): Map
       const other = chosen[j];
       if (j !== i && other) c += overlap(s.box, other.box) * 25;
     }
-    for (const n of o.nodes) c += overlap(s.box, n) * (n.id === reqs[i].id ? 10 : 8);
-    for (const [x0, y0, x1, y1] of o.segments) if (segmentHitsBox(x0, y0, x1, y1, s.box)) c += area * 0.6;
+    for (const n of o.nodes) {
+      if (n.id === reqs[i].id) {
+        c += overlap(s.box, n) * 10;
+        continue;
+      }
+      // Another node: its disc plus clearance (its ring and a gap) is off limits.
+      const g = o.clearance ?? 0;
+      c += overlap(s.box, { x0: n.x0 - g, y0: n.y0 - g, x1: n.x1 + g, y1: n.y1 + g }) * 8;
+    }
+    for (const seg of o.segments) c += edgeCost(seg, s.box, EDGE_COST.path);
+    for (const seg of o.lines ?? []) c += edgeCost(seg, s.box, EDGE_COST.line);
     if (s.leader) c += area * 0.9;
     return c;
   };

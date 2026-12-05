@@ -42,6 +42,7 @@ import type {
   EvidenceForLlm,
   Person,
   PublicFact,
+  Question,
 } from "./schemas";
 
 /** Judge B's rehearsed one-tap answer (option labels from demo-fixtures/designQuestions.json). */
@@ -162,6 +163,32 @@ export interface WarmResult {
   call: string;
   ok: boolean;
   errorCode?: string;
+  /** Plain-word heads-up for the presenter (e.g. an optional rehearsed tap is not offered). */
+  note?: string;
+}
+
+/**
+ * Which rehearsed one-tap labels the insider page will NOT show, given the questions it serves.
+ * `required`: the default script's taps (rate band); if missing, the warmed brief can never be hit
+ * from the phone. `optional`: taps only the longer scripts use (contact).
+ */
+export function missingRehearsedTaps(questions: readonly Question[]): { required: string[]; optional: string[] } {
+  const offers = (field: Question["field"], label: string | null | undefined) =>
+    !label || questions.some((q) => q.field === field && q.options.includes(label));
+  const a = REHEARSED_JUDGE_B_ANSWER;
+  return {
+    required: offers("rate_range", a.rateRange) ? [] : [a.rateRange as string],
+    optional: offers("contact", a.contact) ? [] : [a.contact as string],
+  };
+}
+
+/** The cached questions do not offer the default rehearsed tap: re-warm (or the phone cannot hit the warmed brief). */
+class RehearsedTapMissing extends Error {
+  readonly code: string;
+  constructor(labels: string[]) {
+    super(`rehearsed tap not offered: ${labels.join(", ")}`);
+    this.code = `rehearsed_tap_missing: ${labels.join(", ")}`;
+  }
 }
 
 /**
@@ -175,12 +202,21 @@ export async function warmDemoCache(opts: Omit<RehearsalOptions, "answer"> = {})
     (v) => [v, v === "full" && !named ? DEFAULT_INPUTS : buildRehearsedInputs({ ...opts, answer: v })] as const,
   );
   const base = byVariant[0][1];
+  const notes = new Map<string, string>();
   const jobs: Array<[string, () => Promise<unknown>]> = [
     ...base.parseTargets.map((pt, i): [string, () => Promise<unknown>] => [
       i === 0 ? "parseTarget" : `parseTarget:${pt.target}`,
       () => parseTarget(pt),
     ]),
-    ["designQuestions", () => designQuestions(base.brand, base.goal)],
+    [
+      "designQuestions",
+      async () => {
+        const qs = await designQuestions(base.brand, base.goal);
+        const missing = missingRehearsedTaps(qs);
+        if (missing.required.length) throw new RehearsedTapMissing(missing.required);
+        if (missing.optional.length) notes.set("designQuestions", `optional tap not offered on /a: ${missing.optional.join(", ")}`);
+      },
+    ],
     ["matchEvidence", () => matchEvidence(base.brand, base.candidates)],
     ...byVariant.flatMap(([v, inp]): Array<[string, () => Promise<unknown>]> => {
       const suffix = v === "full" ? "" : `:${v}`;
@@ -195,9 +231,11 @@ export async function warmDemoCache(opts: Omit<RehearsalOptions, "answer"> = {})
   for (const [call, run] of jobs) {
     try {
       await run();
-      results.push({ call, ok: true });
+      const note = notes.get(call);
+      results.push(note ? { call, ok: true, note } : { call, ok: true });
     } catch (err) {
-      results.push({ call, ok: false, errorCode: isLlmError(err) ? err.code : "unknown" });
+      const errorCode = err instanceof RehearsedTapMissing ? err.code : isLlmError(err) ? err.code : "unknown";
+      results.push({ call, ok: false, errorCode });
     }
   }
   return results;

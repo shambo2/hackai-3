@@ -59,7 +59,12 @@ Write-Host "Warming LLM cache: Judge A = $shownA, Judge B = $shownB"
 
 $env:DEMO_MODE = '0'
 $sw = [Diagnostics.Stopwatch]::StartNew()
-& npm @npmArgs
+# stdout only (warm-cli prints its per-call results there); errors still show on the console.
+& npm @npmArgs | Tee-Object -Variable warmLines | Out-Host
 $code = $LASTEXITCODE
+$okCount = @($warmLines | Where-Object { "$_" -match '^\[llm:warm\] .+: ok' }).Count
+$total = @($warmLines | Where-Object { "$_" -match '^\[llm:warm\] .+: (ok|error)' }).Count
+Write-Host ("{0} ok of {1} calls (expect 12 ok)" -f $okCount, $total)
 if ($code -ne 0) { Write-Status FAIL ("llm:warm failed (exit $code) after {0:N0} s; see the lines above" -f $sw.Elapsed.TotalSeconds); exit $code }
+if ($okCount -lt 12) { Write-Status WARN "only $okCount ok (expected 12): some steps will fall back to (demo)" }
 Write-Status PASS ("cache warmed in {0:N0} s" -f $sw.Elapsed.TotalSeconds)

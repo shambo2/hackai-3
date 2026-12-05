@@ -44,13 +44,13 @@ The HackAI brief asks for four things. Here is how each one looks in the app:
       |                  A route that goes quiet reroutes to the next-best insider.
       v
  cited brief             "Ask for $1,800" [invoice] [answer]
-      |                  lines with no source are removed (demo mode plants one to show it)
+      |                  code drops any line with no source
       v
  offer red flags         paste the offer: each claim is marked contradicted,
                          consistent or unverified, with its source
 ```
 
-In the demo run, three insiders are found for Lumen Skincare. Judge A (the mutual) forwards the ask, and Judge B (the insider) taps "$1,500-$2,000" and Send. One background route stalls and reroutes to another creator, and a seeded insider reports that Glow Agency paid her 97 days late. The brief then says to ask for $1,800 (cited to a Lumen invoice for 1 reel + 3 stories), start with Dana on Lumen's brand partnerships team (cited to an email thread), avoid routing the deal through Glow Agency, and ask for net-30 or 50% upfront. A pasted offer with a $149 "starter-kit fee" and net-15 terms comes back with three claims contradicted.
+In the demo run, three insiders are found for Lumen Skincare. Judge A (the mutual) forwards the ask, and Judge B (the insider) taps "$1,500-$2,000" and Send. One background route stalls and reroutes to another creator, and a seeded insider reports that Glow Agency paid her 97 days late. With the warmed cache (real model output), the brief says to ask for $1,500–$2,000 for one paid reel, get net-45 in writing, and pitch Lumen's brand partnerships team directly (cited to an email thread). It flags the conflict: Lumen paid a direct invoice in 58 days under net-60, while Glow Agency took 97 days and three reminders. The opener names Judge A. Every line is cited, so nothing is dropped. A pasted offer is checked claim by claim; two come back contradicted, a $149 starter-kit fee and net-15 terms, and the rest unverified.
 
 The board updates live over Server-Sent Events. The two phone pages (`/f` for the mutual, `/a` for the insider) work one-handed at 375 px and need no sign-up: judges scan a QR code and tap.
 
@@ -78,13 +78,13 @@ The model does language work. Anything that decides who gets asked, in what orde
 
 The board has a "what the AI did" strip that lists each step and its source: **Live** (a model call just now), **Cached** (real model output saved earlier), **Demo** (a fixture, no model), or **Checked by code**.
 
-Every LLM call is cached by a hash of its input. In `DEMO_MODE` the app never calls the network: it serves the cache first, then fixtures in `src/lib/llm/demo-fixtures/`. An optional local Ollama endpoint can act as a fallback when OpenRouter fails.
+Every LLM call is cached by a hash of its input. In `DEMO_MODE` the app never calls the network: it serves the cache first, then fixtures in `src/lib/llm/demo-fixtures/`. `.\scripts\demo\warm.ps1` fills the cache with real model output before a demo, so every AI step reads Cached. The fixtures are the no-key fallback; the brief fixture plants one unsourced line so the grounding check has something to drop. An optional local Ollama endpoint can act as a fallback when OpenRouter fails.
 
 ## Your buyers (CSV upload)
 
 `/connect` shows where a creator's network can come from. Upload a customer export as CSV ("Add your buyers (CSV)"), or tap **Use sample list**. The file goes to the app's server, which hashes each email with HMAC-SHA256 and a secret salt (`EMAIL_HASH_SALT`) while it parses the file. Only the hashes are stored, and the raw emails are never stored, logged or returned. The server then counts how many of your hashed buyers each other creator also has. At 3 or more shared buyers it adds a `shared_buyers` tie to your network, weighted by the count, and the board shows the new tie live. With the sample list the page reads "You and Ravi Menon share 15 buyers". The other creators' buyer lists are seeded, like the rest of the network.
 
-Limits: 1 MB and 5,000 rows per file. A new list replaces the last one. Without `EMAIL_HASH_SALT` (16+ characters) the page says it isn't set up.
+Limits: 1 MB and 5,000 rows per file. A new list replaces the last one; if a connection that an earlier upload added drops below 3 shared buyers, it is removed from the network and the board. Seeded ties stay. The page tells the user: "Emails are hashed as they arrive. Only the counts are shown." Without `EMAIL_HASH_SALT` (16+ characters) the page says it isn't set up.
 
 ## Privacy and data
 
@@ -183,7 +183,7 @@ Every event (insider found, route forwarded, stalled, answered, brief item) is s
 - Tailwind CSS v4
 - SQLite via better-sqlite3
 - zod
-- OpenRouter through the OpenAI SDK (`openai/gpt-6.2-sol`, `openai/gpt-6-luna`)
+- OpenRouter through the OpenAI SDK: `openai/gpt-6.2-sol` for quality (brief, offer check, intro) and `openai/gpt-6-luna` for fast calls (target, evidence matching, questions)
 - react-force-graph-2d (network map)
 - Floating UI (citation popovers)
 - Vitest and Playwright
@@ -196,5 +196,4 @@ Next: Gmail metadata, invoice imports, and a live public-facts web search. Today
 
 ## License
 
-<!-- TODO: no LICENSE file yet. Pick one (e.g. MIT), add LICENSE at the repo root, and update this line. -->
-Not chosen yet.
+MIT. See [LICENSE](LICENSE).

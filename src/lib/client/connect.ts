@@ -124,6 +124,16 @@ export function belowThresholdLine(r: Pick<ConnectResponse, "belowThreshold">): 
   return n === 1 ? "1 other creator shares a few buyers" : `${n.toLocaleString("en-US")} other creators share a few buyers`;
 }
 
+/**
+ * Upload-made connections this list removed (shares too few buyers now). A count only, never a
+ * name. Null when none were removed.
+ */
+export function removedLine(r: Pick<ConnectResponse, "removedTies">): string | null {
+  const n = r.removedTies ?? 0;
+  if (!n) return null;
+  return `${count(n, "connection")} removed: you no longer share enough buyers.`;
+}
+
 /** Headline for the matches, e.g. "1 new connection" or "No new connections". */
 export function resultHeadline(r: Pick<ConnectResponse, "newTies" | "matches">): string {
   if (!r.matches.length) return "No shared buyers yet";

@@ -4,7 +4,7 @@ Status: draft. The user records, edits and uploads. Nothing has been recorded or
 
 - Format: horizontal 16:9, 1920×1080, 30 fps, MP4.
 - Length: the cut must be **2:00 or less** (Devpost rule). The plan below ends at 1:56, which leaves 4 s of margin.
-- Mode: recorded on the real app in `DEMO_MODE`, so no network calls are needed. Phone pages are captured in two browser windows on the same laptop, so no tunnel is needed either.
+- Mode: recorded on the real app in `DEMO_MODE`, serving real model output that was cached earlier (every model step reads Cached), so no network calls are needed during the take. Phone pages are captured in two browser windows on the same laptop, so no tunnel is needed either.
 - Name: `[NAME]` is a placeholder. Replace it in the voiceover and the title card once the name is picked. The app reads the name from `src/config/brand.ts`, so the screens update on their own.
 - The demo network is invented. A callout says so on screen at 0:12, and the voiceover says it once.
 
@@ -21,7 +21,7 @@ npm run demo:start -- -DemoMode on -Tunnel none
 
 `start-demo.ps1` seeds, builds and runs `next start` on port 3000. The board must be the production build, not `npm run dev` (the dev build shows a Next.js badge and loads slower).
 
-Optional but recommended: with `OPENROUTER_API_KEY` set in `.env.local`, run `npm run demo:warm` first. The brief then comes from **Cached** model output (real model output saved earlier) instead of **Demo** fixtures. To check which one you have, tap the brief step in the AI strip ("Drafted N lines" at every width); its card says Live, Cached or Demo. When every step is a fixture, the strip's heading also reads "AI (demo):". Pick the voiceover and shot at 1:25 to match (variant A or B).
+Required: warm the cache first. With `OPENROUTER_API_KEY` set in `.env.local`, run `.\scripts\demo\warm.ps1` with the default judge names; it must end with **12 ok**. Before recording, run one check and tap each step in the AI strip: every model step's card must say **Cached**. If a card says Demo, or the strip heading reads "AI (demo):", the cache missed (a different tap, a typed note or a changed name), so re-warm before you record. Judge B taps only the rate band; any other tap misses the cache.
 
 ### Windows and browser
 
@@ -53,21 +53,24 @@ Voiceover pace is about 2.3 words a second. Callouts are short on-screen text ov
 | --- | --- | --- | --- |
 | 0:00–0:12 | **Hook.** Title card for 2 s: "[NAME]" and the one-liner. Cut to the start page, still. | "Big creators have managers who know what brands pay. Small creators have each other. [NAME] finds the creator who's been paid, and a friend to get you there." | 0:00 "[NAME]: reach any brand through the creators who've already worked with it" |
 | 0:12–0:25 | **Pick the target.** Type `Lumen Skincare`. The goal is already "paid reel deal". Click **Find insiders**. The button reads "Finding insiders…", then the board appears. | "Say I've got a paid reel offer from Lumen Skincare. I type the brand, keep the goal, and click Find insiders. Everyone in this network is invented for the demo." | 0:12 "Demo network: invented creators and brands" |
-| 0:25–0:45 | **Insiders and paths.** Board headline "3 insiders, 3 warm paths". Slow zoom (in the edit) to the evidence chips, then the lit paths on the map, then the routes panel with "via Judge A". Brief hover on the AI strip: "Read the brand → Matched 4 records" ("Read brand → Matched 4 records" at 1280 px). | "It found three creators with records tying them to Lumen: invoices, email threads, partnership posts. For each, it finds the warmest path through people I know. Scores and paths are plain code. The AI read the brand and matched the records, with a reason for each." | 0:27 "Insiders found from evidence" · 0:36 "Warmest path, ≤ 3 hops (code, not AI)" |
+| 0:25–0:45 | **Insiders and paths.** Board headline "3 insiders, 3 warm paths". Slow zoom (in the edit) to the evidence chips, then the lit paths on the map, then the routes panel with "via Judge A". Brief hover on the AI strip: "Read the brand → Matched N records" ("Read brand → Matched N records" at 1280 px). | "It found three creators with records tying them to Lumen: invoices, email threads, partnership posts. For each, it finds the warmest path through people I know. Scores and paths are plain code. The AI read the brand and matched the records, with a reason for each." | 0:27 "Insiders found from evidence" · 0:36 "Warmest path, ≤ 3 hops (code, not AI)" |
 | 0:45–1:10 | **Forward and answer.** Phones picture-in-picture on the right. Judge A's phone flips from waiting to "Forward to Judge B": tap. "Sent to Judge B. Thanks!" The route lights up on the board. Judge B's phone: tap **$1,500-$2,000**, tap **Send**, "Sent. Thanks, Judge B!" The answer card appears on the board showing "$1,500-$2,000". | "The friend in the middle gets one screen and one button. The insider gets one question: what did Lumen pay? One tap on a range, then Send. No account and no typing. Amounts stay hidden until that insider answers." | 0:47 "Judge A: the mutual, one tap" · 0:56 "Judge B: the insider, one tap + Send" |
 | 1:10–1:25 | **Stall and reroute.** Headline "Noor didn't answer, trying another path". The route turns Stalled, then the feed shows "Trying Dev Arora through Owen Takahashi instead." Then the late answer card: Glow Agency paid 97 days late. | "Not everyone answers. This route went quiet, so it moved to the next-best insider by itself. Another creator answered: the agency paid her 97 days late." | 1:12 "Stalled route reroutes on its own" |
-| 1:25–1:43 | **Cited brief.** Headline "Writing your brief", lines arrive one at a time. Hover the citation mark on the "$1,800" line: the popover shows the Lumen invoice. Then, by variant. **Variant A (brief source Cached):** point at the grounding step in the strip, "Every line cited" ("All cited" at 1280 px). There is usually no struck-through line in this case. If the strip instead says "Dropped N lines with no source" ("Dropped N unsourced" at 1280 px), the model did draft an unsourced line: hold on it. **Variant B (brief source Demo):** hold on the struck-through line "removed: no source", which the demo fixture plants. | **Variant A:** "The model writes the brief from those answers. Ask for eighteen hundred, cited to a Lumen invoice. Start with Dana's team. Avoid the agency. Every line must cite a source, and code removes any line that can't." **Variant B:** "The answers become a brief. Ask for eighteen hundred, cited to a Lumen invoice. Start with Dana's team. Avoid the agency. Every line must cite a source. In demo mode we plant one unsourced line, so you can see the check remove it." | 1:27 "Every line cites a source" · 1:36 Variant A: "Checked by code: every line cited" / Variant B: "Planted line, no source: removed by code" |
-| 1:43–1:56 | **Offer red flags and close.** Click **Paste an offer**, paste, press Ctrl+Enter. Six claims appear, contradicted first: official partner, net-15, $149 fee. Hold 2 s. Cut to an end card. | "Paste the offer itself, and each claim is checked against what insiders said. The fee and the net-15 terms don't hold up. Reach any brand through the creators who've already worked with it." | 1:45 "Offer checked claim by claim" · 1:52 end card: "[NAME]", repo URL |
+| 1:25–1:43 | **Cited brief.** Headline "Writing your brief", lines arrive one at a time. Hold on the rate line, "Ask for $1,500–$2,000 for one paid reel." Then the red-flag line about net-60 and the 97 days: hover its citation mark, and the popover shows the Lumen invoice. Pan past "Pitch Lumen's brand partnerships team directly" and the opener "Judge A suggested I reach out…". End on the grounding step in the AI strip, "Every line cited" ("All cited" at 1280 px). No line is struck through. | "The model wrote the brief from those answers. Ask fifteen hundred to two thousand for the reel. Lumen paid direct on net-60; the agency took 97 days. Code drops any line without a source, and here every line has one." | 1:27 "Real model output, cached" · 1:36 "Checked by code: every line cited" |
+| 1:43–1:56 | **Offer red flags and close.** Click **Paste an offer**, paste, press Ctrl+Enter. The claims appear, the two contradicted ones first: the $149 starter-kit fee and net-15. The rest are unverified, including the look-alike reply domain. Hold 2 s. Cut to an end card. | "Paste the offer itself, and each claim is checked against what insiders said. The fee and the net-15 terms don't hold up. Reach any brand through the creators who've already worked with it." | 1:45 "Offer checked claim by claim" · 1:52 end card: "[NAME]", repo URL |
 | 1:56–2:00 | Silence or end card held. Trim here if the cut runs long. | — | — |
 
-Word count: about 240. If a read runs long, cut "No account and no typing." at 0:45 and "Not everyone answers." at 1:10 first.
+Word count: about 235. If a read runs long, cut "No account and no typing." at 0:45 and "Not everyone answers." at 1:10 first.
 
 ### Notes on what to say and not say
 
-- The answer card shows the tapped band ("$1,500-$2,000"), not "$1,800, net-60". The $1,800 comes into the brief from the invoice citation. Don't say the insider said $1,800.
-- With rate-only taps, the contact line reads as Lumen's brand partnerships team from a past email thread. "Start with Dana's team" matches that. Don't say "the insider told us to ask for Dana" unless Judge B also tapped Dana under "Add details".
-- The struck-through line is planted in the demo fixture so the grounding check has something to remove. Never say the model made it up. Only call a removed line a model mistake when the brief step's card says Cached or Live and the strip says "Dropped N lines with no source" ("Dropped N unsourced" at 1280 px). This matches case (b) in `docs/DEMO_RUNBOOK.md`; Variant A with nothing dropped matches case (c).
-- Don't call any step "the model" if its card in the AI strip says Demo.
+- The answer card shows the tapped band ("$1,500-$2,000"), not "$1,800, net-60". Don't say the insider said $1,800.
+- With the rate-only tap, the contact line says to pitch Lumen's brand partnerships team directly, cited to a past email thread. Don't say "the insider told us to ask for Dana".
+- The $1,800 figure sits in the Lumen invoice's excerpt, which covers 1 reel + 3 stories. The cached brief asks for $1,500–$2,000; don't say "ask for $1,800".
+- With real cached output nothing is dropped, so there is no struck-through line to show. Say the guarantee (code drops any line without a source) and point at "Every line cited". Don't say or imply that a line was removed in this take. This is case (c) in `docs/DEMO_RUNBOOK.md`.
+- Only say "the model" while every step's card says Cached. If any card says Demo, stop and re-warm; don't record the fixture run, which plants a struck-through line.
+- Call the look-alike reply domain "unverified", not fake. The model marked it unverified.
+- The brief lines change whenever someone re-warms. After the last re-warm, run one check and compare the lines with the shot notes at 1:25 and with "What the brief shows" in `docs/DEMO_RUNBOOK.md`.
 - The offer button is labelled **Paste an offer** once the frontend rename lands. Check the board before recording; if it still reads "Got an offer? Paste it to check it", click that and change the shot note.
 - Don't mention Stan, Gmail or invoice imports as working features; they are not built. The Lumen invoice in the brief is seeded evidence, which is fine to name.
 - The buyer CSV upload at `/connect` works but is not in this cut. If you add it in a longer version, say the server hashes the emails and keeps only counts; don't say they are hashed in the browser. Open `/connect` on `localhost`, and it needs `EMAIL_HASH_SALT` in `.env.local`.
@@ -92,21 +95,21 @@ Hi! I'm Kara from Glow Agency, the official creator partner for Lumen Skincare. 
 | 6 | Judge B phone: rate band → Send → Sent | Window 3, picture-in-picture | 9 s |
 | 7 | Board: answer card | Board window | 5 s |
 | 8 | Board: Stalled → rerouted, late answer card | Board window | 15 s |
-| 9 | Board: brief lines arrive, citation popover, then the struck-through line (Variant B) or "Every line cited" / "All cited" in the strip (Variant A) | Board window, zoom in edit | 18 s |
-| 10 | Offer paste → 6 claims | Board window | 11 s |
+| 9 | Board: brief lines arrive, citation popover on the red-flag line, then "Every line cited" / "All cited" in the strip | Board window, zoom in edit | 18 s |
+| 10 | Offer paste → claims, two contradicted | Board window | 11 s |
 | 11 | End card: "[NAME]", "Reach any brand through the creators who've already worked with it.", repo URL | Editor | 2–6 s |
 
 ## Capture checklist
 
 - [ ] 1920×1080, 30 fps, horizontal.
-- [ ] Production build (`npm run demo:start`), `DEMO_MODE` on, timers shortened.
+- [ ] Production build (`npm run demo:start`), `DEMO_MODE` on serving the warmed cache, timers shortened.
 - [ ] Board browser at 100% zoom, full screen, bookmarks bar hidden, single tab, no extensions visible.
 - [ ] Phone windows at 375×812, DevTools undocked or cropped out.
 - [ ] Notifications off; no terminal, `.env.local`, admin secret or file paths in any frame.
 - [ ] Default judge names only ("Judge A", "Judge B"). No real names typed.
 - [ ] Nobody's face, voice or name appears except the person doing the voiceover. If anyone else is filmed or named, get their consent first:
   - [ ] Consent: ____________ (name, date, how given)
-- [ ] Brief step source checked in its strip card (Cached or Demo), and the matching shot and voiceover variant used at 1:25.
+- [ ] Cache warmed (12 ok), and every model step's card in the AI strip says Cached. The strip shows "Every line cited".
 - [ ] "Demo network: invented creators and brands" callout visible at 0:12.
 - [ ] Exported cut is 2:00 or less (check the file's duration, not the editor timeline).
 - [ ] Uploaded as YouTube unlisted (or Instagram, LinkedIn, X). Link pasted into `docs/launch/devpost.md` and the Devpost form.

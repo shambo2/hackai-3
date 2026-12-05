@@ -14,7 +14,7 @@ const snapAfterCreated = applyEvents(null, [first])!;
 describe("boardReducer", () => {
   it("the fixture covers every event type except the reserved answer.added and the optional tie.added (F14)", () => {
     const seen = new Set(DEMO_EVENTS.map((e) => e.type));
-    expect(EVENT_TYPES.filter((t) => !seen.has(t))).toEqual(["answer.added", "tie.added"]);
+    expect(EVENT_TYPES.filter((t) => !seen.has(t))).toEqual(["answer.added", "tie.added", "tie.removed"]);
   });
 
   it("folding every demo event gives the same board as the contract reducer", () => {
@@ -124,6 +124,36 @@ describe("boardReducer", () => {
     expect(s2.announcement).toBe("Connection updated: you and Ravi Menon share 18 buyers.");
     expect(Object.keys(s2.ties)).toEqual(["tie_sb_cr_18_cr_you"]);
     expect(s2.ties.tie_sb_cr_18_cr_you.at).toBe(updated.ts);
+  });
+
+  it("drops the news line when the tie is removed (F14)", () => {
+    const full = fold(DEMO_EVENTS);
+    const last = full.snapshot!.lastEventId;
+    const tie: BoardEvent = {
+      id: last + 1,
+      checkId: DEMO_CHECK_ID,
+      ts: "2026-12-06T15:04:00.000Z",
+      type: "tie.added",
+      payload: {
+        link: { id: "tie_sb_cr_18_cr_you", source: "cr_18", target: "cr_you", kind: "tie", tieType: "shared_buyers", weight: 0.72 },
+        change: "added",
+        sharedCount: 15,
+        label: "You and Ravi Menon share 15 buyers",
+      },
+    };
+    const s = boardReducer(full, { type: "event", event: tie });
+    const removed: BoardEvent = {
+      id: last + 2,
+      checkId: DEMO_CHECK_ID,
+      ts: "2026-12-06T15:06:00.000Z",
+      type: "tie.removed",
+      payload: { linkId: "tie_sb_cr_18_cr_you" },
+    };
+    const s2 = boardReducer(s, { type: "event", event: removed });
+    expect(s2.ties).toEqual({});
+    expect(s2.snapshot!.graph.links.some((l) => l.id === "tie_sb_cr_18_cr_you")).toBe(false);
+    expect(s2.announcement).toBe(s.announcement); // quiet: no name, no count
+    expect(boardReducer(s2, { type: "event", event: removed })).toBe(s2); // duplicate id: ignored
   });
 
   it("tracks connection state and fatal errors", () => {
