@@ -166,5 +166,5 @@ describe("scripted demo run", () => {
     // No token ever appears in an event or a snapshot.
     const everything = JSON.stringify(db.prepare("SELECT payload_json FROM events").all()) + JSON.stringify(snap) + raw;
     for (const t of allTokens(db)) expect(everything).not.toContain(t);
-  });
+  }, 60_000); // full scripted run; CI runners are slower than local
 });

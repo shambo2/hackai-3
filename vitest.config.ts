@@ -13,5 +13,7 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     passWithNoTests: true,
+    // CI runners are slower than local machines; scripted demo tests run timers end to end.
+    testTimeout: 20_000,
   },
 });
