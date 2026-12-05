@@ -201,7 +201,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
 
   // Newest on top, always in view: when something new lands at the top, bring the column back up.
   const newsCol = useRef<HTMLDivElement>(null);
-  const top = hasOffer ? "offer" : briefStarted ? "brief" : (news[0]?.key ?? "none");
+  const top = briefStarted ? "brief" : hasOffer ? "offer" : (news[0]?.key ?? "none");
   const topKey = `${top}:${flags.length}:${brief.ready}`;
   useEffect(() => {
     newsCol.current?.scrollTo({ top: 0 });
@@ -212,7 +212,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
       as="section"
       padding="none"
       aria-labelledby="map-h"
-      className={cn("relative h-80 shrink-0 overflow-hidden lg:h-auto lg:min-h-64 lg:flex-1")}
+      className={cn("relative h-80 shrink-0 overflow-hidden lg:h-auto lg:min-h-80 lg:flex-1")}
     >
       <h2 id="map-h" className="sr-only">
         Network map
@@ -275,8 +275,9 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
         <div className={cn("flex min-h-0 min-w-0 flex-col gap-4 min-[1680px]:gap-6", hasNews ? "lg:col-span-5" : "lg:col-span-7")}>
           {map}
           {hasNews && showPaths ? (
-            <Card as="section" padding="sm" aria-labelledby="routes-h" className="flex shrink-0 flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-3">
+            <Card as="section" padding="sm" aria-labelledby="routes-h" className="relative flex shrink-0 flex-col gap-2">
+              {/* 1280x720: the map keeps 320 px; the pills already say each path's state, so this label goes to screen readers. */}
+              <div className="flex items-baseline justify-between gap-3 [@media(max-height:799px)]:sr-only">
                 <h2 id="routes-h" className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
                   Warm paths
                 </h2>
@@ -303,26 +304,8 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
             </Panel>
           ) : null}
 
-          {hasOffer ? (
-            <Panel tone="focus" title="Offer check" headingId="offer-h" className="shrink-0">
-              <div className="flex flex-col gap-3" aria-live="polite">
-                {offerText ? <p className="text-caption text-ink-muted text-pretty">&ldquo;{offerText}&rdquo;</p> : null}
-                {flags.length ? (
-                  <FlagList flags={flags} anchors={anchors} sources={sources} />
-                ) : offerEmpty ? (
-                  <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
-                ) : (
-                  <div aria-busy className="flex flex-col gap-3">
-                    <p className="text-caption text-ink-muted">Checking each claim against what insiders said…</p>
-                    <SkeletonText lines={2} />
-                  </div>
-                )}
-              </div>
-            </Panel>
-          ) : null}
-
           {briefStarted ? (
-            <Panel tone={hasOffer ? undefined : "focus"} title={brief.ready ? "Your brief" : "Writing your brief…"} headingId="brief-h" className="shrink-0">
+            <Panel tone="focus" title={brief.ready ? "Your brief" : "Writing your brief…"} headingId="brief-h" className="shrink-0">
               <div className="flex flex-col gap-4" aria-live="polite">
                 <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} />
                 {brief.ready && (intro?.intro || showOfferBox) ? (
@@ -343,6 +326,25 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
                     ) : null}
                   </div>
                 ) : null}
+              </div>
+            </Panel>
+          ) : null}
+
+          {/* The brief stays on top (the payoff); the offer check sits right under it. */}
+          {hasOffer ? (
+            <Panel tone={briefStarted ? undefined : "focus"} title="Offer check" headingId="offer-h" className="shrink-0">
+              <div className="flex flex-col gap-3" aria-live="polite">
+                {offerText ? <p className="text-caption text-ink-muted text-pretty">&ldquo;{offerText}&rdquo;</p> : null}
+                {flags.length ? (
+                  <FlagList flags={flags} anchors={anchors} sources={sources} />
+                ) : offerEmpty ? (
+                  <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
+                ) : (
+                  <div aria-busy className="flex flex-col gap-3">
+                    <p className="text-caption text-ink-muted">Checking each claim against what insiders said…</p>
+                    <SkeletonText lines={2} />
+                  </div>
+                )}
               </div>
             </Panel>
           ) : null}

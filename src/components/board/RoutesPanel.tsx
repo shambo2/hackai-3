@@ -88,14 +88,15 @@ export function RoutesPanelBody({ snapshot, now, variant = "full" }: { snapshot:
           <li
             key={r.id}
             data-status={r.status}
-            className={cn("flex min-w-0 flex-col gap-1.5 first:pt-0 last:pb-0", compact ? "py-2" : "py-3", r.replacesRouteId && "motion-stagger")}
+            className={cn("relative flex min-w-0 flex-col gap-1.5 first:pt-0 last:pb-0", compact ? "py-2" : "py-3", r.replacesRouteId && "motion-stagger")}
           >
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <StatusPill status={r.status} size="sm" live={r.status === "forwarded"} />
               <span className={cn("min-w-0 text-body font-semibold text-pretty", r.status === "rerouted" ? "text-ink-muted" : "text-ink")}>
                 {routeName(r)}
               </span>
-              {compact ? <span className="tabular min-w-0 text-caption text-ink-muted text-pretty">{routeCaption(r, all, now)}</span> : null}
+              {/* On a short screen (1280x720) the map needs the room: one line per path, the news column tells the rest. */}
+              {compact ? <span className="tabular min-w-0 text-caption text-ink-muted text-pretty [@media(max-height:799px)]:sr-only">{routeCaption(r, all, now)}</span> : null}
             </div>
             {compact ? null : <p className="tabular min-w-0 text-caption text-ink-muted text-pretty">{routeCaption(r, all, now)}</p>}
             {ties.length || chips.length ? (
