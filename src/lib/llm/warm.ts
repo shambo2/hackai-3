@@ -8,8 +8,9 @@
  * DB by the same builders the API routes use (src/lib/server/synthesis-input.ts),
  * after replaying the rehearsed demo: requester creates a Lumen check, Judge B
  * answers through Judge A with the rehearsed one-tap options. A warmed entry is hit
- * live only when the live inputs match exactly, i.e. same judge display names, same
- * one-tap taps, no free-text note (see REHEARSED_JUDGE_B_ANSWER).
+ * live only when the live inputs match exactly, i.e. same one-tap taps, no free-text note
+ * (see REHEARSED_JUDGE_B_ANSWER). Judge display names do not matter: the engine swaps them
+ * for "Judge A" / "Judge B" before hashing (aliases.ts), so one warm serves any names.
  *
  * Every input mirrors what the server sends: parseTarget gets the StartForm text and its
  * prefilled goal, matchEvidence gets buildMatchCandidates(routed insiders) exactly as
@@ -29,7 +30,9 @@ import {
   buildDraftIntroInput,
   buildSynthesisInput,
 } from "@/lib/server/synthesis-input";
+import { judgeAliases } from "./aliases";
 import { checkOffer, designQuestions, draftIntro, matchEvidence, parseTarget, synthesizeBrief } from "./calls";
+import { configureLlm, getLlmRuntime } from "./engine";
 import { DEMO_ENTITIES, DEMO_OFFER_TEXT } from "./demo-ids";
 import { isLlmError } from "./errors";
 import type {
@@ -198,6 +201,18 @@ class RehearsedTapMissing extends Error {
  */
 export async function warmDemoCache(opts: Omit<RehearsalOptions, "answer"> = {}): Promise<WarmResult[]> {
   const named = Boolean(opts.judgeAName?.trim() || opts.judgeBName?.trim());
+  if (!named) return warmJobs(opts, false);
+  // Inputs carry the given names; alias exactly those so the keys stay the name-free ones.
+  const previous = getLlmRuntime().nameAliases;
+  configureLlm({ nameAliases: () => judgeAliases({ a: opts.judgeAName, b: opts.judgeBName }) });
+  try {
+    return await warmJobs(opts, true);
+  } finally {
+    configureLlm({ nameAliases: previous });
+  }
+}
+
+async function warmJobs(opts: Omit<RehearsalOptions, "answer">, named: boolean): Promise<WarmResult[]> {
   const byVariant = ANSWER_VARIANTS.map(
     (v) => [v, v === "full" && !named ? DEFAULT_INPUTS : buildRehearsedInputs({ ...opts, answer: v })] as const,
   );

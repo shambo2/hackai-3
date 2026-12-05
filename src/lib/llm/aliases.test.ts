@@ -1,0 +1,146 @@
+import Database from "better-sqlite3";
+import { describe, expect, it } from "vitest";
+import {
+  JUDGE_TOKENS,
+  hasActiveAlias,
+  judgeAliases,
+  judgeAliasesFromDb,
+  maskNames,
+  restoreNames,
+  tokensInInput,
+} from "./aliases";
+
+const A = JUDGE_TOKENS.a;
+const B = JUDGE_TOKENS.b;
+
+describe("judgeAliases", () => {
+  it("falls back to the token for an empty, blank or missing name", () => {
+    expect(judgeAliases({ a: "", b: "   " })).toEqual([
+      { token: A, name: A },
+      { token: B, name: B },
+    ]);
+    expect(judgeAliases({})).toEqual([
+      { token: A, name: A },
+      { token: B, name: B },
+    ]);
+    expect(hasActiveAlias(judgeAliases({ a: null }))).toBe(false);
+  });
+
+  it("trims real names", () => {
+    expect(judgeAliases({ a: "  Priya Shah ", b: "Marcus Lee" })[0]).toEqual({ token: A, name: "Priya Shah" });
+  });
+
+  it("reads the judges' names from the creators table, [] without one", () => {
+    const db = new Database(":memory:");
+    expect(judgeAliasesFromDb(db)).toEqual([]);
+    db.exec("CREATE TABLE creators(id TEXT PRIMARY KEY, name TEXT)");
+    db.prepare("INSERT INTO creators VALUES (?, ?), (?, ?), (?, ?)").run(
+      "cr_judge_a", "Priya Shah", "cr_judge_b", "", "cr_you", "Riley Moreau",
+    );
+    expect(judgeAliasesFromDb(db)).toEqual([
+      { token: A, name: "Priya Shah" },
+      { token: B, name: B },
+    ]);
+    db.close();
+  });
+});
+
+describe("maskNames", () => {
+  const aliases = judgeAliases({ a: "Priya Shah", b: "Marcus Lee" });
+
+  it("replaces whole name-field values only, deep, without mutating the input", () => {
+    const input = {
+      answers: [{ id: "ans_judgeB", insiderName: "Marcus Lee", note: "Marcus Lee says hi" }],
+      evidence: [{ id: "ev_1", creatorName: "Marcus Lee", detail: "Invoice from Marcus Lee" }],
+      context: { mutualName: "Priya Shah", brand: "Lumen Skincare" },
+      requester: { name: "Riley Moreau" },
+      mutual: { name: "Priya Shah" },
+    };
+    const copy = structuredClone(input);
+    const out = maskNames(input, aliases);
+    expect(out.answers[0]).toEqual({ id: "ans_judgeB", insiderName: B, note: "Marcus Lee says hi" });
+    expect(out.evidence[0]?.creatorName).toBe(B);
+    expect(out.evidence[0]?.detail).toBe("Invoice from Marcus Lee");
+    expect(out.context.mutualName).toBe(A);
+    expect(out.requester.name).toBe("Riley Moreau");
+    expect(out.mutual.name).toBe(A);
+    expect(input).toEqual(copy);
+    expect(tokensInInput(out, aliases).sort()).toEqual([A, B]);
+  });
+
+  it("is the identity when no judge is renamed", () => {
+    const input = { mutual: { name: A } };
+    expect(maskNames(input, judgeAliases({}))).toBe(input);
+  });
+});
+
+describe("restoreNames", () => {
+  it("restores full tokens, and a bare first word to the addressed person's first name", () => {
+    const aliases = judgeAliases({ a: "Priya Shah", b: "Marcus Lee" });
+    const out = restoreNames(
+      { subject: "Quick forward to Judge B?", body: "Hi Judge, could you forward this to Judge B? Judge A's note." },
+      aliases,
+      { addressed: A },
+    );
+    expect(out).toEqual({
+      subject: "Quick forward to Marcus Lee?",
+      body: "Hi Priya, could you forward this to Marcus Lee? Priya Shah's note.",
+    });
+  });
+
+  it("leaves a bare first word alone when nobody is addressed", () => {
+    const aliases = judgeAliases({ a: "Priya Shah", b: "Marcus Lee" });
+    expect(restoreNames({ t: "Hi Judge, ask Judge B" }, aliases)).toEqual({ t: "Hi Judge, ask Marcus Lee" });
+  });
+
+  it("never touches ids (citations, candidateId, id)", () => {
+    const aliases = judgeAliases({ a: "Priya Shah", b: "Marcus Lee" });
+    const out = restoreNames(
+      { items: [{ id: "Judge A", text: "Judge A said", citations: ["Judge B", "ans_judgeB"] }] },
+      aliases,
+      { addressed: A },
+    );
+    expect(out.items[0]).toEqual({ id: "Judge A", text: "Priya Shah said", citations: ["Judge B", "ans_judgeB"] });
+  });
+
+  it("matches on word boundaries only", () => {
+    const aliases = judgeAliases({ a: "Priya Shah", b: "Marcus Lee" });
+    expect(restoreNames({ t: "Judge Andrew, Judge Bs, xJudge A, Judge A." }, aliases)).toEqual({
+      t: "Judge Andrew, Judge Bs, xJudge A, Priya Shah.",
+    });
+    expect(restoreNames({ t: "Judges, xJudge, Judge." }, aliases, { addressed: A })).toEqual({
+      t: "Judges, xJudge, Priya.",
+    });
+  });
+
+  it("names with regex / replacement characters round-trip literally", () => {
+    for (const name of ["Jo $& (Lee)", "Sam $1 Ray", "Ana (MC) [x]*+?", "$$ Bill"]) {
+      const aliases = judgeAliases({ a: name, b: "Marcus Lee" });
+      const masked = maskNames({ mutual: { name } }, aliases);
+      expect(masked.mutual.name).toBe(A);
+      const out = restoreNames({ body: "Hi Judge, Judge A here." }, aliases, { addressed: A });
+      expect(out.body).toBe(`Hi ${name.split(" ")[0]}, ${name} here.`);
+    }
+  });
+
+  it("names that contain the token text are replaced once, not twice", () => {
+    // A joined as "Judge B", B joined as "Judge Bea": a chain of naive replaces would mangle both.
+    const aliases = judgeAliases({ a: "Judge B", b: "Judge Bea" });
+    const masked = maskNames({ mutual: { name: "Judge B" }, insider: { name: "Judge Bea" } }, aliases);
+    expect(masked).toEqual({ mutual: { name: A }, insider: { name: B } });
+    const out = restoreNames({ body: "Hi Judge, please ask Judge B. Judge A thanks you." }, aliases, { addressed: A });
+    expect(out.body).toBe("Hi Judge, please ask Judge Bea. Judge B thanks you.");
+  });
+
+  it("only one judge renamed: the other token stays whole, the bare word is not split off it", () => {
+    const aliases = judgeAliases({ b: "Marcus Lee" });
+    const out = restoreNames({ t: "Judge A asks Judge, then Judge B." }, aliases, { addressed: B });
+    expect(out.t).toBe("Judge A asks Marcus, then Marcus Lee.");
+  });
+
+  it("an empty name restores to the token (no change)", () => {
+    const aliases = judgeAliases({ a: "", b: "" });
+    const v = { body: "Hi Judge, ask Judge B." };
+    expect(restoreNames(v, aliases, { addressed: A })).toBe(v);
+  });
+});

@@ -28,13 +28,20 @@ import {
   buildDraftIntroInput,
   buildSynthesisInput,
 } from "@/lib/server/synthesis-input";
-import { cacheKey } from "./cache";
-import { LLM_CALL_SPECS, checkOffer, draftIntro, synthesizeBrief } from "./calls";
-import { configureLlm } from "./engine";
+import { judgeAliases } from "./aliases";
+import { cacheKey, SqliteLlmCache } from "./cache";
+import { LLM_CALL_SPECS, checkOffer, designQuestions, draftIntro, synthesizeBrief } from "./calls";
+import { configureLlm, prepareInput, resetLlmRuntime, type CallSpec } from "./engine";
 import { DEMO_ENTITIES, DEMO_IDS, DEMO_OFFER_TEXT } from "./demo-ids";
-import { resetLlmRuntime } from "./engine";
 import { mockTransport, setupRuntime, TEST_CONFIG } from "./test-helpers";
-import { ANSWER_VARIANTS, REHEARSED_ANSWER_VARIANTS, buildRehearsedInputs, type AnswerVariant } from "./warm";
+import {
+  ANSWER_VARIANTS,
+  REHEARSED_ANSWER_VARIANTS,
+  REHEARSED_BRAND,
+  buildRehearsedInputs,
+  warmDemoCache,
+  type AnswerVariant,
+} from "./warm";
 
 let db: Db;
 let cleanup: () => void;
@@ -80,10 +87,12 @@ function liveFlow(now: Date, names: { a?: string; b?: string } = {}, variant: An
   };
 }
 
-function keyOf(name: keyof typeof LLM_CALL_SPECS, raw: unknown): string {
-  const spec = LLM_CALL_SPECS[name];
+/** The engine's cache key for `raw`, with judge names aliased exactly as runStructured does. */
+function keyOf(name: keyof typeof LLM_CALL_SPECS, raw: unknown, names: { a?: string; b?: string } = {}): string {
+  const spec = LLM_CALL_SPECS[name] as unknown as CallSpec<unknown, unknown>;
   const model = spec.tier === "fast" ? TEST_CONFIG.modelFast : TEST_CONFIG.model;
-  return cacheKey(spec.name, model, spec.prompt.version, (spec.inputSchema as { parse(x: unknown): unknown }).parse(raw));
+  const { input } = prepareInput(spec, spec.inputSchema.parse(raw), judgeAliases(names));
+  return cacheKey(spec.name, model, spec.prompt.version, input);
 }
 
 const DEMO_DAY_LATER = new Date(Date.parse(DEMO_NOW) + 22 * 3_600_000); // Sunday morning
@@ -133,13 +142,111 @@ describe("warmed cache keys == live demo keys", () => {
     expect(new Set(keys).size).toBe(ANSWER_VARIANTS.length);
   });
 
-  it("renamed judges: matches when warm got the same --judge-a/--judge-b names", () => {
-    const names = { a: "Priya Natarajan", b: "Marcus Lee" };
-    const warm = buildRehearsedInputs({ judgeAName: names.a, judgeBName: names.b });
+  it.each(ANSWER_VARIANTS)("renamed judges (%s): live keys equal the default-name warm keys", (variant) => {
+    const names = { a: "Priya Shah", b: "Marcus Lee" };
+    const warm = buildRehearsedInputs({ answer: variant });
+    const live = liveFlow(DEMO_DAY_LATER, names, variant);
+    // The raw inputs really do carry the typed names...
+    expect(live.intro.mutual.name).toBe(names.a);
+    expect(live.synthesis.answers.some((a) => a.insiderName === names.b)).toBe(true);
+    // ...but the hashed inputs do not.
+    expect(keyOf("synthesizeBrief", live.synthesis, names)).toBe(keyOf("synthesizeBrief", warm.synthesis));
+    expect(keyOf("checkOffer", live.offer, names)).toBe(keyOf("checkOffer", warm.offer));
+    expect(keyOf("draftIntro", live.intro, names)).toBe(keyOf("draftIntro", warm.intro));
+  });
+
+  it("a warm run with --judge-a/--judge-b names still writes the name-free keys", () => {
+    const names = { a: "Priya Shah", b: "Marcus Lee" };
+    const named = buildRehearsedInputs({ judgeAName: names.a, judgeBName: names.b });
+    const plain = buildRehearsedInputs();
+    expect(keyOf("draftIntro", named.intro, names)).toBe(keyOf("draftIntro", plain.intro));
+    expect(keyOf("synthesizeBrief", named.synthesis, names)).toBe(keyOf("synthesizeBrief", plain.synthesis));
+  });
+
+  it("warm with default names, judges join as Priya Shah / Marcus Lee: every step is a cache hit with real names", async () => {
+    // Warm (DEMO_MODE off) into a SQLite cache on the app DB, judges still "Judge A"/"Judge B".
+    const warmTransport = mockTransport([async (req) => ({ content: JSON.stringify(scriptedOutput(req.schemaName)) })]);
+    setupRuntime({ primary: warmTransport });
+    const logs: Array<{ call: string; provider: string; cacheHit: boolean; outcome: string }> = [];
+    configureLlm({ cache: new SqliteLlmCache(db), logger: (e) => logs.push(e) });
+    const warmed = await warmDemoCache();
+    expect(warmed.filter((r) => !r.ok)).toEqual([]);
+    expect(warmTransport.requests.length).toBeGreaterThan(0);
+
+    // Demo: DEMO_MODE on, no network; the judges join with their own names (POST /api/join renames).
+    const liveTransport = mockTransport([new Error("network must not be used")]);
+    configureLlm({
+      config: { ...TEST_CONFIG, demoMode: true, apiKey: undefined },
+      transports: { primary: liveTransport },
+    });
+    logs.length = 0;
+    const names = { a: "Priya Shah", b: "Marcus Lee" };
+    await createCheck(db, { brand: "Lumen Skincare", goal: startFormDefaultGoal() }, DEMO_DAY_LATER);
+    await designQuestions(REHEARSED_BRAND, DEMO_ENTITIES.goal);
     const live = liveFlow(DEMO_DAY_LATER, names);
-    expect(keyOf("synthesizeBrief", live.synthesis)).toBe(keyOf("synthesizeBrief", warm.synthesis));
-    expect(keyOf("checkOffer", live.offer)).toBe(keyOf("checkOffer", warm.offer));
-    expect(keyOf("draftIntro", live.intro)).toBe(keyOf("draftIntro", warm.intro));
+    const brief = await synthesizeBrief(live.synthesis.answers, live.synthesis.evidence, live.synthesis.context);
+    const claims = await checkOffer(live.offer.offerText, live.offer.answers, live.offer.publicFacts);
+    const intro = await draftIntro(live.intro.requester, live.intro.mutual, live.intro.insider, live.intro.goal);
+
+    expect(liveTransport.requests).toHaveLength(0);
+    const calls = ["parseTarget", "matchEvidence", "designQuestions", "synthesizeBrief", "checkOffer", "draftIntro"];
+    for (const call of calls) {
+      expect(logs.filter((l) => l.call === call), call).toEqual([
+        expect.objectContaining({ provider: "cache", cacheHit: true, outcome: "ok" }),
+      ]);
+    }
+    expect(intro.body.startsWith("Hi Priya,")).toBe(true);
+    expect(intro.subject).toBe("Quick forward to Marcus Lee?");
+    expect(intro.body).not.toMatch(/Judge/);
+    expect(brief.find((i) => i.kind === "opener")?.text).toBe("Open with: Priya Shah suggested I reach out.");
+    expect(brief.find((i) => i.kind === "contact")?.citations).toEqual([DEMO_IDS.answers.judgeB]);
+    expect(claims[0]?.reason).toBe("Marcus Lee did not confirm the rate.");
+  });
+});
+
+/** Model replies for the warm run, written with the tokens as the real model does. */
+function scriptedOutput(call: string): unknown {
+  switch (call) {
+    case "parseTarget":
+      return { brand: "Lumen Skincare", domain: "lumenskincare.example", kind: "brand", category: "skincare", goal: DEMO_ENTITIES.goal };
+    case "designQuestions":
+      return LLM_CALL_SPECS.designQuestions.demo({ brand: REHEARSED_BRAND, goal: DEMO_ENTITIES.goal });
+    case "matchEvidence":
+      return { matches: [] };
+    case "synthesizeBrief":
+      return {
+        items: [
+          { kind: "opener", text: "Open with: Judge A suggested I reach out.", citations: [DEMO_IDS.answers.judgeB] },
+          { kind: "contact", text: "Judge B says pitch Dana in partnerships.", citations: [DEMO_IDS.answers.judgeB] },
+        ],
+      };
+    case "checkOffer":
+      return { claims: [{ claim: "Pays $2,500 for one reel", status: "unverified", citations: [], reason: "Judge B did not confirm the rate." }] };
+    case "draftIntro":
+      return {
+        subject: "Quick forward to Judge B?",
+        body: "Hi Judge, could you forward this to Judge B? I'm Riley, asking about a paid reel with Lumen Skincare. Thanks either way. Riley",
+      };
+    default:
+      throw new Error(`unexpected call ${call}`);
+  }
+}
+
+describe("name-free keys: one more case", () => {
+  it("a name containing $ or ( still masks to the default key and restores literally", async () => {
+    const names = { a: "Jo $& (Lee)", b: "Sam $1 Ray" };
+    const warm = buildRehearsedInputs();
+    const live = liveFlow(DEMO_DAY_LATER, names);
+    expect(keyOf("draftIntro", live.intro, names)).toBe(keyOf("draftIntro", warm.intro));
+
+    const transport = mockTransport([new Error("network must not be used")]);
+    const { cache } = setupRuntime({ primary: transport, config: { demoMode: true, apiKey: undefined } });
+    configureLlm({ nameAliases: () => judgeAliases(names) });
+    await cache.set(keyOf("draftIntro", warm.intro), scriptedOutput("draftIntro"));
+    const intro = await draftIntro(live.intro.requester, live.intro.mutual, live.intro.insider, live.intro.goal);
+    expect(intro.subject).toBe("Quick forward to Sam $1 Ray?");
+    expect(intro.body.startsWith("Hi Jo, could you forward this to Sam $1 Ray?")).toBe(true);
+    expect(transport.requests).toHaveLength(0);
   });
 
   it("DEMO_MODE serves the warmed synthesizeBrief entry for the live input (no fixture, no network)", async () => {

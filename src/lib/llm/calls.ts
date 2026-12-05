@@ -110,6 +110,8 @@ export const synthesizeBriefSpec: CallSpec<SynthesizeBriefInput, BriefOutput> = 
   inputSchema: SynthesizeBriefInputSchema,
   outputSchema: BriefOutputSchema,
   demo: demoSynthesizeBrief,
+  // The opener speaks of the mutual by first name ("Judge suggested I reach out").
+  names: { addressed: (input) => input.context?.mutualName },
 };
 
 export const checkOfferSpec: CallSpec<CheckOfferInput, CheckOfferOutput> = {
@@ -119,6 +121,7 @@ export const checkOfferSpec: CallSpec<CheckOfferInput, CheckOfferOutput> = {
   inputSchema: CheckOfferInputSchema,
   outputSchema: CheckOfferOutputSchema,
   demo: demoCheckOffer,
+  names: {},
 };
 
 function mentionsName(text: string, name: string): boolean {
@@ -140,6 +143,8 @@ export const draftIntroSpec: CallSpec<DraftIntroInput, Intro> = {
     return problems.length ? problems.join("; ") : null;
   },
   demo: demoDraftIntro,
+  // The note is written to the mutual: "Hi Judge," is the mutual's first name.
+  names: { addressed: (input) => input.mutual.name },
 };
 
 // ---------------------------------------------------------------- calls
