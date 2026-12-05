@@ -12,6 +12,7 @@ import {
   EvidenceChip,
   FeedItem,
   FlagRow,
+  sortClaims,
   LiveIndicator,
   PathTrail,
   QuestionOption,
@@ -87,9 +88,12 @@ describe("primitives render", () => {
     expect(out).toContain("var(--fs-cite)");
   });
 
-  it("TieBadge never truncates the weight", () => {
+  it("TieBadge never truncates the tie strength and says it in words, not percent", () => {
     const out = html(h(TieBadge, { type: "met", weight: 0.8 }));
-    expect(out).toContain('<span class="min-w-0 truncate">Met in person</span><span class="tabular shrink-0">80%</span>');
+    expect(out).toContain('<span class="min-w-0 truncate">Met in person</span><span class="tabular shrink-0"><span aria-hidden="true" class="mr-1.5">·</span>strong tie</span>');
+    expect(out).not.toContain("80%");
+    expect(html(h(TieBadge, { type: "community", weight: 0.5 }))).toContain("medium tie");
+    expect(html(h(TieBadge, { type: "contact", weight: 0.3 }))).toContain("weak tie");
     expect(out).not.toContain("opacity");
   });
 
@@ -142,6 +146,51 @@ describe("primitives render", () => {
     // Runtime: data that bypassed the types still renders nothing.
     expect(html(h(BriefItem, uncited))).toBe("");
     expect(html(h(BriefItem, { ...uncited, citations: undefined as unknown as BriefItemProps["citations"] }))).toBe("");
+  });
+
+  it("FlagRow compact: one line, pill first; a contradicted claim leads with its reason, the claim one tap away", () => {
+    const cites = [{ id: "ans_b", kind: "answer" as const, label: "Judge B" }];
+    const out = html(h(FlagRow, { claim: "A $149 starter-kit fee is required upfront", status: "contradicted", reason: "Lumen never charges creators.", citations: cites, density: "compact" }));
+    expect(out).toContain('data-density="compact"');
+    expect(out).toContain("min-h-10");
+    expect(out).toMatch(/<summary[^>]*min-h-9/);
+    expect(out).toMatch(/title="[^"]*starter-kit fee[^"]*Contradicted[^"]*never charges/);
+    expect(out).toContain("truncate");
+    expect(out).toContain("group-open:whitespace-normal");
+    expect(out).not.toContain("opacity");
+    // Order: pill, then the reason on the line, then the claim (inside the disclosure), citation last.
+    const summaryTag = out.indexOf("<summary");
+    const summary = out.slice(out.indexOf(">", summaryTag) + 1, out.indexOf("</summary>"));
+    expect(summary).toContain("Lumen never charges creators.");
+    expect(summary).not.toContain("starter-kit");
+    expect(out.indexOf("Contradicted")).toBeLessThan(out.indexOf("never charges"));
+    expect(out.indexOf("never charges")).toBeLessThan(out.indexOf("Claim: "));
+    expect(out.lastIndexOf("starter-kit")).toBeLessThan(out.lastIndexOf("Source"));
+    // Other statuses keep the claim on the line.
+    const unv = html(h(FlagRow, { claim: "Pays $2,500", status: "unverified", reason: "Insiders said $1,800.", density: "compact" }));
+    expect(unv.slice(unv.indexOf("<summary"), unv.indexOf("</summary>"))).toContain("Pays $2,500");
+  });
+
+  it("BriefItem compact: one line with kind, truncated text and visible citations", () => {
+    const cites = [{ id: "ans_b", kind: "answer" as const, label: "Judge B" }] as const;
+    const out = html(h(BriefItem, { kind: "ask_for", citations: cites, density: "compact", children: "Ask for $1,800 for one reel" }));
+    expect(out).toContain('data-density="compact"');
+    expect(out).toContain("Ask for");
+    expect(out).toContain('title="Ask for $1,800 for one reel"');
+    expect(out).toContain("truncate");
+    expect(out).toContain("Source");
+    expect(html(h(BriefItem, { kind: "ask_for", citations: [] as unknown as typeof cites, density: "compact", children: "x" }))).toBe("");
+  });
+
+  it("sortClaims: contradicted, unverified, consistent; stable within a status", () => {
+    const flags = [
+      { id: "1", status: "consistent" as const },
+      { id: "2", status: "unverified" as const },
+      { id: "3", status: "contradicted" as const },
+      { id: "4", status: "unverified" as const },
+      { id: "5", status: "contradicted" as const },
+    ];
+    expect(sortClaims(flags).map((f) => f.id)).toEqual(["3", "5", "2", "4", "1"]);
   });
 
   it("FlagRow shows claim status in words", () => {
@@ -268,8 +317,7 @@ describe("primitives render", () => {
     expect(out).toContain("left:calc(var(--hop) / 2 + 0 * (100% - var(--hop)) / 2)");
     expect(out).toContain("left:calc(var(--hop) / 2 + 0.5 * (100% - var(--hop)) / 2)");
     expect(out).toContain("w-max min-w-max");
-    expect(out).not.toMatch(/Community<\/span>[^]*truncate[^"]*">72%/);
-    expect(out).toContain('<span class="whitespace-nowrap @max-[26rem]:sr-only">Community</span><span class="tabular shrink-0">72%</span>');
+    expect(out).toContain('<span class="whitespace-nowrap @max-[26rem]:sr-only">Community</span><span class="tabular shrink-0"><span aria-hidden="true" class="mr-1.5 @max-[26rem]:sr-only">·</span>medium tie</span>');
   });
 
   it("PathTrail responsive switches on its own container width", () => {

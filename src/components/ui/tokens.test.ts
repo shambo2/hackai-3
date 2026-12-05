@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { board, ease, light, motion } from "./tokens";
+import { board, ease, graph, light, motion, tieStrength } from "./tokens";
 
 const css = readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8").toLowerCase();
 
@@ -129,6 +129,19 @@ describe("design tokens", () => {
     }
   });
 
+  it("arrive glow ends on the element's own background (no transparent end frame, not held after)", () => {
+    const start = css.indexOf("@keyframes w-glow");
+    const glow = css.slice(start, css.indexOf("@keyframes", start + 1));
+    expect(glow).not.toContain("transparent");
+    expect(glow).not.toMatch(/(^|\s)(100%|to)\s*\{/);
+    const uses = css.match(/w-glow var\([^;]*;/g) ?? [];
+    expect(uses.length).toBeGreaterThan(0);
+    for (const u of uses) {
+      expect(u).toContain("backwards");
+      expect(u).not.toMatch(/(both|forwards)/);
+    }
+  });
+
   it("stalled keyframe desaturates only (no opacity on stalled text)", () => {
     const stall = css.slice(css.indexOf("@keyframes w-stall"), css.indexOf("}", css.indexOf("to {", css.indexOf("@keyframes w-stall"))));
     expect(stall).not.toContain("opacity");
@@ -138,6 +151,23 @@ describe("design tokens", () => {
     expect(contrast(board.lineStrong, board.bg)).toBeGreaterThanOrEqual(3);
     expect(contrast(board.cat.stalled, board.bg)).toBeGreaterThanOrEqual(3);
     expect(contrast(light.cat.stalled, light.bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("projector map: every lit path stroke >= 3:1 at its alpha, labels >= 7:1 (AAA) on the board", () => {
+    const e = graph.edge;
+    for (const st of [e.pending, e.path, e.answered, e.stalled, e.rerouted]) {
+      const alpha = "alpha" in st ? st.alpha : 1;
+      expect(contrast(over(st.color, alpha, board.bg), board.bg), st.color).toBeGreaterThanOrEqual(3);
+    }
+    expect(contrast(graph.label.color, graph.label.haloColor)).toBeGreaterThanOrEqual(7);
+    expect(contrast(graph.label.mutedColor, graph.label.haloColor)).toBeGreaterThanOrEqual(7);
+    expect(contrast(graph.label.leaderColor, board.bg)).toBeGreaterThanOrEqual(3);
+    // The lit path must out-shout context: wider and brighter than a context edge.
+    expect(e.pending.width).toBeGreaterThanOrEqual(e.context.width * 4);
+  });
+
+  it("tie strength in words: strong >= 0.75, medium >= 0.45, else weak", () => {
+    expect([1, 0.75, 0.74, 0.45, 0.44, 0.1].map(tieStrength)).toEqual(["strong", "strong", "medium", "medium", "weak", "weak"]);
   });
 
   it("accent button text is readable on the accent fill", () => {

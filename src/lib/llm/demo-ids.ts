@@ -41,7 +41,16 @@ export const DEMO_IDS = {
   },
 } as const;
 
-/** Every placeholder id the fixtures may cite. */
+/**
+ * The one id the DEMO_MODE brief cites on purpose that no seed row, answer or record has.
+ * buildDemoBrief drafts one plausible but unsupported line citing it ("Lumen offers a $500
+ * bonus when a reel passes 1M views"), and the deterministic grounding check (F9) removes
+ * it as an unknown source. This models the real behaviour, where the model drafts and code
+ * removes, so the "removed: no source" moment shows without a model. Never seed this id.
+ */
+export const DEMO_UNSOURCED_ID = "ev_unverified_bonus";
+
+/** Every placeholder id the fixtures may cite (excludes DEMO_UNSOURCED_ID). */
 export const DEMO_CITATION_IDS: readonly string[] = [
   ...Object.values(DEMO_IDS.answers),
   ...Object.values(DEMO_IDS.evidence),

@@ -67,7 +67,7 @@ describe("applyEvent: full demo sequence", () => {
           linkIds: ["tie_001", "tie_009", "tie_003", "tie_021", "tie_005", "tie_022"],
         },
       },
-      insiders: upTo("insider.found", 4).insiders,
+      insiders: final.insiders,
       routes: [
         {
           ...DEMO_ROUTES.judgeB,
@@ -81,16 +81,59 @@ describe("applyEvent: full demo sequence", () => {
         DEMO_ROUTES.dev,
       ],
       answers: [DEMO_ANSWERS.judgeB, DEMO_ANSWERS.late],
-      brief: { ready: true, items: final.brief.items, droppedCount: 1 },
+      brief: {
+        ready: true,
+        items: final.brief.items,
+        droppedCount: 1,
+        dropped: [{ kind: "ask_for", text: "Lumen usually pays bonuses for reels over 50K views.", reason: "no_source" }],
+      },
       offerFlags: final.offerFlags,
+      aiSteps: final.aiSteps,
       lastEventId: DEMO_EVENTS.length,
     };
     expect(final).toEqual(expected);
     expect(final.brief.items.map((i) => i.id)).toEqual(["bi_demo_1", "bi_demo_2", "bi_demo_3"]);
     expect(final.routes[0].intro?.subject).toMatch(/Judge B/);
-    expect(final.check.offerText).toMatch(/onboarding fee/);
-    expect(final.offerFlags.map((f) => f.status)).toEqual(["contradicted"]);
+    expect(final.check.offerText).toMatch(/starter-kit fee/);
+    expect(final.offerFlags.map((f) => f.status)).toEqual(["contradicted", "unverified", "contradicted", "contradicted", "unverified", "unverified"]);
     expect(final.insiders.map((i) => i.id)).toEqual(["cr_judge_b", "cr_01", "cr_02", "cr_04"]);
+    expect(final.aiSteps.map((s) => s.step)).toEqual([
+      "parseTarget",
+      "matchEvidence",
+      "designQuestions",
+      "synthesizeBrief",
+      "grounding",
+      "checkOffer",
+    ]);
+  });
+
+  it("privacy: chips stay redacted until that insider's answer, then the re-sent insider.found reveals them", () => {
+    const before = upTo("route.forwarded");
+    for (const ins of before.insiders) {
+      for (const c of ins.evidence) {
+        expect(c.redacted).toBe(true);
+        expect(c.amountUsd).toBeNull();
+        expect(c.daysToPay).toBeNull();
+        expect(c.detail).not.toMatch(/\$|net-|dana/i);
+      }
+    }
+    const byId = new Map(final.insiders.map((i) => [i.id, i]));
+    expect(byId.get("cr_judge_b")!.evidence[0]).toMatchObject({ redacted: false, amountUsd: 1800 });
+    expect(byId.get("cr_02")!.evidence[0]).toMatchObject({ redacted: false, daysToPay: 97 });
+    expect(byId.get("cr_01")!.evidence.every((c) => c.redacted)).toBe(true);
+    expect(byId.get("cr_04")!.evidence.every((c) => c.redacted)).toBe(true);
+  });
+
+  it("ai.step upserts by id and an old brief.ready without `dropped` folds to []", () => {
+    const step = DEMO_EVENTS.find((e) => e.type === "ai.step")!;
+    const again = { ...step, id: 999, payload: { step: { ...(step.payload as { step: object }).step, summary: "changed" } } } as typeof step;
+    const s = applyEvents(null, [...DEMO_EVENTS, again])!;
+    expect(s.aiSteps.filter((x) => x.id === "ai_parse")).toHaveLength(1);
+    expect(s.aiSteps.find((x) => x.id === "ai_parse")!.summary).toBe("changed");
+    const legacy = DEMO_EVENTS.map((e) =>
+      e.type === "brief.ready" ? ({ ...e, payload: { itemCount: 3, droppedCount: 1 } } as typeof e) : e,
+    );
+    expect(applyEvents(null, legacy)!.brief.dropped).toEqual([]);
   });
 
   it("highlightFor matches the reducer's highlight", () => {

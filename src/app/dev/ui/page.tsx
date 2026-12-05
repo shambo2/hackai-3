@@ -20,6 +20,7 @@ import {
   FeedItem,
   FeedItemSkeleton,
   FlagRow,
+  sortClaims,
   Icon,
   LiveIndicator,
   Panel,
@@ -302,12 +303,16 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         </div>
       </Specimen>
 
-      <Specimen title="TieBadge and Chip" note="5 tie types; generic chip">
+      <Specimen title="TieBadge and Chip" note="5 tie types; tie strength in words (>= 0.75 strong, >= 0.45 medium, else weak), never a percentage; generic chip">
         <div className="flex flex-wrap gap-2">
           {tieTypes.map((t) => (
             <TieBadge key={t} type={t} />
           ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <TieBadge type="met" weight={0.92} size="md" />
           <TieBadge type="shared_buyers" weight={0.61} size="md" />
+          <TieBadge type="contact" weight={0.3} size="md" />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Chip icon="shield" color="var(--success)">All cited</Chip>
@@ -391,6 +396,32 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         <ul className="mt-3 flex flex-col gap-2">
           <FlagRow claim="Pay a $49 fee to secure the slot" status="contradicted" reason="Pay-to-play pattern." citations={[src.ev9]} animate={false} />
           <FlagRow claim="Brand owns the content forever" status="unverified" animate={false} />
+        </ul>
+      </Specimen>
+
+      <Specimen title="The close: compact brief + compact claims" note="Desktop board once the offer check runs: talking points one line each (36 px) above the claims (40 px), worst first; a contradicted claim leads with its reason; tap any line for the full text">
+        <ul className="mb-3 flex flex-col gap-0.5" aria-label="Talking points (compact specimen)">
+          <BriefItem kind="ask_for" density="compact" animate={false} citations={[src.a1, src.ev4]}>
+            Ask for $1,800 for one reel; Lumen has paid that recently.
+          </BriefItem>
+          <BriefItem kind="avoid" density="compact" animate={false} citations={[src.a2]}>
+            Go direct to Lumen, not Glow Agency: the agency paid 97 days late.
+          </BriefItem>
+          <BriefItem kind="contact" density="compact" animate={false} citations={[src.a1]}>
+            Ask for Dana in brand partnerships.
+          </BriefItem>
+        </ul>
+        <ul className="flex flex-col gap-0.5">
+          {sortClaims([
+            { claim: "Usage rights limited to 30 days", status: "consistent" as const, reason: "Matches the 2 reels Sam invoiced.", citations: [src.ev4] },
+            { claim: "Sender is Lumen's official partner, writing from lumen-skincare-partners.example", status: "contradicted" as const, reason: "Lumen's real site is lumenskincare.example; the sender's domain is 9 days old.", citations: [src.ev9] },
+            { claim: "Pays $2,500 for one reel", status: "unverified" as const, reason: "Insiders reported $1,800.", citations: [src.a1] },
+            { claim: "A $149 starter-kit fee is required upfront", status: "contradicted" as const, reason: "Lumen never charges creators; paying first is a known scam pattern.", citations: [src.a1, src.a2] },
+            { claim: "Offer expires in 24 hours", status: "unverified" as const, reason: "Pressure tactic; no evidence either way." },
+            { claim: "Paid net-15", status: "contradicted" as const, reason: "Insiders were paid in 58 and 97 days.", citations: [src.a2] },
+          ]).map((f, i) => (
+            <FlagRow key={i} index={i} density="compact" animate={false} {...f} />
+          ))}
         </ul>
       </Specimen>
 

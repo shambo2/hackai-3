@@ -25,7 +25,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     if (!release) return errorResponse("unavailable", "Too many live viewers right now. Refresh in a moment.");
     let stream: ReadableStream<Uint8Array>;
     try {
-      stream = checkEventStream(db, { checkId: id, after, heartbeatMs: sseHeartbeatMs(), signal: req.signal, onClose: release });
+      // signalOwner keeps `req` alive so req.signal still sees the client's abort after GC.
+      stream = checkEventStream(db, { checkId: id, after, heartbeatMs: sseHeartbeatMs(), signal: req.signal, signalOwner: req, onClose: release });
     } catch (err) {
       release();
       throw err;

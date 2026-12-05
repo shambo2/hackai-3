@@ -79,7 +79,8 @@ A judge route never times out, so a slow judge is never rerouted away. Exactly o
 - [ ] `.\scripts\demo\warm.ps1` (default names, or the room's judge names if known). Every line says `ok`.
 - [ ] `.\scripts\demo\start-demo.ps1` (or `-DemoMode on` if venue internet is weak). All lines PASS.
 - [ ] `/admin` on localhost: enter the secret once (sets the presenter cookie for this browser, ~12 h).
-- [ ] One full run on two real phones through the tunnel. **After a good rehearsal: `.\scripts\demo\golden.ps1 -Save`.** `golden.ps1 -Info` shows the saved run. It survives reset.
+- [ ] One full run on two real phones through the tunnel (see "Two-phone rehearsal"). **After a good rehearsal: `.\scripts\demo\golden.ps1 -Save`.** `golden.ps1 -Info` shows the saved run. It survives reset.
+- [ ] **Re-save the golden run after this merge (old runs fail with 409)**, i.e. after the first clean rehearsal on this build. Golden runs saved before Block 3 contain dollar amounts the board now hides; the server rejects replaying them with a 409. `golden.ps1 -Info` shows `savedAt`: it must be newer than the build.
 - [ ] Screen recording of a full run exists and plays offline (see "Screen recording").
 
 ### T-15 min
@@ -92,7 +93,8 @@ A judge route never times out, so a slow judge is never rerouted away. Exactly o
   3. `data\demo\qr\index.html` (both QR codes)
   4. The screen recording, paused at 0:00, in a separate player window
 - [ ] Brightness 100%, cursor size large enough to follow.
-- [ ] Scam-ish offer text in the clipboard manager or a hidden notepad.
+- [ ] The offer text from "Offer text to paste" copied to the clipboard (or a hidden notepad), verbatim.
+- [ ] AI strip: hover the steps on a rehearsal board (or check `/admin`). LLM steps read Cached (key set + `warm.ps1`), not Demo.
 - [ ] `/admin` → Reset. Judges join only after this (reset clears judge tokens).
 
 ### T-2 min (judges in the room)
@@ -110,12 +112,59 @@ Planned clock: check created ~0:50, so t0 + 100 s stall lands ~2:30. Fallbacks a
 | 0:00–0:30 Hook | "Big creators have managers who know what Lumen pays. Small creators have each other. This finds the person who's been paid by a brand, and the friend who can get you to them." | Tab 1, start page visible. | — | Projector dead → keep talking, show it on the laptop screen turned to the judges. |
 | 0:30–1:00 Pick target | "I just got a paid reel offer from Lumen Skincare. Let's check them." | Type `Lumen Skincare`, goal `paid reel deal`, press Start (~0:50 = t0). | Board appears, stage "Finding insiders". | No board within 5 s → `/admin` turn DEMO_MODE on, press Start again (cached parse). Still stuck → `/admin` Replay (golden run). |
 | 1:00–1:45 Board | "Three people in my network have actually worked with Lumen. Here's the evidence for each: invoices, storefront overlap, recency. And here's the warmest path to each one, through people I know." | Point at evidence chips, then the lit paths on the map. | 3 insiders, routes ranked. Judge A's phone flips from waiting to the forward screen within 2 s. | Board empty or broken → `/admin` Replay the golden run (speed 1) and keep narrating. |
-| 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. | Forward lights the route; Judge B's answer card: "$1,800, net-60, ask for Dana, not the agency". | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): same rehearsed answer, same brief. Phone can't load → same button, say "and here's the answer coming in." |
+| 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. Judge B's taps are in "Judge B's taps" below. | Forward lights the route. Judge B's answer card shows **"$1,500-$2,000"** (default taps: rate band, then Send). No $1,800 and no net-60 on the card: the $1,800 arrives in the brief, cited to the invoice. | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): the full rehearsed answer (band, "46-75 days (net-60)", Dana, would work again), warmed too. Phone can't load → same button, say "and here's the answer coming in." |
 | 2:30–3:00 Stall + reroute | "Not everyone answers. This route went quiet, so it moved on to the next-best path by itself. And another creator just added: the agency paid her 97 days late." | Point at the stalled route turning grey and the new route lighting up; then the new answer card. | route.stalled at ~2:30, "Stalled" for 2.5 s, then rerouted; late answer ~2:40. | Nothing stalled by 2:35 → `/admin` Stall. No 97-days card by 2:45 → `/admin` Trigger answer (late). |
-| 3:00–3:30 Brief | "So before I reply to Lumen, I get this: what they pay, how late, who to ask for. Every line cites who said it. Anything the model can't cite gets dropped. And it drafted the intro through [Judge A]." | Point at a citation mark (hover), then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
-| 3:30–4:00 Offer + close | "And when an offer looks too good —" paste the scam-ish offer "— it checks each claim against what insiders said." … "Reach anyone through the people who've been there." | Paste into "Paste an offer", submit. Then stop. | Red flags light up. | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
+| 3:00–3:30 Brief | "So before I reply to Lumen, I get this: what they pay, how late, who to ask for. Every line cites who said it. And it drafted the intro through [Judge A]." Then **one** grounding line, picked by the brief's source (see "Grounding line at 3:00" below). | Point at the "$1,800" line and its citation mark (hover: the Lumen invoice). Tap the **"Drafted N lines"** step in the AI strip to see its source (Demo / Cached / Live), then follow "Grounding line at 3:00". Then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
+| 3:30–4:00 Offer + close | "And when an offer looks too good —" paste the scam-ish offer "— it checks each claim against what insiders said." … "Reach anyone through the people who've been there." | Paste the exact text from "Offer text to paste" below into "Paste an offer", submit. Then stop. | 6 claims, contradicted first (official partner, net-15, $149 fee), then unverified ($2,500, Dana's approval, 24 h). | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
 
 Total budget 3:50. If you're at 3:40 before the offer, skip it and close.
+
+### Judge B's taps (say exactly this)
+
+Default: "Tap **$1,500-$2,000**, then **Send**." Nothing else, and no typing. This matches the video script (`docs/launch/video-script.md`).
+
+Optional (only if rehearsed): before Send, open **Add details (optional)** and tap **Dana, brand partnerships**.
+
+- On `/a`, the rate question is the only one on screen and the only required one. Since 1e51d14 the "who should ... ask for" question (Dana) sits inside **Add details (optional)**, together with days to pay, work again, red flags and a note. Default: leave it closed.
+- The cache is warmed for exactly these variants (`REHEARSED_ANSWER_VARIANTS` in `src/lib/llm/warm.ts`): rate only; rate + Dana; and the full answer (/admin Trigger answer). A typed note or other taps change the model input and miss the warmed cache.
+- The board's answer card shows what was tapped: "$1,500-$2,000" (plus "Dana, brand partnerships" only if it was tapped under Add details). It only shows a single dollar figure when the note quotes one, so with taps only you will **not** see "$1,800, net-60" on the card. Don't say it.
+
+### Grounding line at 3:00 (depends on the brief's source)
+
+Before 3:00, tap the **"Drafted N lines"** step in the AI strip; its card shows the source. The step after it reads either "Dropped N lines with no source" or "Every line cited".
+
+- **(a) Demo** (DEMO_MODE fixture, no model call): say "Every line has to cite a source; here's the check removing one that doesn't." Point at the struck-through line. Never say the model made it up: the fixture plants that line.
+- **(b) Cached or Live, and a line was dropped**: this is a real catch. Only here may you say "the model drafted this without a source, and code removed it."
+- **(c) Cached or Live, nothing dropped** (the strip says "Every line cited"): point at "Every line cited" and skip the struck-through line. There isn't one.
+
+### What the brief shows (DEMO_MODE only: fixture, rate-only default taps)
+
+**DEMO_MODE only.** From `src/lib/llm/demo-fixtures/synthesizeBrief.json` via `buildDemoBrief` (`src/lib/llm/demo.ts`). A cached or live brief keeps the same facts and citations in its own words, and has no planted line 5.
+
+1. "Ask for $1,800 for one reel; Lumen paid that on a recent invoice, and two insiders reported $1,500-$2,000 per reel." Cites Judge B's answer, the Lumen invoice (`ev_lumen_invoice_1`, the source of $1,800) and the seeded on-time insider.
+2. "Lumen's brand partnerships team (dana@lumenskincare.example) shows up in a past email thread; start there." Cites the Dana email thread. Say "start with Dana's team", not "the insider told us to ask for Dana". (Only if Dana was tapped under Add details: "Ask for Dana on Lumen's brand partnerships team. An insider named her as the right contact.", citing Judge B too.)
+3. "Glow Agency paid one insider 97 days late. Ask who pays you before you sign."
+4. "Ask for net-30 or 50% upfront, with a late-payment clause in writing."
+5. Struck through: "Lumen offers a $500 bonus when a reel passes 1M views; ask for it in the contract." — removed: no source.
+6. "Avoid routing the deal through Glow Agency; it paid one creator 97 days after the invoice."
+7. "Open with: [Judge A] suggested I reach out about a paid reel for Lumen's next launch." Plus the drafted intro through Judge A.
+
+Line 5 exists only in DEMO_MODE: the fixture plants it so the grounding check has something to remove. It never appears in a Cached or Live brief, so never call it a model hallucination. Use case (a) of "Grounding line at 3:00".
+
+### Offer text to paste
+
+Paste exactly this (`DEMO_OFFER_TEXT` in `src/lib/llm/demo-ids.ts`). DEMO_MODE and the warmed cache only match this text, character for character:
+
+```text
+Hi! I'm Kara from Glow Agency, the official creator partner for Lumen Skincare. We'd love you for a paid reel: $2,500, paid net-15. To lock your spot, send a $149 refundable starter-kit fee today. Dana on the Lumen team approved you personally, but this offer expires in 24 hours. Reply to kara@lumen-skincare-partners.example
+```
+
+### AI strip (what the AI did)
+
+- One row under the board header, in plain words ("Read the brand → Matched 4 records → …"). Code-run steps (grounding) are tagged "(code)".
+- The source of each step (Live, Cached, Demo, or Checked by code) is in the step's tooltip (hover) and in `/admin`, not in the row. Before the demo, hover each step once or glance at `/admin` to confirm.
+- With `OPENROUTER_API_KEY` set, `.\scripts\demo\warm.ps1` fills the cache for the rehearsed inputs, and every LLM step then reads **Cached** (real model output, saved earlier). Without a key, or with DEMO_MODE on and no warmed cache, steps honestly read **Demo**. Don't call a Demo step "the model".
+- Warm with the judges' names if you know them (`warm.ps1 -JudgeA <name> -JudgeB <name>`, or `-FromServer` once they've joined). The names are part of the brief/intro cache key.
 
 ### Last resort
 
@@ -163,6 +212,25 @@ If the tunnel URL changed (restart), run `.\scripts\demo\qr.ps1` and reload the 
 1. After a clean run, reset, then record a full run: Windows Game Bar (Win+Alt+R to start/stop, saves to `%USERPROFILE%\Videos\Captures`) or OBS (Display Capture, 1920×1080, 30 fps, MKV then remux to MP4).
 2. Copy the file to `data\demo\recording\full-run.mp4` (gitignored) and a USB stick. Path used on stage: `__________`.
 3. Open it once in the player offline to check it plays; leave the player paused at 0:00.
+
+## Two-phone rehearsal (production build, real tunnel)
+
+Do this at least once before judging. Record the timings in the rehearsal log.
+
+- [ ] `npm run demo:start` (quick tunnel, production build: `next build` + `next start`, never `next dev`). All lines PASS. Note the trycloudflare URL.
+- [ ] `npm run demo:health`: required lines PASS. "SSE via public URL" is a WARN; that's expected.
+- [ ] Laptop browser: `http://localhost:3000/admin`, enter the secret, Reset. The board tab is `http://localhost:3000/`. Never open the board through the tunnel.
+- [ ] Open `data\demo\qr\index.html` full screen. Phone 1 (on mobile data) scans **Judge A**, phone 2 scans **Judge B**; each types a first name. `/admin` shows both joined.
+- [ ] Start `.\scripts\demo\rehearse.ps1 -Note "two phones, tunnel, <DEMO_MODE on/off>"` and run the full script out loud:
+  - Start the check.
+  - Phone 1 taps Forward.
+  - Phone 2 taps **$1,500-$2,000**, then Send (optionally Add details → Dana first).
+  - Watch the stall, the reroute, the 97-days card and the brief.
+  - Paste the offer text verbatim.
+- [ ] Check on the phones: the join → waiting → ask flip comes within 2 s of Start; one-handed at phone width; Send answers within 2 s.
+- [ ] Check on the board: the answer card shows the band; the brief's $1,800 line cites the invoice; 6 offer claims.
+- [ ] If it was clean, `.\scripts\demo\golden.ps1 -Save`.
+- [ ] Copy the total, the worst slip and the phone models/browsers into the rehearsal log below.
 
 ## Rehearsing with a timer
 

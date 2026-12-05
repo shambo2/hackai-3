@@ -16,16 +16,16 @@ interface InitState {
   cache: SqliteLlmCache;
 }
 
-const g = globalThis as unknown as { __witnessInit?: InitState; __witnessDemoMode?: boolean };
+const g = globalThis as unknown as { __appInit?: InitState; __appDemoMode?: boolean };
 
 function demoModeMatches(): boolean {
-  const want = g.__witnessDemoMode;
+  const want = g.__appDemoMode;
   return want === undefined || getLlmRuntime().config?.demoMode === want;
 }
 
 export function initServer(): Db {
   const db = getDb();
-  const s = g.__witnessInit;
+  const s = g.__appInit;
   if (s && s.db === db && getLlmRuntime().cache === s.cache && demoModeMatches()) {
     startScheduler(db);
     return db;
@@ -33,15 +33,15 @@ export function initServer(): Db {
 
   const cache = s && s.db === db ? s.cache : new SqliteLlmCache(db);
   configureLlm({ cache });
-  if (g.__witnessDemoMode !== undefined) configureLlm({ config: { ...readLlmConfig(), demoMode: g.__witnessDemoMode } });
-  g.__witnessInit = { db, cache };
+  if (g.__appDemoMode !== undefined) configureLlm({ config: { ...readLlmConfig(), demoMode: g.__appDemoMode } });
+  g.__appInit = { db, cache };
   startScheduler(db);
   return db;
 }
 
 /** /admin demo-mode: serve cached/fixture LLM output only (on) or allow live calls (off). */
 export function setDemoMode(on: boolean): boolean {
-  g.__witnessDemoMode = on;
+  g.__appDemoMode = on;
   configureLlm({ config: { ...(getLlmRuntime().config ?? readLlmConfig()), demoMode: on } });
   return on;
 }
@@ -52,6 +52,6 @@ export function isDemoMode(): boolean {
 
 /** Test hook: forget the init state so the next initServer() reconfigures. */
 export function resetServerInitForTests(): void {
-  g.__witnessInit = undefined;
-  g.__witnessDemoMode = undefined;
+  g.__appInit = undefined;
+  g.__appDemoMode = undefined;
 }

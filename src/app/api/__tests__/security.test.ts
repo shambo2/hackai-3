@@ -61,7 +61,7 @@ describe("presenter session", () => {
     await expectError(await session(postReq("/api/admin/session", {})), 401, "unauthorized");
     const res = await session(postReq("/api/admin/session", {}, adminHeaders));
     const set = res.headers.get("set-cookie")!;
-    expect(set).toMatch(/^witness_presenter=v2\./);
+    expect(set).toMatch(/^presenter_session=v2\./);
     expect(set).toContain("HttpOnly");
     expect(set).toContain("SameSite=Strict");
     expect(set).toContain("Path=/");
@@ -117,9 +117,9 @@ describe("judge slots and the active check", () => {
     expect(fresh.token).not.toBe(squat.token);
     await createCheck(postReq("/api/checks", LUMEN, presenter));
     await expectError(await insiderPage(getReq(""), ctx({ token: squat.token })), 404, "not_found");
-    await expectError(await answer(postReq("", { again: "yes" }), ctx({ token: squat.token })), 404, "not_found");
+    await expectError(await answer(postReq("", { rateRange: "$2,000+" }), ctx({ token: squat.token })), 404, "not_found");
     expect(await body(await insiderPage(getReq(""), ctx({ token: fresh.token })))).toMatchObject({ state: "open", you: { name: "Priya" } });
-    expect((await answer(postReq("", { again: "yes" }), ctx({ token: fresh.token }))).status).toBe(200);
+    expect((await answer(postReq("", { rateRange: "$2,000+" }), ctx({ token: fresh.token }))).status).toBe(200);
   });
 
   it("name is optional (defaults to Judge A/B); an old token is 404 after reset", async () => {
@@ -146,7 +146,7 @@ describe("judge slots and the active check", () => {
     expect(env.db.prepare("SELECT value FROM app_state WHERE key = 'active_check_id'").pluck().get()).toBe(mine.check_id);
 
     await adminReset(postReq("", {}, adminHeaders));
-    expect(env.db.prepare("SELECT count(*) FROM app_state").pluck().get()).toBe(0);
+    expect(env.db.prepare("SELECT count(*) FROM app_state WHERE key <> 'session_epoch'").pluck().get()).toBe(0);
   });
 });
 
@@ -158,14 +158,14 @@ describe("rate limits", () => {
   });
 
   it("an unknown brand does not use up a check slot", async () => {
-    (globalThis as { __witnessLimits?: unknown }).__witnessLimits = { checks: MAX_CHECKS_PER_PROCESS - 1, offers: new Map() };
+    (globalThis as { __appLimits?: unknown }).__appLimits = { checks: MAX_CHECKS_PER_PROCESS - 1, offers: new Map() };
     await expectError(await createCheck(postReq("/api/checks", { brand: "Nowhere Brand Co", goal: "x" }, presenter)), 404, "not_found");
     expect((await createCheck(postReq("/api/checks", LUMEN, presenter))).status).toBe(201);
     await expectError(await createCheck(postReq("/api/checks", LUMEN, presenter)), 429, "rate_limited");
   });
 
   it("a hard cap on checks per process -> 429", async () => {
-    (globalThis as { __witnessLimits?: unknown }).__witnessLimits = { checks: MAX_CHECKS_PER_PROCESS, offers: new Map() };
+    (globalThis as { __appLimits?: unknown }).__appLimits = { checks: MAX_CHECKS_PER_PROCESS, offers: new Map() };
     await expectError(await createCheck(postReq("/api/checks", LUMEN, presenter)), 429, "rate_limited");
   });
 });

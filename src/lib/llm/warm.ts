@@ -10,12 +10,18 @@
  * answers through Judge A with the rehearsed one-tap options. A warmed entry is hit
  * live only when the live inputs match exactly, i.e. same judge display names, same
  * one-tap taps, no free-text note (see REHEARSED_JUDGE_B_ANSWER).
+ *
+ * Every input mirrors what the server sends: parseTarget gets the StartForm text and its
+ * prefilled goal, matchEvidence gets buildMatchCandidates(routed insiders) exactly as
+ * create-check.ts builds it, and synthesizeBrief/checkOffer are warmed for each answer
+ * variant in REHEARSED_ANSWER_VARIANTS (/a only requires the rate tap).
  */
 import { openDb } from "@/lib/db/open";
 import { insertAnswer, renameCreator, updateRouteStatus, type NewAnswer } from "@/lib/db/queries";
 import { resetAndSeed } from "@/lib/db/seed";
 import { DEMO_NOW, SEED_IDS } from "@/lib/db/seed-data";
 import { createCheckWithRoutes } from "@/lib/server/checks";
+import { buildMatchCandidates } from "@/lib/server/match-candidates";
 import {
   answerIdForInsider,
   buildBrandRef,
@@ -48,16 +54,45 @@ export const REHEARSED_JUDGE_B_ANSWER: Omit<NewAnswer, "routeId" | "id" | "creat
   note: null,
 };
 
+const NO_TAP = { daysToPayLabel: null, contact: null, again: null, redFlags: null, note: null } as const;
+
+/**
+ * The answers Judge B may realistically give on /a, stored exactly as submitAnswer stores
+ * them (untapped fields null). Rate is the one required tap; contact is asked second.
+ */
+export const REHEARSED_ANSWER_VARIANTS = {
+  /** Every one-tap question answered (the rehearsed script). */
+  full: REHEARSED_JUDGE_B_ANSWER,
+  /** Rate, then contact, then Send. */
+  rateContact: { ...NO_TAP, rateRange: REHEARSED_JUDGE_B_ANSWER.rateRange, contact: REHEARSED_JUDGE_B_ANSWER.contact },
+  /** Only the required rate tap. */
+  rateOnly: { ...NO_TAP, rateRange: REHEARSED_JUDGE_B_ANSWER.rateRange },
+} as const satisfies Record<string, Omit<NewAnswer, "routeId" | "id" | "createdAt">>;
+
+export type AnswerVariant = keyof typeof REHEARSED_ANSWER_VARIANTS;
+export const ANSWER_VARIANTS = Object.keys(REHEARSED_ANSWER_VARIANTS) as AnswerVariant[];
+
+/**
+ * What the presenter types into StartForm. The goal is StartForm's DEFAULT_GOAL (prefilled
+ * on /; a test keeps them equal). Extra spellings are cheap to warm and cover a retype.
+ */
+export const REHEARSED_TARGET_TEXTS = [DEMO_ENTITIES.brand.name, "lumen skincare", "Lumen"] as const;
+
 export interface RehearsalOptions {
   /** Display names the judges will join with (POST /api/join renames the slot). */
   judgeAName?: string;
   judgeBName?: string;
+  /** Which of Judge B's answer variants to replay (default "full"). */
+  answer?: AnswerVariant;
 }
 
 export interface RehearsedInputs {
-  parseTarget: { target: string; goal: string };
+  /** The first entry is the canonical StartForm input. */
+  parseTargets: Array<{ target: string; goal: string }>;
   brand: BrandRef;
   goal: string;
+  /** matchEvidence candidates, built like create-check.ts (routed insiders' records). */
+  candidates: EvidenceCandidate[];
   synthesis: { answers: AnswerForLlm[]; evidence: EvidenceForLlm[]; context: BriefContext };
   offer: CheckOfferInput;
   intro: DraftIntroInput;
@@ -82,7 +117,7 @@ export function buildRehearsedInputs(opts: RehearsalOptions = {}): RehearsedInpu
     updateRouteStatus(db, judgeRoute.id, "forwarded", ["pending"]);
     updateRouteStatus(db, judgeRoute.id, "answered", ["forwarded"]);
     insertAnswer(db, {
-      ...REHEARSED_JUDGE_B_ANSWER,
+      ...REHEARSED_ANSWER_VARIANTS[opts.answer ?? "full"],
       id: answerIdForInsider(db, SEED_IDS.judgeB),
       routeId: judgeRoute.id,
     });
@@ -92,10 +127,12 @@ export function buildRehearsedInputs(opts: RehearsalOptions = {}): RehearsedInpu
     const intro = buildDraftIntroInput(db, judgeRoute.id);
     const brand = buildBrandRef(db, SEED_IDS.lumen);
     if (!synthesis || !offer || !intro || !brand) throw new Error("rehearsal: an input builder returned null");
+    const candidates = buildMatchCandidates(db, routes.map((r) => r.insider_id));
     return {
-      parseTarget: { target: DEMO_ENTITIES.brand.name, goal: DEMO_ENTITIES.goal },
+      parseTargets: REHEARSED_TARGET_TEXTS.map((target) => ({ target, goal: DEMO_ENTITIES.goal })),
       brand,
       goal: DEMO_ENTITIES.goal,
+      candidates,
       synthesis,
       offer,
       intro,
@@ -118,13 +155,8 @@ export const REHEARSED_PEOPLE: { requester: Person; mutual: Person; insider: Per
   insider: DEFAULT_INPUTS.intro.insider,
 };
 
-/** matchEvidence candidates come from F13 ingest (not the DB yet); fixed rehearsal set. */
-export const REHEARSED_CANDIDATES: EvidenceCandidate[] = [
-  { id: "cand_1", kind: "email_domain", text: "lumenskincare.example" },
-  { id: "cand_2", kind: "invoice_payer", text: "Glow Agency Inc." },
-  { id: "cand_3", kind: "post", text: "Paid partnership with Lumen Skincare" },
-  { id: "cand_4", kind: "email_domain", text: "brightside-foods.example" },
-];
+/** The server's matchEvidence candidates for the rehearsed check (seed evidence ids). */
+export const REHEARSED_CANDIDATES: EvidenceCandidate[] = DEFAULT_INPUTS.candidates;
 
 export interface WarmResult {
   call: string;
@@ -132,17 +164,32 @@ export interface WarmResult {
   errorCode?: string;
 }
 
-/** Run every rehearsed input once (uses the configured runtime cache). */
-export async function warmDemoCache(opts?: RehearsalOptions): Promise<WarmResult[]> {
-  const inputs = opts ? buildRehearsedInputs(opts) : DEFAULT_INPUTS;
-  const { synthesis, offer, intro } = inputs;
+/**
+ * Run every rehearsed input once (uses the configured runtime cache): parseTarget for each
+ * target spelling, designQuestions, matchEvidence, draftIntro, and synthesizeBrief +
+ * checkOffer for each answer variant. Results are labelled "call" or "call:variant".
+ */
+export async function warmDemoCache(opts: Omit<RehearsalOptions, "answer"> = {}): Promise<WarmResult[]> {
+  const named = Boolean(opts.judgeAName?.trim() || opts.judgeBName?.trim());
+  const byVariant = ANSWER_VARIANTS.map(
+    (v) => [v, v === "full" && !named ? DEFAULT_INPUTS : buildRehearsedInputs({ ...opts, answer: v })] as const,
+  );
+  const base = byVariant[0][1];
   const jobs: Array<[string, () => Promise<unknown>]> = [
-    ["parseTarget", () => parseTarget(inputs.parseTarget)],
-    ["designQuestions", () => designQuestions(inputs.brand, inputs.goal)],
-    ["matchEvidence", () => matchEvidence(inputs.brand, REHEARSED_CANDIDATES)],
-    ["synthesizeBrief", () => synthesizeBrief(synthesis.answers, synthesis.evidence, synthesis.context)],
-    ["checkOffer", () => checkOffer(offer.offerText, offer.answers, offer.publicFacts)],
-    ["draftIntro", () => draftIntro(intro.requester, intro.mutual, intro.insider, intro.goal)],
+    ...base.parseTargets.map((pt, i): [string, () => Promise<unknown>] => [
+      i === 0 ? "parseTarget" : `parseTarget:${pt.target}`,
+      () => parseTarget(pt),
+    ]),
+    ["designQuestions", () => designQuestions(base.brand, base.goal)],
+    ["matchEvidence", () => matchEvidence(base.brand, base.candidates)],
+    ...byVariant.flatMap(([v, inp]): Array<[string, () => Promise<unknown>]> => {
+      const suffix = v === "full" ? "" : `:${v}`;
+      return [
+        [`synthesizeBrief${suffix}`, () => synthesizeBrief(inp.synthesis.answers, inp.synthesis.evidence, inp.synthesis.context)],
+        [`checkOffer${suffix}`, () => checkOffer(inp.offer.offerText, inp.offer.answers, inp.offer.publicFacts)],
+      ];
+    }),
+    ["draftIntro", () => draftIntro(base.intro.requester, base.intro.mutual, base.intro.insider, base.intro.goal)],
   ];
   const results: WarmResult[] = [];
   for (const [call, run] of jobs) {

@@ -21,7 +21,7 @@ afterEach(() => cleanup());
 
 describe("event types", () => {
   it("lists the 10 shared types", () => {
-    expect(EVENT_TYPES).toHaveLength(14);
+    expect(EVENT_TYPES).toHaveLength(15);
     expect(isEventType("route.stalled")).toBe(true);
     expect(isEventType("route.exploded")).toBe(false);
   });

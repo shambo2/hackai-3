@@ -2,7 +2,7 @@
 // Every transition goes through the graph state machine (transition / nextRoute), is
 // persisted with a compare-and-set update, then emitted. State lives in the DB, so the
 // scheduler can pick up after a restart.
-import type { AnswerRequest, RouteStatus, StallReason } from "@/lib/api/contracts";
+import type { AnswerAgain, AnswerRequest, RouteStatus, StallReason } from "@/lib/api/contracts";
 import { IllegalTransitionError, isOpen, nextRoute, transition, type RouteState } from "@/lib/graph";
 import type { Db } from "@/lib/db/open";
 import {
@@ -13,6 +13,7 @@ import {
   insertAnswer,
   insertRoute,
   listRoutesForCheck,
+  markNoRerouteCandidate,
   updateRouteStatus,
 } from "@/lib/db/queries";
 import { SEED_IDS } from "@/lib/db/seed-data";
@@ -78,7 +79,11 @@ export function rerouteAfterStall(db: Db, stalledId: string, now: Date = new Dat
     .map((r) => parsePath(r)[1])
     .filter((x): x is string => Boolean(x));
   const pick = nextRoute(candidates, used, activeFirstHops);
-  if (!pick.route) return null;
+  if (!pick.route) {
+    // Mark once; listStalledRoutesAwaitingReroute skips it from now on (no re-rank per tick).
+    markNoRerouteCandidate(db, stalled.id, now.toISOString());
+    return null;
+  }
   const candidate = pick.route;
 
   transition(stateOf(stalled), { type: "reroute" }, now); // stalled -> rerouted, throws otherwise
@@ -123,8 +128,8 @@ export function stallRoute(
 
 // ---------------------------------------------------------------- reroute gap (DEMO_REROUTE_GAP_MS)
 
-const g = globalThis as unknown as { __witnessRerouteTimers?: Set<ReturnType<typeof setTimeout>> };
-const rerouteTimers = () => (g.__witnessRerouteTimers ??= new Set());
+const g = globalThis as unknown as { __appRerouteTimers?: Set<ReturnType<typeof setTimeout>> };
+const rerouteTimers = () => (g.__appRerouteTimers ??= new Set());
 
 /** Cancel pending gap timers (reset, tests). The scheduler sweep still finishes them from DB state. */
 export function stopPendingReroutes(): void {
@@ -157,7 +162,30 @@ export function rerouteAfterGap(db: Db, stalledId: string, now: Date): { nextRou
   return { nextRouteId: null, rerouteAt: addMs(now.toISOString(), gap) };
 }
 
+// ---------------------------------------------------------------- privacy reveal (Block 3)
+
+/**
+ * Re-send this insider's card with full evidence detail (amounts, days to pay) now that their
+ * own answer is in. Until then every insider.found carries redacted chips (views.evidenceChip).
+ * Scores use the check's created_at so they match the first card exactly.
+ */
+function revealInsider(db: Db, route: RouteRow, ts: string): void {
+  const check = getCheck(db, route.check_id);
+  if (!check) return;
+  const ins = insiderView(db, route.insider_id, insiderContext(db, check.brand_id, new Date(check.created_at)), { reveal: true });
+  if (ins) emit(db, route.check_id, "insider.found", { insider: ins }, ts);
+}
+
 // ---------------------------------------------------------------- answer (F5 insider)
+
+/**
+ * The state machine only tells "unsure" (stall, F7) from everything else (answered). Since
+ * Block 3 `again` is optional; an answer without it counts as answered. The stored answer
+ * keeps null: this value only drives the transition, it is never persisted or shown.
+ */
+function againForTransition(again: AnswerAgain | null | undefined): AnswerAgain {
+  return again ?? "yes";
+}
 
 export interface SubmitAnswerOptions {
   /** Shown as `live` on the board (typed by a person in this check). */
@@ -171,7 +199,7 @@ export interface SubmitAnswerOptions {
 export function submitAnswer(db: Db, route: RouteRow, body: AnswerRequest, opts: SubmitAnswerOptions): { answerId: string; status: RouteStatus } {
   const now = opts.now ?? new Date();
   if (!isOpen(route.status) || getAnswerForRoute(db, route.id)) throw conflict(closedMessage(route.status === "pending" ? "answered" : route.status));
-  const next = transition(stateOf(route), { type: "answer", again: body.again }, now);
+  const next = transition(stateOf(route), { type: "answer", again: againForTransition(body.again) }, now);
   const id = opts.id ?? answerIdForInsider(db, route.insider_id);
 
   let row: AnswerRow;
@@ -183,7 +211,7 @@ export function submitAnswer(db: Db, route: RouteRow, body: AnswerRequest, opts:
         rateRange: body.rateRange ?? null,
         daysToPayLabel: body.daysToPay ?? null,
         contact: body.contact ?? null,
-        again: body.again,
+        again: body.again ?? null,
         redFlags: body.redFlags ?? null,
         note: body.note?.trim() ? body.note.trim() : null,
         createdAt: now.toISOString(),
@@ -200,8 +228,10 @@ export function submitAnswer(db: Db, route: RouteRow, body: AnswerRequest, opts:
   const ts = now.toISOString();
   if (next.status === "answered") {
     emit(db, route.check_id, "route.answered", { routeId: route.id, answer }, ts);
+    revealInsider(db, route, ts);
   } else {
     emit(db, route.check_id, "route.stalled", { routeId: route.id, reason: "unsure", answer }, ts);
+    revealInsider(db, route, ts);
     rerouteAfterGap(db, route.id, now);
   }
   return { answerId: row.id, status: getRoute(db, route.id)?.status ?? next.status };
@@ -225,14 +255,16 @@ export function fireLateAnswer(db: Db, checkId: string, now: Date = new Date()):
   if (!isOpen(route.status)) throw conflict(closedMessage(route.status));
   const seeded = getAnswer(db, DEMO_IDS.answers.seedLate);
   if (!seeded) throw new ApiFailure("not_found", "The seeded late answer is missing; reset the demo.");
-  const next = transition(stateOf(route), { type: "answer", again: seeded.again }, now);
+  const next = transition(stateOf(route), { type: "answer", again: againForTransition(seeded.again) }, now);
   if (!updateRouteStatus(db, route.id, next.status, ["pending", "forwarded"], null)) throw conflict("This route changed; try again.");
   const ts = now.toISOString();
   const answer = answerView(db, seeded, route, { live: false, createdAt: ts });
   if (next.status === "answered") {
     emit(db, checkId, "route.answered", { routeId: route.id, answer }, ts);
+    revealInsider(db, route, ts);
   } else {
     emit(db, checkId, "route.stalled", { routeId: route.id, reason: "unsure", answer }, ts);
+    revealInsider(db, route, ts);
     rerouteAfterGap(db, route.id, now);
   }
   return { routeId: route.id, answerId: seeded.id };

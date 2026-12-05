@@ -64,3 +64,66 @@ Actions for the orchestrator (ranked, each with an owner agent):
 4. ui-reviewer: on `next build && next start`, recheck the /f blank frame after Forward. Add it to the block/3 carry-over.
 5. orchestrator: after the merge, remove the stale worktree and the merged local branches (`git worktree remove`, `git branch -d`). Do not force.
 6. Block 8 planning: put F14 CSV import ahead of F13 Gmail. F12 offer robustness (the real-mode paste field) is already in carry-over.
+
+## 2026-12-05T10:34-05:00 — overseer @ block/3-demo-strength-r 99595da (code frozen at 74a349d, was 76e5efb)
+Health: GREEN
+Schedule: about 22 h ahead. It is Sat 10:34. Build Plan Block 8 (P1 red flags, Gmail/CSV) starts Sun 8 AM. F12 is already done, and the judge's 3 demo-strength gaps are closed except the key. There are 29.5 h to the deadline (28.5 h to the 3 PM target). Next milestone: merge Block 3, then Block 4 (F14, polish). No cuts needed.
+Previous actions (04:40 entry):
+1. Merge Block 2: done (#2, fcffd08).
+2. User asks: still open. There is no key, `BRAND.name` is still "Witness", PROGRESS does not show post #1 was posted, and no two-phone run has happened.
+3. Block 3 on the judge's gaps: done. The judge score went 6 to 7. Gaps 2 (runbook) and 3 (close state) are fixed after the score.
+4. /f blank frame after Forward on `next start`: **not done**. The judge says it was "not rechecked this round".
+5. Cleanup: worktree removed. The local branches `block/1-foundation` and `block/2-live-demo` are still there (upstream gone). Also, the remote `block/3-demo-strength` is now a stale pre-rebase copy.
+6. F14 ahead of F13: adopted.
+Process: ok, with bookkeeping.
+- typecheck clean, 467/467 tests in 52 files, tree clean, in sync with origin/block/3-demo-strength-r. No commits on main.
+- SHA map for PROGRESS (pre-rebase → rebased): ab4059f→3318023, d936f18→deedf72, 160eda7→9de6aba, 76e5efb→74a349d, 724a8f4→cbe9a3f. PROGRESS "Block 3 results" still cites only pre-rebase SHAs, and the Block 3 row in the table is missing. After 74a349d the only changes are e2e and docs, so the qa and ui SHAs are not stale.
+- Shared-index race evidence: 9de6aba (was 160eda7) has the message "Offer paste: ..." but holds demo-ops' DEMO_RUNBOOK.md and rehearse.ps1 changes. 68d74ff is the real OfferBox commit. The squash merge hides this. Write the true contents in the PR body so merge-reviewer isn't misled. The pathspec rule in CLAUDE.md:55 is the right fix.
+- merge-reviewer and CI are not run yet (expected next). The merge-reviewer diff is origin/main..HEAD: 82 files, +3438/−513.
+Security delta since the security gate (ab4059f..99595da):
+- deedf72, the fixes: I read the diff and they are sound.
+  - matchReason shows only fixed sentences built from the `relation` enum, never model text.
+  - The SQL prefix is now a bound parameter (queries.ts:209).
+  - There is a hard cap of 10 offer attempts per check, cleared on reset.
+  - loadGolden refuses runs that leaked chips before the answer.
+  - block3.test.ts adds 88 lines covering these.
+  Gate rule 1 still asks for security-privacy to confirm its own findings. Make it a 10-minute delta check on deedf72 only, not a full re-gate.
+- The rest needs no security look. It is UI and copy only, with no new route, data or dependency:
+  - d0a3dec: AI strip copy, plus an "AI output" line on /admin, which is behind the secret.
+  - 74a349d: the close layout. It shows the already-gated dropped-line text after answers.
+  - 1e51d14: /a contact moved under details.
+  - 68d74ff: OfferBox focus.
+- vitest testTimeout 20 s comes from main (fcffd08), not this block.
+Integration: ok.
+- No client import of db, llm or server.
+- F9 holds on write, on read and on render: Brief.tsx:43 returns null without citations, and dropped lines render only as "removed: no source".
+- Grounding and matchReason are code. The LLM decides nothing about scoring or order.
+Demo (simplicity + flow): works end to end on fixtures. The close now keeps the brief visible, has one Share brief, and leads contradicted claims with their reason. Two open points:
+- **The planted dropped line versus the warmed cache.** The struck-through line comes only from the DEMO_MODE fixture (src/lib/llm/demo.ts:337, DEMO_UNSOURCED_ID). Once the user's key arrives and warm fills the cache with real synthesizeBrief output, that line will probably disappear. Then "removed: no source" and "Dropped 1" vanish from the demo, and runbook line 142 ("only call it a caught hallucination if cached or live") never applies. Nobody owns choosing between:
+  (a) keep the beat only under demo, with the presenter line already written;
+  (b) when 0 lines are dropped, show "Every line cited (code)" and change the runbook beat;
+  (c) seed the model input with one unverifiable rumour, so a real model can plausibly draft an uncited line. Don't force it.
+  Decide this before warm runs, so the rehearsal script matches what the board shows.
+- d0a3dec moved the cached/live/demo label off the strip headline into each step's card and /admin. This is fine for "fallbacks invisible". The presenter needs one tap to answer "is any AI actually running?", so the runbook should name that tap.
+Next block: I agree with F14, then Block 9 polish, then video/README/Devpost, with these guardrails.
+- F14 stays off the 4-minute main path. Make it an optional "Add your buyers (CSV)" step that adds shared-buyer ties to the map. Show it in 10 s or in the video and Devpost only. It must add no field to `/` and no step for judges.
+- Hash in the browser, so raw emails never leave the device. Use HMAC with a per-deployment salt, not a bare SHA-256 (bare email hashes can be reversed by dictionary). Cap the file size and row count. Use invented `.example` emails in a committed sample CSV.
+- It is a new data-handling surface, so the full security-privacy gate applies.
+- Timebox F14 to 3 h. If it isn't merge-ready by Sun 8 AM, cut it (cut order F16 → F13/F14).
+- F16 and F13 are not planned. Leave them cut.
+Risks nobody owns:
+- The planted-line decision above.
+- The user items:
+  - The OpenRouter key: the single biggest score lever. Most AI Native is still 6.
+  - The product name, which blocks the video and Devpost from Sun 1 PM.
+  - Post #1.
+  - The two-phone run over hotspot or tunnel on `next build && next start`. It is still never done. Judge B's 5 s Send delay was seen on dev only.
+- If the cache is warmed with the judges' real typed names, the warmed DB must not be committed (PROGRESS backlog). demo-ops should own this at warm time.
+Actions for the orchestrator (ranked, each with an owner agent):
+1. security-privacy: 10-minute delta confirm of deedf72 against its 4 findings. Record "sec PASS@deedf72" in PROGRESS. Then merge-reviewer on origin/main..99595da plus green ci and secret-scan, and merge. Put the 9de6aba mislabel in the PR body.
+2. orchestrator: update PROGRESS. Add a Block 3 row with rebased SHAs (qa@74a349d + e2e 99595da, ui@74a349d, sec@deedf72, judge 7/10@3318023, merge APPROVE@<sha>) and replace the pre-rebase SHAs. After the merge, delete the stale remote `block/3-demo-strength` and the local `block/1-foundation` and `block/2-live-demo` with `-d`, not force.
+3. orchestrator → user, again and in one message: the key (unblocks 1.5 judge points), the product name by Sun 11 AM at the latest, post #1, and a 15-minute two-phone slot today.
+4. llm-engineer + demo-ops: decide the planted-line behaviour (a/b/c above) before warm runs. Then on key arrival: warm, walk `next start`, confirm the strip reads cached for every LLM step, and update runbook lines 115–142 and the "is the AI real" tap.
+5. backend-data + frontend-engineer: Block 4 = F14 with the guardrails above, on `block/4-network-csv`. backend-data does contracts and the hash/match API first. frontend-engineer then works in a worktree. Full gates including security-privacy.
+6. ui-reviewer: on `next start`, recheck the /f blank frame after Forward and the /a Send latency. This was carried over twice; close it in Block 4.
+7. ui-designer → frontend-engineer: Block 9 polish from the PROGRESS backlog (contrast ≥7:1, AI strip popover, contradicted claim tag) once F14 is merged or cut. launch-writer starts the README and Devpost skeleton now, in parallel, with `BRAND.name` as a placeholder.

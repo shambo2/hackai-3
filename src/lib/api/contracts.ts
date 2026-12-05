@@ -66,7 +66,7 @@ export * from "./enums";
 
 export const ADMIN_SECRET_HEADER = "x-admin-secret";
 /** httpOnly presenter-session cookie set by POST /api/admin/session. */
-export const PRESENTER_COOKIE = "witness_presenter";
+export const PRESENTER_COOKIE = "presenter_session";
 /** Max request body size in bytes. */
 export const MAX_BODY_BYTES = 64 * 1024;
 /** Offer checks allowed per check (defence in depth; 429 above). */
@@ -325,7 +325,15 @@ export type Graph = z.infer<typeof GraphSchema>;
 export const BoardGraphSchema = GraphSchema.extend({ highlight: GraphHighlightSchema });
 export type BoardGraph = z.infer<typeof BoardGraphSchema>;
 
-/** One evidence chip (EvidenceChip props: type, score, detail, evidenceId = id; ageDays from lastAt). */
+/**
+ * One evidence chip (EvidenceChip props: type, score, detail, evidenceId = id; ageDays from lastAt).
+ *
+ * Privacy: until THIS insider's answer arrives, `redacted` is true and the chip carries only
+ * the type, brand and recency: `detail` is a generic line ("Invoice to Lumen Skincare"),
+ * `amountUsd` and `daysToPay` are null. Render it as "invoice · 40 days ago". When their
+ * answer arrives the server re-emits insider.found with redacted false and the full detail
+ * (upsert by id). Amounts also appear in the brief where a line cites the record.
+ */
 export const EvidenceChipSchema = z.object({
   id: Id,
   type: EvidenceTypeSchema,
@@ -337,6 +345,8 @@ export const EvidenceChipSchema = z.object({
   score: Score01,
   amountUsd: z.number().nonnegative().nullable(),
   daysToPay: z.number().int().nonnegative().nullable(),
+  /** True = private details withheld until this insider answers (see above). */
+  redacted: z.boolean(),
 });
 export type EvidenceChip = z.infer<typeof EvidenceChipSchema>;
 
@@ -410,7 +420,8 @@ export const AnswerSchema = z.object({
   /** The tapped label as shown to the insider, e.g. "46-75 days (net-60)". */
   daysToPayLabel: z.string().max(FIELD_CAPS.daysToPayLabel).nullable(),
   contact: z.string().max(FIELD_CAPS.contact).nullable(),
-  again: AnswerAgainSchema,
+  /** "Would you work with them again?" Optional on /a since Block 3: absent when not tapped. */
+  again: AnswerAgainSchema.optional(),
   redFlags: z.string().max(FIELD_CAPS.redFlags).nullable(),
   note: z.string().max(FIELD_CAPS.note).nullable(),
   createdAt: IsoTime,
@@ -440,12 +451,34 @@ export const BriefItemSchema = z.object({
 });
 export type BriefItem = z.infer<typeof BriefItemSchema>;
 
+/**
+ * A line the model drafted that the deterministic grounding check removed (F9). Show it
+ * struck through with the reason ("No source, removed"): it proves the model wrote something
+ * and code policed it. Never a citation, never a fact.
+ */
+export const DROPPED_LINE_REASONS = ["no_source", "unknown_source"] as const;
+export const DroppedLineReasonSchema = z.enum(DROPPED_LINE_REASONS);
+export type DroppedLineReason = z.infer<typeof DroppedLineReasonSchema>;
+/** Plain words for each reason. */
+export const DROPPED_LINE_REASON_TEXT: Record<DroppedLineReason, string> = {
+  no_source: "No source",
+  unknown_source: "Cited a source we don't have",
+};
+export const DroppedBriefLineSchema = z.object({
+  kind: BriefItemKindSchema,
+  text: z.string().min(1).max(300),
+  reason: DroppedLineReasonSchema,
+});
+export type DroppedBriefLine = z.infer<typeof DroppedBriefLineSchema>;
+
 export const BriefSchema = z.object({
   /** True after brief.ready; before that, show skeleton lines with a plain "Writing your brief..." label. */
   ready: z.boolean(),
   items: z.array(BriefItemSchema).max(12),
   /** Lines the model wrote that cited nothing real and were dropped (F9). */
   droppedCount: z.number().int().nonnegative(),
+  /** Those dropped lines (text + reason), for the struck-through display. May be shorter than droppedCount. */
+  dropped: z.array(DroppedBriefLineSchema).max(12),
 });
 export type Brief = z.infer<typeof BriefSchema>;
 
@@ -458,6 +491,56 @@ export const OfferFlagSchema = z.object({
   citations: z.array(CitationSourceSchema).max(8),
 });
 export type OfferFlag = z.infer<typeof OfferFlagSchema>;
+
+// ================================================================ "what the AI did" strip
+
+/**
+ * One real AI step, shown in order as a small strip on the board (ai.step events).
+ * - parseTarget: how it read the brand ("Lumen Skincare → lumenskincare.example, agency Glow Agency").
+ * - matchEvidence: which records matched the brand/agency, with the model's short reason each.
+ * - designQuestions: the questions it wrote for the insider (first time /a opens in this check).
+ * - synthesizeBrief: "Drafted N lines".
+ * - grounding: deterministic code, not a model: "Removed M lines", each dropped line + reason.
+ * - checkOffer: "Checked N claims".
+ * `source` says honestly where the output came from: "model" = a live model call just now;
+ * "cache" = real model output computed earlier and cached; "demo" = a DEMO_MODE fixture
+ * (template); "code" = deterministic code (grounding). The strip must show it ("from cache").
+ * A step whose call failed is simply not emitted. Payloads are small, display-only, never tokens.
+ */
+export const AI_STEP_NAMES = [
+  "parseTarget",
+  "matchEvidence",
+  "designQuestions",
+  "synthesizeBrief",
+  "grounding",
+  "checkOffer",
+] as const;
+export const AiStepNameSchema = z.enum(AI_STEP_NAMES);
+export type AiStepName = z.infer<typeof AiStepNameSchema>;
+
+export const AI_STEP_SOURCES = ["model", "cache", "demo", "code"] as const;
+export const AiStepSourceSchema = z.enum(AI_STEP_SOURCES);
+export type AiStepSource = z.infer<typeof AiStepSourceSchema>;
+
+export const AiStepDetailSchema = z.object({
+  /** The item: a matched record, a question, a dropped line, a claim. */
+  text: z.string().min(1).max(200),
+  /** The model's short reason (matchEvidence, checkOffer) or the drop reason (grounding); null when none. */
+  reason: z.string().max(200).nullable(),
+});
+export type AiStepDetail = z.infer<typeof AiStepDetailSchema>;
+
+export const AiStepSchema = z.object({
+  /** Upsert key, unique within the check. */
+  id: Id,
+  step: AiStepNameSchema,
+  source: AiStepSourceSchema,
+  /** One line for the strip, e.g. "Read “Lumen Skincare” as lumenskincare.example (brand), agency Glow Agency". */
+  summary: z.string().min(1).max(200),
+  details: z.array(AiStepDetailSchema).max(12),
+  at: IsoTime,
+});
+export type AiStep = z.infer<typeof AiStepSchema>;
 
 // ================================================================ GET /api/checks/[id]
 
@@ -475,6 +558,8 @@ export const BoardSnapshotSchema = z.object({
   brief: BriefSchema,
   /** Flags for the latest pasted offer (cleared by offer.submitted). */
   offerFlags: z.array(OfferFlagSchema),
+  /** "What the AI did", oldest first (ai.step, upsert by id). */
+  aiSteps: z.array(AiStepSchema).max(40),
   /** Id of the last event folded in; 0 if none. Open the stream with ?after=lastEventId. */
   lastEventId: z.number().int().nonnegative(),
 });
@@ -562,7 +647,7 @@ export const MutualPageReadySchema = z.object({
   insider: PersonCardSchema,
   brand: z.object({ name: BrandName }),
   goal: z.string().max(FIELD_CAPS.goal),
-  /** One plain sentence: why this insider, e.g. "Judge B invoiced Lumen Skincare $1,800 this fall." */
+  /** One plain sentence: why this insider, type + recency only, never an amount: "Judge B sent Lumen Skincare an invoice 40 days ago." */
   why: z.string().min(1).max(300),
   /** The forward message (draftIntro; the server falls back to a plain template, never an error). */
   intro: IntroSchema,
@@ -593,7 +678,11 @@ export const InsiderPageReadySchema = z.object({
   mutual: z.object({ name: Name }).nullable(),
   brand: z.object({ name: BrandName }),
   goal: z.string().max(FIELD_CAPS.goal),
-  /** 4-5 questions; each `field` maps to an AnswerRequest key via ANSWER_FIELD_KEYS. */
+  /**
+   * 4-5 questions, already in ANSWER_QUESTION_ORDER (rate first, contact second); each `field`
+   * maps to an AnswerRequest key via ANSWER_FIELD_KEYS. Fields in REQUIRED_ANSWER_FIELDS are
+   * required (the one tap); the rest are optional.
+   */
   questions: z.array(QuestionSchema).min(1).max(5),
   /** Max characters for the optional note (FIELD_CAPS.note). */
   noteMax: z.number().int().positive(),
@@ -605,18 +694,25 @@ export type InsiderPage = z.infer<typeof InsiderPageSchema>;
 
 /**
  * Answer body: the tapped option labels, verbatim, keyed by question field, plus an optional
- * note. Only `again` is required. Second answer for the same route -> 409 conflict; bad
- * token -> 404; over-cap text -> 400 field_too_long. `again: "unsure"` stalls the route (F7).
+ * note. Only `rateRange` is required (the one tap that carries the punchline); contact is
+ * asked second; days to pay, `again` and red flags are optional. Second answer for the same
+ * route -> 409 conflict; bad token -> 404; over-cap text -> 400 field_too_long.
+ * `again: "unsure"` stalls the route (F7); no `again` counts as answered.
  */
 export const AnswerRequestSchema = z.object({
-  rateRange: z.string().trim().min(1).max(FIELD_CAPS.rateRange).optional(),
+  rateRange: z.string().trim().min(1, "Pick a rate").max(FIELD_CAPS.rateRange),
   daysToPay: z.string().trim().min(1).max(FIELD_CAPS.daysToPayLabel).optional(),
   contact: z.string().trim().min(1).max(FIELD_CAPS.contact).optional(),
-  again: AnswerAgainSchema,
+  again: AnswerAgainSchema.optional(),
   redFlags: z.string().trim().min(1).max(FIELD_CAPS.redFlags).optional(),
   note: z.string().trim().max(FIELD_CAPS.note).optional(),
 });
 export type AnswerRequest = z.infer<typeof AnswerRequestSchema>;
+
+/** The one required tap on /a (see AnswerRequestSchema). */
+export const REQUIRED_ANSWER_FIELDS = ["rate_range"] as const satisfies readonly QuestionField[];
+/** Order the server returns /a questions in: rate, contact, then the optional rest. */
+export const ANSWER_QUESTION_ORDER = ["rate_range", "contact", "days_to_pay", "again", "red_flags"] as const satisfies readonly QuestionField[];
 
 /** Question.field -> AnswerRequest key. */
 export const ANSWER_FIELD_KEYS = {
@@ -807,12 +903,18 @@ export const EVENT_PAYLOAD_SCHEMAS = {
   "intro.drafted": z.object({ routeId: Id, intro: IntroSchema }),
   /** One grounded brief line (upsert by id). */
   "brief.item": z.object({ item: BriefItemSchema }),
-  /** Brief complete. */
-  "brief.ready": z.object({ itemCount: z.number().int().nonnegative(), droppedCount: z.number().int().nonnegative() }),
+  /** Brief complete. `dropped`: the removed lines (absent in runs recorded before Block 3). */
+  "brief.ready": z.object({
+    itemCount: z.number().int().nonnegative(),
+    droppedCount: z.number().int().nonnegative(),
+    dropped: z.array(DroppedBriefLineSchema).max(12).optional(),
+  }),
   /** A new offer was pasted: clears the previous flags. */
   "offer.submitted": z.object({ offerText: z.string().min(1).max(FIELD_CAPS.offerText) }),
   /** One checked offer claim (upsert by id). */
   "offer.flag": z.object({ flag: OfferFlagSchema }),
+  /** One "what the AI did" step (upsert by step.id). */
+  "ai.step": z.object({ step: AiStepSchema }),
 } as const satisfies Record<EventType, z.ZodType>;
 
 export type EventPayloads = { [K in EventType]: z.infer<(typeof EVENT_PAYLOAD_SCHEMAS)[K]> };

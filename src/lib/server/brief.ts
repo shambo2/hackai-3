@@ -2,7 +2,7 @@
 // intro.drafted -> brief.ready -> check.status(done). Auto-starts DEMO_BRIEF_SETTLE_MS after
 // Judge B's route is closed and the late answer is in (scheduler); /admin build-brief runs
 // it now and is also the retry after a failed (LLM error) brief.
-import type { AdminBuildBriefResponse, BriefItem } from "@/lib/api/contracts";
+import { DROPPED_LINE_REASON_TEXT, type AdminBuildBriefResponse, type BriefItem, type DroppedBriefLine } from "@/lib/api/contracts";
 import { isOpen } from "@/lib/graph";
 import type { Db } from "@/lib/db/open";
 import { insertGroundedBriefItems } from "@/lib/db/brief-items";
@@ -10,6 +10,7 @@ import { deleteBriefItemsForCheck, getCheck, listEventRowsOfType, listRoutesForC
 import { SEED_IDS } from "@/lib/db/seed-data";
 import type { RouteRow } from "@/lib/db/types";
 import { isLlmError, synthesizeBrief } from "@/lib/llm";
+import { emitAiStep, plural, withAiSource } from "./ai-steps";
 import { emit } from "./emit";
 import { addMs, demoMs } from "./env";
 import { ApiFailure, conflict, notFound } from "./errors";
@@ -19,9 +20,9 @@ import { hasEvent } from "./snapshot";
 import { buildSynthesisInput, primaryRoute } from "./synthesis-input";
 import { citationSources } from "./views";
 
-const g = globalThis as unknown as { __witnessBriefsInFlight?: Map<string, Promise<unknown>> };
+const g = globalThis as unknown as { __appBriefsInFlight?: Map<string, Promise<unknown>> };
 function inFlight(): Map<string, Promise<unknown>> {
-  return (g.__witnessBriefsInFlight ??= new Map());
+  return (g.__appBriefsInFlight ??= new Map());
 }
 
 export function isBriefInFlight(checkId: string): boolean {
@@ -79,32 +80,55 @@ async function runBrief(db: Db, checkId: string, now: () => Date): Promise<Admin
 
   const input = buildSynthesisInput(db, checkId);
   if (!input) throw notFound("Check");
-  const items = await synthesizeBrief(input.answers, input.evidence, input.context);
+  const { value: items, source } = await withAiSource(() => synthesizeBrief(input.answers, input.evidence, input.context));
   if (!getCheck(db, checkId)) throw notFound("Check"); // reset while the model was writing
+  if (source) {
+    emitAiStep(db, checkId, {
+      id: "ai_brief",
+      step: "synthesizeBrief",
+      source,
+      summary: `Drafted ${plural(items.length, "brief line")} from ${plural(input.answers.length, "answer")} and ${plural(input.evidence.length, "record")}`,
+    }, now());
+  }
 
   deleteBriefItemsForCheck(db, checkId); // retry after a failed run starts clean
   const { kept, dropped } = insertGroundedBriefItems(db, checkId, items);
+  const droppedLines: DroppedBriefLine[] = dropped.map((d) => ({
+    kind: d.item.kind,
+    text: d.item.text.slice(0, 300),
+    reason: d.reason === "no_citations" ? "no_source" : "unknown_source",
+  }));
   let itemCount = 0;
-  let droppedCount = dropped.length;
   const ts = now();
   for (const row of kept) {
     const ids = JSON.parse(row.citations_json) as string[];
     const citations = citationSources(db, ids, ts);
     if (citations.length === 0) {
-      droppedCount += 1;
+      droppedLines.push({ kind: row.kind, text: row.text.slice(0, 300), reason: "unknown_source" });
       continue;
     }
     const item: BriefItem = { id: row.id, kind: row.kind, text: row.text.slice(0, 300), citations };
     emit(db, checkId, "brief.item", { item }, ts.toISOString());
     itemCount += 1;
   }
+  const droppedCount = droppedLines.length;
+  // Deterministic grounding (F9), shown next to the model's steps: always emitted, source "code".
+  emitAiStep(db, checkId, {
+    id: "ai_grounding",
+    step: "grounding",
+    source: "code",
+    summary: droppedCount
+      ? `Checked every citation: kept ${itemCount}, removed ${plural(droppedCount, "line")} with no real source`
+      : `Checked every citation: all ${plural(itemCount, "line")} cite a real answer or record`,
+    details: droppedLines.map((d) => ({ text: d.text, reason: DROPPED_LINE_REASON_TEXT[d.reason] })),
+  }, ts);
 
   const route = introRoute(db, checkId);
   if (route) {
     const intro = await introForRoute(db, route.id);
     if (intro) emit(db, checkId, "intro.drafted", { routeId: route.id, intro }, now().toISOString());
   }
-  emit(db, checkId, "brief.ready", { itemCount, droppedCount }, now().toISOString());
+  emit(db, checkId, "brief.ready", { itemCount, droppedCount, dropped: droppedLines.slice(0, 12) }, now().toISOString());
   setCheckStatus(db, checkId, "complete");
   emit(db, checkId, "check.status", { status: "complete", stage: "done" }, now().toISOString());
   return { itemCount, droppedCount };

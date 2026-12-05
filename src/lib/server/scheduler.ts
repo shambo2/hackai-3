@@ -67,13 +67,13 @@ export function schedulerTick(db: Db, now: Date = new Date()): void {
   }
 }
 
-const g = globalThis as unknown as { __witnessScheduler?: { timer: ReturnType<typeof setInterval>; db: Db } };
+const g = globalThis as unknown as { __appScheduler?: { timer: ReturnType<typeof setInterval>; db: Db } };
 
 /** Start the interval once per process (idempotent; survives dev HMR via globalThis). */
 export function startScheduler(db: Db): boolean {
   const tick = demoMs("schedulerTick");
   if (tick <= 0) return false;
-  if (g.__witnessScheduler?.db === db) return true;
+  if (g.__appScheduler?.db === db) return true;
   stopScheduler();
   const timer = setInterval(() => {
     try {
@@ -83,15 +83,15 @@ export function startScheduler(db: Db): boolean {
     }
   }, tick);
   (timer as { unref?: () => void }).unref?.();
-  g.__witnessScheduler = { timer, db };
+  g.__appScheduler = { timer, db };
   return true;
 }
 
 export function stopScheduler(): void {
-  if (g.__witnessScheduler) clearInterval(g.__witnessScheduler.timer);
-  g.__witnessScheduler = undefined;
+  if (g.__appScheduler) clearInterval(g.__appScheduler.timer);
+  g.__appScheduler = undefined;
 }
 
 export function isSchedulerRunning(): boolean {
-  return Boolean(g.__witnessScheduler);
+  return Boolean(g.__appScheduler);
 }

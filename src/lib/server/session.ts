@@ -1,25 +1,37 @@
 // Presenter session (security gate, Block 2). POST /api/admin/session (admin header) sets a
 // signed httpOnly cookie; POST /api/checks and /offer then accept that cookie or the header.
 // Cookie value: `v2.<epoch>.<expiresMs>.<nonce>.<hmac>` where hmac = HMAC-SHA256(ADMIN_SECRET,
-// "v2.<epoch>.<expiresMs>.<nonce>") in base64url. No server-side store. `epoch` is a per-process
-// counter that /admin reset bumps, ending every older session (the reset response re-issues
-// one for the presenter). Changing ADMIN_SECRET also invalidates every session.
+// "v2.<epoch>.<expiresMs>.<nonce>") in base64url. No session store. `epoch` is a random value
+// kept in app_state (key session_epoch), so it survives a server restart (security LOW,
+// Block 3). /admin reset (and `npm run seed`) wipe app_state, and the reset rotates it, ending
+// every older session (the reset response re-issues one for the presenter). Changing
+// ADMIN_SECRET also invalidates every session.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { PRESENTER_COOKIE } from "@/lib/api/contracts";
+import { getDb } from "@/lib/db/connection";
+import type { Db } from "@/lib/db/open";
+import { getAppState, setAppState } from "@/lib/db/queries";
 import { isAdminRequest } from "./admin";
 
 export const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
-const g = globalThis as unknown as { __witnessSessionEpoch?: number };
+const EPOCH_KEY = "session_epoch";
+const newEpoch = () => randomBytes(9).toString("base64url");
 
-export function sessionEpoch(): number {
-  return g.__witnessSessionEpoch ?? 0;
+/** The current epoch from app_state; created (random) on first use after a seed/reset. */
+export function sessionEpoch(db: Db = getDb()): string {
+  const cur = getAppState(db, EPOCH_KEY);
+  if (cur && /^[A-Za-z0-9_-]{8,32}$/.test(cur)) return cur;
+  const next = newEpoch();
+  setAppState(db, EPOCH_KEY, next);
+  return next;
 }
 
-/** End every existing presenter session (admin reset). */
-export function bumpSessionEpoch(): number {
-  g.__witnessSessionEpoch = sessionEpoch() + 1;
-  return g.__witnessSessionEpoch;
+/** End every existing presenter session (admin reset). Persisted, so restarts keep it. */
+export function bumpSessionEpoch(db: Db = getDb()): string {
+  const next = newEpoch();
+  setAppState(db, EPOCH_KEY, next);
+  return next;
 }
 
 function secret(): string {
@@ -44,7 +56,7 @@ export function verifySessionValue(value: string | undefined, now: Date = new Da
   if (!key || !value || value.length > 200) return false;
   const parts = value.split(".");
   if (parts.length !== 5 || parts[0] !== "v2") return false;
-  if (parts[1] !== String(sessionEpoch())) return false;
+  if (parts[1] !== sessionEpoch()) return false;
   const exp = Number(parts[2]);
   if (!Number.isFinite(exp) || exp <= now.getTime()) return false;
   const want = Buffer.from(sign(parts.slice(0, 4).join("."), key));

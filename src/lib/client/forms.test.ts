@@ -2,16 +2,22 @@ import { describe, expect, it } from "vitest";
 import { AnswerRequestSchema, JoinRequestSchema } from "@/lib/api/contracts";
 import { DEMO_INSIDER_PAGE } from "@/lib/api/demo-fixture";
 import { validateStart } from "@/components/home/StartForm";
-import { buildAnswer } from "./answer-form";
+import { UPFRONT_FIELDS, buildAnswer } from "./answer-form";
 import { joinBody, parseSlot } from "./join";
 
 const questions = DEMO_INSIDER_PAGE.state === "open" ? DEMO_INSIDER_PAGE.questions : [];
 
 describe("insider answer form", () => {
-  it("requires only `again`", () => {
-    expect(buildAnswer(questions, {}, "")).toEqual({ ok: false, missing: "again" });
-    const r = buildAnswer(questions, { again: "unsure" }, "  ");
-    expect(r).toEqual({ ok: true, body: { again: "unsure" } });
+  it("requires only the rate; again is optional", () => {
+    expect(buildAnswer(questions, {}, "")).toEqual({ ok: false, missing: "rate_range" });
+    expect(buildAnswer(questions, { again: "yes" }, "")).toEqual({ ok: false, missing: "rate_range" });
+    const r = buildAnswer(questions, { rate_range: "$1,500-$2,000" }, "  ");
+    expect(r).toEqual({ ok: true, body: { rateRange: "$1,500-$2,000" } });
+    if (r.ok) expect(AnswerRequestSchema.safeParse(r.body).success).toBe(true);
+  });
+
+  it("asks only the rate up front", () => {
+    expect(UPFRONT_FIELDS).toEqual(["rate_range"]);
   });
 
   it("maps every tapped label verbatim to its AnswerRequest key and trims the note", () => {
@@ -32,8 +38,8 @@ describe("insider answer form", () => {
     expect(AnswerRequestSchema.safeParse(r.body).success).toBe(true);
   });
 
-  it("rejects an `again` value outside the enum", () => {
-    expect(buildAnswer(questions, { again: "maybe" }, "").ok).toBe(false);
+  it("drops an `again` value outside the enum", () => {
+    expect(buildAnswer(questions, { rate_range: "Under $500", again: "maybe" }, "")).toEqual({ ok: true, body: { rateRange: "Under $500" } });
   });
 });
 

@@ -206,9 +206,24 @@ export function listStalledRoutesAwaitingReroute(db: Db, stalledBeforeIso: strin
          AND EXISTS (SELECT 1 FROM events e
                      WHERE e.check_id = r.check_id AND e.type = 'route.stalled'
                        AND json_extract(e.payload_json, '$.routeId') = r.id AND e.ts <= ?)
+         AND NOT EXISTS (SELECT 1 FROM app_state s WHERE s.key = ? || r.id)
        ORDER BY r.id`,
     )
-    .all(stalledBeforeIso) as RouteRow[];
+    .all(stalledBeforeIso, NO_REROUTE_PREFIX) as RouteRow[];
+}
+
+const NO_REROUTE_PREFIX = "no_reroute_candidate:";
+
+/**
+ * Remember that a stalled route has no candidate left, so the scheduler stops re-ranking it
+ * every tick (merge-review note 3). In app_state, so it is restart-safe; reset clears it.
+ */
+export function markNoRerouteCandidate(db: Db, routeId: string, atIso: string): void {
+  setAppState(db, NO_REROUTE_PREFIX + routeId, atIso);
+}
+
+export function hasNoRerouteCandidate(db: Db, routeId: string): boolean {
+  return getAppState(db, NO_REROUTE_PREFIX + routeId) !== undefined;
 }
 
 /**
@@ -244,7 +259,8 @@ export interface NewAnswer {
   /** One-tap label, stored verbatim (e.g. "46-75 days (net-60)"). */
   daysToPayLabel?: string | null;
   contact?: string | null;
-  again: AgainValue;
+  /** Optional since migration 5. */
+  again?: AgainValue | null;
   redFlags?: string | null;
   note?: string | null;
   createdAt?: string;
@@ -267,7 +283,7 @@ export function insertAnswer(db: Db, a: NewAnswer): AnswerRow {
     rate_range: a.rateRange ?? null,
     days_to_pay: a.daysToPay ?? parseDaysToPayOption(a.daysToPayLabel),
     contact: a.contact ?? null,
-    again: a.again,
+    again: a.again ?? null,
     red_flags: a.redFlags ?? null,
     note: a.note ?? null,
     created_at: a.createdAt ?? new Date().toISOString(),

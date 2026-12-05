@@ -2,7 +2,7 @@
 // MutualPage / InsiderPage bodies. A token is a route token (token_mutual for /f and
 // forward, token_insider for /a and answer) or a judge's creator token from /api/join,
 // which resolves to that judge's newest route in the matching role (A = mutual, B = insider).
-import type { InsiderPage, JudgeSlot, MutualPage } from "@/lib/api/contracts";
+import { ANSWER_QUESTION_ORDER, type InsiderPage, type JudgeSlot, type MutualPage } from "@/lib/api/contracts";
 import type { Question } from "@/lib/llm/schemas";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import type { Db } from "@/lib/db/open";
@@ -18,7 +18,8 @@ import {
 } from "@/lib/db/queries";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import type { CreatorRow, RouteRow } from "@/lib/db/types";
-import { designQuestions } from "@/lib/llm";
+import { designQuestions, isLlmError } from "@/lib/llm";
+import { emitAiStep, hasAiStep, withAiSource } from "./ai-steps";
 import { mutualIdOf } from "./checks";
 import { notFound } from "./errors";
 import { fallbackIntro, introForRoute } from "./intro";
@@ -85,12 +86,47 @@ export async function mutualPage(db: Db, token: string): Promise<MutualPage> {
 
 /** Used when designQuestions fails (no key, demo_miss): the rehearsed one-tap set. */
 export function defaultQuestions(brandName: string, requesterName: string): Question[] {
-  return [
+  return orderQuestions([
     { id: "rate", field: "rate_range", label: `What did ${brandName} pay per post?`.slice(0, 120), options: ["Under $500", "$500-$1,500", "$1,500-$2,000", "$2,000+"] },
     { id: "pay", field: "days_to_pay", label: "How long did they take to pay?", options: ["Under 30 days", "30-45 days", "46-75 days (net-60)", "75+ days"] },
     { id: "who", field: "contact", label: `Who should ${requesterName} ask for?`.slice(0, 120), options: ["The brand's partnerships team", "Their agency", "Not sure"] },
     { id: "again", field: "again", label: "Would you work with them again?", options: ["yes", "no", "unsure"] },
-  ];
+  ]);
+}
+
+/** ANSWER_QUESTION_ORDER: rate (the one required tap), contact, then the optional rest. Stable. */
+export function orderQuestions(questions: readonly Question[]): Question[] {
+  const rank = (q: Question) => {
+    const i = (ANSWER_QUESTION_ORDER as readonly string[]).indexOf(q.field);
+    return i === -1 ? ANSWER_QUESTION_ORDER.length : i;
+  };
+  return questions
+    .map((q, i) => ({ q, i }))
+    .sort((a, b) => rank(a.q) - rank(b.q) || a.i - b.i)
+    .map((x) => x.q);
+}
+
+/** The model's questions for this check, plus a one-time ai.step; the rehearsed set on any failure. */
+async function questionsFor(db: Db, checkId: string, brandId: string, goal: string, insiderName: string, fallback: () => Question[]): Promise<Question[]> {
+  const ref = buildBrandRef(db, brandId);
+  if (!ref) return fallback();
+  try {
+    const { value, source } = await withAiSource(() => designQuestions(ref, goal));
+    const questions = orderQuestions(value).slice(0, 5);
+    if (source && !hasAiStep(db, checkId, "ai_questions")) {
+      emitAiStep(db, checkId, {
+        id: "ai_questions",
+        step: "designQuestions",
+        source,
+        summary: `Wrote ${questions.length} one-tap questions for ${insiderName}`,
+        details: questions.map((q) => ({ text: q.label, reason: null })),
+      });
+    }
+    return questions;
+  } catch (err) {
+    if (!isLlmError(err)) console.error(`[ai] check ${checkId}: designQuestions failed`);
+    return fallback();
+  }
 }
 
 export async function insiderPage(db: Db, token: string): Promise<InsiderPage> {
@@ -102,13 +138,9 @@ export async function insiderPage(db: Db, token: string): Promise<InsiderPage> {
   const brandName = getBrand(db, check.brand_id)?.name ?? "the brand";
   const requester = getCreator(db, check.requester_id);
   const state = route.status === "pending" || route.status === "forwarded" ? "open" : route.status === "answered" ? "answered" : "closed";
-  let questions: Question[];
-  try {
-    const ref = buildBrandRef(db, check.brand_id);
-    questions = ref ? (await designQuestions(ref, check.goal)).slice(0, 5) : defaultQuestions(brandName, requester?.name ?? "they");
-  } catch {
-    questions = defaultQuestions(brandName, requester?.name ?? "they");
-  }
+  const questions = await questionsFor(db, check.id, check.brand_id, check.goal, creatorName(db, route.insider_id), () =>
+    defaultQuestions(brandName, requester?.name ?? "they"),
+  );
   const mutualId = mutualIdOf(route);
   return {
     state,

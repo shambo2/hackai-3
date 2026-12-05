@@ -81,3 +81,69 @@ Also noted: `/admin` says "Presenting through the tunnel? Open this page on the 
 
 ### Previous gaps: closed / still open
 - No previous judge entry (the Block 1 judge was waived because nothing could be demoed). From PROGRESS carry-over: the `/f` demo_miss intro fallback is closed (`src/lib/server/intro.ts`); the routes panel at 1280×720 is closed (no nested scroll seen, but the map is now the casualty); projector contrast ≥7:1 is still open (Block 9).
+
+## 2026-12-05 10:16 — After Block 3 (block/3-demo-strength @ ab4059f)
+
+Walked on my own fixture dev server: a `git archive` of ab4059f in the scratchpad, `NEXT_PUBLIC_USE_FIXTURE=1`, port 3247, stopped afterwards. The only change to the copy was `turbopack.root`, so the node_modules junction resolves. Route: `/` → Find insiders → full compressed run → `/check/demo-end` (Show brief) at 1440×900 and 1280×720 → `/f` and `/a` at 375×812, including the rate tap and Send. Unit tests on that copy: 51 files, 459 tests, all pass. The OpenRouter key is still unset. As before, the fixture server skips the real API and SSE, so the real path is judged from tests and code.
+
+### Scorecard
+| Criterion | Score | Why |
+| --- | --- | --- |
+| Functionality | 7 (+1) | Every beat plays with no dead ends. `/a` requires the rate tap and says "Pick one to send your answer." if you skip it. The headline narrates each phase ("Noor didn't answer, trying another path", "Writing your brief"). Still fixture-only, and no model call has ever run. |
+| Creativity | 8 (+1) | Three beats together: the board says "Matched 4 of 5 records" with a reason per record; code visibly removes the uncited line; the 6-claim offer verdicts come contradicted first. That's a distinct shape from the intro-tool crowd. |
+| Requirements | 8 (+1) | Pick the brand; see "Judge B via Judge A"; talking points cite the live insider ([1] = Judge B's answer); reach the goal with the brief and the intro through Judge A. The insider's one tap now feeds the "Ask for" line. |
+| Best Design | 7 (+1) | The map reads at both sizes: lit-path labels only, "You" instead of a full name, nothing overlaps. Ties now read "strong tie" or "medium tie". All 6 claims fit at 1280×720. Weak spots: the brief folds to a one-line bar at the climax, "Share brief" appears twice, and contradicted claims are truncated with the reason hidden. |
+| Most AI Native | 6 (+2) | The strip shows what the AI did (read the brand, matched records with reasons, wrote questions, drafted lines, dropped uncited, checked claims), and code-run steps carry a "(code)" tag. With no key, the real server will honestly say "demo", which tells the room it's templates. The fixture's "all cached" is not what the room would see. The dropped line ("bonuses for reels over 50K views") is planted on purpose in the demo brief. |
+| Best for Creators | 7 (=) | The outcome is concrete: $1,800, go direct, Dana, the agency paid 97 days late, and a scam offer taken apart. But a creator still can't plug in their own network (F13/F14 not built). |
+| Overall (finalist likelihood) | 7 (+1) | A solid finalist demo once the AI labels can truthfully say cached or live. |
+
+### Demo walk
+| Time | Step | works/fallback/broken | Notes |
+| --- | --- | --- | --- |
+| 0:00–0:30 | Hook | works | Unchanged clean start page. |
+| 0:30–1:00 | Pick target | works (fixture); on the real server the parse is a DEMO_MODE fixture, labelled "demo" | Type + Enter, "Finding insiders…" on the button, board in about 2 s. |
+| 1:00–1:45 | Insiders + paths | works | "3 insiders, 3 warm paths". The strip starts with "Read the brand → Matched 4 records"; tapping it lists 4 matches, each with a reason ("Glow Agency runs Lumen Skincare's creator deals"). Chips say "Invoice to Lumen Skincare 6w" with no amount. Ties read in words. |
+| 1:45–2:30 | Judge A forwards, Judge B answers | works | `/f`: "Why Judge B: Judge B sent Lumen Skincare an invoice 40 days ago" (no $). 1 tap. `/a`: rate is required (4 bands); "Who should Riley ask for? (optional)" sits right below; Send is sticky. That's 2 taps, or 3 with Dana. In dev, Sending took about 5 s; recheck on `next start`. |
+| 2:30–3:00 | Stall → reroute, late answer | works (scripted timers) | Headline "Noor didn't answer, trying another path", Rerouted chip, "Trying Dev Arora through Owen Takahashi instead." Readable at 1280×720. |
+| 3:00–3:30 | Brief + intro | fallback (DEMO_MODE, labelled "demo" on the real server) | "Writing your brief": lines arrive one by one, then the struck-through "Lumen usually pays bonuses for reels over 50K views. — removed: no source". |
+| 3:30–4:00 | Offer red flags | works (fixture); fallback on the real server (fixture `checkOffer`) | 6 claims, contradicted first: official partner, net-15, $149 fee contradicted; $2,500, Dana approval, 24 h unverified, each with a source number. Once the offer starts, the brief folds to "Your brief · 3 talking points [Share brief] [Show]". |
+
+The timing budget is unchanged at about 3:50. One script risk: if Judge B taps only the $1,500–$2,000 band, their answer card shows the band, not "$1,800, net-60" as `DEMO_RUNBOOK.md` line 113 promises. The brief's "$1,800" then comes from the invoice citation.
+
+### Scope F1–F16
+Unchanged since Block 2: F1–F11 done, F12 done (now the full 6-claim check), F13 and F14 missing (Block 8), F15 partial (seeded public facts), F16 missing. No F3–F10 alerts.
+
+### Judge objections
+| Objection | Answer today | Shown on screen? |
+| --- | --- | --- |
+| "Will insiders answer?" | One tap through a friend; watch Judge B. | Yes. |
+| "Where does the network come from?" | Seeded; evidence sources are planned. | No (F13/F14 missing). |
+| "Isn't this Clara?" | A person, a path, and cited points, for an unreviewed agency too. | Yes: the Glow Agency line, plus offer claims checked against insiders. |
+| "Is the AI making things up?" | Every line is cited; uncited lines are removed by code. | Yes: the struck-through line "removed: no source", and "Dropped 1 uncited (code)" in the strip. |
+| "Connector app?" | The brief is the product. | Partly: at the close the brief is folded behind "Show". |
+| "Is any AI actually running?" | The strip names the source of every step. | Honest, but without a key the label reads "demo". The answer improves only with the key and a warm cache. |
+| "You leaked my invoice to my friend." | Amounts are hidden until the insider answers. | Closed: no $ on the board chips or on `/f`. |
+| "Was that dropped line a real hallucination?" | New risk: it's a planted demo line. | Say "the drafter is told to stay grounded; here's the guard catching one" only if a live or cached model produced it. |
+
+### Top 3 gaps (ranked by score gain per hour)
+1. **Make the AI labels say cached or live, not demo.** Moves Most AI Native +1.5 and Overall +0.5; est. 1 h after the key. Owners: user (key), llm-engineer (warm with the judge names), demo-ops (verify).
+   - Set `OPENROUTER_API_KEY`, run `npm run demo:warm` / `warm.ps1` with the server's real inputs.
+   - Walk the real server (`next build && next start`, SSE on localhost) and confirm the strip reads "cached" for every LLM step and "code" for grounding.
+   - If the model never drafts an uncited line, keep the planted one only with a label the presenter can defend, or show "Every line cited".
+2. **The runbook doesn't match the taps.** Moves Functionality +0.5 by de-risking; est. 0.5 h; owner: demo-ops.
+   - Write Judge B's exact taps in `DEMO_RUNBOOK.md` ("$1,500–$2,000, then Dana, then Send"), and change the expected card to what those taps produce.
+   - Print `DEMO_OFFER_TEXT` verbatim so the presenter pastes the text DEMO_MODE matches.
+   - Rehearse once with two real phones over the tunnel on the production build.
+3. **The climax hides the product.** Moves Best Design +0.5 to +1 and Requirements (the brief is visible at the close); est. 1 h; owners: ui-designer, then frontend-engineer.
+   - At the offer beat the brief folds to one line and "Share brief" appears twice.
+   - Keep the 3 talking points visible as a compact list beside or above the claims.
+   - Show a one-line reason under each contradicted claim instead of a truncated quote.
+   - Keep a single Share CTA.
+
+Next after these: F14 hashed-CSV upload, so a creator can answer "where does my network come from" on screen (Best for Creators +1, est. 2–3 h, backend-data + frontend-engineer).
+
+### Previous gaps (from 06e0e15): closed / still open
+1. Judge B's tap and the privacy leak: **closed on screen**. Rate required, contact optional and visible, amounts hidden on the board and `/f`. **Still open:** the runbook still promises "$1,800, net-60" on the card and doesn't print the offer text.
+2. AI invisible: **closed on screen**. The strip has reasons, the struck-through dropped line works, the 6-claim offer plays contradicted first, and the source labels are honest. **Still open:** no key and an empty cache, so the real demo will say "demo".
+3. Projector map: **closed**. No label collisions at 1440×900 or 1280×720, tie strength in words, all 6 claims fit at 1280×720.
+- Others: `/admin` tunnel hint **closed** (string gone). Mono IDs on the answer card **closed**. The blank frame after Forward was not rechecked this round (dev build).

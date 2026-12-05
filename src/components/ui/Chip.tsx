@@ -4,6 +4,8 @@ import { Icon, type IconName } from "./Icon";
 import {
   evidenceLabel,
   tieLabel,
+  tieStrength,
+  tieStrengthLabel,
   type EvidenceType,
   type TieType,
 } from "./tokens";
@@ -137,7 +139,7 @@ const tieIcon: Record<TieType, IconName> = {
 
 export interface TieBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
   type: TieType;
-  /** Tie weight 0..1, shown as a percentage. */
+  /** Tie weight 0..1, shown as a plain word: strong / medium / weak tie. */
   weight?: number;
   size?: "sm" | "md";
   /** Size to content; the label never truncates (board path trails). */
@@ -154,8 +156,17 @@ export function TieBadge({ type, weight, size = "sm", fit, labelClassName, ...re
       icon={tieIcon[type]}
       size={size}
       variant="outline"
-      title={weight !== undefined ? `${tieLabel[type]} ${Math.round(weight * 100)}%` : tieLabel[type]}
-      trailing={weight !== undefined ? `${Math.round(weight * 100)}%` : undefined}
+      title={weight !== undefined ? `${tieLabel[type]}, ${tieStrengthLabel[tieStrength(weight)]} (how well they know each other)` : tieLabel[type]}
+      trailing={
+        weight !== undefined ? (
+          <>
+            <span aria-hidden className={cn("mr-1.5", labelClassName)}>
+              ·
+            </span>
+            {tieStrengthLabel[tieStrength(weight)]}
+          </>
+        ) : undefined
+      }
       fit={fit}
       labelClassName={labelClassName}
       {...rest}

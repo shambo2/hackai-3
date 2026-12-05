@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Button,
   Card,
   Disclosure,
   EmptyState,
@@ -13,10 +14,12 @@ import {
   Panel,
   Skeleton,
   SkeletonText,
+  SHORT_BOARD_QUERY,
   StatusPill,
   Theme,
   buttonClasses,
   cn,
+  useMediaQuery,
   type LiveState,
 } from "@/components/ui";
 import type { BoardSnapshot, OfferFlag, RouteStatus } from "@/lib/api/contracts";
@@ -28,6 +31,7 @@ import { newsEntries } from "@/lib/client/news";
 import { BriefList, FlagList } from "@/components/brief/BriefList";
 import { NewsFeed } from "./FeedPanel";
 import { GraphMapLazy } from "./GraphMapLazy";
+import { AiStrip } from "./AiStrip";
 import { OfferBox } from "./OfferBox";
 import { RoutesPanelBody, RoutesSkeleton } from "./RoutesPanel";
 
@@ -54,7 +58,9 @@ const liveLabel: Record<ConnState, string> = {
  */
 const GRID = "grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] min-[1680px]:gap-6";
 /** Hidden-scrollbar column: wheel and focus still reach old items, nothing looks scrollable. */
-const NEWS_COL = "flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden min-[1680px]:gap-6";
+/** An offer the stream shows with no flags reads "Nothing to check" only after this long. */
+const OFFER_QUIET_MS = 30_000;
+const NEWS_COL ="flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden min-[1680px]:gap-6";
 
 export function Board({ checkId }: { checkId: string }) {
   const state = useBoardStream(checkId);
@@ -170,18 +176,55 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
   const { check, target, brief } = snapshot;
   const briefStarted = check.stage === "writing_brief" || check.stage === "done" || brief.items.length > 0;
 
-  const [offerState, setOfferState] = useState<{ checking: boolean; text: string | null; flags: OfferFlag[] }>({ checking: false, text: null, flags: [] });
+  const [offerState, setOfferState] = useState<{ checking: boolean; text: string | null; flags: OfferFlag[]; empty: boolean }>({ checking: false, text: null, flags: [], empty: false });
   const flags = snapshot.offerFlags.length ? snapshot.offerFlags : offerState.flags;
   const offerText = offerState.text ?? check.offerText;
   const hasOffer = offerState.checking || flags.length > 0 || check.offerText !== null;
+  // The stream has no "offer done" event: an offer with no flags yet is still being checked.
+  // "Nothing to check" only after our own paste came back empty, or the stream stayed quiet.
+  const [offerSeen, setOfferSeen] = useState<{ text: string; at: number } | null>(null);
+  if (check.offerText && offerSeen?.text !== check.offerText) setOfferSeen({ text: check.offerText, at: now });
+  const offerQuiet = offerSeen !== null && now - offerSeen.at > OFFER_QUIET_MS;
+  const offerEmpty = flags.length === 0 && !offerState.checking && (offerState.empty || offerQuiet);
+  const offerActive = hasOffer && briefStarted;
+  const [briefOpen, setBriefOpen] = useState(false);
   // The paste box stays mounted while checking (so a failure can show its message), gone once flags exist.
   const showOfferBox = flags.length === 0 && check.offerText === null;
 
   const news = useMemo(() => newsEntries(snapshot, stalls), [snapshot, stalls]);
   const sources = useMemo(() => indexSources(brief.items, flags), [brief.items, flags]);
   const anchors = useMemo(() => new Set(snapshot.answers.map((a) => a.id)), [snapshot.answers]);
+  // Projector heights (720, 900): one-line claims so all six fit without scrolling.
+  const shortScreen = useMediaQuery(SHORT_BOARD_QUERY);
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  // The close on a desktop board: compact brief above compact claims, all in view.
+  const closeCompact = offerActive && desktop && !briefOpen;
+  const claimDensity = desktop && (offerActive || shortScreen) ? "compact" : "full";
+  const offerBody = (
+    <div className={cn("flex flex-col", closeCompact ? "gap-2" : "gap-3")} aria-live="polite">
+      {/* Desktop board: the pasted text shrinks to one line (full text on hover) so all the claims fit without scrolling. */}
+      {/* 1280x720 close: the claims already quote the offer, so the pasted text goes (full text on the heading's hover). */}
+      {offerText && !(closeCompact && shortScreen) ? (
+        <p className="text-caption text-ink-muted text-pretty lg:line-clamp-1" title={offerText}>
+          &ldquo;{offerText}&rdquo;
+        </p>
+      ) : null}
+      {flags.length ? (
+        <FlagList flags={flags} anchors={anchors} sources={sources} density={claimDensity} />
+      ) : offerEmpty ? (
+        <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
+      ) : (
+        <div aria-busy className="flex flex-col gap-3">
+          <p className="text-caption text-ink-muted">Checking each claim against what insiders said…</p>
+          <SkeletonText lines={2} />
+        </div>
+      )}
+    </div>
+  );
   const live = activeRoutes(snapshot);
-  const statuses = [...new Set(snapshot.routes.map((r) => r.status))] as RouteStatus[];
+  // Once the brief is being written nobody is waiting on a path, so "Pending" leaves the legend.
+  const waiting = check.stage === "finding_insiders" || check.stage === "waiting_for_answers";
+  const statuses = ([...new Set(snapshot.routes.map((r) => r.status))] as RouteStatus[]).filter((s) => waiting || s !== "pending");
 
   const hasNews = news.length > 0 || briefStarted || hasOffer;
   // Paths stay on screen until the brief is ready.
@@ -190,7 +233,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
 
   // Newest on top, always in view: when something new lands at the top, bring the column back up.
   const newsCol = useRef<HTMLDivElement>(null);
-  const top = hasOffer ? "offer" : briefStarted ? "brief" : (news[0]?.key ?? "none");
+  const top = briefStarted ? "brief" : hasOffer ? "offer" : (news[0]?.key ?? "none");
   const topKey = `${top}:${flags.length}:${brief.ready}`;
   useEffect(() => {
     newsCol.current?.scrollTo({ top: 0 });
@@ -201,7 +244,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
       as="section"
       padding="none"
       aria-labelledby="map-h"
-      className={cn("relative h-80 shrink-0 overflow-hidden lg:h-auto lg:min-h-64 lg:flex-1")}
+      className={cn("relative h-80 shrink-0 overflow-hidden lg:h-auto lg:min-h-80 lg:flex-1")}
     >
       <h2 id="map-h" className="sr-only">
         Network map
@@ -245,6 +288,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
           )
         }
       />
+      <AiStrip steps={snapshot.aiSteps ?? []} />
       {check.stage === "failed" ? (
         <ErrorState
           layout="inline"
@@ -263,8 +307,9 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
         <div className={cn("flex min-h-0 min-w-0 flex-col gap-4 min-[1680px]:gap-6", hasNews ? "lg:col-span-5" : "lg:col-span-7")}>
           {map}
           {hasNews && showPaths ? (
-            <Card as="section" padding="sm" aria-labelledby="routes-h" className="flex shrink-0 flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-3">
+            <Card as="section" padding="sm" aria-labelledby="routes-h" className="relative flex shrink-0 flex-col gap-2">
+              {/* 1280x720: the map keeps 320 px; the pills already say each path's state, so this label goes to screen readers. */}
+              <div className="flex items-baseline justify-between gap-3 [@media(max-height:799px)]:sr-only">
                 <h2 id="routes-h" className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
                   Warm paths
                 </h2>
@@ -291,35 +336,49 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
             </Panel>
           ) : null}
 
-          {hasOffer ? (
-            <Panel tone="focus" title="Offer check" headingId="offer-h" className="shrink-0">
-              <div className="flex flex-col gap-3" aria-live="polite">
-                {offerText ? <p className="text-caption text-ink-muted text-pretty">&ldquo;{offerText}&rdquo;</p> : null}
-                {flags.length ? (
-                  <FlagList flags={flags} anchors={anchors} sources={sources} />
-                ) : offerState.checking ? (
-                  <div aria-busy className="flex flex-col gap-3">
-                    <p className="text-caption text-ink-muted">Checking each claim against what insiders said…</p>
-                    <SkeletonText lines={2} />
-                  </div>
-                ) : (
-                  <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
-                )}
+          {/*
+            The close (desktop): once the offer check runs, the brief stays on screen as a compact list
+            (one line per talking point, citations visible) right above the claims, so the payoff and
+            the red flags read together without scrolling. Expand opens the full brief again.
+            Share brief lives only in the header, once.
+          */}
+          {briefStarted && closeCompact ? (
+            <Card as="section" tone="focus" padding="sm" aria-labelledby="brief-compact-h" className="flex shrink-0 flex-col gap-1">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="brief-compact-h" className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
+                  Your brief
+                </h2>
+                <Button variant="ghost" size="sm" iconEnd="chevronDown" onClick={() => setBriefOpen(true)} aria-controls="brief-panel" aria-expanded={false}>
+                  Expand
+                </Button>
               </div>
-            </Panel>
+              <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} density="compact" animate={false} />
+            </Card>
           ) : null}
-
           {briefStarted ? (
-            <Panel tone={hasOffer ? undefined : "focus"} title={brief.ready ? "Your brief" : "Writing your brief…"} headingId="brief-h" className="shrink-0">
+            <Panel
+              id="brief-panel"
+              tone="focus"
+              title={brief.ready ? "Your brief" : "Writing your brief…"}
+              headingId="brief-h"
+              className={cn("shrink-0", closeCompact && "hidden")}
+              aside={
+                offerActive && desktop && briefOpen ? (
+                  <Button variant="ghost" size="sm" onClick={() => setBriefOpen(false)} aria-controls="brief-panel" aria-expanded>
+                    Compact
+                  </Button>
+                ) : null
+              }
+            >
               <div className="flex flex-col gap-4" aria-live="polite">
-                <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={1} />
+                <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} />
                 {brief.ready && (intro?.intro || showOfferBox) ? (
                   <div className="flex flex-wrap items-start gap-3">
                     {showOfferBox ? (
                       <OfferBox
                         checkId={checkId}
-                        onChecking={(text) => setOfferState({ checking: true, text, flags: [] })}
-                        onFlags={(f) => setOfferState((s) => ({ ...s, checking: false, flags: f }))}
+                        onChecking={(text) => setOfferState({ checking: true, text, flags: [], empty: false })}
+                        onFlags={(f) => setOfferState((s) => ({ ...s, checking: false, flags: f, empty: f.length === 0 }))}
                         onFailed={() => setOfferState((s) => ({ ...s, checking: false, text: null }))}
                       />
                     ) : null}
@@ -332,6 +391,20 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
                   </div>
                 ) : null}
               </div>
+            </Panel>
+          ) : null}
+
+          {/* The brief stays on top (the payoff); the offer check sits right under it. */}
+          {hasOffer && closeCompact ? (
+            <Card as="section" padding="sm" aria-labelledby="offer-h" className="flex shrink-0 flex-col gap-2">
+              <h2 id="offer-h" title={offerText ?? undefined} className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
+                Offer check
+              </h2>
+              {offerBody}
+            </Card>
+          ) : hasOffer ? (
+            <Panel tone={briefStarted ? undefined : "focus"} title="Offer check" headingId="offer-h" className="shrink-0">
+              {offerBody}
             </Panel>
           ) : null}
 

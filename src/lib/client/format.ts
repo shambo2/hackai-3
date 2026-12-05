@@ -20,6 +20,12 @@ export function stageHeadline(s: BoardSnapshot): string {
         : `Looking for creators who worked with ${brand}`;
     case "waiting_for_answers": {
       const answered = s.routes.filter((r) => r.status === "answered").length;
+      // A stall is a beat, not a count going backwards: say what happens next.
+      const stalled = s.routes.find((r) => r.status === "stalled");
+      if (stalled) {
+        const who = firstName(stalled.insiderName);
+        return `${who} ${stalled.stallReason === "unsure" ? "wasn't sure" : "didn't answer"}, trying another path`;
+      }
       const live = activeRoutes(s).length;
       if (answered) return `${plural(answered, "answer")} in, ${live - answered} still on the way`;
       return `${plural(s.insiders.length, "insider")}, ${plural(live, "warm path")}`;
@@ -32,6 +38,8 @@ export function stageHeadline(s: BoardSnapshot): string {
       return "This check stopped";
   }
 }
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /** Short subline under the headline: the next thing that happens. */
 export function stageSubline(s: BoardSnapshot): string {
@@ -95,4 +103,16 @@ export function formatDate(iso: string): string {
 export function optionLabel(field: string, option: string): string {
   if (field !== "again") return option;
   return option === "yes" ? "Yes" : option === "no" ? "No" : option === "unsure" ? "Not sure" : option;
+}
+
+/**
+ * The exact dollar figure an insider quoted in their note ("Paid $1,800, net-60"), so the
+ * answer shows $1,800 instead of only the tapped range. Null when the note quotes none.
+ */
+export function quotedAmount(note: string | null | undefined): string | null {
+  const m = note?.match(/\$\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(\s?[kK]\b)?/);
+  if (!m) return null;
+  const n = Math.round(Number(m[1].replace(/,/g, "")) * (m[2] ? 1000 : 1));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return `$${n.toLocaleString("en-US")}`;
 }

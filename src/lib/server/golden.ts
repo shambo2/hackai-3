@@ -82,5 +82,27 @@ export function loadGolden(db: Db): GoldenFile {
   if (!getCreator(db, r.data.check.requesterId) || !getBrand(db, r.data.check.brandId)) {
     throw new ApiFailure("conflict", "The golden run does not match the seeded network. Save it again.");
   }
+  if (leaksBeforeAnswer(r.data.events)) {
+    throw new ApiFailure(
+      "conflict",
+      "The golden run was saved before private details were hidden until an insider answers. Run a new rehearsal and save the golden run again.",
+    );
+  }
   return r.data;
+}
+
+/**
+ * Privacy (Block 3): true if any insider.found shows unredacted chips before that insider's
+ * answer (route.answered / route.stalled carrying their answer) in the run.
+ */
+export function leaksBeforeAnswer(events: readonly BoardEvent[]): boolean {
+  const answered = new Set<string>();
+  for (const e of events) {
+    if ((e.type === "route.answered" || e.type === "route.stalled") && e.payload.answer) answered.add(e.payload.answer.insiderId);
+    if (e.type === "answer.added") answered.add(e.payload.answer.insiderId);
+    if (e.type === "insider.found" && !answered.has(e.payload.insider.id)) {
+      if (e.payload.insider.evidence.some((c) => !c.redacted || c.amountUsd !== null || c.daysToPay !== null)) return true;
+    }
+  }
+  return false;
 }

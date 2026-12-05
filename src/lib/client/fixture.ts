@@ -6,6 +6,8 @@
  * finished board; any other id starts right after check.created and the fixture stream
  * plays the rest of DEMO_EVENTS with compressed timing.
  * Phone tokens: a token starting with "wait" returns the waiting state.
+ * AI sources: the fixture's AI steps are "cached"; add ?aiSource=demo (every model step a
+ * demo template) or ?aiSource=demo-brief (only the brief fell back) to see the "(demo)" tags.
  */
 import { applyEvents } from "@/lib/api/board-reducer";
 import type {
@@ -33,6 +35,31 @@ import {
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+export type FixtureAiSource = "demo" | "demo-brief" | null;
+
+/** Rewrite the fixture's ai.step sources (code steps stay code). Pure; unit-tested. */
+export function withAiSource(events: readonly BoardEvent[], mode: FixtureAiSource): BoardEvent[] {
+  if (!mode) return [...events];
+  return events.map((e) => {
+    if (e.type !== "ai.step") return e;
+    const step = e.payload.step;
+    if (step.source === "code") return e;
+    if (mode === "demo-brief" && step.step !== "synthesizeBrief") return e;
+    return { ...e, payload: { ...e.payload, step: { ...step, source: "demo" } } } as BoardEvent;
+  });
+}
+
+function aiSourceParam(): FixtureAiSource {
+  if (typeof window === "undefined") return null;
+  const v = new URLSearchParams(window.location.search).get("aiSource");
+  return v === "demo" || v === "demo-brief" ? v : null;
+}
+
+/** DEMO_EVENTS as this page should play them (see ?aiSource above). */
+function events(): BoardEvent[] {
+  return withAiSource(DEMO_EVENTS, aiSourceParam());
+}
+
 export const FIXTURE_END_ID = "demo-end";
 
 /** Number of events folded into the first snapshot (check.created only, unless "end"). */
@@ -48,7 +75,7 @@ export async function createCheck(_body: CreateCheckRequest) {
 
 export async function getCheck(id: string): Promise<BoardSnapshot> {
   await wait(200);
-  const snap = applyEvents(null, DEMO_EVENTS.slice(0, fixtureStartCount(id)));
+  const snap = applyEvents(null, events().slice(0, fixtureStartCount(id)));
   if (!snap) throw new Error("fixture: empty board");
   return snap;
 }
@@ -59,8 +86,9 @@ export async function getCheck(id: string): Promise<BoardSnapshot> {
  */
 export function fixtureTimeline(afterId: number): { delay: number; event: BoardEvent }[] {
   const out: { delay: number; event: BoardEvent }[] = [];
-  let prev = DEMO_EVENTS.find((e) => e.id === afterId)?.ts ?? DEMO_EVENTS[0].ts;
-  for (const e of DEMO_EVENTS) {
+  const all = events();
+  let prev = all.find((e) => e.id === afterId)?.ts ?? all[0].ts;
+  for (const e of all) {
     if (e.id <= afterId) continue;
     const gap = (Date.parse(e.ts) - Date.parse(prev)) / 6;
     const delay = e.type === "route.rerouted" ? DEMO_TIMING.rerouteGap.defaultMs : Math.max(250, Math.min(2500, gap));

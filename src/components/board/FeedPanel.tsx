@@ -2,7 +2,7 @@
 
 import { AnswerCard, Feed, FeedItem } from "@/components/ui";
 import type { Route } from "@/lib/api/contracts";
-import { relativeTime } from "@/lib/client/format";
+import { quotedAmount, relativeTime } from "@/lib/client/format";
 import type { NewsEntry } from "@/lib/client/news";
 
 function stallAction(r: Route): string {
@@ -52,16 +52,15 @@ export function NewsFeed({ entries, fresh, now }: { entries: readonly NewsEntry[
           >
             <AnswerCard
               id={a.id}
-              answerId={a.id}
-              rate={a.rateRange ?? undefined}
+              // No ids or names in the footer: the row above already says who answered and via whom.
+              answerId=""
+              rate={quotedAmount(a.note) ?? a.rateRange ?? undefined}
               daysToPay={a.daysToPay ?? undefined}
               daysToPayLabel={a.daysToPayLabel ?? undefined}
               contact={a.contact ?? undefined}
               again={a.again}
               redFlags={a.redFlags ?? undefined}
               note={a.note ?? undefined}
-              author={a.insiderName}
-              via={a.viaName ?? undefined}
             />
           </FeedItem>
         );

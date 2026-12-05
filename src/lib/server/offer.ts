@@ -8,22 +8,38 @@ import { getCheck, setCheckOfferText } from "@/lib/db/queries";
 import { checkOffer, isLlmError } from "@/lib/llm";
 import { emit } from "./emit";
 import { ApiFailure, notFound } from "./errors";
-import { takeOfferSlot } from "./limits";
+import { emitAiStep, plural, withAiSource } from "./ai-steps";
+import { releaseOfferSlot, takeOfferAttempt, takeOfferSlot } from "./limits";
 import { buildCheckOfferInput, listCitableIdsForOfferCheck, publicFactsForBrand } from "./synthesis-input";
 import { citationSources } from "./views";
+
+const STATUS_WORD: Record<OfferFlag["status"], string> = { consistent: "Consistent", contradicted: "Contradicted", unverified: "Unverified" };
 
 export async function submitOffer(db: Db, checkId: string, offerText: string, now: () => Date = () => new Date()): Promise<OfferFlag[]> {
   const check = getCheck(db, checkId);
   if (!check) throw notFound("Check");
+  // The slot is held while the check runs and given back on any failure, so only
+  // successful checks count against OFFER_CHECKS_PER_CHECK (merge-review note 2).
+  takeOfferAttempt(checkId); // hard cap, failures included (never given back)
   takeOfferSlot(checkId);
+  try {
+    return await runOfferCheck(db, checkId, check.brand_id, offerText, now);
+  } catch (err) {
+    releaseOfferSlot(checkId);
+    throw err;
+  }
+}
+
+async function runOfferCheck(db: Db, checkId: string, brandId: string, offerText: string, now: () => Date): Promise<OfferFlag[]> {
   setCheckOfferText(db, checkId, offerText); // FieldTooLongError -> 400
-  const publicFacts = publicFactsForBrand(db, check.brand_id);
+  const publicFacts = publicFactsForBrand(db, brandId);
   const input = buildCheckOfferInput(db, checkId, { offerText, publicFacts });
   if (!input) throw new ApiFailure("invalid_input", "Paste the offer.", "offerText");
 
   let claims;
+  let source;
   try {
-    claims = await checkOffer(input.offerText, input.answers, input.publicFacts);
+    ({ value: claims, source } = await withAiSource(() => checkOffer(input.offerText, input.answers, input.publicFacts)));
   } catch (err) {
     if (isLlmError(err) || err instanceof Error) {
       console.error(`[offer] check ${checkId}: checkOffer failed (${isLlmError(err) ? err.code : "error"})`);
@@ -49,5 +65,15 @@ export async function submitOffer(db: Db, checkId: string, offerText: string, no
 
   emit(db, checkId, "offer.submitted", { offerText: input.offerText }, at.toISOString());
   for (const flag of flags) emit(db, checkId, "offer.flag", { flag }, at.toISOString());
+  if (source) {
+    const n = (db.prepare("SELECT COUNT(*) FROM events WHERE check_id = ? AND type = 'offer.submitted'").pluck().get(checkId) as number) || 1;
+    emitAiStep(db, checkId, {
+      id: `ai_offer_${n}`,
+      step: "checkOffer",
+      source,
+      summary: `Split the offer into ${plural(flags.length, "claim")} and checked each one`,
+      details: flags.map((f) => ({ text: f.claim, reason: `${STATUS_WORD[f.status]}: ${f.reason}` })),
+    }, at);
+  }
   return flags;
 }

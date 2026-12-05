@@ -52,7 +52,7 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 
 ### Commit often (user directive)
 
-- Builders commit their own work at every step that passes typecheck and its tests, not just at the end. Stage only your owned paths (`git add <your paths>`), never `git add -A` or `.` — other agents share the tree. Small, clear messages ending with the Co-Authored-By line. If `index.lock` is busy, wait a few seconds and retry.
+- Builders commit their own work at every step that passes typecheck and its tests, not just at the end. Commit with a pathspec so only your files go in, whatever else is staged: `git commit -m "..." -- <your files>` (add new files first with `git add <file>`). Never `git add -A` or `.`, never a bare `git commit` — other agents share the index. Small, clear messages ending with the Co-Authored-By line. If `index.lock` is busy, wait a few seconds and retry.
 - Never commit on `main`, never push, never rewrite history. The orchestrator pushes the branch to GitHub after commits so work is safe off-machine.
 - Quality agents commit only the test files they wrote, the same way.
 

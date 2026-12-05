@@ -6,9 +6,10 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { BRAND } from "@/config/brand";
 import { Button, Card, ErrorState, Panel, SectionHeader, Select, Skeleton, StatusPill, TextField, Theme, buttonClasses } from "@/components/ui";
 import { REPLAY_SPEED_MAX, REPLAY_SPEED_MIN, type AdminStateResponse, type DemoTimer } from "@/lib/api/contracts";
-import { USE_FIXTURE, admin, isApiError, plainError } from "@/lib/client/api";
+import { USE_FIXTURE, admin, getCheck, isApiError, plainError } from "@/lib/client/api";
+import { aiSourceSummary } from "@/lib/client/ai-steps";
 import { countdown } from "@/lib/client/format";
-import { useNow } from "@/lib/client/hooks";
+import { useLoad, useNow } from "@/lib/client/hooks";
 
 const SECRET_KEY = "admin-secret";
 const SPEEDS = [0.5, 1, 2, 4, 8].filter((s) => s >= REPLAY_SPEED_MIN && s <= REPLAY_SPEED_MAX);
@@ -112,7 +113,7 @@ function Unlock({ onUnlock }: { onUnlock: (secret: string) => void }) {
         </Button>
       </form>
       <p className="text-caption text-ink-muted">
-        Presenting through the tunnel? Open this page on the tunnel address, so the board there can start checks.
+        Keep this page and the board on this laptop (localhost).
       </p>
     </Card>
   );
@@ -213,6 +214,8 @@ function Controls({ secret, onLock }: { secret: string; onLock: () => void }) {
                   <span className="text-ink-subtle">None yet</span>
                 )}
               </dd>
+              <dt className="text-ink-muted">AI output</dt>
+              <dd className="text-ink">{checkId ? <AiSourceLine key={checkId} checkId={checkId} /> : <span className="text-ink-subtle">No check yet</span>}</dd>
               <dt className="text-ink-muted">Demo mode</dt>
               <dd className="font-semibold text-ink">{state.demoMode ? "On (cached answers only)" : "Off (live model)"}</dd>
               <dt className="text-ink-muted">Judges</dt>
@@ -415,4 +418,12 @@ function Controls({ secret, onLock }: { secret: string; onLock: () => void }) {
       </div>
     </div>
   );
+}
+
+/** Where the latest check's AI output came from (live, cached, demo): honest here, kept off the board's headline row. */
+function AiSourceLine({ checkId }: { checkId: string }) {
+  const check = useLoad(() => getCheck(checkId));
+  if (check.loading && !check.data) return <Skeleton shape="text" width="10rem" />;
+  if (!check.data) return <span className="text-ink-subtle">Unknown</span>;
+  return <span className="font-semibold">{aiSourceSummary(check.data.aiSteps ?? [])}</span>;
 }
