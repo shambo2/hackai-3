@@ -1,8 +1,24 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import {
+  FloatingFocusManager,
+  FloatingPortal,
+  autoUpdate,
+  flip,
+  offset,
+  safePolygon,
+  shift,
+  useClick,
+  useDismiss,
+  useFloating,
+  useFocus,
+  useHover,
+  useInteractions,
+  useRole,
+} from "@floating-ui/react";
 import { cn } from "./cn";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { evidenceLabel, type EvidenceType } from "./tokens";
 
 export interface CitationSource {
@@ -26,100 +42,117 @@ export interface CitationMarkProps {
   className?: string;
 }
 
+const kindIcon: Record<EvidenceType, IconName> = { email: "mail", invoice: "invoice", post: "post", answer: "answer" };
+
 /**
- * Inline citation. Shows the source on hover, focus or tap; Escape closes.
- * Client component because touch devices do not focus buttons on tap.
+ * Inline citation with a source card.
+ * - Tap / click / Enter opens it (a second explicit tap closes it).
+ * - Mouse hover opens it (pointerType "mouse" only), with a safe triangle
+ *   so the pointer can travel into the card and use the link.
+ * - Keyboard focus (focus-visible) opens it.
+ * - Outside pointerdown or Escape closes it.
+ * The card is portalled to <body> so no transformed or overflow-hidden
+ * ancestor can trap it; it copies the nearest data-theme so tokens resolve.
  */
 export function CitationMark({ source, index, className }: CitationMarkProps) {
   const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLSpanElement>(null);
-  const tip = useRef<HTMLSpanElement>(null);
-  const id = useId();
-
-  // Keep the card inside the viewport (phones): nudge sideways, flip below.
-  useLayoutEffect(() => {
-    const el = tip.current;
-    if (!open || !el) return;
-    el.style.marginLeft = "0px";
-    el.dataset.below = "false";
-    const r = el.getBoundingClientRect();
-    const gutter = 12;
-    let x = 0;
-    if (r.left < gutter) x = gutter - r.left;
-    else if (r.right > window.innerWidth - gutter) x = window.innerWidth - gutter - r.right;
-    el.style.marginLeft = `${x}px`;
-    if (r.top < gutter) el.dataset.below = "true";
-  }, [open]);
+  const [theme, setTheme] = useState<string | undefined>(undefined);
+  // Elements held in state (not refs) so nothing ref-like is read in render.
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const [tip, setTip] = useState<HTMLDivElement | null>(null);
   const color = `var(--evidence-${source.kind})`;
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const { floatingStyles, context } = useFloating({
+    open,
+    elements: { reference: anchor, floating: tip },
+    onOpenChange(next, event) {
+      if (next) {
+        // Copy the trigger's theme onto the portalled card so tokens resolve.
+        const el = event?.target instanceof Element ? event.target : null;
+        setTheme(el?.closest("[data-theme]")?.getAttribute("data-theme") ?? undefined);
+      }
+      setOpen(next);
+    },
+    placement: "top",
+    strategy: "fixed",
+    middleware: [offset(8), flip({ padding: 12, fallbackPlacements: ["bottom"] }), shift({ padding: 12 })],
+    whileElementsMounted: autoUpdate,
+  });
 
-  return (
-    <span
-      ref={wrap}
-      className={cn("relative inline-block align-baseline", className)}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+  const interactive = Boolean(source.href);
+  const hover = useHover(context, { mouseOnly: true, delay: { open: 60, close: 80 }, handleClose: safePolygon() });
+  const focus = useFocus(context, { visibleOnly: true });
+  // toggle: a second explicit tap closes. stickIfOpen (default) means a click
+  // after a hover/focus open keeps it open instead of toggling it shut.
+  const click = useClick(context, { toggle: true, stickIfOpen: true });
+  const dismiss = useDismiss(context, { outsidePressEvent: "pointerdown", escapeKey: true });
+  const role = useRole(context, { role: interactive ? "dialog" : "tooltip" });
+  const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, click, dismiss, role]);
+
+  const label = `Source ${index ?? source.id}: ${evidenceLabel[source.kind]}${source.author ? ` from ${source.author}` : ""}`;
+
+  const card = (
+    <div
+      ref={setTip}
+      style={floatingStyles}
+      data-theme={theme}
+      className="z-[1000] w-[min(22rem,calc(100vw-24px))] bg-transparent font-sans not-italic font-normal normal-case tracking-normal"
+      aria-label={interactive ? label : undefined}
+      {...getFloatingProps()}
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        aria-label={`Source ${index ?? source.id}: ${evidenceLabel[source.kind]}${source.author ? ` from ${source.author}` : ""}`}
-        onClick={() => setOpen((o) => !o)}
-        onFocus={() => setOpen(true)}
-        onBlur={(e) => {
-          if (!wrap.current?.contains(e.relatedTarget as Node)) setOpen(false);
-        }}
-        className={cn(
-          "tint-bg relative mx-0.5 inline-flex h-[1.4em] min-w-[1.6em] translate-y-[-0.1em] items-center justify-center rounded-xs px-1",
-          "font-mono text-[0.72em] font-semibold leading-none tabular",
-          "after:absolute after:-inset-2.5 after:content-['']",
-        )}
-        style={{ color }}
-      >
-        {index ?? source.id}
-      </button>
-      <span
-        ref={tip}
-        id={id}
-        role="tooltip"
-        hidden={!open}
-        data-below="false"
-        className={cn(
-          "absolute left-1/2 z-50 w-[min(22rem,calc(100vw-24px))] -translate-x-1/2",
-          "bottom-[calc(100%+8px)] data-[below=true]:top-[calc(100%+8px)] data-[below=true]:bottom-auto",
-          "rounded-md border border-line bg-raised p-3 text-left shadow-3 motion-toast",
-        )}
-      >
-        <span className="flex items-center gap-2 text-micro font-semibold" style={{ color }}>
-          <Icon name={source.kind === "invoice" ? "invoice" : source.kind === "post" ? "post" : source.kind === "email" ? "mail" : "answer"} />
+      <div className="motion-toast rounded-md border border-line bg-raised p-3 text-left text-ink shadow-3">
+        <p className="flex items-center gap-2 text-micro font-semibold leading-tight" style={{ color }}>
+          <Icon name={kindIcon[source.kind]} className="shrink-0" />
           {evidenceLabel[source.kind]}
           <span className="font-mono font-medium text-ink-subtle">{source.id}</span>
-          {source.when ? <span className="ml-auto font-medium text-ink-subtle">{source.when}</span> : null}
-        </span>
-        {source.excerpt ? (
-          <span className="mt-1.5 block text-caption text-ink text-pretty font-normal">{source.excerpt}</span>
-        ) : null}
-        {source.author ? <span className="mt-1 block text-micro text-ink-muted font-normal">{source.author}</span> : null}
+          {source.when ? <span className="ml-auto shrink-0 font-medium text-ink-subtle">{source.when}</span> : null}
+        </p>
+        {source.excerpt ? <p className="mt-1.5 text-caption text-ink text-pretty">{source.excerpt}</p> : null}
+        {source.author ? <p className="mt-1 text-micro text-ink-muted">{source.author}</p> : null}
         {source.href ? (
-          <a href={source.href} className="mt-2 inline-flex items-center gap-1 text-micro font-semibold text-accent-text underline-offset-4 hover:underline">
+          <a
+            href={source.href}
+            className="mt-2 inline-flex min-h-11 items-center gap-1 text-micro font-semibold text-accent-text underline-offset-4 hover:underline"
+          >
             Open source <Icon name="arrowRight" />
           </a>
         ) : null}
-      </span>
-    </span>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <button
+        ref={setAnchor}
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        data-state={open ? "open" : "closed"}
+        className={cn(
+          "tint-bg relative mx-[7px] inline-flex h-[1.5em] min-w-[max(1.7em,30px)] translate-y-[-0.12em] items-center justify-center rounded-xs px-1 align-baseline",
+          "font-mono not-italic text-[length:var(--fs-cite)] font-semibold leading-none tabular",
+          "data-[state=open]:shadow-[inset_0_0_0_1.5px_currentColor]",
+          // Hit area: at least 44 x 44 px, centred on the mark (WCAG 2.5.8 / HIG).
+          "after:absolute after:left-1/2 after:top-1/2 after:h-[max(44px,100%)] after:w-[max(44px,100%)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']",
+          className,
+        )}
+        style={{ color }}
+        {...getReferenceProps()}
+      >
+        {index ?? source.id}
+      </button>
+      {open ? (
+        <FloatingPortal>
+          {interactive ? (
+            <FloatingFocusManager context={context} modal={false} initialFocus={-1} returnFocus={false}>
+              {card}
+            </FloatingFocusManager>
+          ) : (
+            card
+          )}
+        </FloatingPortal>
+      ) : null}
+    </>
   );
 }

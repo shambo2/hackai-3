@@ -15,10 +15,12 @@ export interface ChipProps extends HTMLAttributes<HTMLSpanElement> {
   size?: "sm" | "md";
   variant?: "tint" | "outline";
   children: ReactNode;
+  /** Never truncated (a number, a weight). The label truncates first. */
+  trailing?: ReactNode;
 }
 
 /** Generic chip. Colour comes from a semantic token, never ad hoc. */
-export function Chip({ color = "var(--ink-muted)", icon, size = "md", variant = "tint", className, style, children, ...rest }: ChipProps) {
+export function Chip({ color = "var(--ink-muted)", icon, size = "md", variant = "tint", className, style, children, trailing, ...rest }: ChipProps) {
   return (
     <span
       className={cn(
@@ -33,7 +35,8 @@ export function Chip({ color = "var(--ink-muted)", icon, size = "md", variant = 
       {...rest}
     >
       {icon ? <Icon name={icon} className="shrink-0" /> : null}
-      <span className="truncate">{children}</span>
+      <span className="min-w-0 truncate">{children}</span>
+      {trailing !== undefined && trailing !== null ? <span className="tabular shrink-0">{trailing}</span> : null}
     </span>
   );
 }
@@ -137,9 +140,16 @@ export interface TieBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, "ch
 /** Tie type label for path hops and the graph legend. */
 export function TieBadge({ type, weight, size = "sm", ...rest }: TieBadgeProps) {
   return (
-    <Chip color={`var(--tie-${type.replace("_", "-")})`} icon={tieIcon[type]} size={size} variant="outline" {...rest}>
+    <Chip
+      color={`var(--tie-${type.replace("_", "-")})`}
+      icon={tieIcon[type]}
+      size={size}
+      variant="outline"
+      title={weight !== undefined ? `${tieLabel[type]} ${Math.round(weight * 100)}%` : tieLabel[type]}
+      trailing={weight !== undefined ? `${Math.round(weight * 100)}%` : undefined}
+      {...rest}
+    >
       {tieLabel[type]}
-      {weight !== undefined ? <span className="tabular ml-1 opacity-80">{Math.round(weight * 100)}%</span> : null}
     </Chip>
   );
 }

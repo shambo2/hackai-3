@@ -71,24 +71,24 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 | `--cat-*` | Board/dark | Light |
 | --- | --- | --- |
 | blue | `#7db4ff` | `#1d5fc2` |
-| jade | `#4fd69c` | `#0b7a4e` |
+| jade | `#4fd69c` | `#096b44` |
 | pink | `#f29bd4` | `#a63a7f` |
 | lilac | `#b9a3ff` | `#6448cc` |
-| sand | `#e6c46b` | `#8a6410` |
-| cyan | `#5ed3de` | `#0a7480` |
+| sand | `#e6c46b` | `#7f5c0e` |
+| cyan | `#5ed3de` | `#08687a` |
 | red | `#ff7b72` | `#c0302e` |
 | neutral | `#a3acbb` | `#5a6372` |
-| stalled | `#8c93a0` | `#656b76` |
+| stalled | `#8c93a0` | `#60666f` |
 
 ### Semantic mappings
 
 | Group | Token → hue | Icon | Shape cue |
 | --- | --- | --- | --- |
-| Route `pending` | `route-pending` → neutral | dashed circle | path drawn in ember, thin |
-| Route `forwarded` | `route-forwarded` → blue | arrow | path ember, thick, glow, pill pulses |
-| Route `answered` | `route-answered` → jade | check-circle | path solid jade |
-| Route `stalled` | `route-stalled` → stalled grey | pause | **dashed** path + dashed pill, desaturated |
-| Route `rerouted` | `route-rerouted` → cyan | detour arrow | dotted path at 50-60 % opacity (the replaced route) |
+| Route `pending` | `route-pending` → neutral | dashed circle | path 2.5 px ember at 60 %, **no glow** |
+| Route `forwarded` | `route-forwarded` → blue | arrow | path ember 6 px with glow (the only glowing line), pill pulses |
+| Route `answered` | `route-answered` → jade | check-circle | path solid jade 5 px |
+| Route `stalled` | `route-stalled` → stalled grey | pause | path 4 px grey, **[10, 8] dashes**; dashed pill. Pill, names and caption stay full strength; only avatars and the line desaturate (no opacity on text) |
+| Route `rerouted` | `route-rerouted` → cyan | detour arrow | dotted 3 px path; line and avatars at 60 % (decorative only), text full strength |
 | Claim `consistent` | `claim-consistent` → jade | check | left bar |
 | Claim `contradicted` | `claim-contradicted` → red | X | left bar + red-tinted row |
 | Claim `unverified` | `claim-unverified` → neutral | ? | left bar |
@@ -98,7 +98,7 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 
 Colours repeat across groups on purpose (invoice and answered are both jade: money arrived). They never meet in one component without an icon and a label.
 
-**Contrast (tested in `src/components/ui/tokens.test.ts`):** every text colour ≥ 4.5:1 on `bg`, `surface` and `raised` in board and light; `line-strong` and stalled strokes ≥ 3:1 on the board background; accent fill text 6.8:1+.
+**Contrast (tested in `src/components/ui/tokens.test.ts`):** every text colour ≥ 4.5:1 on `bg`, `surface` and `raised` in board and light; **every hue ≥ 4.5:1 on its own `tint-bg` pill** (light `--tint` 9 %, board 14 %, composited over each surface); red on the 7 % contradicted-row wash; `line-strong` and stalled strokes ≥ 3:1; accent fill text 6.8:1+. A source scan fails the build if `opacity` is applied anywhere except disabled controls and decorative avatars/lines/meters. Ember (`accent`) is 2.6:1 on light, so ember **text** always uses `accent-text` (`LiveIndicator` does).
 
 ## Type
 
@@ -113,7 +113,12 @@ Fonts via `next/font/google` (self-hosted at build; no network at demo time): **
 | `text-body` | 22 | 20 | 17 | Default |
 | `text-caption` | 20 | 18 | 16 | Secondary text, chips |
 | `text-micro` | 18 | 18 | 14 | Uppercase eyebrows and IDs only, never sentences |
+| `--fs-cite` | 18 | 18 | 14 | Citation digits (`CitationMark`), never relative to the sentence |
 
+The mobile scale is set explicitly on `[data-theme="light"]`, `"dark"` and `"auto"`, so a light or dark subtree nested inside the board never inherits the projector sizes.
+
+- **Key numbers never truncate.** `Stat` values and `AnswerCard` rate/days are `whitespace-nowrap`; only free text ("Ask for" contact, names, tie labels) truncates, always with a `title`. `AnswerCard` is a container query: two numbers side by side with "Ask for" on its own row below 26 rem, three columns `auto auto minmax(0,1fr)` above.
+- Names truncate (`min-w-0 truncate` + `title`); times and weights are `shrink-0`. `/dev/ui` keeps a 40-char-with-emoji and a 38-char unbroken name in the board and the matrix as permanent overflow tests.
 - Add `tabular` to any number that updates (rates, days, strengths, timers). `Stat`, `AnswerCard` and pills already do.
 - Eyebrows: `text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle`.
 - Use `text-balance` on headings and `text-pretty` on paragraphs.
@@ -131,15 +136,15 @@ All durations are CSS variables (`--dur-*`) and exported in `motion` from `@/com
 
 | Moment | Class / token | Spec |
 | --- | --- | --- |
-| Path lights up | `motion-grow` (HTML), `motion-draw` (SVG with `pathLength="100"`), canvas: `--dur-path` | 600 ms per hop, `ease-draw (0.65,0,0.35,1)`; each hop starts 60 % into the previous (`--i`). Ember with 14 px glow. |
+| Path lights up | `motion-grow` (HTML), `motion-draw` (SVG with `pathLength="100"`), canvas: `--dur-path` | 600 ms per hop, `ease-draw (0.65,0,0.35,1)`; each hop starts 60 % into the previous (`--i`). Glow only when forwarded. |
 | Answer arrives | `motion-arrive` (FeedItem/AnswerCard `fresh`) | Slide up 14 px + fade, 420 ms `ease-enter`; then ember tint + 3 px ember left bar fade out over 1200 ms. Avatar gets the live ring. |
-| Route stalls | `motion-stall` | 400 ms to 15 % saturation, 72 % opacity; path turns dashed grey, pill turns dashed "Stalled". |
-| Reroute | — | Stalled path stays dashed, then after `--dur-reroute-delay` (250 ms) the new path draws in ember (`motion-grow`). The old route's pill becomes "Rerouted" (cyan, dotted, 60 % opacity). |
-| Brief line appears | `motion-stagger` + `style={{"--i": n}}` | 420 ms fade-up 8 px, `ease-enter`, 90 ms stagger. BriefItem and FlagRow do this by default. |
-| Live dot | `motion-pulse` | 1.8 s ring pulse in currentColor. Only the in-flight route and the connection indicator. |
+| Route stalls | `motion-stall` (avatars and line only) | 400 ms to 10 % saturation, **no opacity change**; path becomes 4 px grey [10, 8] dashes, pill turns dashed "Stalled" at full `--route-stalled`. |
+| Reroute | — | Stalled path stays dashed, then after `--dur-reroute-delay` (250 ms) the new path draws in ember (`motion-grow`). The old route's pill becomes "Rerouted" (cyan, full strength); its dotted line and avatars drop to 60 %. |
+| Brief line appears | `motion-stagger` + `style={{"--i": n}}` | 420 ms fade-up 8 px, `ease-enter`, 140 ms stagger. BriefItem and FlagRow do this by default. |
+| Live dot | `motion-pulse` | 1.8 s ring pulse in currentColor. Only the in-flight route and the connection indicator (live and connecting). Never Tailwind `animate-pulse`: it ignores reduced motion. |
 | Toast / popover in | `motion-toast` | 280 ms, `ease-enter`. |
 
-Tokens: `--dur-instant 120`, `--dur-fast 180`, `--dur-base 280`, `--dur-slow 420`, `--dur-path 600`, `--dur-arrive 1200`, `--dur-stall 400`, `--dur-reroute-delay 250`, `--stagger 90` (ms). Easings: `ease-standard (0.2,0,0,1)`, `ease-enter (0.05,0.7,0.1,1)`, `ease-exit (0.3,0,0.8,0.15)`, `ease-draw (0.65,0,0.35,1)`.
+Tokens: `--dur-instant 120`, `--dur-fast 180`, `--dur-base 280`, `--dur-slow 420`, `--dur-path 600`, `--dur-arrive 1200`, `--dur-stall 400`, `--dur-reroute-delay 250`, `--stagger 140` (ms). Easings: `ease-standard (0.2,0,0,1)`, `ease-enter (0.05,0.7,0.1,1)`, `ease-exit (0.3,0,0.8,0.15)`, `ease-draw (0.65,0,0.35,1)`.
 
 **`prefers-reduced-motion: reduce`:** no travel, no loops. Paths appear fully drawn, list items appear without stagger, pulses and shimmer stop. The arrival highlight still fades (colour, not motion) so the new answer is findable. Stall still changes colour and dash. In canvas code, check `prefersReducedMotion()` and skip tweens and particles.
 
@@ -150,7 +155,7 @@ Import `graph`, `routeStatusColor`, `tieColor`, `motion`, `ease` from `@/compone
 - **Canvas:** `backgroundColor={graph.background}`. Fill the map panel; no border inside it.
 - **Nodes** (`nodeCanvasObject`): circle with `graph.node.fill`, 1.5 px `line-strong` stroke. Radius: context 5, person on a path 7, insider 10, requester 12 (`graph.node.radius`). Requester filled `ink`. Insiders get a 2.5 px ember ring. Optional: initials inside insider/requester nodes at 11 px bold.
 - **Labels:** only for requester, mutuals and insiders on a drawn path, plus the hovered node. 18 px Geist semibold **in screen pixels** (`font = 600 ${18 / globalScale}px …`), `ink`, with a 4 px `bg` halo (`strokeText` first) so labels read over edges. Context labels only when zoom ≥ 1.6.
-- **Edges:** context edges `#2a303b`, 1 px. Path edges by route status: pending/forwarded ember 4 px with a 12 px `shadowBlur` glow; answered jade 4 px; stalled grey 2.5 px `linkLineDash={[8,8]}`; rerouted cyan 2 px dotted at 50 % alpha. Tie type is **not** encoded in edge colour; show it as a `TieBadge` in the route list or a hover tooltip.
+- **Edges:** context edges `#2a303b`, 1 px. Path edges by route status (`graph.edge`): pending ember 2.5 px at 60 % alpha, no glow; forwarded ember 6 px with a 14 px `shadowBlur` glow (the only glowing edge); answered jade 5 px; stalled grey 4 px `linkLineDash={[10,8]}` at full alpha; rerouted cyan 2 px dotted at 50 % alpha. Tie type is **not** encoded in edge colour; show it as a `TieBadge` in the route list or a hover tooltip.
 - **Focus + context:** when a path is highlighted, everything not on a path drops to alpha 0.22 (`graph.focus.dimAlpha`).
 - **Light-up:** animate a 0→1 progress per path over `motion.duration.path` per hop with `ease(motion.bezier.draw, t)`; draw the partial segment. `linkDirectionalParticles` (2 particles, 4 px, ember, speed 0.012) only on the in-flight (forwarded) route.
 - **Stall → reroute:** on `stalled`, tween the path colour to grey and switch to dash over 400 ms; wait 250 ms; draw the new path.
@@ -167,24 +172,24 @@ Server-component safe unless marked *client*.
 | `Card` | `tone: default/raised/sunken/focus`, `padding`, `as` | |
 | `Panel` | `title`, `eyebrow`, `aside`, `headingId` | (compose Skeleton/Empty/Error inside) |
 | `SectionHeader` | `title`, `eyebrow`, `description`, `aside`, `level`, `size` | |
-| `Chip` | `color` (a CSS var), `icon`, `size`, `variant: tint/outline` | |
+| `Chip` | `color` (a CSS var), `icon`, `size`, `variant: tint/outline`, `trailing` (never truncated) | |
 | `EvidenceChip` | `type`, `ageDays`, `score 0..1`, `detail`, `evidenceId`, `size` | strength meter (4 bars) |
-| `TieBadge` | `type`, `weight`, `size` | |
+| `TieBadge` | `type`, `weight`, `size` | label truncates (title holds the full text), weight never does (`Chip trailing`) |
 | `StatusPill` | `status` (route) or `kind="claim"` + `status`, `size`, `label`, `live` | all 5 route + 3 claim states |
 | `Avatar` | `name`, `seed`, `size: sm/md/lg/xl`, `ring: none/live/you`, `decorative` | deterministic hue from FNV hash |
-| `CitationMark` *client* | `source: {id, kind, author?, excerpt?, when?, href?}`, `index` | hover/focus/tap opens, Escape/outside closes, stays in viewport |
-| `PathTrail` | `hops[] {id,name,role,tie,tieWeight}`, `status`, `orientation: responsive/horizontal/vertical`, `animate`, `caption` | all 5 route states |
+| `CitationMark` *client* | `source: {id, kind, author?, excerpt?, when?, href?}`, `index` | Floating UI. Tap/click/Enter opens; a second explicit tap closes; mouse hover (pointerType mouse only, `safePolygon`) and keyboard focus-visible preview; outside pointerdown or Escape closes. Card is portalled to `<body>` (never trapped under later panels), copies the trigger's `data-theme`, flips/shifts inside a 12 px gutter, always `font-sans not-italic`. Hit area ≥ 44 × 44 px; digits `--fs-cite`. `role="dialog"` when `href` is set, else `tooltip`. |
+| `PathTrail` | `hops[] {id,name,role,tie,tieWeight}`, `status`, `orientation: responsive/horizontal/vertical`, `animate`, `caption` | all 5 route states. The figure is an `@container`: horizontal hops are 6.5 rem, 8.5 rem once the trail is ≥ 40 rem wide (names like "Maya Lindqvist" fit on the 1920 board). Names truncate with `title`. Under 40 rem a 3-hop trail truncates tie labels to icon + "C…" + weight; give the routes panel ≥ 40 rem (≈ 7 of 12 cols at 1280) or use `orientation="vertical"` there. |
 | `Feed`, `FeedItem`, `FeedItemSkeleton` | `name`, `action`, `time`, `status`, `fresh`, `children` | fresh, stalled, loading |
-| `AnswerCard` | `answerId`, `id?`, `rate`, `daysToPay`, `contact`, `again`, `redFlags`, `note`, `author`, `via`, `fresh`, `loading` | late pay (> 45 d) turns red |
+| `AnswerCard` | `answerId`, `id?`, `rate`, `daysToPay`, `contact`, `again`, `redFlags`, `note`, `author`, `via`, `fresh`, `loading` | late pay (> 45 d) turns red **and** prints an alert icon + "late"; numbers never truncate |
 | `BriefItem`, `BriefItemSkeleton` | `kind`, `citations[]` (required, F9), `index`, `animate` | |
 | `FlagRow` | `claim`, `status`, `reason`, `citations`, `index` | |
 | `QuestionOption`, `QuestionGroup` | native radio/checkbox props + `label`, `hint`, `multiple`; group `legend`, `step`, `error` | checked, focus, disabled, error |
-| `Stat`, `StatGroup` | `label`, `value`, `unit`, `hint`, `tone`, `size`, `loading`, `emptyText` | |
+| `Stat`, `StatGroup` | `label`, `value`, `unit`, `hint`, `tone`, `qualifier: {icon, label}`, `size`, `loading`, `emptyText` | `tone="danger"`/`"success"` needs a `qualifier` (e.g. clock + "late"); value never truncates |
 | `Skeleton`, `SkeletonText` | `shape`, `width`, `height`, `lines` | |
 | `EmptyState` | `title`, `description`, `icon`, `action`, `size` | |
 | `ErrorState` | `title`, `description`, `action`, `code`, `layout: block/inline` | `role="alert"` |
 | `Toast`, `ToastViewport`, `LiveRegion` | tone, title, description, action, `onDismiss` (client callers); viewport `placement: bottom/top-right` | |
-| `LiveIndicator` | `state: live/connecting/offline/replay`, `label` | |
+| `LiveIndicator` | `state: live/connecting/offline/replay`, `label` | **one per screen**, in the page header; text in `accent-text`, dot in `accent` |
 | `Icon` | `name` (see `iconNames`), `size`, `label` | one set, 24 px grid, 2 px stroke |
 
 ## Page layouts
@@ -209,6 +214,8 @@ Server-component safe unless marked *client*.
 ```
 
 - Grid: `grid-cols-12 gap-6`, map `col-span-7 row-span-2`, routes and feed `col-span-5`. The stats strip may sit on top instead if the map needs height; keep the map ≥ 560 px tall.
+- Only the header carries `LiveIndicator`; panels never repeat LIVE. The typical-rate stat is `ink`, not ember. Eyebrows (brand, opener) are `ink-subtle` or lilac, never ember.
+- Grid tracks are `minmax(0, …fr)` and `Panel` is `min-w-0`, so one long name can never widen a column. A panel whose content is shorter than its row neighbour (the feed) is `self-start`, or fills with an `EmptyState`.
 - At 3:00 the **brief replaces the routes panel** (same slot, `Card tone="focus"`), so the eye does not travel. At 3:30 the offer check (FlagRows) replaces the feed. One focal point at a time.
 - The map is the focal point at 1:00-1:45, the feed at 1:45-2:30, the stalled route at 2:30, the brief at 3:00, the flags at 3:30. Use ember only on the current one.
 
@@ -239,9 +246,9 @@ Same grid with `px-8 gap-4`, map `col-span-7`, right column scrolls internally (
 ## Accessibility rules
 
 - WCAG 2.2 AA: text ≥ 4.5:1, large text and graph strokes ≥ 3:1 (tested).
-- Targets: ≥ 44 × 44 px on mobile; one-tap actions 56 px. `Button size="sm"` and `CitationMark` carry an invisible hit-area overlay.
+- Targets: ≥ 44 × 44 px on mobile; one-tap actions 56 px. `Button size="sm"` and `CitationMark` carry a centred `::after` hit area of at least 44 × 44 px. On mobile themes use `size="md"` (44 px box) for Retry and other secondary actions; `sm` is for the board only.
 - Never colour alone: every status is icon + word + colour, stalled is also dashed.
-- Focus: 3 px `focus` ring, 2 px offset, never removed.
+- Focus: `--focus-width` 3 px `focus` ring, `--focus-offset` 2 px, in px (never em), never removed. (Headed Chrome on a 125 % Windows display reports these as 2.4/1.6 px because it snaps to device pixels; the CSS is 3/2.)
 - Live updates: wrap the feed in `Feed` (`role="feed"`), announce arrivals with `LiveRegion` ("Sam answered: $1,800, net-60"); toasts sit in `ToastViewport` (polite).
 - Reduced motion respected everywhere (see Motion).
 - Avatars next to a printed name are `decorative`.
@@ -250,7 +257,9 @@ Same grid with `px-8 gap-4`, map `col-span-7`, right column scrolls internally (
 
 | Do | Don't |
 | --- | --- |
-| Use ember only for live: the warm path, the fresh answer, the primary tap | Use ember for headings, decoration, or a second CTA |
+| Use ember only for live: the forwarded path, the fresh answer, the primary tap | Use ember for headings, eyebrows, stats, decoration, a second LIVE, or a second CTA |
+| Pair every tone with an icon and a word (clock icon + "late" next to "60 days") | Let red numbers carry meaning alone |
+| Fade only decorative parts (avatars, lines) | Put `opacity` on any text, including stalled routes |
 | Print the status word next to every colour | Rely on red/green alone |
 | Make the key number the biggest text in its panel | Put three equally loud numbers in one card |
 | Use `font-serif` for quotes and the opener | Use serif for UI labels, numbers or anything under `lead` |

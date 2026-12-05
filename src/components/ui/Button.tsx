@@ -23,9 +23,12 @@ const variants: Record<ButtonVariant, string> = {
     "text-danger border border-[color-mix(in_oklab,var(--danger)_55%,transparent)] hover:bg-[color-mix(in_oklab,var(--danger)_12%,transparent)]",
 };
 
-// sm keeps a 32px box but a 44px hit area via the ::after overlay.
+// sm keeps a 32px box but an at-least-44px hit area via a centred ::after.
+// On mobile pages prefer md (44px box) for anything a thumb must hit.
 const sizes: Record<ButtonSize, string> = {
-  sm: "h-8 rounded-sm px-3 text-micro after:absolute after:-inset-1.5 after:content-['']",
+  sm:
+    "h-8 rounded-sm px-3 text-micro after:absolute after:left-1/2 after:top-1/2 after:h-11 " +
+    "after:w-[max(44px,100%)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']",
   md: "h-11 rounded-md px-4 text-caption",
   lg: "h-12 rounded-md px-5 text-body",
   tap: "min-h-14 rounded-lg px-6 text-lead w-full",

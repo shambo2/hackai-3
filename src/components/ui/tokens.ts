@@ -47,14 +47,14 @@ export const light = {
   accentText: "#a8460b",
   cat: {
     blue: "#1d5fc2",
-    jade: "#0b7a4e",
+    jade: "#096b44",
     pink: "#a63a7f",
     lilac: "#6448cc",
-    sand: "#8a6410",
-    cyan: "#0a7480",
+    sand: "#7f5c0e",
+    cyan: "#08687a",
     red: "#c0302e",
     neutral: "#5a6372",
-    stalled: "#656b76",
+    stalled: "#60666f",
   },
 } as const;
 
@@ -132,7 +132,7 @@ export const motion = {
     arrive: 1200,
     stall: 400,
     rerouteDelay: 250,
-    stagger: 90,
+    stagger: 140,
   },
   easing: {
     standard: "cubic-bezier(0.2, 0, 0, 1)",
@@ -200,9 +200,13 @@ export const graph = {
   },
   edge: {
     context: { color: "#2a303b", width: 1 },
-    path: { color: board.accent, width: 4, glow: 12 },
-    answered: { color: board.cat.jade, width: 4 },
-    stalled: { color: board.cat.stalled, width: 2.5, dash: [8, 8] as number[] },
+    /** Pending: ember at 60 % alpha, thin, no glow (not yet live). */
+    pending: { color: board.accent, width: 2.5, alpha: 0.6 },
+    /** Forwarded (in flight): the one glowing line on screen. */
+    path: { color: board.accent, width: 6, glow: 14 },
+    answered: { color: board.cat.jade, width: 5 },
+    /** Stalled: full-strength grey, 4 px, long dashes, so it reads at 5 m. */
+    stalled: { color: board.cat.stalled, width: 4, dash: [10, 8] as number[] },
     rerouted: { color: board.cat.cyan, width: 2, dash: [2, 8] as number[], alpha: 0.5 },
     particle: { color: board.accent, width: 4, speed: 0.012, count: 2 },
   },

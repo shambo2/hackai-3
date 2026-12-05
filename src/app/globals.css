@@ -35,14 +35,14 @@
   --focus: #1d5fc2;
 
   --cat-blue: #1d5fc2;
-  --cat-jade: #0b7a4e;
+  --cat-jade: #096b44;
   --cat-pink: #a63a7f;
   --cat-lilac: #6448cc;
-  --cat-sand: #8a6410;
-  --cat-cyan: #0a7480;
+  --cat-sand: #7f5c0e;
+  --cat-cyan: #08687a;
   --cat-red: #c0302e;
   --cat-neutral: #5a6372;
-  --cat-stalled: #656b76;
+  --cat-stalled: #60666f;
 
   --tint: 9%;
 
@@ -59,6 +59,26 @@
   --fs-title: 1.625rem;
   --fs-display: 2.125rem;
   --fs-hero: 2.75rem;
+  --fs-cite: 0.875rem;
+
+  /* Focus ring (px, never em) */
+  --focus-width: 3px;
+  --focus-offset: 2px;
+}
+
+/* Mobile type scale, set explicitly on every non-board theme so a light or
+   dark subtree inside the board never inherits the projector sizes. */
+[data-theme="light"],
+[data-theme="dark"],
+[data-theme="auto"] {
+  --fs-micro: 0.875rem;
+  --fs-caption: 1rem;
+  --fs-body: 1.0625rem;
+  --fs-lead: 1.25rem;
+  --fs-title: 1.625rem;
+  --fs-display: 2.125rem;
+  --fs-hero: 2.75rem;
+  --fs-cite: 0.875rem;
 }
 
 /* ---------- Dark tokens (shared by dark mobile and board) ---------- */
@@ -154,6 +174,7 @@
   --fs-title: 2rem;
   --fs-display: 3rem;
   --fs-hero: 4.5rem;
+  --fs-cite: 1.125rem;
 }
 
 @media (min-width: 1680px) {
@@ -205,7 +226,7 @@
   --dur-arrive: 1200ms;
   --dur-stall: 400ms;
   --dur-reroute-delay: 250ms;
-  --stagger: 90ms;
+  --stagger: 140ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
@@ -309,8 +330,8 @@
     color-scheme: dark;
   }
   :focus-visible {
-    outline: 3px solid var(--focus);
-    outline-offset: 2px;
+    outline: var(--focus-width, 3px) solid var(--focus);
+    outline-offset: var(--focus-offset, 2px);
     border-radius: var(--radius-xs);
   }
   ::selection {
@@ -391,11 +412,9 @@
 @keyframes w-stall {
   from {
     filter: saturate(1);
-    opacity: 1;
   }
   to {
-    filter: saturate(0.15);
-    opacity: 0.72;
+    filter: saturate(0.1);
   }
 }
 @keyframes w-pulse {

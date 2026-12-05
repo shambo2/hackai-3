@@ -16,25 +16,30 @@ export interface LiveIndicatorProps {
   className?: string;
 }
 
-/** SSE connection state. Dot + word, never the dot alone. */
+/**
+ * SSE connection state. Dot + word, never the dot alone.
+ * Use exactly one per screen (the page header), never per panel.
+ */
 export function LiveIndicator({ state = "live", label, className }: LiveIndicatorProps) {
-  const color =
-    state === "live" ? "var(--accent)" : state === "offline" ? "var(--danger)" : state === "replay" ? "var(--cat-lilac)" : "var(--ink-subtle)";
+  // Text uses accent-text (AA on light); the dot keeps the brighter ember.
+  const text =
+    state === "live" ? "var(--accent-text)" : state === "offline" ? "var(--danger)" : state === "replay" ? "var(--cat-lilac)" : "var(--ink-subtle)";
+  const dot = state === "live" ? "var(--accent)" : text;
   return (
     <span
       className={cn("inline-flex items-center gap-2 text-caption font-semibold uppercase tracking-[0.1em]", className)}
-      style={{ color }}
+      style={{ color: text }}
       role="status"
     >
       <span
         aria-hidden
         className={cn(
           "inline-block size-2.5 rounded-full",
-          state === "live" && "motion-pulse",
-          state === "connecting" && "animate-pulse",
+          // motion-pulse stops under prefers-reduced-motion (animate-pulse would not).
+          (state === "live" || state === "connecting") && "motion-pulse",
           state === "offline" && "rounded-[2px]",
         )}
-        style={{ background: state === "connecting" ? "transparent" : color, border: `2px solid ${color}` }}
+        style={{ color: dot, background: state === "connecting" ? "transparent" : dot, border: `2px solid ${dot}` }}
       />
       {label ?? copy[state]}
     </span>

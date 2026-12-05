@@ -72,7 +72,7 @@ export interface PanelProps extends Omit<CardProps, "title"> {
 /** Board panel: a card with a section header and a body. */
 export function Panel({ title, eyebrow, aside, headingId, children, className, ...rest }: PanelProps) {
   return (
-    <Card as="section" aria-labelledby={headingId} className={cn("flex min-h-0 flex-col gap-4", className)} {...rest}>
+    <Card as="section" aria-labelledby={headingId} className={cn("flex min-h-0 min-w-0 flex-col gap-4", className)} {...rest}>
       <SectionHeader title={title} eyebrow={eyebrow} aside={aside} id={headingId} />
       <div className="min-h-0 flex-1">{children}</div>
     </Card>

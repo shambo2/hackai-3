@@ -10,7 +10,9 @@ import {
   EmptyState,
   ErrorState,
   EvidenceChip,
+  FeedItem,
   FlagRow,
+  LiveIndicator,
   PathTrail,
   QuestionOption,
   Stat,
@@ -55,6 +57,8 @@ describe("primitives render", () => {
   it("Avatar: initials and a stable colour", () => {
     expect(initials("Sam Okafor")).toBe("SO");
     expect(initials("@rin")).toBe("RI");
+    expect(initials("Alexandria Konstantinopoulou-Whitfield 🌞")).toBe("AW");
+    expect(initials("🌞")).toBe("?");
     expect(avatarHue("sam")).toBe(avatarHue("sam"));
     expect(html(h(Avatar, { name: "Sam Okafor" }))).toContain('aria-label="Sam Okafor"');
   });
@@ -66,11 +70,47 @@ describe("primitives render", () => {
     expect(formatAge(400)).toBe("1.1y");
   });
 
-  it("CitationMark renders an accessible trigger with the source hidden until opened", () => {
+  it("CitationMark renders an accessible trigger, closed, with a >= 44px hit area", () => {
     const out = html(h(CitationMark, { source: { id: "ans_7", kind: "answer", author: "Sam" }, index: 1 }));
     expect(out).toContain('aria-expanded="false"');
     expect(out).toContain("Source 1: Answer from Sam");
-    expect(out).toContain("hidden");
+    expect(out).toContain('data-state="closed"');
+    expect(out).not.toContain('role="tooltip"');
+    expect(out).toContain("after:w-[max(44px,100%)]");
+    expect(out).toContain("var(--fs-cite)");
+  });
+
+  it("TieBadge never truncates the weight", () => {
+    const out = html(h(TieBadge, { type: "met", weight: 0.8 }));
+    expect(out).toContain('<span class="min-w-0 truncate">Met in person</span><span class="tabular shrink-0">80%</span>');
+    expect(out).not.toContain("opacity");
+  });
+
+  it("Stat: values never truncate and a qualifier pairs colour with icon + word", () => {
+    const out = html(h(Stat, { label: "Days to pay", value: "60", unit: "days", tone: "danger", qualifier: { icon: "clock", label: "late" } }));
+    expect(out).toContain('<span class="whitespace-nowrap">60</span>');
+    expect(out).toContain("late");
+    expect(out).not.toContain("truncate");
+  });
+
+  it("FeedItem: long names truncate with a title; time never shrinks", () => {
+    const name = "Maximiliana_DeLaCruzVillanueva_Studios";
+    const out = html(h(FeedItem, { name, action: "answered", time: "now" }));
+    expect(out).toContain(`title="${name}"`);
+    expect(out).toMatch(/min-w-0 max-w-full truncate/);
+    expect(out).toMatch(/shrink-0 whitespace-nowrap[^"]*">now</);
+  });
+
+  it("LiveIndicator: AA text colour, reduced-motion-safe pulse", () => {
+    const live = html(h(LiveIndicator, { state: "live" }));
+    expect(live).toContain("color:var(--accent-text)");
+    const connecting = html(h(LiveIndicator, { state: "connecting" }));
+    expect(connecting).toContain("motion-pulse");
+    expect(connecting).not.toContain("animate-pulse");
+  });
+
+  it("Button sm keeps a 44px hit area", () => {
+    expect(html(h(Button, { size: "sm" }, "Retry"))).toContain("after:h-11");
   });
 
   it("BriefItem renders each citation", () => {
@@ -92,8 +132,13 @@ describe("primitives render", () => {
     expect(html(h(FlagRow, { claim: "Pay a fee", status: "contradicted" }))).toContain("Contradicted");
   });
 
-  it("AnswerCard flags late payment and supports loading", () => {
-    expect(html(h(AnswerCard, { answerId: "ans_3", daysToPay: 97 }))).toContain("text-danger");
+  it("AnswerCard flags late payment in words and never truncates numbers", () => {
+    const out = html(h(AnswerCard, { answerId: "ans_3", rate: "$1,800", daysToPay: 97, contact: "Brand-Partnerships-Team" }));
+    expect(out).toContain("text-danger");
+    expect(out).toContain("late");
+    expect(out).toContain("<span>$1,800</span>");
+    expect(out).not.toMatch(/truncate[^"]*"><span>\$1,800/);
+    expect(out).toContain('title="Brand-Partnerships-Team"');
     expect(html(h(AnswerCard, { answerId: "ans_3", loading: true }))).toContain('aria-busy="true"');
   });
 
@@ -109,10 +154,21 @@ describe("primitives render", () => {
     expect(out).toMatch(/^<label/);
   });
 
+  it("PathTrail: only forwarded glows; long names truncate with a title", () => {
+    const hops = [{ id: "a", name: "Ava", tie: "met" as const }, { id: "b", name: "Alexandria Konstantinopoulou-Whitfield 🌞" }];
+    expect(html(h(PathTrail, { status: "pending", hops }))).not.toContain("0 0 16px");
+    expect(html(h(PathTrail, { status: "forwarded", hops }))).toContain("0 0 16px");
+    expect(html(h(PathTrail, { status: "forwarded", hops }))).toContain('title="Alexandria Konstantinopoulou-Whitfield 🌞"');
+  });
+
   it("PathTrail labels the whole path for screen readers", () => {
     const out = html(h(PathTrail, { status: "stalled", hops: [{ id: "a", name: "Ava", tie: "met" }, { id: "b", name: "Sam" }] }));
     expect(out).toContain("Path: Ava to Sam. Status stalled.");
-    expect(out).toContain("dashed");
+    expect(out).toContain('data-line="dashed"');
+    expect(out).toContain("10px");
+    // Text and pill stay full strength; only avatars and the line desaturate.
+    expect(out).not.toMatch(/<figure[^>]*motion-stall/);
+    expect(out).not.toContain("opacity");
   });
 
   it("Empty and Error states render; error is an alert", () => {

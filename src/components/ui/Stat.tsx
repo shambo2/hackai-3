@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { Skeleton } from "./Skeleton";
+import { Icon, type IconName } from "./Icon";
 
 export interface StatProps {
   label: ReactNode;
@@ -10,6 +11,11 @@ export interface StatProps {
   /** One-line context under the value, e.g. "2 of 3 insiders". */
   hint?: ReactNode;
   tone?: "default" | "accent" | "success" | "danger";
+  /**
+   * Icon + word that says what the tone means, e.g. { icon: "clock", label: "late" }.
+   * Required whenever tone is danger or success: never colour alone.
+   */
+  qualifier?: { icon: IconName; label: string };
   size?: "md" | "lg" | "xl";
   loading?: boolean;
   /** Shown when value is undefined and not loading. */
@@ -26,19 +32,26 @@ const toneClass = {
 };
 
 /** Key number. Tabular numerals so live values do not jitter. */
-export function Stat({ label, value, unit, hint, tone = "default", size = "lg", loading, emptyText = "—", className }: StatProps) {
+export function Stat({ label, value, unit, hint, tone = "default", qualifier, size = "lg", loading, emptyText = "—", className }: StatProps) {
   return (
     <dl className={cn("flex min-w-0 flex-col gap-1", className)} aria-busy={loading || undefined}>
       <dt className="text-micro font-semibold uppercase tracking-[0.1em] text-ink-subtle">{label}</dt>
-      <dd className={cn("tabular flex items-baseline gap-1.5 font-semibold tracking-tight", valueSize[size], toneClass[tone])}>
+      <dd className={cn("tabular flex flex-wrap items-baseline gap-x-1.5 font-semibold tracking-tight", valueSize[size], toneClass[tone])}>
         {loading ? (
           <Skeleton shape="text" width="4ch" className="h-[0.85em]" />
         ) : value === undefined || value === null ? (
           <span className="text-body font-medium text-ink-subtle">{emptyText}</span>
         ) : (
           <>
-            <span>{value}</span>
-            {unit ? <span className="text-caption font-medium text-ink-muted">{unit}</span> : null}
+            {/* Key numbers never truncate or wrap mid-value. */}
+            <span className="whitespace-nowrap">{value}</span>
+            {unit ? <span className="whitespace-nowrap text-caption font-medium text-ink-muted">{unit}</span> : null}
+            {qualifier ? (
+              <span className="inline-flex items-center gap-1 self-center whitespace-nowrap text-caption font-semibold tracking-normal">
+                <Icon name={qualifier.icon} className="shrink-0" />
+                {qualifier.label}
+              </span>
+            ) : null}
           </>
         )}
       </dd>

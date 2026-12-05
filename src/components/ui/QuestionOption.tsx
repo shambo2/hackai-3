@@ -24,7 +24,7 @@ export function QuestionOption({ name, value, label, hint, multiple, className, 
         "transition-[border-color,background-color,box-shadow] duration-150",
         "hover:border-line-strong",
         "has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:shadow-[inset_0_0_0_1px_var(--accent)]",
-        "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-solid",
+        "has-[:focus-visible]:outline-[length:var(--focus-width)] has-[:focus-visible]:outline-offset-[var(--focus-offset)] has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-solid",
         "has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50",
         className,
       )}

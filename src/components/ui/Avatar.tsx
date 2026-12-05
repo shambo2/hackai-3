@@ -17,10 +17,18 @@ export function avatarHue(seed: string): (typeof hues)[number] {
   return hues[hashString(seed) % hues.length];
 }
 
+/** Letters and digits only, by code point, so emoji never split into half surrogates. */
+const glyphs = (part: string) => Array.from(part).filter((c) => /[\p{L}\p{N}]/u.test(c));
+
 export function initials(name: string): string {
-  const parts = name.trim().replace(/^@/, "").split(/[\s._-]+/).filter(Boolean);
+  const parts = name
+    .trim()
+    .replace(/^@/, "")
+    .split(/[\s._-]+/)
+    .map(glyphs)
+    .filter((g) => g.length > 0);
   if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 2).join("").toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 

@@ -3,6 +3,7 @@ import { cn } from "./cn";
 import { Avatar } from "./Avatar";
 import { StatusPill } from "./StatusPill";
 import { Skeleton } from "./Skeleton";
+import { Icon } from "./Icon";
 import type { RouteStatus } from "./tokens";
 
 export interface FeedItemProps {
@@ -35,16 +36,26 @@ export function FeedItem({ name, seed, action, time, status, children, fresh, in
       className={cn(
         "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-md px-3 py-3",
         fresh && "motion-arrive",
-        status === "stalled" && "motion-stall",
         className,
       )}
     >
-      <Avatar name={name} seed={seed} size="md" decorative ring={fresh ? "live" : "none"} />
+      <Avatar
+        name={name}
+        seed={seed}
+        size="md"
+        decorative
+        ring={fresh ? "live" : "none"}
+        className={status === "stalled" ? "motion-stall" : undefined}
+      />
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-semibold text-ink">{name}</span>
-          <span className="text-ink-muted">{action}</span>
-          {time ? <span className="tabular ml-auto text-caption text-ink-subtle">{time}</span> : null}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="min-w-0 max-w-full truncate font-semibold text-ink" title={name}>
+              {name}
+            </span>
+            <span className="min-w-0 text-ink-muted">{action}</span>
+          </p>
+          {time ? <span className="tabular shrink-0 whitespace-nowrap text-caption text-ink-subtle">{time}</span> : null}
         </div>
         {status ? <StatusPill status={status} size="sm" className="mt-1.5" /> : null}
       </div>
@@ -110,18 +121,31 @@ const againCopy: Record<AnswerAgain, { text: string; color: string }> = {
 /** A structured insider answer. The numbers are the focal point. */
 export function AnswerCard({ answerId, id, rate, daysToPay, contact, again, redFlags, note, author, via, fresh, loading, className }: AnswerCardProps) {
   const late = daysToPay !== undefined && daysToPay > 45;
+  const meta = [answerId, author].filter(Boolean).join(" · ") + (via ? ` via ${via}` : "");
   return (
     <div
       id={id}
       aria-busy={loading || undefined}
-      className={cn("rounded-md border border-line bg-raised p-4", fresh && "motion-arrive", className)}
+      className={cn("@container rounded-md border border-line bg-raised p-4", fresh && "motion-arrive", className)}
     >
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      {/* Numbers never truncate; only "Ask for" may. Three columns once the card is wide enough. */}
+      <div className="flex flex-wrap gap-x-8 gap-y-4 @[26rem]:grid @[26rem]:grid-cols-[auto_auto_minmax(0,1fr)]">
         <Field label="Paid">{loading ? <Skeleton shape="text" width="5ch" /> : rate ?? "—"}</Field>
-        <Field label="Days to pay" tone={late ? "danger" : undefined}>
+        <Field
+          label="Days to pay"
+          tone={late ? "danger" : undefined}
+          after={
+            late && !loading ? (
+              <span className="inline-flex items-center gap-1 text-caption font-semibold tracking-normal">
+                <Icon name="alert" className="shrink-0" />
+                late
+              </span>
+            ) : null
+          }
+        >
           {loading ? <Skeleton shape="text" width="3ch" /> : daysToPay !== undefined ? `${daysToPay}d` : "—"}
         </Field>
-        <Field label="Ask for" className="col-span-2 sm:col-span-1">
+        <Field label="Ask for" truncate className="basis-full @[26rem]:basis-auto">
           {loading ? <Skeleton shape="text" width="7ch" /> : contact ?? "—"}
         </Field>
       </div>
@@ -136,23 +160,45 @@ export function AnswerCard({ answerId, id, rate, daysToPay, contact, again, redF
             {againCopy[again].text}
           </span>
         ) : null}
-        {redFlags ? <span className="text-danger">Flag: {redFlags}</span> : null}
-        <span className="ml-auto font-mono text-micro text-ink-subtle">
-          {answerId}
-          {author ? ` · ${author}` : ""}
-          {via ? ` via ${via}` : ""}
+        {redFlags ? (
+          <span className="inline-flex items-center gap-1 text-danger">
+            <Icon name="flag" className="shrink-0" />
+            Flag: {redFlags}
+          </span>
+        ) : null}
+        <span className="ml-auto min-w-0 max-w-full truncate font-mono text-micro text-ink-subtle" title={meta}>
+          {meta}
         </span>
       </div>
     </div>
   );
 }
 
-function Field({ label, children, tone, className }: { label: string; children: ReactNode; tone?: "danger"; className?: string }) {
+interface FieldProps {
+  label: string;
+  children: ReactNode;
+  tone?: "danger";
+  /** Inline qualifier after the value, e.g. an icon + "late". */
+  after?: ReactNode;
+  /** Only free text (a contact name) may truncate; numbers never do. */
+  truncate?: boolean;
+  className?: string;
+}
+
+function Field({ label, children, tone, after, truncate, className }: FieldProps) {
   return (
-    <div className={cn("min-w-0", className)}>
-      <p className="text-micro font-semibold uppercase tracking-[0.1em] text-ink-subtle">{label}</p>
-      <p className={cn("tabular mt-0.5 truncate text-title font-semibold tracking-tight", tone === "danger" ? "text-danger" : "text-ink")}>
-        {children}
+    <div className={cn(truncate && "min-w-0", className)}>
+      <p className="whitespace-nowrap text-micro font-semibold uppercase tracking-[0.1em] text-ink-subtle">{label}</p>
+      <p
+        className={cn(
+          "tabular mt-0.5 text-title font-semibold tracking-tight",
+          truncate ? "truncate" : "flex flex-wrap items-baseline gap-x-2 whitespace-nowrap",
+          tone === "danger" ? "text-danger" : "text-ink",
+        )}
+        title={truncate && typeof children === "string" ? children : undefined}
+      >
+        {truncate ? children : <span>{children}</span>}
+        {after}
       </p>
     </div>
   );

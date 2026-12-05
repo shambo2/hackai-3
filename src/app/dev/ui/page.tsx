@@ -53,7 +53,7 @@ export const metadata: Metadata = {
 /* ---------- Sample data (invented names only) ---------- */
 
 const src = {
-  a1: { id: "ans_7", kind: "answer", author: "Sam Okafor, insider", when: "2 min ago", excerpt: "Paid $1,800 for one reel, net-60. Ask for Dana, not the agency." },
+  a1: { id: "ans_7", kind: "answer", author: "Sam Okafor, insider", when: "2 min ago", excerpt: "Paid $1,800 for one reel, net-60. Ask for Dana, not the agency.", href: "#ans_7" },
   a2: { id: "ans_3", kind: "answer", author: "Rin Takeda, insider", when: "3 wk ago", excerpt: "Agency paid 97 days late. Invoice the brand directly." },
   ev4: { id: "ev_14", kind: "invoice", author: "Invoice to Lumen Skincare", when: "4 mo ago", excerpt: "$2,100 · 2 reels · paid in 58 days" },
   ev9: { id: "ev_9", kind: "email", author: "Thread with lumenskin.co", when: "6 wk ago", excerpt: "12 messages with dana@ (brand partnerships)" },
@@ -78,6 +78,15 @@ const hopsReroute: PathHop[] = [
   { id: "me", name: "Ava Moreau", role: "You", tie: "community", tieWeight: 0.66 },
   { id: "kai", name: "Kai Mendes", role: "Mutual", tie: "met", tieWeight: 0.7 },
   { id: "maya", name: "Maya Lindqvist", role: "Insider" },
+];
+
+/* Overflow stress: 40 chars with emoji, 38 chars with no spaces. Keep these. */
+const LONG_SPACED = "Alexandria Konstantinopoulou-Whitfield 🌞";
+const LONG_UNBROKEN = "Maximiliana_DeLaCruzVillanueva_Studios";
+const hopsLong: PathHop[] = [
+  { id: "me", name: "Ava Moreau", role: "You", tie: "community", tieWeight: 0.72 },
+  { id: "long-a", name: LONG_SPACED, role: "Mutual", tie: "shared_buyers", tieWeight: 0.61 },
+  { id: "long-b", name: LONG_UNBROKEN, role: "Insider" },
 ];
 
 const routeStatuses: RouteStatus[] = ["pending", "forwarded", "answered", "stalled", "rerouted"];
@@ -123,6 +132,7 @@ function BoardShowcase() {
           <h2 className="mt-1 text-display font-semibold text-ink text-balance">3 insiders, 3 warm paths</h2>
         </div>
         <div className="flex items-center gap-4">
+          {/* The one LIVE on this screen. */}
           <LiveIndicator state="live" />
           <Button variant="secondary" size="md" iconStart="refresh">
             Replay
@@ -132,17 +142,17 @@ function BoardShowcase() {
 
       <StatGroup className="sm:grid-cols-4">
         <Stat label="Insiders found" value="3" hint="from 9 evidence items" />
-        <Stat label="Typical rate" value="$1,800" tone="accent" hint="2 answers, 1 invoice" />
-        <Stat label="Days to pay" value="60" unit="days" hint="one report of 97" tone="danger" />
+        <Stat label="Typical rate" value="$1,800" hint="2 answers, 1 invoice" />
+        <Stat label="Days to pay" value="60" unit="days" hint="one report of 97" tone="danger" qualifier={{ icon: "clock", label: "late" }} />
         <Stat label="Answers" value="2" unit="of 3" hint="1 rerouted" />
       </StatGroup>
 
-      <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Panel
           title="Warm paths"
           eyebrow="Routes"
           headingId="routes-h"
-          aside={<StatusPill status="forwarded" live label="1 in flight" />}
+          aside={<StatusPill status="forwarded" label="1 in flight" />}
         >
           <Replay label="Replay path light-up">
             <ul className="flex flex-col divide-y divide-line">
@@ -155,18 +165,22 @@ function BoardShowcase() {
               <li className="py-5">
                 <PathTrail hops={hopsStalled} status="stalled" caption="No reply in 45 s" />
               </li>
-              <li className="pt-5">
+              <li className="py-5">
                 <PathTrail hops={hopsReroute} status="pending" caption="Rerouted from Noor Haddad · strength 0.46" />
+              </li>
+              <li className="pt-5">
+                <PathTrail hops={hopsLong} status="answered" caption="Long-name stress test" />
               </li>
             </ul>
           </Replay>
         </Panel>
 
-        <Panel title="Answers" eyebrow="Live feed" headingId="feed-h" aside={<LiveIndicator state="live" label="Live" />}>
+        <Panel title="Answers" eyebrow="Feed" headingId="feed-h" className="self-start">
           <Replay label="Replay arrival">
             <Feed label="Answers arriving">
-              <FeedItem name="Sam Okafor" seed="sam" action="answered via Judge A" time="now" fresh index={1} total={3}>
+              <FeedItem name="Sam Okafor" seed="sam" action="answered via Judge A" time="now" fresh index={1} total={4}>
                 <AnswerCard
+                  id="ans_7"
                   answerId="ans_7"
                   rate="$1,800"
                   daysToPay={60}
@@ -177,8 +191,11 @@ function BoardShowcase() {
                   via="Judge A"
                 />
               </FeedItem>
-              <FeedItem name="Noor Haddad" seed="noor" action="route stalled, rerouting to Maya" time="18s" status="stalled" index={2} total={3} />
-              <FeedItem name="Rin Takeda" seed="rin" action="answered" time="3 wk" index={3} total={3}>
+              <FeedItem name="Noor Haddad" seed="noor" action="route stalled, rerouting to Maya" time="18s" status="stalled" index={2} total={4} />
+              <FeedItem name={LONG_UNBROKEN} seed="long-b" action="answered via Kai Mendes" time="2m" index={3} total={4}>
+                <AnswerCard answerId="ans_12" rate="$2,100" daysToPay={58} contact={LONG_SPACED} again="unsure" />
+              </FeedItem>
+              <FeedItem name="Rin Takeda" seed="rin" action="answered" time="3 wk" index={4} total={4}>
                 <p className="font-serif text-lead leading-snug text-ink">&ldquo;Agency paid 97 days late.&rdquo;</p>
               </FeedItem>
             </Feed>
@@ -186,7 +203,7 @@ function BoardShowcase() {
         </Panel>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Panel title="Talking points" eyebrow="Brief" headingId="brief-h" tone="focus" aside={<Chip color="var(--success)" icon="shield">All cited</Chip>}>
           <Replay label="Replay brief">
             <ol className="flex flex-col divide-y divide-line">
@@ -306,7 +323,7 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         </div>
       </Specimen>
 
-      <Specimen title="CitationMark" note="hover, focus or tap to see the source">
+      <Specimen title="CitationMark" note="tap or click opens (tap again closes); mouse hover and keyboard focus preview; Esc or outside tap closes">
         <p className="text-body text-ink text-pretty">
           Lumen paid $1,800 for a single reel
           <CitationMark source={src.a1} index={1} />
@@ -324,7 +341,7 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
       <Specimen title="Stat" note="tabular numerals; tones; loading; empty">
         <StatGroup>
           <Stat label="Rate" value="$1,800" tone="accent" />
-          <Stat label="Days to pay" value="97" unit="days" tone="danger" />
+          <Stat label="Days to pay" value="97" unit="days" tone="danger" qualifier={{ icon: "clock", label: "late" }} />
           <Stat label="Path strength" value="0.44" size="md" hint="2 hops" />
           <Stat label="Answers" loading />
           <Stat label="Contact" emptyText="Not yet" />
@@ -383,6 +400,23 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         </QuestionGroup>
       </Specimen>
 
+      <Specimen title="Long names" note="40 chars + emoji, 38 chars unbroken: truncate + title, never scroll">
+        <div className="flex flex-col gap-5">
+          <PathTrail hops={hopsLong} status="forwarded" orientation="horizontal" animate={false} caption="horizontal" />
+          <PathTrail hops={hopsLong} status="stalled" orientation="vertical" animate={false} caption="vertical" />
+          <Feed label="Long-name feed">
+            <FeedItem name={LONG_SPACED} seed="long-a" action="answered via Judge A" time="now">
+              <AnswerCard answerId="ans_12" rate="$1,800" daysToPay={60} contact={LONG_UNBROKEN} again="yes" author={LONG_SPACED} via="Judge A" />
+            </FeedItem>
+            <FeedItem name={LONG_UNBROKEN} seed="long-b" action="did not reply in 45 s" time="12m" status="stalled" />
+          </Feed>
+          <div className="flex max-w-[14rem] flex-col gap-2">
+            <TieBadge type="shared_buyers" weight={0.61} size="md" />
+            <Chip icon="users" trailing="3">{LONG_UNBROKEN}</Chip>
+          </div>
+        </div>
+      </Specimen>
+
       <Specimen title="Skeleton" note="loading placeholders (shimmer off with reduced motion)">
         <div className="flex items-center gap-3">
           <Skeleton shape="circle" width={44} height={44} />
@@ -413,7 +447,7 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
           icon="wifiOff"
           code="sse_disconnected"
         />
-        <ErrorState className="mt-3" layout="inline" title="Could not send your answer" description="Check your signal and try again." action={<Button size="sm" variant="secondary">Retry</Button>} />
+        <ErrorState className="mt-3" layout="inline" title="Could not send your answer" description="Check your signal and try again." action={<Button size="md" variant="secondary">Retry</Button>} />
       </Specimen>
 
       <Specimen title="Toast" note="tones; dismissible">
@@ -450,7 +484,7 @@ function PhoneFrame({ theme, label }: { theme: ThemeName; label: string }) {
       >
         <div className="flex flex-col gap-5 px-4 pb-6 pt-5">
           <div className="flex items-center justify-between">
-            <span className="text-micro font-semibold uppercase tracking-[0.14em] text-accent-text">{BRAND.name}</span>
+            <span className="text-micro font-semibold uppercase tracking-[0.14em] text-ink-subtle">{BRAND.name}</span>
             <span className="tabular text-micro text-ink-subtle">1 of 2</span>
           </div>
           <div>
@@ -473,7 +507,7 @@ function PhoneFrame({ theme, label }: { theme: ThemeName; label: string }) {
             <QuestionOption name={`days-${theme}`} value="90" label="More than 60 days" />
           </QuestionGroup>
           <Button size="tap" loading loadingLabel="Sending answer">Send</Button>
-          <ErrorState layout="inline" title="Not sent" description="No signal. We kept your answer." action={<Button size="sm" variant="secondary">Retry</Button>} />
+          <ErrorState layout="inline" title="Not sent" description="No signal. We kept your answer." action={<Button size="md" variant="secondary">Retry</Button>} />
           <Toast tone="success" title="Thanks, Sam" description="Ava gets your answer now. Nothing else to do." />
         </div>
       </Theme>
@@ -552,7 +586,7 @@ export default function StyleGuidePage() {
     <Theme theme="board" root>
       <div className="mx-auto flex max-w-[1760px] flex-col gap-16 px-4 py-10 sm:px-8 lg:px-12">
         <header className="flex flex-col gap-4">
-          <p className="text-micro font-semibold uppercase tracking-[0.14em] text-accent-text">{BRAND.name} · Design system</p>
+          <p className="text-micro font-semibold uppercase tracking-[0.14em] text-ink-subtle">{BRAND.name} · Design system</p>
           <h1 className="max-w-[22ch] font-serif text-hero text-ink text-balance">One warm line through a dark room.</h1>
           <p className="max-w-[60ch] text-lead text-ink-muted text-pretty">
             Everything is quiet graphite until something is live. The ember accent is reserved for the warm path and the answer that just

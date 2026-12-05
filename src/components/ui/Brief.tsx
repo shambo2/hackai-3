@@ -10,7 +10,8 @@ const kindStyle: Record<BriefKind, { color: string; icon: IconName }> = {
   ask_for: { color: "var(--success)", icon: "check" },
   avoid: { color: "var(--danger)", icon: "x" },
   contact: { color: "var(--info)", icon: "users" },
-  opener: { color: "var(--accent-text)", icon: "quote" },
+  // Not ember: ember is reserved for the one live thing on screen.
+  opener: { color: "var(--cat-lilac)", icon: "quote" },
   red_flag: { color: "var(--danger)", icon: "flag" },
 };
 
