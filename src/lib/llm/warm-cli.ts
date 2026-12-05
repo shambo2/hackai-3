@@ -68,7 +68,7 @@ async function main(): Promise<void> {
     configureLlm({ cache: new SqliteLlmCache(db), config });
     console.info(`[llm:warm] db=${dbPath} model=${config.model} fast=${config.modelFast}`);
     const results = await warmDemoCache({ judgeAName: arg("--judge-a"), judgeBName: arg("--judge-b") });
-    for (const r of results) console.info(`[llm:warm] ${r.call}: ${r.ok ? "ok" : `error (${r.errorCode})`}`);
+    for (const r of results) console.info(`[llm:warm] ${r.call}: ${r.ok ? "ok" : `error (${r.errorCode})`}${r.note ? ` (note: ${r.note})` : ""}`);
     if (results.some((r) => !r.ok)) process.exitCode = 1;
   } finally {
     db.close();
