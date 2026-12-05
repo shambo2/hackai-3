@@ -5,7 +5,7 @@ Panels score functionality, creativity and requirements. Target length: 3:50 or 
 
 Everything here runs from the repo root in Windows PowerShell 5.1. If scripts are blocked, run
 them as `powershell -ExecutionPolicy Bypass -File .\scripts\demo\<name>.ps1`.
-Run `start-demo.ps1` and `golden.ps1 -Restore` straight in a console window. Don't pipe their output
+Run `start-demo.ps1` straight in a console window. Don't pipe their output
 (`| Tee-Object`, `| Out-String`): the server they start inherits the pipe and the command never returns
 (the server itself is fine).
 
@@ -22,7 +22,7 @@ limitations). The board's live updates use SSE. So:
 - Judges' phones (`/join`, `/f/...`, `/a/...`) only poll and POST, so they work through the tunnel.
 - `health.ps1` tests SSE both ways. "SSE via public URL" is a WARN on a quick tunnel; "SSE via localhost" must PASS.
   Measured 2026-12-05 03:58: through the quick tunnel the stream returned headers but **0 events and 0 heartbeats in 20 s**; on localhost, 24 events at once and heartbeats every 15 s.
-- Unlock the presenter session in `/admin` **on the same origin as the board** (`http://localhost:3000/admin`). The cookie is per origin; `POST /api/checks` and the offer box need it.
+- **Unlock `/admin` on localhost** (`http://localhost:3000/admin`), the same origin as the board, never via the tunnel URL. The presenter cookie is per origin; `POST /api/checks` and the offer box need it. `/admin` reset ends old presenter sessions and re-issues one to the browser that pressed it.
 
 ## Judge seats
 
@@ -39,10 +39,10 @@ limitations). The board's live updates use SSE. So:
 | `scripts\demo\qr.ps1` | Regenerates `data\demo\qr\judge-a.png`, `judge-b.png` and `index.html` (both codes, full screen) for `<url>/join?slot=a` and `?slot=b`. `-Lan` uses the laptop's LAN IP; `-Open` opens the page. |
 | `scripts\demo\health.ps1` | GETs `/`, `/join?slot=a`, `/join?slot=b`, `/admin`, the admin API (401 without the secret, 200 with it), the join-status poll route and the latest check, through the public URL with latency; then holds the SSE stream open for 20 s via the public URL and via localhost. PASS / FAIL / WARN per line. Changes nothing. |
 | `scripts\demo\warm.ps1` | `npm run llm:warm` with the judges' names (`-JudgeA`, `-JudgeB`, or `-FromServer` to use the names typed at /join). Needs `OPENROUTER_API_KEY`. |
-| `scripts\demo\golden.ps1` | `-Save` copies the DB after a clean rehearsal; `-Restore` puts it back and restarts the server so `/admin` replay has a run to replay. |
+| `scripts\demo\golden.ps1` | `-Save` stores the active check's events as the golden run (`POST /api/admin/golden/save`, file `data\demo\golden.json`; `-CheckId` to pick another). `-Restore [-Speed 2]` replays it into a new check (`POST /api/admin/replay {source: golden}`) and prints `/check/<id>`. `-Info` shows what's saved. Survives reset; no restart. |
 | `scripts\demo\rehearse.ps1` | Rehearsal timer: shows each cue, you press Enter as it happens, prints the slip, logs splits to `data\demo\rehearsal-log.csv`. |
 
-All output (logs, pids, QR codes, golden DB, rehearsal log) goes to `data\demo\`, which is gitignored with the rest of `data\`.
+All output (logs, pids, QR codes, golden run, rehearsal log) goes to `data\demo\`, which is gitignored with the rest of `data\`.
 
 ### First-time setup (once)
 
@@ -57,14 +57,15 @@ All count from the moment the check is created (t0, about 0:50 on the demo clock
 
 | Timer | Env | Default | Lands at (demo clock) | Hand-fire on /admin |
 | --- | --- | --- | --- | --- |
-| Stall + reroute of the stall target (Noor via Maya → Dev via Owen) | `DEMO_STALL_AFTER_MS` | 100 s | ~2:30 | Stall |
+| Stall of the stall target (Noor via Maya) | `DEMO_STALL_AFTER_MS` | 100 s | ~2:30 | Stall |
+| "Stalled" beat, then reroute to Dev via Owen | `DEMO_REROUTE_GAP_MS` | 2.5 s after the stall | ~2:32 | (follows Stall) |
 | Late answer "agency paid 97 days late" (Tessa) | `DEMO_LATE_ANSWER_AFTER_MS` | 110 s | ~2:40 | Trigger answer: late |
 | Brief builds after Judge B's route closes AND the late answer is in | `DEMO_BRIEF_SETTLE_MS` | 4 s after both | ~2:45, on screen by 3:00 | Build brief now |
 | Judge routes time out | `JUDGE_ROUTE_TIMEOUT_MS` | 0 (never) | never | — |
 | Judge B answer | none (judge taps) | — | ~2:15 | Trigger answer: judge_b (same rehearsed answer) |
 | Scheduler tick | `SCHEDULER_TICK_MS` | 1 s | — | — |
 
-A judge route never times out, so a slow judge is never rerouted away. Exactly one route stalls per run.
+A judge route never times out, so a slow judge is never rerouted away. Exactly one route stalls per run. The stalled route shows "Stalled" for 2.5 s before the new route lights up: point at it, then at the new one.
 
 ## Pre-demo checklist
 
@@ -78,7 +79,7 @@ A judge route never times out, so a slow judge is never rerouted away. Exactly o
 - [ ] `.\scripts\demo\warm.ps1` (default names, or the room's judge names if known). Every line says `ok`.
 - [ ] `.\scripts\demo\start-demo.ps1` (or `-DemoMode on` if venue internet is weak). All lines PASS.
 - [ ] `/admin` on localhost: enter the secret once (sets the presenter cookie for this browser, ~12 h).
-- [ ] One full run on two real phones through the tunnel, then `.\scripts\demo\golden.ps1 -Save`. Write the check id here: `__________`.
+- [ ] One full run on two real phones through the tunnel. **After a good rehearsal: `.\scripts\demo\golden.ps1 -Save`.** `golden.ps1 -Info` shows the saved run. It survives reset.
 - [ ] Screen recording of a full run exists and plays offline (see "Screen recording").
 
 ### T-15 min
@@ -110,7 +111,7 @@ Planned clock: check created ~0:50, so t0 + 100 s stall lands ~2:30. Fallbacks a
 | 0:30–1:00 Pick target | "I just got a paid reel offer from Lumen Skincare. Let's check them." | Type `Lumen Skincare`, goal `paid reel deal`, press Start (~0:50 = t0). | Board appears, stage "Finding insiders". | No board within 5 s → `/admin` turn DEMO_MODE on, press Start again (cached parse). Still stuck → `/admin` Replay (golden run). |
 | 1:00–1:45 Board | "Three people in my network have actually worked with Lumen. Here's the evidence for each: invoices, storefront overlap, recency. And here's the warmest path to each one, through people I know." | Point at evidence chips, then the lit paths on the map. | 3 insiders, routes ranked. Judge A's phone flips from waiting to the forward screen within 2 s. | Board empty or broken → `/admin` Replay the golden run (speed 1) and keep narrating. |
 | 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. | Forward lights the route; Judge B's answer card: "$1,800, net-60, ask for Dana, not the agency". | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): same rehearsed answer, same brief. Phone can't load → same button, say "and here's the answer coming in." |
-| 2:30–3:00 Stall + reroute | "Not everyone answers. This route went quiet, so it moved on to the next-best path by itself. And another creator just added: the agency paid her 97 days late." | Point at the stalled route turning grey and the new route lighting up; then the new answer card. | route.stalled + rerouted at ~2:30; late answer ~2:40. | Nothing stalled by 2:35 → `/admin` Stall. No 97-days card by 2:45 → `/admin` Trigger answer (late). |
+| 2:30–3:00 Stall + reroute | "Not everyone answers. This route went quiet, so it moved on to the next-best path by itself. And another creator just added: the agency paid her 97 days late." | Point at the stalled route turning grey and the new route lighting up; then the new answer card. | route.stalled at ~2:30, "Stalled" for 2.5 s, then rerouted; late answer ~2:40. | Nothing stalled by 2:35 → `/admin` Stall. No 97-days card by 2:45 → `/admin` Trigger answer (late). |
 | 3:00–3:30 Brief | "So before I reply to Lumen, I get this: what they pay, how late, who to ask for. Every line cites who said it. Anything the model can't cite gets dropped. And it drafted the intro through [Judge A]." | Point at a citation mark (hover), then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
 | 3:30–4:00 Offer + close | "And when an offer looks too good —" paste the scam-ish offer "— it checks each claim against what insiders said." … "Reach anyone through the people who've been there." | Paste into "Paste an offer", submit. Then stop. | Red flags light up. | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
 
@@ -133,10 +134,10 @@ Verify each one in rehearsal; record the result and how long it took.
 | Stall doesn't happen | `/admin` → Stall. | 12-05 03:55 demo-ops: scheduled stall + reroute fired (timers shortened); admin Stall 200 in 16 ms. |
 | Late answer missing | `/admin` → Trigger answer (late). | 12-05 03:55 demo-ops: scheduled late answer fired; admin path returns 409 once it has fired (expected). |
 | Brief doesn't come | `/admin` → Build brief now. | 12-05 03:55 demo-ops: auto brief ready (6 items); Build brief now returns 409 once ready (expected). Manual path not yet exercised before ready. |
-| Anything else breaks mid-demo | `/admin` → Replay the latest good run. After a reset, first `.\scripts\demo\golden.ps1 -Restore` (~10 s), then Replay the check id it prints. | 12-05 03:59 demo-ops: golden -Save, admin reset, golden -Restore (server back in seconds), Replay 200 (24 events). |
+| Anything else breaks mid-demo | `.\scripts\demo\golden.ps1 -Restore` (or `/admin` → Replay golden), open the `/check/<id>` it prints, keep narrating. Survives reset, no restart. | 12-05 04:13 demo-ops: golden -Save (23 events, 16.2 s), admin reset, golden -Restore -Speed 4 → new check, replay 200. |
 | Laptop / app dead | Play the screen recording. | Not yet: recording to be made in Block 11. |
 
-Replay limitation: `/admin` reset and `npm run seed` drop the event log, so a rehearsal can only be replayed from the golden DB (`golden.ps1`). Restoring it also restores that rehearsal's judge tokens.
+After a good rehearsal: `golden.ps1 -Save`. Fallback: `golden.ps1 -Restore`, or `/admin` Replay golden. Survives reset, no restart. The golden file holds the run's events only (no judge tokens); replay doesn't touch judge seats or the active check.
 
 ## Judge objections (one-liners)
 

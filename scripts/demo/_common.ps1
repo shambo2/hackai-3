@@ -154,6 +154,41 @@ function Invoke-TimedGet {
   return $r
 }
 
+# Admin API call with the x-admin-secret header and an optional JSON body.
+# Returns @{ Status; Body }. Status 0 = no response. Never prints the secret.
+function Invoke-AdminRequest {
+  param([string]$Method, [string]$Url, [string]$Secret, [string]$Body = $null, [int]$TimeoutSec = 30)
+  $r = @{ Status = 0; Body = '' }
+  try {
+    $req = [Net.HttpWebRequest]::Create($Url)
+    $req.Method = $Method
+    $req.Timeout = $TimeoutSec * 1000
+    $req.UserAgent = 'demo-ops'
+    $req.Headers.Add('x-admin-secret', $Secret)
+    if ($null -ne $Body -and $Body -ne '') {
+      $bytes = [Text.Encoding]::UTF8.GetBytes($Body)
+      $req.ContentType = 'application/json'
+      $req.ContentLength = $bytes.Length
+      $s = $req.GetRequestStream(); $s.Write($bytes, 0, $bytes.Length); $s.Close()
+    } elseif ($Method -eq 'POST') {
+      $req.ContentType = 'application/json'
+      $req.ContentLength = 2
+      $s = $req.GetRequestStream(); $s.Write([byte[]](123, 125), 0, 2); $s.Close()
+    }
+    try { $resp = $req.GetResponse() } catch [Net.WebException] {
+      $resp = $_.Exception.Response
+      if (-not $resp) { throw }
+    }
+    $r.Status = [int]$resp.StatusCode
+    $sr = New-Object IO.StreamReader($resp.GetResponseStream())
+    $r.Body = $sr.ReadToEnd()
+    $sr.Close(); $resp.Close()
+  } catch {
+    $r.Body = $_.Exception.Message
+  }
+  return $r
+}
+
 # Wait until GET url answers (any HTTP status) or timeout. Returns $true/$false.
 function Wait-HttpUp {
   param([string]$Url, [int]$TimeoutSec = 60)

@@ -1,89 +1,94 @@
 <#
 .SYNOPSIS
-  Keep a copy of a good rehearsal run so /admin replay still works after a reset.
-
-  /admin reset (and npm run seed) DROP every table, including the event log, so a
-  rehearsed run cannot be replayed after a reset. This script saves the whole SQLite DB
-  after a good rehearsal and restores it in about 10 s when everything else has failed.
+  Golden run: save a good rehearsal and replay it later. The file survives /admin reset and
+  npm run seed, and replay needs no restart.
 
 .EXAMPLE
-  .\scripts\demo\golden.ps1 -Save            # right after a clean rehearsal run (server may be running)
-  .\scripts\demo\golden.ps1 -Restore         # stops the server, restores, restarts (no rebuild)
-  .\scripts\demo\golden.ps1 -Info            # show the saved run's check id
+  .\scripts\demo\golden.ps1 -Save                 # saves the active check (latestCheckId)
+  .\scripts\demo\golden.ps1 -Save -CheckId chk_x
+  .\scripts\demo\golden.ps1 -Restore              # replays the golden run into a new check (speed 1)
+  .\scripts\demo\golden.ps1 -Restore -Speed 2
+  .\scripts\demo\golden.ps1 -Info
 
 .NOTES
-  The golden DB holds rehearsal judge tokens and the warmed LLM cache. It lives in
-  data/demo (gitignored). Never commit it.
+  Talks to the server on localhost (port from data/demo/pids.json, else -Port, default 3000)
+  with the x-admin-secret header from .env.local (never printed).
+  Server side: POST /api/admin/golden/save writes data/demo/golden.json (or DEMO_GOLDEN_PATH);
+  POST /api/admin/replay { source: "golden" } replays it. The file holds events only, no tokens.
 #>
 param(
   [switch]$Save,
   [switch]$Restore,
-  [switch]$Info
+  [switch]$Info,
+  [string]$CheckId,
+  [double]$Speed = 1,
+  [int]$Port = 0
 )
 
 . "$PSScriptRoot\_common.ps1"
 Set-Location $script:RepoRoot
-Initialize-DemoDir
 
-$dbRel = $env:DATABASE_PATH
-if (-not $dbRel) { $dbRel = Get-EnvFileValue 'DATABASE_PATH' }
-if (-not $dbRel) { $dbRel = 'data/app.db' }
-$db = [IO.Path]::GetFullPath((Join-Path $script:RepoRoot $dbRel))
-$golden = Join-Path $script:DemoDir 'golden.db'
-$goldenInfo = Join-Path $script:DemoDir 'golden.txt'
+if ($Port -le 0) {
+  $p = Read-Pids
+  if ($p -and $p.port) { $Port = [int]$p.port } else { $Port = 3000 }
+}
+$local = "http://localhost:$Port"
 
-if ($Save) {
-  if (-not (Test-Path $db)) { Write-Status FAIL "no database at $db"; exit 1 }
-  # SQLite online backup: safe while the server holds the DB open (WAL).
-  $out = & node (Join-Path $PSScriptRoot 'golden-save.cjs') $db $golden
-  if ($LASTEXITCODE -ne 0) { Write-Status FAIL 'backup failed'; exit 1 }
-  $checkId = "$out".Trim()
-  Set-Content -LiteralPath $goldenInfo -Value ("checkId=$checkId`r`nsavedAt=" + (Get-Date).ToString('o')) -Encoding ascii
-  Write-Status PASS "saved $golden (newest check: $checkId)"
-  Write-Host "To replay later: .\scripts\demo\golden.ps1 -Restore, then /admin -> Replay -> check id $checkId"
-  exit 0
+function Get-GoldenFile {
+  $gp = $env:DEMO_GOLDEN_PATH
+  if (-not $gp) { $gp = Get-EnvFileValue 'DEMO_GOLDEN_PATH' }
+  if (-not $gp) { $gp = 'data/demo/golden.json' }
+  return [IO.Path]::GetFullPath((Join-Path $script:RepoRoot $gp))
+}
+
+function Get-Secret {
+  $s = Get-AdminSecret
+  if (-not $s) { Write-Status FAIL 'ADMIN_SECRET not found in .env.local'; exit 1 }
+  return $s
 }
 
 if ($Info) {
-  if (Test-Path $goldenInfo) { Get-Content -LiteralPath $goldenInfo } else { Write-Status WARN 'no golden run saved' }
+  $f = Get-GoldenFile
+  if (-not (Test-Path $f)) { Write-Host 'none saved'; exit 0 }
+  try {
+    $g = Get-Content -Raw -LiteralPath $f | ConvertFrom-Json
+    Write-Host "file:          $f"
+    Write-Host "sourceCheckId: $($g.sourceCheckId)"
+    Write-Host "savedAt:       $($g.savedAt)"
+    Write-Host "events:        $(@($g.events).Count)"
+  } catch { Write-Status FAIL "golden file is not valid JSON: $f (save it again)"; exit 1 }
+  exit 0
+}
+
+if ($Save) {
+  $secret = Get-Secret
+  if (-not $CheckId) {
+    $st = Invoke-AdminRequest -Method GET -Url "$local/api/admin/state" -Secret $secret
+    if ($st.Status -ne 200) { Write-Status FAIL "admin state returned $($st.Status) on $local; is the server running?"; exit 1 }
+    $CheckId = ($st.Body | ConvertFrom-Json).latestCheckId
+    if (-not $CheckId) { Write-Status FAIL 'no active check to save (run the demo first, or pass -CheckId)'; exit 1 }
+  }
+  $r = Invoke-AdminRequest -Method POST -Url "$local/api/admin/golden/save" -Secret $secret -Body (@{ checkId = $CheckId } | ConvertTo-Json -Compress)
+  $secret = $null
+  if ($r.Status -ne 200) { Write-Status FAIL "golden save returned $($r.Status): $($r.Body)"; exit 1 }
+  $j = $r.Body | ConvertFrom-Json
+  Write-Status PASS ("saved golden run from {0}: {1} events, {2:N1} s at speed 1 ({3})" -f $j.checkId, $j.eventCount, ($j.durationMs / 1000), $j.savedAt)
   exit 0
 }
 
 if ($Restore) {
-  if (-not (Test-Path $golden)) { Write-Status FAIL 'no golden DB saved (run -Save after a good rehearsal)'; exit 1 }
-  $p = Read-Pids
-  $port = 3000
-  if ($p -and $p.port) { $port = [int]$p.port }
-  $wasRunning = $false
-  if ($p -and $p.server -and (Get-Process -Id $p.server -ErrorAction SilentlyContinue)) {
-    $wasRunning = $true
-    Stop-Process -Id $p.server -Force
-    Start-Sleep -Milliseconds 800
+  $secret = Get-Secret
+  $body = @{ source = 'golden'; speed = $Speed } | ConvertTo-Json -Compress
+  $r = Invoke-AdminRequest -Method POST -Url "$local/api/admin/replay" -Secret $secret -Body $body
+  $secret = $null
+  if ($r.Status -ne 200) {
+    $hint = ''
+    if ($r.Status -eq 404) { $hint = ' (nothing saved: run -Save after a good rehearsal)' }
+    Write-Status FAIL "replay returned $($r.Status)$hint $($r.Body)"; exit 1
   }
-  foreach ($suffix in @('', '-wal', '-shm')) {
-    $f = "$db$suffix"
-    if (Test-Path $f) { Remove-Item -LiteralPath $f -Force }
-  }
-  Copy-Item -LiteralPath $golden -Destination $db -Force
-  Write-Status PASS "restored $db from the golden run"
-  if ($wasRunning) {
-    # Restart only the server, same env as start-demo (tunnel keeps running, same URL).
-    $nextBin = Join-Path $script:RepoRoot 'node_modules\next\dist\bin\next'
-    $env:NODE_ENV = 'production'
-    if ($p.demoMode) { $env:DEMO_MODE = "$($p.demoMode)" }
-    if ($p.publicUrl) { $env:PUBLIC_BASE_URL = "$($p.publicUrl)" }
-    $nextArgs = @("`"$nextBin`"", 'start', '-p', "$port")
-    if ($p.mode -eq 'lan') { $nextArgs += @('-H', '0.0.0.0') }
-    $sp = Start-Process -FilePath (Get-Command node).Source -ArgumentList $nextArgs -WindowStyle Hidden -PassThru `
-      -RedirectStandardOutput (Join-Path $script:DemoDir 'server.out.log') -RedirectStandardError (Join-Path $script:DemoDir 'server.err.log') `
-      -WorkingDirectory $script:RepoRoot
-    $p.server = $sp.Id
-    $p | ConvertTo-Json | Set-Content -LiteralPath $script:PidFile -Encoding ascii
-    if (Wait-HttpUp -Url "http://localhost:$port/" -TimeoutSec 60) { Write-Status PASS "server back on port $port (pid $($sp.Id))" }
-    else { Write-Status FAIL 'server did not come back; see data\demo\server.err.log'; exit 1 }
-  }
-  if (Test-Path $goldenInfo) { Get-Content -LiteralPath $goldenInfo }
-  Write-Host 'Now: /admin -> Replay -> the check id above (speed 1, or 2 to save time).'
+  $j = $r.Body | ConvertFrom-Json
+  Write-Status PASS ("replaying {0} events over {1:N1} s" -f $j.eventCount, ($j.durationMs / 1000))
+  Write-Host "Open: $local/check/$($j.checkId)"
   exit 0
 }
 
