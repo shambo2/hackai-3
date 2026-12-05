@@ -164,7 +164,7 @@ export class BoardStream {
       this.stopPolling();
       this.armWatchdog();
       const event = parseBoardEvent(ev.data);
-      if (event) this.dispatch({ type: "event", event });
+      if (event) this.dispatch({ type: "event", event, receivedAt: Date.now() });
       // A message also proves the connection is up (some proxies delay onopen).
       if (this.state.conn !== "live") {
         this.attempts = 0;
