@@ -72,7 +72,7 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   expect(admin.url()).not.toContain(E2E_ADMIN_SECRET);
   // Unlock set the httpOnly presenter cookie.
   const cookies = await presenter.cookies(E2E_BASE_URL);
-  const session = cookies.find((c) => c.name === "witness_presenter");
+  const session = cookies.find((c) => c.name === "presenter_session");
   expect(session, "presenter cookie after unlock").toBeTruthy();
   expect(session?.httpOnly).toBe(true);
   expect(session?.sameSite).toBe("Strict");
