@@ -10,7 +10,8 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 | 3 OpenRouter client, calls 1–4, cache | Sat 9 AM–12 PM | done, all 6 calls (in #1) | qa PASS@c4f0199 | yes (#1) |
 | 4–7 Live demo (branch block/2-live-demo): contracts + demo timing spec (backend-data) → API routes, SSE, timers, admin (backend-data) ∥ pages incl. one-tap /join waiting room, board, /f, /a, brief + offer box (frontend-engineer, worktree) → tunnel on a real phone (demo-ops) | Sat 12 PM–Sun 1 AM | done | qa PASS@06e0e15 (+e2e 8fb33b7, 4/4 green) / ui PASS@06e0e15 / sec PASS@06e0e15 / judge 6/10@06e0e15 / merge APPROVE@cce4fe8 | yes (#2, fcffd08) |
 | 3 Demo strength (judge gaps: punchline tap, visible AI, projector map, close state) | Sat | merging | qa PASS@74a349d (+e2e 99595da 3/3; delta PASS@882268d, strip fix e2e green@7cd08d7) / ui PASS@74a349d + PASS@7cd08d7 (strip, 12 cases) / sec PASS@3318023 + delta PASS@deedf72 (confirmed at df68183) / judge 7/10@3318023 / overseer GREEN | |
-| 8 P1 red flags, Gmail/CSV | Sun 8–11 AM | F12 done; F14 next (block 4, timebox 3 h); F13 cut | | |
+| 4 Network + polish (F14 CSV upload, Block 9 polish, unslop copy, launch drafts) | Sat | merging | qa PASS@a671807 (+e2e 2ad3ebe, 3/3) / ui PASS@d92339a (a671807 server-only) / sec PASS@d92339a + redaction fix a671807 / judge 7/10@778bb7e (Functionality, Design, Creators 8) | |
+| 8 P1 red flags, Gmail/CSV | Sun 8–11 AM | F12 + F14 done (block 4); F13 cut | | |
 | 9 Design polish | Sun 11 AM–1 PM | todo | | |
 | 10 Video, README, Devpost | Sun 1–3 PM | todo | | |
 | 11 Rehearsal x3 | Sun 3–4:30 PM | todo | | |
@@ -61,3 +62,8 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 
 _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18→deedf72, 76e5efb→74a349d). Commit 9de6aba is titled "Offer paste…" but holds demo-ops' runbook changes (shared-index race)._
 - Block 9 polish: at 1280 the strip says "Drafted 4": try "Drafted 4 lines" or "Wrote 4 lines" (≈40 px spare).
+
+## Block 4 polish backlog (non-blocking)
+- Map at 1280: "Lumen Skincare" label touches Judge B's node; "Owen Takahashi" on a dotted line.
+- AI strip: return keyboard focus to the step button after Escape.
+- Optional small "Offer check" caption at 1280.
