@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { BRAND } from "@/config/brand";
-import { Button, Card, ErrorState, Panel, SectionHeader, Skeleton, StatusPill, Theme, buttonClasses } from "@/components/ui";
-import { TextField } from "@/components/forms/TextField";
+import { Button, Card, ErrorState, Panel, SectionHeader, Select, Skeleton, StatusPill, TextField, Theme, buttonClasses } from "@/components/ui";
 import { REPLAY_SPEED_MAX, REPLAY_SPEED_MIN, type AdminStateResponse, type DemoTimer } from "@/lib/api/contracts";
 import { USE_FIXTURE, admin, isApiError, plainError } from "@/lib/client/api";
 import { countdown } from "@/lib/client/format";
@@ -306,21 +305,14 @@ function Controls({ secret, onLock }: { secret: string; onLock: () => void }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Replay" headingId="replay-h">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-2 text-caption font-semibold text-ink" htmlFor="replay-speed">
-              Speed
-              <select
-                id="replay-speed"
-                value={speed}
-                onChange={(e) => setSpeed(Number(e.target.value))}
-                className="h-11 rounded-md border border-line-strong bg-sunken px-3 text-body text-ink"
-              >
-                {SPEEDS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}×
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              id="replay-speed"
+              label="Speed"
+              value={speed}
+              onChange={(e) => setSpeed(Number(e.target.value))}
+              options={SPEEDS.map((s) => ({ value: s, label: `${s}×` }))}
+              wrapperClassName="w-32"
+            />
             <Button
               variant="secondary"
               disabled={needCheck}

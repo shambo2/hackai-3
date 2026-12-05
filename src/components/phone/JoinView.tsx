@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, ErrorState, Icon, buttonClasses } from "@/components/ui";
-import { TextField } from "@/components/forms/TextField";
+import { Button, ErrorState, Icon, TextField, buttonClasses } from "@/components/ui";
 import { JOIN_NAME_MAX, type JudgeSlot } from "@/lib/api/contracts";
 import { getJoinStatus, isApiError, joinSlot, plainError } from "@/lib/client/api";
 import { SLOT_COPY, joinBody, loadJoin, saveJoin, type SavedJoin } from "@/lib/client/join";

@@ -34,6 +34,7 @@ export function FeedPanelBody({ answers, fresh, now }: { answers: readonly Answe
             answerId={a.id}
             rate={a.rateRange ?? undefined}
             daysToPay={a.daysToPay ?? undefined}
+            daysToPayLabel={a.daysToPayLabel ?? undefined}
             contact={a.contact ?? undefined}
             again={a.again}
             redFlags={a.redFlags ?? undefined}

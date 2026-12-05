@@ -18,9 +18,15 @@ import {
   Stat,
   StatusPill,
   TieBadge,
+  Disclosure,
+  Select,
+  TextArea,
+  TextField,
   avatarHue,
   formatAge,
   initials,
+  isLatePayment,
+  parseNetTerms,
 } from "./index";
 import type { BriefItemProps } from "./Brief";
 
@@ -150,6 +156,72 @@ describe("primitives render", () => {
     expect(out).not.toMatch(/truncate[^"]*"><span>\$1,800/);
     expect(out).toContain('title="Brand-Partnerships-Team"');
     expect(html(h(AnswerCard, { answerId: "ans_3", loading: true }))).toContain('aria-busy="true"');
+  });
+
+  it("late pay is judged against stated terms: net-60 paid in 60 days is on time, 97 days is late", () => {
+    const label = "46-75 days (net-60)";
+    expect(parseNetTerms(label)).toBe(60);
+    expect(parseNetTerms("Net 30")).toBe(30);
+    expect(parseNetTerms("75+ days")).toBeUndefined();
+    expect(parseNetTerms("internet-90")).toBeUndefined();
+    expect(isLatePayment(60, label)).toBe(false);
+    expect(isLatePayment(61, label)).toBe(true);
+    expect(isLatePayment(97, label)).toBe(true);
+    // No terms stated: 75-day threshold.
+    expect(isLatePayment(60)).toBe(false);
+    expect(isLatePayment(75, null)).toBe(false);
+    expect(isLatePayment(97)).toBe(true);
+    expect(isLatePayment(undefined)).toBe(false);
+
+    const onTime = html(h(AnswerCard, { answerId: "ans_judgeB", rate: "$1,800", daysToPay: 60, daysToPayLabel: label }));
+    expect(onTime).not.toContain("text-danger");
+    expect(onTime).not.toMatch(/>late</);
+    expect(onTime).toContain("on net-60");
+    const lateCard = html(h(AnswerCard, { answerId: "ans_seed_late", rate: "$900", daysToPay: 97 }));
+    expect(lateCard).toContain("text-danger");
+    expect(lateCard).toMatch(/late<\/span>/);
+  });
+
+  it("TextField wires label, hint, error and counter; 48px+ targets", () => {
+    const plain = html(h(TextField, { id: "goal", label: "Your goal", hint: "One line", value: "abc", maxLength: 10, showCount: true, onChange: () => {} }));
+    expect(plain).toContain('for="goal"');
+    expect(plain).toContain('aria-describedby="goal-hint goal-count"');
+    expect(plain).toContain("h-12");
+    expect(plain).toContain("3 / 10");
+    expect(html(h(TextField, { id: "b", label: "Brand", size: "lg" }))).toContain("h-14");
+
+    const bad = html(h(TextField, { id: "s", label: "Secret", error: "Wrong" }));
+    expect(bad).toContain('aria-invalid="true"');
+    expect(bad).toContain('role="alert"');
+    expect(bad).toContain('aria-describedby="s-error"');
+  });
+
+  it("TextArea counter in near mode appears only past 80% of maxLength", () => {
+    const quiet = html(h(TextArea, { id: "n", label: "Note", defaultValue: "short", maxLength: 100, showCount: "near" }));
+    expect(quiet).not.toContain("n-count");
+    const near = html(h(TextArea, { id: "n", label: "Note", defaultValue: "x".repeat(90), maxLength: 100, showCount: "near" }));
+    expect(near).toContain('id="n-count"');
+    expect(near).toContain("min-h-28");
+    const full = html(h(TextArea, { id: "n", label: "Note", defaultValue: "x".repeat(100), maxLength: 100, showCount: true }));
+    expect(full).toContain("limit reached");
+  });
+
+  it("Select renders a native select with chevron, placeholder and error", () => {
+    const out = html(
+      h(Select, { id: "sp", label: "Speed", placeholder: "Pick one", defaultValue: "", error: "Pick one", options: [{ value: 1, label: "1x" }, { value: 2, label: "2x" }] }),
+    );
+    expect(out).toContain("<select");
+    expect(out).toContain("appearance-none");
+    expect(out).toContain('<option value="" disabled="" selected="">Pick one</option>');
+    expect(out).toContain('aria-invalid="true"');
+    expect(out).toContain('d="m6 9 6 6 6-6"');
+  });
+
+  it("Disclosure uses native details with a 48px summary", () => {
+    const out = html(h(Disclosure, { summary: "See the message", children: "Body" }));
+    expect(out).toContain("<details");
+    expect(out).toContain("min-h-12");
+    expect(out).toContain('d="m9 6 6 6-6 6"');
   });
 
   it("Stat: loading, empty and value", () => {

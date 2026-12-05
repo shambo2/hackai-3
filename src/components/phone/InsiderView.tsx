@@ -1,8 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Button, ErrorState, QuestionGroup, QuestionOption } from "@/components/ui";
-import { TextAreaField } from "@/components/forms/TextField";
+import { Button, ErrorState, QuestionGroup, QuestionOption, TextArea } from "@/components/ui";
 import type { InsiderPage, InsiderPageReady } from "@/lib/api/contracts";
 import { answerRoute, getInsiderPage, isApiError, plainError } from "@/lib/client/api";
 import { buildAnswer, type Picks } from "@/lib/client/answer-form";
@@ -127,14 +126,14 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
             </div>
           );
         })}
-        <TextAreaField
+        <TextArea
           id="note"
           label="Anything else? (optional)"
           placeholder="e.g. Ask for Dana, not the agency."
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={page.noteMax}
-          showCount={note.length > page.noteMax * 0.8}
+          showCount="near"
           disabled={busy}
         />
       </PhoneShell>

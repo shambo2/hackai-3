@@ -8,7 +8,30 @@ export { Chip, EvidenceChip, TieBadge, formatAge, type ChipProps, type EvidenceC
 export { StatusPill, type StatusPillProps } from "./StatusPill";
 export { Avatar, avatarHue, hashString, initials, type AvatarProps } from "./Avatar";
 export { CitationMark, type CitationMarkProps, type CitationSource } from "./CitationMark";
-export { Feed, FeedItem, FeedItemSkeleton, AnswerCard, type FeedItemProps, type AnswerCardProps, type AnswerAgain } from "./Feed";
+export {
+  Feed,
+  FeedItem,
+  FeedItemSkeleton,
+  AnswerCard,
+  LATE_FALLBACK_DAYS,
+  isLatePayment,
+  parseNetTerms,
+  type FeedItemProps,
+  type AnswerCardProps,
+  type AnswerAgain,
+} from "./Feed";
+export {
+  TextField,
+  TextArea,
+  Select,
+  type TextFieldProps,
+  type TextAreaProps,
+  type SelectProps,
+  type SelectOption,
+  type FieldSize,
+  type CounterMode,
+} from "./Field";
+export { Disclosure, type DisclosureProps } from "./Disclosure";
 export { BriefItem, BriefItemSkeleton, FlagRow, type BriefItemProps, type FlagRowProps } from "./Brief";
 export { QuestionOption, QuestionGroup, type QuestionOptionProps, type QuestionGroupProps } from "./QuestionOption";
 export { PathTrail, type PathHop, type PathTrailProps } from "./PathTrail";

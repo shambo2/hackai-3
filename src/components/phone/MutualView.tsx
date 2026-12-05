@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, ErrorState, PathTrail } from "@/components/ui";
+import { Button, Card, Disclosure, ErrorState, PathTrail } from "@/components/ui";
 import type { MutualPage, MutualPageReady } from "@/lib/api/contracts";
 import { forwardRoute, getMutualPage, isApiError, plainError } from "@/lib/client/api";
 import { useLoad } from "@/lib/client/hooks";
@@ -82,16 +82,12 @@ export function MutualView({ token }: { token: string }) {
           { id: "insider", name: d.insider.name, role: "Insider" },
         ]}
       />
-      <details className="group rounded-lg border border-line bg-surface">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-body font-semibold text-ink">
-          See the message they get
-          <span aria-hidden className="text-ink-subtle transition-transform group-open:rotate-90">›</span>
-        </summary>
-        <div className="flex flex-col gap-2 border-t border-line px-4 py-3">
+      <Disclosure summary="See the message they get">
+        <div className="flex flex-col gap-2">
           <p className="text-caption font-semibold text-ink">{d.intro.subject}</p>
           <p className="whitespace-pre-line text-caption text-ink-muted text-pretty">{d.intro.body}</p>
         </div>
-      </details>
+      </Disclosure>
     </PhoneShell>
   );
 }

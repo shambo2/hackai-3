@@ -12,6 +12,7 @@ import {
   Chip,
   cn,
   CitationMark,
+  Disclosure,
   EmptyState,
   ErrorState,
   EvidenceChip,
@@ -26,11 +27,14 @@ import {
   QuestionGroup,
   QuestionOption,
   SectionHeader,
+  Select,
   Skeleton,
   SkeletonText,
   Stat,
   StatGroup,
   StatusPill,
+  TextArea,
+  TextField,
   Theme,
   TieBadge,
   Toast,
@@ -186,6 +190,7 @@ function BoardShowcase() {
                   answerId="ans_7"
                   rate="$1,800"
                   daysToPay={60}
+                  daysToPayLabel="46-75 days (net-60)"
                   contact="Dana"
                   again="yes"
                   note="Ask for Dana, not the agency."
@@ -360,10 +365,10 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         </div>
       </Specimen>
 
-      <Specimen title="Feed and AnswerCard" note="fresh, normal, stalled, loading">
+      <Specimen title="Feed and AnswerCard" note="fresh, normal, stalled, loading; late only past stated net-N (else 75 d)">
         <Feed label="Sample feed">
           <FeedItem name="Sam Okafor" seed="sam" action="answered via Judge A" time="now" fresh>
-            <AnswerCard answerId="ans_7" rate="$1,800" daysToPay={60} contact="Dana" again="yes" author="Sam Okafor" />
+            <AnswerCard answerId="ans_7" rate="$1,800" daysToPay={60} daysToPayLabel="46-75 days (net-60)" contact="Dana" again="yes" author="Sam Okafor" />
           </FeedItem>
           <FeedItem name="Judge A" action="forwarded your ask" time="40s" status="forwarded" />
           <FeedItem name="Noor Haddad" seed="noor" action="did not reply in 45 s" time="1m" status="stalled" />
@@ -416,6 +421,44 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
             <TieBadge type="shared_buyers" weight={0.61} size="md" />
             <Chip icon="users" trailing="3">{LONG_UNBROKEN}</Chip>
           </div>
+        </div>
+      </Specimen>
+
+      <Specimen title="TextField, TextArea, Select" note="48px controls (lg 56px); label, hint, error, counter">
+        <div className="flex flex-col gap-5">
+          <TextField id={`${ns}-brand`} label="Which brand do you want to reach?" placeholder="e.g. Lumen Skincare" hint="A brand or an agency. Name or website." size="lg" />
+          <TextField id={`${ns}-goal`} label="Your goal" defaultValue="Paid reel, net-30" maxLength={40} showCount optional />
+          <TextField id={`${ns}-err`} label="Admin secret" type="password" defaultValue="nope" error="That secret didn't work." />
+          <TextField id={`${ns}-dis`} label="Disabled" defaultValue="Read only for now" disabled />
+          <TextArea
+            id={`${ns}-note`}
+            label="Anything else?"
+            optional
+            defaultValue="Ask for Dana, not the agency. Invoice the brand directly."
+            maxLength={60}
+            showCount="near"
+            hint="Shown to the creator, not the brand."
+          />
+          <TextArea id={`${ns}-offer`} label="Paste the offer you got" placeholder="Paste the email or DM here" error="Paste at least one sentence." />
+          <Select
+            id={`${ns}-speed`}
+            label="Replay speed"
+            defaultValue="2"
+            options={[1, 2, 4, 8].map((n) => ({ value: String(n), label: `${n}×` }))}
+            wrapperClassName="max-w-40"
+          />
+          <Select id={`${ns}-pick`} label="Tie type" placeholder="Pick one" defaultValue="" options={tieTypes.map((t) => ({ value: t, label: t.replace("_", " ") }))} error="Pick a tie type." />
+        </div>
+      </Specimen>
+
+      <Specimen title="Disclosure" note="native details; 48px summary; chevron turns">
+        <div className="flex flex-col gap-3">
+          <Disclosure summary="See the message they get">
+            <p className="text-caption text-ink-muted">Hi Sam, a creator I trust is about to work with Lumen Skincare.</p>
+          </Disclosure>
+          <Disclosure summary="Open by default" defaultOpen>
+            <p className="text-caption text-ink-muted">Content sits under a hairline.</p>
+          </Disclosure>
         </div>
       </Specimen>
 

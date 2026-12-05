@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Button, ErrorState } from "@/components/ui";
-import { TextAreaField } from "@/components/forms/TextField";
+import { Button, ErrorState, TextArea } from "@/components/ui";
 import type { OfferFlag } from "@/lib/api/contracts";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import { UnlockHint } from "@/components/forms/UnlockHint";
@@ -57,7 +56,7 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed }: OfferBoxPro
   }
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
-      <TextAreaField
+      <TextArea
         id="offer-text"
         label="Paste the offer you got"
         placeholder="Paste the email or DM here"
