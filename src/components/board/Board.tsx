@@ -196,6 +196,31 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
   const anchors = useMemo(() => new Set(snapshot.answers.map((a) => a.id)), [snapshot.answers]);
   // Projector heights (720, 900): one-line claims so all six fit without scrolling.
   const shortScreen = useMediaQuery(SHORT_BOARD_QUERY);
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  // The close on a desktop board: compact brief above compact claims, all in view.
+  const closeCompact = offerActive && desktop && !briefOpen;
+  const claimDensity = desktop && (offerActive || shortScreen) ? "compact" : "full";
+  const offerBody = (
+    <div className={cn("flex flex-col", closeCompact ? "gap-2" : "gap-3")} aria-live="polite">
+      {/* Desktop board: the pasted text shrinks to one line (full text on hover) so all the claims fit without scrolling. */}
+      {/* 1280x720 close: the claims already quote the offer, so the pasted text goes (full text on the heading's hover). */}
+      {offerText && !(closeCompact && shortScreen) ? (
+        <p className="text-caption text-ink-muted text-pretty lg:line-clamp-1" title={offerText}>
+          &ldquo;{offerText}&rdquo;
+        </p>
+      ) : null}
+      {flags.length ? (
+        <FlagList flags={flags} anchors={anchors} sources={sources} density={claimDensity} />
+      ) : offerEmpty ? (
+        <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
+      ) : (
+        <div aria-busy className="flex flex-col gap-3">
+          <p className="text-caption text-ink-muted">Checking each claim against what insiders said…</p>
+          <SkeletonText lines={2} />
+        </div>
+      )}
+    </div>
+  );
   const live = activeRoutes(snapshot);
   // Once the brief is being written nobody is waiting on a path, so "Pending" leaves the legend.
   const waiting = check.stage === "finding_insiders" || check.stage === "waiting_for_answers";
@@ -312,23 +337,22 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
           ) : null}
 
           {/*
-            Once the offer check starts, the brief (already presented) folds to one line on top at every
-            screen size, so all the claims are in view without scrolling. Show opens it again.
+            The close (desktop): once the offer check runs, the brief stays on screen as a compact list
+            (one line per talking point, citations visible) right above the claims, so the payoff and
+            the red flags read together without scrolling. Expand opens the full brief again.
+            Share brief lives only in the header, once.
           */}
-          {briefStarted && offerActive && !briefOpen ? (
-            <Card as="section" tone="focus" padding="sm" aria-label="Your brief, folded" className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <p className="min-w-0 text-body text-ink">
-                <span className="font-semibold">Your brief</span>
-                <span className="text-ink-muted"> · {brief.items.length} talking {brief.items.length === 1 ? "point" : "points"}</span>
-              </p>
-              <span className="flex shrink-0 items-center gap-2">
-                <Link href={`/brief/${encodeURIComponent(checkId)}`} className={buttonClasses({ variant: "secondary", size: "sm" })} target="_blank" rel="noopener">
-                  Share brief
-                </Link>
+          {briefStarted && closeCompact ? (
+            <Card as="section" tone="focus" padding="sm" aria-labelledby="brief-compact-h" className="flex shrink-0 flex-col gap-1">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="brief-compact-h" className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
+                  Your brief
+                </h2>
                 <Button variant="ghost" size="sm" iconEnd="chevronDown" onClick={() => setBriefOpen(true)} aria-controls="brief-panel" aria-expanded={false}>
-                  Show
+                  Expand
                 </Button>
-              </span>
+              </div>
+              <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} density="compact" animate={false} />
             </Card>
           ) : null}
           {briefStarted ? (
@@ -337,11 +361,11 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
               tone="focus"
               title={brief.ready ? "Your brief" : "Writing your brief…"}
               headingId="brief-h"
-              className={cn("shrink-0", offerActive && !briefOpen && "hidden")}
+              className={cn("shrink-0", closeCompact && "hidden")}
               aside={
-                offerActive && briefOpen ? (
+                offerActive && desktop && briefOpen ? (
                   <Button variant="ghost" size="sm" onClick={() => setBriefOpen(false)} aria-controls="brief-panel" aria-expanded>
-                    Hide
+                    Compact
                   </Button>
                 ) : null
               }
@@ -371,26 +395,16 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
           ) : null}
 
           {/* The brief stays on top (the payoff); the offer check sits right under it. */}
-          {hasOffer ? (
+          {hasOffer && closeCompact ? (
+            <Card as="section" padding="sm" aria-labelledby="offer-h" className="flex shrink-0 flex-col gap-2">
+              <h2 id="offer-h" title={offerText ?? undefined} className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">
+                Offer check
+              </h2>
+              {offerBody}
+            </Card>
+          ) : hasOffer ? (
             <Panel tone={briefStarted ? undefined : "focus"} title="Offer check" headingId="offer-h" className="shrink-0">
-              <div className="flex flex-col gap-3" aria-live="polite">
-                {/* Desktop board: the pasted text shrinks to one line (full text on hover) so all the claims fit without scrolling. */}
-                {offerText ? (
-                  <p className="text-caption text-ink-muted text-pretty lg:line-clamp-1" title={offerText}>
-                    &ldquo;{offerText}&rdquo;
-                  </p>
-                ) : null}
-                {flags.length ? (
-                  <FlagList flags={flags} anchors={anchors} sources={sources} density={shortScreen ? "compact" : "full"} />
-                ) : offerEmpty ? (
-                  <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
-                ) : (
-                  <div aria-busy className="flex flex-col gap-3">
-                    <p className="text-caption text-ink-muted">Checking each claim against what insiders said…</p>
-                    <SkeletonText lines={2} />
-                  </div>
-                )}
-              </div>
+              {offerBody}
             </Panel>
           ) : null}
 

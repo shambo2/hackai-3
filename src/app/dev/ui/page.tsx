@@ -399,8 +399,19 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         </ul>
       </Specimen>
 
-      <Specimen title="FlagRow compact" note="Board under 800 px tall (1280x720): one line ~48 px, worst first (sortClaims), tap a claim to read why, citations right">
-        <ul className="flex flex-col gap-1">
+      <Specimen title="The close: compact brief + compact claims" note="Desktop board once the offer check runs: talking points one line each (36 px) above the claims (40 px), worst first; a contradicted claim leads with its reason; tap any line for the full text">
+        <ul className="mb-3 flex flex-col gap-0.5" aria-label="Talking points (compact specimen)">
+          <BriefItem kind="ask_for" density="compact" animate={false} citations={[src.a1, src.ev4]}>
+            Ask for $1,800 for one reel; Lumen has paid that recently.
+          </BriefItem>
+          <BriefItem kind="avoid" density="compact" animate={false} citations={[src.a2]}>
+            Go direct to Lumen, not Glow Agency: the agency paid 97 days late.
+          </BriefItem>
+          <BriefItem kind="contact" density="compact" animate={false} citations={[src.a1]}>
+            Ask for Dana in brand partnerships.
+          </BriefItem>
+        </ul>
+        <ul className="flex flex-col gap-0.5">
           {sortClaims([
             { claim: "Usage rights limited to 30 days", status: "consistent" as const, reason: "Matches the 2 reels Sam invoiced.", citations: [src.ev4] },
             { claim: "Sender is Lumen's official partner, writing from lumen-skincare-partners.example", status: "contradicted" as const, reason: "Lumen's real site is lumenskincare.example; the sender's domain is 9 days old.", citations: [src.ev9] },

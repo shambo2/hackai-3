@@ -29,14 +29,39 @@ export interface BriefItemProps {
   animate?: boolean;
   /** Global source number per citation (matches a Sources list); defaults to 1..n per line. */
   citationNumbers?: readonly (number | string)[];
+  /**
+   * "compact": one line (~36 px) for the board's close, beside the offer check: kind icon and
+   * label, the line truncated (tap to read it whole), citations on the right. Default "full".
+   */
+  density?: "full" | "compact";
   className?: string;
 }
 
 /** One talking point with visible citations. */
-export function BriefItem({ kind, children, citations, index = 0, animate = true, citationNumbers, className }: BriefItemProps) {
+export function BriefItem({ kind, children, citations, index = 0, animate = true, citationNumbers, density = "full", className }: BriefItemProps) {
   // F9: never show an uncited brief line, even if untyped data slips through.
   if (!Array.isArray(citations) || citations.length === 0) return null;
   const k = kindStyle[kind];
+  const marks = citations.map((c, i) => <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />);
+  if (density === "compact") {
+    return (
+      <li className={cn("flex min-h-9 items-start gap-2", animate && "motion-stagger", className)} style={{ ["--i" as string]: index }} data-density="compact">
+        <span className="flex min-h-9 w-34 shrink-0 items-center gap-2" style={{ color: k.color }}>
+          <Icon name={k.icon} className="shrink-0" />
+          <span className="text-micro font-semibold uppercase tracking-[0.1em]">{briefKindLabel[kind]}</span>
+        </span>
+        <details className="group min-w-0 flex-1">
+          <summary
+            title={typeof children === "string" ? children : undefined}
+            className="flex min-h-9 cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden"
+          >
+            <span className="min-w-0 truncate text-body text-ink group-open:whitespace-normal">{children}</span>
+          </summary>
+        </details>
+        <span className="flex min-h-9 shrink-0 items-center">{marks}</span>
+      </li>
+    );
+  }
   return (
     <li
       className={cn("grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 py-3", animate && "motion-stagger", className)}
@@ -55,9 +80,7 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
         </p>
         <p className={cn("mt-0.5 text-ink text-pretty", kind === "opener" ? "font-serif text-lead leading-snug" : "text-body")}>
           {children}
-          {citations.map((c, i) => (
-            <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />
-          ))}
+          {marks}
         </p>
       </div>
     </li>
@@ -89,8 +112,9 @@ export interface FlagRowProps {
   /** Global source number per citation; defaults to 1..n per row. */
   citationNumbers?: readonly (number | string)[];
   /**
-   * "compact": one line (~48 px) for short projector screens: status pill, the claim truncated
-   * (tap to expand it with the reason), citations on the right. Default "full".
+   * "compact": one line (~40 px) for the board's close: status pill, then for a contradicted
+   * claim its reason (why), otherwise the claim, truncated; tap for the full text; citations on
+   * the right. Default "full".
    */
   density?: "full" | "compact";
   className?: string;
@@ -109,10 +133,12 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
   const bar = `var(--claim-${status})`;
   if (density === "compact") {
     const title = [typeof claim === "string" ? `“${claim}”` : null, claimStatusLabel[status], typeof reason === "string" ? reason : null].filter(Boolean).join(" · ");
+    // A contradicted claim leads with WHY (the reason); the claim itself is one tap away.
+    const leadWithReason = status === "contradicted" && reason;
     return (
       <li
         className={cn(
-          "flex min-h-12 items-start gap-3 rounded-md py-0.5 pl-4 pr-2",
+          "flex min-h-10 items-start gap-3 rounded-md py-0.5 pl-4 pr-2",
           status === "contradicted" && "bg-[color-mix(in_oklab,var(--danger)_7%,transparent)] [--tint:5%]",
           animate && "motion-stagger",
           className,
@@ -120,22 +146,27 @@ export function FlagRow({ claim, status, reason, citations = [], index = 0, anim
         style={{ ["--i" as string]: index, boxShadow: `inset 3px 0 0 0 ${bar}` }}
         data-density="compact"
       >
-        {/* Fixed-width pill column so the claims line up and the status reads first. */}
-        <span className="flex min-h-11 w-[9.5rem] shrink-0 items-center">
+        {/* Fixed-width pill column so the lines align and the status reads first. */}
+        <span className="flex min-h-9 w-[9.5rem] shrink-0 items-center">
           <StatusPill kind="claim" status={status} size="sm" />
         </span>
-        {/* Native disclosure: works without JS, tap anywhere on the line (>= 44 px) to read the reason. */}
+        {/* Native disclosure: works without JS; tap the line to read the claim and the reason in full. */}
         <details className="group min-w-0 flex-1">
-          <summary
-            title={title || undefined}
-            className="flex min-h-11 cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden"
-          >
-            <span className="min-w-0 truncate text-body font-medium text-ink group-open:whitespace-normal">&ldquo;{claim}&rdquo;</span>
+          <summary title={title || undefined} className="flex min-h-9 cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden">
+            {leadWithReason ? (
+              <span className="min-w-0 truncate text-body text-ink group-open:whitespace-normal">{reason}</span>
+            ) : (
+              <span className="min-w-0 truncate text-body font-medium text-ink group-open:whitespace-normal">&ldquo;{claim}&rdquo;</span>
+            )}
           </summary>
-          {reason ? <p className="pb-2 text-caption text-ink-muted text-pretty">{reason}</p> : null}
+          {leadWithReason ? (
+            <p className="pb-2 text-caption text-ink-muted text-pretty">Claim: &ldquo;{claim}&rdquo;</p>
+          ) : reason ? (
+            <p className="pb-2 text-caption text-ink-muted text-pretty">{reason}</p>
+          ) : null}
         </details>
         {citations.length ? (
-          <span className="flex min-h-11 shrink-0 items-center">
+          <span className="flex min-h-9 shrink-0 items-center">
             {citations.map((c, i) => (
               <CitationMark key={c.id} source={c} index={citationNumbers?.[i] ?? i + 1} />
             ))}

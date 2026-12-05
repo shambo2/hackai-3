@@ -1,7 +1,7 @@
 "use client";
 
 import { BriefItem, BriefItemSkeleton, FlagRow, Icon, cn, sortClaims, evidenceLabel, type CitationSource as UiCitation } from "@/components/ui";
-import { DROPPED_LINE_REASON_TEXT, type Brief, type CitationSource, type OfferFlag } from "@/lib/api/contracts";
+import { type Brief, type CitationSource, type OfferFlag } from "@/lib/api/contracts";
 import { indexSources, numbersFor, type SourceIndex } from "@/lib/client/citations";
 
 /** Contract citation -> CitationMark source; links to the cited answer when it is on this page. */
@@ -23,10 +23,16 @@ export interface BriefListProps {
   animate?: boolean;
   /** Page-wide source numbering (brief + offer flags); defaults to this brief alone. */
   sources?: SourceIndex;
+  /** "compact": one line per talking point (board close, next to the offer check); removed lines are not repeated. */
+  density?: "full" | "compact";
 }
 
+/** The one label for every removed line, whatever the grounding check's reason. */
+export const REMOVED_LINE_LABEL = "removed: no source";
+
 /** The grounded talking points. Uncited lines never render (F9); the dropped count is said out loud. */
-export function BriefList({ brief, anchors, pendingLines = 3, animate = true, sources }: BriefListProps) {
+export function BriefList({ brief, anchors, pendingLines = 3, animate = true, sources, density = "full" }: BriefListProps) {
+  const compact = density === "compact";
   const idx = sources ?? indexSources(brief.items);
   const skeletons = brief.ready ? 0 : Math.max(1, pendingLines - brief.items.length);
   // Older recorded runs carry only the count; show the lines we have, count the rest.
@@ -34,12 +40,12 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
   const hiddenDrops = Math.max(0, brief.droppedCount - dropped.length);
   return (
     <div className="flex flex-col gap-2">
-      <ul className="flex flex-col divide-y divide-line" aria-busy={!brief.ready || undefined} aria-label="Talking points">
+      <ul className={cn("flex flex-col", compact ? "gap-0.5" : "divide-y divide-line")} aria-busy={!brief.ready || undefined} aria-label="Talking points">
         {brief.items.map((item, i) => {
           const cites = item.citations.map((c) => toUiCitation(c, anchors));
           if (!nonEmpty(cites)) return null;
           return (
-            <BriefItem key={item.id} kind={item.kind} citations={cites} citationNumbers={numbersFor(item.citations, idx)} index={i} animate={animate}>
+            <BriefItem key={item.id} kind={item.kind} citations={cites} citationNumbers={numbersFor(item.citations, idx)} index={i} animate={animate} density={density}>
               {item.text}
             </BriefItem>
           );
@@ -48,7 +54,7 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
           <BriefItemSkeleton key={`sk${i}`} />
         ))}
       </ul>
-      {brief.ready && dropped.length ? (
+      {brief.ready && dropped.length && !compact ? (
         // The model's uncited lines, struck through: proof that code checked what the AI wrote.
         <ul className="flex flex-col gap-1" aria-label="Lines removed because they had no source">
           {dropped.map((d, i) => (
@@ -59,13 +65,13 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
               </s>
               <span className="inline-flex items-center gap-1 font-semibold text-danger">
                 <Icon name="shield" className="shrink-0" />
-                removed: {DROPPED_LINE_REASON_TEXT[d.reason].toLowerCase()}
+                {REMOVED_LINE_LABEL}
               </span>
             </li>
           ))}
         </ul>
       ) : null}
-      {brief.ready && hiddenDrops > 0 ? (
+      {brief.ready && hiddenDrops > 0 && !compact ? (
         <p className="flex items-center gap-2 text-caption text-ink-muted">
           <Icon name="shield" className="shrink-0" />
           {hiddenDrops === 1
