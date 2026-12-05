@@ -18,8 +18,11 @@ const kindStyle: Record<BriefKind, { color: string; icon: IconName }> = {
 export interface BriefItemProps {
   kind: BriefKind;
   children: ReactNode;
-  /** Every brief line cites at least one answer/evidence id (F9). */
-  citations: CitationSource[];
+  /**
+   * Every brief line cites at least one answer/evidence id (F9). Typed as a
+   * non-empty tuple; an empty array at runtime renders nothing.
+   */
+  citations: readonly [CitationSource, ...CitationSource[]];
   /** Position in the list; drives the stagger delay. */
   index?: number;
   /** Animate in (stagger) when the brief first appears. */
@@ -29,6 +32,8 @@ export interface BriefItemProps {
 
 /** One talking point with visible citations. */
 export function BriefItem({ kind, children, citations, index = 0, animate = true, className }: BriefItemProps) {
+  // F9: never show an uncited brief line, even if untyped data slips through.
+  if (!Array.isArray(citations) || citations.length === 0) return null;
   const k = kindStyle[kind];
   return (
     <li

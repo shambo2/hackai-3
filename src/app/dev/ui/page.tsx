@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { BRAND } from "@/config/brand";
 import {
@@ -44,6 +45,7 @@ import {
   type TieType,
 } from "@/components/ui";
 import { DismissibleToast, Replay } from "./Replay";
+import { devUiEnabled } from "./gate";
 
 export const metadata: Metadata = {
   title: "Style guide",
@@ -581,7 +583,20 @@ function TokenSheet() {
 
 /* ---------- Page ---------- */
 
+/**
+ * 404 in production unless ENABLE_DEV_UI=true. The check runs during
+ * prerendering on purpose: with Cache Components a request-time notFound()
+ * (after connection()) streams the not-found UI with status 200, whereas a
+ * prerender-time one is a real 404 and the style guide is never built into
+ * the output. So ENABLE_DEV_UI must be set when running `next build`.
+ * `next dev` (ui-reviewer) is always enabled.
+ */
 export default function StyleGuidePage() {
+  if (!devUiEnabled()) notFound();
+  return <StyleGuide />;
+}
+
+function StyleGuide() {
   return (
     <Theme theme="board" root>
       <div className="mx-auto flex max-w-[1760px] flex-col gap-16 px-4 py-10 sm:px-8 lg:px-12">

@@ -1,6 +1,6 @@
 # Design system
 
-Owner: ui-designer. Tokens live in `src/app/globals.css`, primitives in `src/components/ui/` (import from `@/components/ui`), the canvas mirror in `src/components/ui/tokens.ts`. The living style guide is **`/dev/ui`**. The product name comes from `BRAND` in `src/config/brand.ts`; never type it.
+Owner: ui-designer. Tokens live in `src/app/globals.css`, primitives in `src/components/ui/` (import from `@/components/ui`), the canvas mirror in `src/components/ui/tokens.ts`. The living style guide is **`/dev/ui`** (always on in `next dev`; a real 404 in production builds unless `ENABLE_DEV_UI=true` is set at `next build` time). The product name comes from `BRAND` in `src/config/brand.ts`; never type it.
 
 ## Concept
 

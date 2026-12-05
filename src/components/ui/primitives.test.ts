@@ -22,6 +22,7 @@ import {
   formatAge,
   initials,
 } from "./index";
+import type { BriefItemProps } from "./Brief";
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 
@@ -126,6 +127,15 @@ describe("primitives render", () => {
     );
     expect(out).toContain("Ask for");
     expect(out.match(/aria-expanded/g)).toHaveLength(2);
+  });
+
+  it("BriefItem never renders an uncited line (F9)", () => {
+    // Compile-time: an empty citations array is a type error.
+    // @ts-expect-error citations must be a non-empty tuple
+    const uncited: BriefItemProps = { kind: "ask_for", citations: [], children: "Ask for $1,800" };
+    // Runtime: data that bypassed the types still renders nothing.
+    expect(html(h(BriefItem, uncited))).toBe("");
+    expect(html(h(BriefItem, { ...uncited, citations: undefined as unknown as BriefItemProps["citations"] }))).toBe("");
   });
 
   it("FlagRow shows claim status in words", () => {
