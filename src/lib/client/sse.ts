@@ -8,6 +8,12 @@
  * Last-Event-ID). After 3 failed attempts it re-reads the snapshot, so a reset or deleted
  * check turns into a clear "not found" instead of retrying forever.
  *
+ * Watchdog: if neither an event nor onopen arrives for WATCHDOG_MS (heartbeats are SSE
+ * comments, invisible to EventSource, so a quiet stream also trips it), the controller
+ * also polls GET /api/checks/[id] every POLL_MS and folds newer snapshots in. The stream
+ * stays open; the first stream message stops the polling and re-arms the watchdog. This
+ * covers proxies and tunnels that buffer SSE. Polling failures show "reconnecting".
+ *
  * The controller is framework-free (injected source factory, timers, fetch) so it is unit
  * tested; useBoardStream is the thin React wrapper.
  */
@@ -29,7 +35,14 @@ export interface BoardStreamDeps {
   clearTimer?: (handle: unknown) => void;
   /** Turn a thrown error into { code, message }. */
   describeError?: (e: unknown) => { code: string; message: string };
+  /** Silence (ms) before polling starts; 0 disables the watchdog. Default WATCHDOG_MS. */
+  watchdogMs?: number;
+  /** Poll interval while the stream is silent. Default POLL_MS. */
+  pollMs?: number;
 }
+
+export const WATCHDOG_MS = 20_000;
+export const POLL_MS = 2_000;
 
 export const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000] as const;
 export function backoffDelay(attempt: number): number {
@@ -46,6 +59,11 @@ export class BoardStream {
   private attempts = 0;
   private stopped = false;
   private abort: AbortController | null = null;
+  private watchdog: unknown = null;
+  private pollTimer: unknown = null;
+  private polling = false;
+  private readonly watchdogMs: number;
+  private readonly pollMs: number;
   private readonly setTimer: (fn: () => void, ms: number) => unknown;
   private readonly clearTimer: (h: unknown) => void;
 
@@ -55,6 +73,13 @@ export class BoardStream {
   ) {
     this.setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
     this.clearTimer = deps.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
+    this.watchdogMs = deps.watchdogMs ?? WATCHDOG_MS;
+    this.pollMs = deps.pollMs ?? POLL_MS;
+  }
+
+  /** Visible for tests: true while the silent-stream fallback is polling. */
+  get isPolling(): boolean {
+    return this.polling;
   }
 
   getState = (): BoardState => this.state;
@@ -81,6 +106,8 @@ export class BoardStream {
     this.closeSource();
     if (this.timer !== null) this.clearTimer(this.timer);
     this.timer = null;
+    this.stopPolling();
+    this.disarmWatchdog();
     this.abort?.abort();
     this.abort = null;
   }
@@ -123,14 +150,19 @@ export class BoardStream {
     this.closeSource();
     const src = this.deps.openSource(API_PATHS.checkStream(this.checkId, this.cursor || undefined));
     this.source = src;
+    this.armWatchdog();
     src.onopen = () => {
       if (this.source !== src) return;
+      this.armWatchdog();
       this.attempts = 0;
       if (this.state.error && !this.state.error.fatal) this.dispatch({ type: "error", error: null });
       this.dispatch({ type: "conn", conn: "live" });
     };
     src.onmessage = (ev) => {
       if (this.source !== src) return;
+      // The stream is delivering again: polling is no longer needed.
+      this.stopPolling();
+      this.armWatchdog();
       const event = parseBoardEvent(ev.data);
       if (event) this.dispatch({ type: "event", event });
       // A message also proves the connection is up (some proxies delay onopen).
@@ -147,6 +179,61 @@ export class BoardStream {
       const resnapshot = this.attempts + 1 >= RESNAPSHOT_AFTER;
       this.schedule(() => (resnapshot ? void this.loadSnapshot() : this.open()));
     };
+  }
+
+  private armWatchdog(): void {
+    this.disarmWatchdog();
+    if (this.watchdogMs <= 0 || this.stopped) return;
+    const handle = this.setTimer(() => {
+      if (this.watchdog !== handle) return;
+      this.watchdog = null;
+      if (!this.stopped) this.startPolling();
+    }, this.watchdogMs);
+    this.watchdog = handle;
+  }
+
+  private disarmWatchdog(): void {
+    if (this.watchdog !== null) this.clearTimer(this.watchdog);
+    this.watchdog = null;
+  }
+
+  private startPolling(): void {
+    if (this.polling || this.stopped) return;
+    this.polling = true;
+    void this.poll();
+  }
+
+  private stopPolling(): void {
+    this.polling = false;
+    if (this.pollTimer !== null) this.clearTimer(this.pollTimer);
+    this.pollTimer = null;
+  }
+
+  private async poll(): Promise<void> {
+    if (!this.polling || this.stopped) return;
+    try {
+      const snap = await this.deps.fetchSnapshot(this.checkId);
+      if (!this.polling || this.stopped) return;
+      this.dispatch({ type: "snapshot", snapshot: snap });
+      this.dispatch({ type: "conn", conn: "live" });
+    } catch (e) {
+      if (!this.polling || this.stopped) return;
+      const { code, message } = this.describe(e);
+      if (code === "not_found") {
+        this.stopPolling();
+        this.closeSource();
+        this.dispatch({ type: "error", error: { code, message, fatal: true } });
+        return;
+      }
+      this.dispatch({ type: "conn", conn: "reconnecting" });
+    }
+    if (!this.polling || this.stopped) return;
+    const handle = this.setTimer(() => {
+      if (this.pollTimer !== handle) return;
+      this.pollTimer = null;
+      void this.poll();
+    }, this.pollMs);
+    this.pollTimer = handle;
   }
 
   private schedule(fn: () => void): void {

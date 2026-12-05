@@ -23,6 +23,16 @@ describe("boardReducer", () => {
     expect(s.applied).toBe(DEMO_EVENTS.length);
   });
 
+  it("a newer polled snapshot marks its new answers fresh; an older one changes nothing", () => {
+    const early = applyEvents(null, DEMO_EVENTS.slice(0, 9))!;
+    const late = applyEvents(null, DEMO_EVENTS)!;
+    const s1 = boardReducer({ ...initialBoardState, snapshot: early }, { type: "snapshot", snapshot: late });
+    expect(s1.snapshot).toBe(late);
+    expect(s1.fresh).toEqual(late.answers.filter((a) => !early.answers.some((b) => b.id === a.id)).map((a) => a.id));
+    expect(s1.fresh.length).toBeGreaterThan(0);
+    expect(boardReducer(s1, { type: "snapshot", snapshot: early })).toBe(s1);
+  });
+
   it("is idempotent: replaying every event twice changes nothing", () => {
     const once = fold(DEMO_EVENTS);
     const twice = fold(DEMO_EVENTS, once);

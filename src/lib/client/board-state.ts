@@ -93,7 +93,16 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
       if (cur && cur.check.id === action.snapshot.check.id && cur.lastEventId >= action.snapshot.lastEventId) {
         return state.error ? { ...state, error: null } : state;
       }
-      return { ...state, snapshot: action.snapshot, error: null };
+      // A newer snapshot of the same check (polling fallback): answers it adds still glow.
+      let fresh = state.fresh;
+      if (cur && cur.check.id === action.snapshot.check.id) {
+        const known = new Set(cur.answers.map((a) => a.id));
+        const added = action.snapshot.answers.filter((a) => !known.has(a.id)).map((a) => a.id);
+        if (added.length) fresh = [...fresh, ...added];
+      } else if (cur) {
+        fresh = [];
+      }
+      return { ...state, snapshot: action.snapshot, fresh, error: null };
     }
     case "event": {
       const before = state.snapshot;

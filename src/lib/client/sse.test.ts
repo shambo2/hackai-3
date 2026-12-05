@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyEvents } from "@/lib/api/board-reducer";
 import type { BoardSnapshot } from "@/lib/api/contracts";
 import { DEMO_CHECK_ID, DEMO_EVENTS } from "@/lib/api/demo-fixture";
-import { BoardStream, RESNAPSHOT_AFTER, backoffDelay, type StreamSource } from "./sse";
+import { BoardStream, RESNAPSHOT_AFTER, backoffDelay, type BoardStreamDeps, type StreamSource } from "./sse";
 
 class FakeSource implements StreamSource {
   onopen: StreamSource["onopen"] = null;
@@ -24,7 +24,7 @@ class FakeSource implements StreamSource {
   }
 }
 
-function harness(snapshots: (() => Promise<BoardSnapshot>)[]) {
+function harness(snapshots: (() => Promise<BoardSnapshot>)[], extra: Partial<BoardStreamDeps> = { watchdogMs: 0 }) {
   const sources: FakeSource[] = [];
   const timers: { fn: () => void; ms: number }[] = [];
   let fetches = 0;
@@ -45,6 +45,7 @@ function harness(snapshots: (() => Promise<BoardSnapshot>)[]) {
     },
     clearTimer: () => {},
     describeError: (e) => ({ code: (e as { code?: string }).code ?? "internal", message: "plain" }),
+    ...extra,
   });
   const runTimer = () => timers.shift()!.fn();
   return { stream, sources, timers, runTimer, fetches: () => fetches };
@@ -152,5 +153,88 @@ describe("BoardStream", () => {
     h.stream.stop();
     expect(src.closed).toBe(true);
     expect(src.onmessage).toBeNull();
+  });
+
+  describe("watchdog", () => {
+    const WD = 20_000;
+    const POLL = 2_000;
+    /** Runs (and removes) the newest pending timer with this delay. */
+    const fire = (timers: { fn: () => void; ms: number }[], ms: number) => {
+      const i = timers.map((t) => t.ms).lastIndexOf(ms);
+      expect(i).toBeGreaterThan(-1);
+      timers.splice(i, 1)[0].fn();
+    };
+
+    it("polls the snapshot every 2 s after 20 s of silence, then returns to the stream", async () => {
+      const h = harness([async () => snapAt(5), async () => snapAt(8), async () => snapAt(10)], { watchdogMs: WD, pollMs: POLL });
+      h.stream.start();
+      await flush();
+      h.sources[0].open();
+      expect(h.stream.isPolling).toBe(false);
+      fire(h.timers, WD);
+      expect(h.stream.isPolling).toBe(true);
+      await flush();
+      expect(h.fetches()).toBe(2);
+      expect(h.stream.getState().snapshot?.lastEventId).toBe(8);
+      expect(h.stream.getState().conn).toBe("live");
+      fire(h.timers, POLL);
+      await flush();
+      expect(h.fetches()).toBe(3);
+      expect(h.stream.getState().snapshot?.lastEventId).toBe(10);
+      // The stream recovers: polling stops and the next poll timer is inert.
+      h.sources[0].send(10);
+      expect(h.stream.isPolling).toBe(false);
+      expect(h.stream.getState().snapshot?.lastEventId).toBe(11);
+      fire(h.timers, POLL);
+      await flush();
+      expect(h.fetches()).toBe(3);
+      // And the watchdog is armed again for the next silence.
+      expect(h.timers.some((t) => t.ms === WD)).toBe(true);
+    });
+
+    it("each stream message pushes the watchdog back (no polling while events flow)", async () => {
+      const h = harness([async () => snapAt(5)], { watchdogMs: WD, pollMs: POLL });
+      h.stream.start();
+      await flush();
+      h.sources[0].open();
+      h.sources[0].send(5);
+      // Older watchdog timers are stale: firing them does nothing.
+      const stale = h.timers.filter((t) => t.ms === WD).slice(0, -1);
+      expect(stale.length).toBeGreaterThan(0);
+      for (const t of stale) t.fn();
+      expect(h.stream.isPolling).toBe(false);
+    });
+
+    it("a failed poll shows reconnecting and keeps polling; not_found stops it", async () => {
+      const down = Object.assign(new Error("down"), { code: "network" });
+      const gone = Object.assign(new Error("gone"), { code: "not_found" });
+      const h = harness([async () => snapAt(5), async () => Promise.reject(down), async () => Promise.reject(gone)], { watchdogMs: WD, pollMs: POLL });
+      h.stream.start();
+      await flush();
+      h.sources[0].open();
+      fire(h.timers, WD);
+      await flush();
+      expect(h.stream.getState().conn).toBe("reconnecting");
+      expect(h.stream.isPolling).toBe(true);
+      fire(h.timers, POLL);
+      await flush();
+      expect(h.stream.isPolling).toBe(false);
+      expect(h.stream.getState().error).toMatchObject({ code: "not_found", fatal: true });
+      expect(h.sources[0].closed).toBe(true);
+    });
+
+    it("stop() ends polling", async () => {
+      const h = harness([async () => snapAt(5), async () => snapAt(6)], { watchdogMs: WD, pollMs: POLL });
+      h.stream.start();
+      await flush();
+      fire(h.timers, WD);
+      await flush();
+      h.stream.stop();
+      expect(h.stream.isPolling).toBe(false);
+      const before = h.fetches();
+      for (const t of h.timers.splice(0)) t.fn();
+      await flush();
+      expect(h.fetches()).toBe(before);
+    });
   });
 });
