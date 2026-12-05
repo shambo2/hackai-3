@@ -5,6 +5,13 @@ Panels score functionality, creativity and requirements. Target length: 3:50 or 
 
 Everything here runs from the repo root in Windows PowerShell 5.1. If scripts are blocked, run
 them as `powershell -ExecutionPolicy Bypass -File .\scripts\demo\<name>.ps1`.
+Run `start-demo.ps1` and `golden.ps1 -Restore` straight in a console window. Don't pipe their output
+(`| Tee-Object`, `| Out-String`): the server they start inherits the pipe and the command never returns
+(the server itself is fine).
+
+On a machine where other tools also run the app (dev server, e2e tests), give the demo its own DB and
+port so nothing else reseeds it or rebuilds `.next` under it: `$env:DATABASE_PATH='data/demo/demo.db'`
+before `start-demo.ps1`, and don't run `npm run build` elsewhere in the repo while the demo server runs.
 
 ## The one rule about the board
 
@@ -14,6 +21,14 @@ limitations). The board's live updates use SSE. So:
 - **The board and /admin always run on the laptop at `http://localhost:3000`.** Never open the board through the tunnel URL.
 - Judges' phones (`/join`, `/f/...`, `/a/...`) only poll and POST, so they work through the tunnel.
 - `health.ps1` tests SSE both ways. "SSE via public URL" is a WARN on a quick tunnel; "SSE via localhost" must PASS.
+  Measured 2026-12-05 03:58: through the quick tunnel the stream returned headers but **0 events and 0 heartbeats in 20 s**; on localhost, 24 events at once and heartbeats every 15 s.
+- Unlock the presenter session in `/admin` **on the same origin as the board** (`http://localhost:3000/admin`). The cookie is per origin; `POST /api/checks` and the offer box need it.
+
+## Judge seats
+
+- `POST /api/join` is first claim wins: once Judge A's seat is taken, anyone else scanning the A code gets "taken" (409). Keep the QR on screen only while the two volunteers scan.
+- Wrong person in a seat, or a judge's phone lost its link: `/admin` → Reset, then both judges scan again (reset frees both seats).
+- Judges' phones follow the active check: the newest check started from the start page. A replay does not move them.
 
 ## Scripts
 
@@ -62,6 +77,7 @@ A judge route never times out, so a slow judge is never rerouted away. Exactly o
 - [ ] `git status` clean on the demo commit; `npm ci` done.
 - [ ] `.\scripts\demo\warm.ps1` (default names, or the room's judge names if known). Every line says `ok`.
 - [ ] `.\scripts\demo\start-demo.ps1` (or `-DemoMode on` if venue internet is weak). All lines PASS.
+- [ ] `/admin` on localhost: enter the secret once (sets the presenter cookie for this browser, ~12 h).
 - [ ] One full run on two real phones through the tunnel, then `.\scripts\demo\golden.ps1 -Save`. Write the check id here: `__________`.
 - [ ] Screen recording of a full run exists and plays offline (see "Screen recording").
 
@@ -110,15 +126,15 @@ Verify each one in rehearsal; record the result and how long it took.
 
 | Failure | Action | Verified (time, result) |
 | --- | --- | --- |
-| Venue Wi-Fi down | Phone hotspot. Laptop + judges' phones on the hotspot. `.\scripts\demo\stop-demo.ps1`, then `.\scripts\demo\start-demo.ps1 -Tunnel lan -DemoMode on -SkipBuild -SkipSeed` (or keep the quick tunnel if the hotspot has data). QR tab: reload `data\demo\qr\index.html`. | |
-| Tunnel down / URL dead | `.\scripts\demo\stop-demo.ps1`, `.\scripts\demo\start-demo.ps1 -SkipBuild -SkipSeed` (new URL, new QR, judges re-scan). Tunnel won't come up → add `-TunnelProtocol http2` (venue blocks UDP), else `-Tunnel lan` on the hotspot. | |
-| LLM slow or down | `/admin` → DEMO_MODE on (cached/fixture output). | |
-| Judge doesn't answer | `/admin` → Trigger answer (judge_b). | |
-| Stall doesn't happen | `/admin` → Stall. | |
-| Late answer missing | `/admin` → Trigger answer (late). | |
-| Brief doesn't come | `/admin` → Build brief now. | |
-| Anything else breaks mid-demo | `/admin` → Replay the latest good run. After a reset, first `.\scripts\demo\golden.ps1 -Restore` (~10 s), then Replay the check id it prints. | |
-| Laptop / app dead | Play the screen recording. | |
+| Venue Wi-Fi down | Phone hotspot. Laptop + judges' phones on the hotspot. `.\scripts\demo\stop-demo.ps1`, then `.\scripts\demo\start-demo.ps1 -Tunnel lan -DemoMode on -SkipBuild -SkipSeed` (or keep the quick tunnel if the hotspot has data). QR tab: reload `data\demo\qr\index.html`. | 12-05 03:53 demo-ops: `-Tunnel lan` on home Wi-Fi (not a hotspot yet), QR + health all PASS, avg 34 ms. Hotspot + real phones still to do. |
+| Tunnel down / URL dead | `.\scripts\demo\stop-demo.ps1`, `.\scripts\demo\start-demo.ps1 -SkipBuild -SkipSeed` (new URL, new QR, judges re-scan). Tunnel won't come up → add `-TunnelProtocol http2` (venue blocks UDP), else `-Tunnel lan` on the hotspot. | 12-05 03:57 demo-ops: quick tunnel up in ~5 s, health all PASS through it (avg 118 ms), full judge flow (session, join A/B, first-claim 409, forward, answer) via the tunnel. Restart not yet timed. |
+| LLM slow or down | `/admin` → DEMO_MODE on (cached/fixture output). | 12-05 demo-ops: `POST /api/admin/demo-mode` 200; whole run in DEMO_MODE OK. |
+| Judge doesn't answer | `/admin` → Trigger answer (judge_b). | 12-05 03:55 demo-ops: trigger-answer judge_b 200 in 29 ms, brief still built. |
+| Stall doesn't happen | `/admin` → Stall. | 12-05 03:55 demo-ops: scheduled stall + reroute fired (timers shortened); admin Stall 200 in 16 ms. |
+| Late answer missing | `/admin` → Trigger answer (late). | 12-05 03:55 demo-ops: scheduled late answer fired; admin path returns 409 once it has fired (expected). |
+| Brief doesn't come | `/admin` → Build brief now. | 12-05 03:55 demo-ops: auto brief ready (6 items); Build brief now returns 409 once ready (expected). Manual path not yet exercised before ready. |
+| Anything else breaks mid-demo | `/admin` → Replay the latest good run. After a reset, first `.\scripts\demo\golden.ps1 -Restore` (~10 s), then Replay the check id it prints. | 12-05 03:59 demo-ops: golden -Save, admin reset, golden -Restore (server back in seconds), Replay 200 (24 events). |
+| Laptop / app dead | Play the screen recording. | Not yet: recording to be made in Block 11. |
 
 Replay limitation: `/admin` reset and `npm run seed` drop the event log, so a rehearsal can only be replayed from the golden DB (`golden.ps1`). Restoring it also restores that rehearsal's judge tokens.
 

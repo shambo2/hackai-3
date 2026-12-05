@@ -25,7 +25,8 @@ param(
 Set-Location $script:RepoRoot
 Initialize-DemoDir
 
-$dbRel = Get-EnvFileValue 'DATABASE_PATH'
+$dbRel = $env:DATABASE_PATH
+if (-not $dbRel) { $dbRel = Get-EnvFileValue 'DATABASE_PATH' }
 if (-not $dbRel) { $dbRel = 'data/app.db' }
 $db = [IO.Path]::GetFullPath((Join-Path $script:RepoRoot $dbRel))
 $golden = Join-Path $script:DemoDir 'golden.db'
