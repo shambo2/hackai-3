@@ -13,6 +13,18 @@ export function joinBody(slot: JudgeSlot, name: string): JoinRequest {
   return { slot, name: n || `Judge ${slot}` };
 }
 
+/** The `name` attribute of the /join first-name input. */
+export const JOIN_NAME_FIELD = "name";
+
+/**
+ * The typed name, read from the form at submit (not React state), so text typed into the
+ * server-rendered input before hydration is kept. Missing or not text -> "".
+ */
+export function nameFromForm(form: Pick<FormData, "get">): string {
+  const v = form.get(JOIN_NAME_FIELD);
+  return typeof v === "string" ? v : "";
+}
+
 export const SLOT_COPY: Record<JudgeSlot, { title: string; role: string; does: string }> = {
   A: { title: "Judge A", role: "You pass it on", does: "You'll get one question to pass on to a friend. One tap." },
   B: { title: "Judge B", role: "You answer", does: "You'll get one quick question about a brand. One tap, then Send." },

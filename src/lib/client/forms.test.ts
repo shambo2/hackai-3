@@ -3,7 +3,7 @@ import { AnswerRequestSchema, JoinRequestSchema } from "@/lib/api/contracts";
 import { DEMO_INSIDER_PAGE } from "@/lib/api/demo-fixture";
 import { validateStart } from "@/components/home/StartForm";
 import { UPFRONT_FIELDS, buildAnswer } from "./answer-form";
-import { joinBody, parseSlot } from "./join";
+import { JOIN_NAME_FIELD, joinBody, nameFromForm, parseSlot } from "./join";
 
 const questions = DEMO_INSIDER_PAGE.state === "open" ? DEMO_INSIDER_PAGE.questions : [];
 
@@ -55,6 +55,21 @@ describe("join", () => {
     expect(joinBody("A", "  ")).toEqual({ slot: "A", name: "Judge A" });
     expect(joinBody("B", "x".repeat(80)).name).toHaveLength(40);
     expect(JoinRequestSchema.safeParse(joinBody("B", "")).success).toBe(true);
+  });
+
+  it("reads the typed name from the form itself (text typed before hydration is kept)", () => {
+    const form = new FormData();
+    form.set(JOIN_NAME_FIELD, " Priya ");
+    expect(nameFromForm(form)).toBe(" Priya ");
+    expect(joinBody("A", nameFromForm(form))).toEqual({ slot: "A", name: "Priya" });
+  });
+
+  it("a missing or non-text name field reads as blank, so the judge keeps the seat name", () => {
+    expect(nameFromForm(new FormData())).toBe("");
+    const withFile = new FormData();
+    withFile.set(JOIN_NAME_FIELD, new Blob(["x"]), "x.txt");
+    expect(nameFromForm(withFile)).toBe("");
+    expect(joinBody("B", nameFromForm(new FormData())).name).toBe("Judge B");
   });
 });
 
