@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Button, ErrorState, QuestionGroup, QuestionOption, TextArea } from "@/components/ui";
+import { Button, Disclosure, ErrorState, QuestionGroup, QuestionOption, TextArea } from "@/components/ui";
 import type { InsiderPage, InsiderPageReady } from "@/lib/api/contracts";
 import { answerRoute, getInsiderPage, isApiError, plainError } from "@/lib/client/api";
 import { buildAnswer, type Picks } from "@/lib/client/answer-form";
@@ -57,7 +57,30 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const againRef = useRef<HTMLDivElement>(null);
-  const total = page.questions.length;
+  // One tap: the required question first; everything else folds under "Add details".
+  const again = page.questions.find((q) => q.field === "again");
+  const details = page.questions.filter((q) => q.field !== "again");
+
+  const renderQuestion = (q: InsiderPageReady["questions"][number], required: boolean) => (
+    <QuestionGroup
+      key={q.id}
+      legend={q.label}
+      error={required && missing && !picks.again ? "Pick one to send your answer." : undefined}
+    >
+      {q.options.map((opt) => (
+        <QuestionOption
+          key={opt}
+          name={q.id}
+          value={opt}
+          label={optionLabel(q.field, opt)}
+          checked={picks[q.field] === opt}
+          onChange={() => setPicks((p) => ({ ...p, [q.field]: opt }))}
+          disabled={busy}
+          required={required}
+        />
+      ))}
+    </QuestionGroup>
+  );
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -82,8 +105,8 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
   }
 
   const sub = page.mutual
-    ? `${page.mutual.name} passed this on. Tap what fits; it takes 20 seconds.`
-    : "Tap what fits; it takes 20 seconds.";
+    ? `${page.mutual.name} passed this on. One tap, then Send.`
+    : "One tap, then Send.";
 
   return (
     <form onSubmit={onSubmit} noValidate className="contents">
@@ -101,41 +124,26 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
         <PhoneHeadline sub={sub}>
           {page.requester.name} is asking about {page.brand.name}
         </PhoneHeadline>
-        {page.questions.map((q, i) => {
-          const isAgain = q.field === "again";
-          return (
-            <div key={q.id} ref={isAgain ? againRef : undefined}>
-              <QuestionGroup
-                legend={q.label}
-                step={`${i + 1} of ${total}${isAgain ? "" : " · optional"}`}
-                error={isAgain && missing && !picks.again ? "Pick one to send your answer." : undefined}
-              >
-                {q.options.map((opt) => (
-                  <QuestionOption
-                    key={opt}
-                    name={q.id}
-                    value={opt}
-                    label={optionLabel(q.field, opt)}
-                    checked={picks[q.field] === opt}
-                    onChange={() => setPicks((p) => ({ ...p, [q.field]: opt }))}
-                    disabled={busy}
-                    required={isAgain}
-                  />
-                ))}
-              </QuestionGroup>
+        <div ref={againRef}>
+          {again ? renderQuestion(again, true) : null}
+        </div>
+        {details.length ? (
+          <Disclosure summary="Add details (optional)">
+            <div className="flex flex-col gap-6 py-2">
+              {details.map((q) => renderQuestion(q, false))}
+              <TextArea
+                id="note"
+                label="Anything else?"
+                placeholder="e.g. Ask for Dana, not the agency."
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={page.noteMax}
+                showCount="near"
+                disabled={busy}
+              />
             </div>
-          );
-        })}
-        <TextArea
-          id="note"
-          label="Anything else? (optional)"
-          placeholder="e.g. Ask for Dana, not the agency."
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={page.noteMax}
-          showCount="near"
-          disabled={busy}
-        />
+          </Disclosure>
+        ) : null}
       </PhoneShell>
     </form>
   );

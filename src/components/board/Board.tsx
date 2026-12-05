@@ -111,11 +111,11 @@ function BoardShell({ children }: { children: React.ReactNode }) {
 /** Fixed height: eyebrow, one-line headline, one-line subline. The map below never moves. */
 function Header({ eyebrow, headline, subline, aside }: { eyebrow: React.ReactNode; headline: React.ReactNode; subline: React.ReactNode; aside: React.ReactNode }) {
   return (
-    <header className="flex shrink-0 items-start justify-between gap-x-6 gap-y-2">
+    <header className="flex shrink-0 flex-col-reverse items-start justify-between gap-x-6 gap-y-3 lg:flex-row">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle">{eyebrow}</p>
-        <h1 className="mt-1 line-clamp-1 text-display font-semibold leading-tight text-ink">{headline}</h1>
-        <p className="mt-1 line-clamp-1 text-body text-ink-muted">{subline}</p>
+        <p className="text-micro font-semibold uppercase tracking-[0.12em] text-ink-subtle lg:truncate">{eyebrow}</p>
+        <h1 className="mt-1 text-display font-semibold leading-tight text-ink text-balance lg:line-clamp-1">{headline}</h1>
+        <p className="mt-1 text-body text-ink-muted text-pretty lg:line-clamp-1">{subline}</p>
       </div>
       <div className="flex shrink-0 items-center gap-4">{aside}</div>
     </header>
