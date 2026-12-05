@@ -70,6 +70,13 @@ export interface SseOptions {
   after: number;
   heartbeatMs: number;
   signal?: AbortSignal;
+  /**
+   * The object that owns `signal`, held strongly until the stream closes. A fetch `Request`
+   * links its `signal` to the caller's through a WeakRef: once the Request is garbage
+   * collected, aborting the caller's controller no longer reaches `req.signal`, so the
+   * stream would never close (flaky CI hang in demo-run.test.ts, Block 3). Pass the Request.
+   */
+  signalOwner?: object;
   /** Called once when the stream closes (releases the connection slot). */
   onClose?: () => void;
 }
@@ -78,6 +85,8 @@ export interface SseOptions {
 export function checkEventStream(db: Db, opts: SseOptions): ReadableStream<Uint8Array> {
   const enc = new TextEncoder();
   let cleanup = () => {};
+  // Strong reference to the signal's owner (see SseOptions.signalOwner); dropped on close.
+  let owner: object | null = opts.signalOwner ?? null;
   return new ReadableStream<Uint8Array>({
     start(controller) {
       let closed = false;
@@ -106,6 +115,7 @@ export function checkEventStream(db: Db, opts: SseOptions): ReadableStream<Uint8
       cleanup = () => {
         if (closed) return;
         closed = true;
+        if (owner) owner = null;
         unsubscribe();
         opts.onClose?.();
         if (heartbeat) clearInterval(heartbeat);

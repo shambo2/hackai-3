@@ -30,6 +30,12 @@ const ENV_KEYS = [
   "JUDGE_ROUTE_TIMEOUT_MS",
   "DEMO_REROUTE_GAP_MS",
   "DEMO_GOLDEN_PATH",
+  "OPENROUTER_MODEL",
+  "OPENROUTER_MODEL_FAST",
+  "OLLAMA_BASE_URL",
+  "OLLAMA_MODEL",
+  "LLM_RETRIES",
+  "LLM_TIMEOUT_MS",
 ] as const;
 
 export interface TestEnv {
@@ -41,6 +47,9 @@ export interface TestEnv {
 export function setupApiTest(env: Partial<Record<(typeof ENV_KEYS)[number], string>> = {}): TestEnv {
   const saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "witness-api-"));
+  // Hermetic: nothing from the shell (CI sets DEMO_MODE, a dev shell may set a key, Ollama or
+  // demo timers) leaks in. Every variable the server reads starts unset, then gets the test value.
+  for (const k of ENV_KEYS) delete process.env[k];
   Object.assign(process.env, {
     DATABASE_PATH: path.join(dir, "app.db"),
     DEMO_MODE: "true",
