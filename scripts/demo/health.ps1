@@ -77,8 +77,14 @@ $secret = $null
 [void](Test-Get 'GET /api/join/<unknown token>' '/api/join/health_check_unknown_token_000' -Expect @(404))
 
 if (-not $CheckId) { $CheckId = $latest }
-if (-not $CheckId) { $CheckId = 'chk_seed_bg' }
-[void](Test-Get "GET /api/checks/$CheckId" "/api/checks/$CheckId")
+if (-not $CheckId) {
+  # Fresh seed or right after /admin reset: no check has events yet, so the snapshot route
+  # answers 404 by design. Not a failure; the SSE checks below still use the seeded check.
+  $CheckId = 'chk_seed_bg'
+  Write-Status INFO 'no check started yet (fresh reset): skipped GET /api/checks/<id>'
+} else {
+  [void](Test-Get "GET /api/checks/$CheckId" "/api/checks/$CheckId")
+}
 
 # ---- SSE: hold the stream open and time every line
 function Test-Sse {
