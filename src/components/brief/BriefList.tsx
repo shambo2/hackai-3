@@ -1,6 +1,6 @@
 "use client";
 
-import { BriefItem, BriefItemSkeleton, FlagRow, Icon, evidenceLabel, type CitationSource as UiCitation } from "@/components/ui";
+import { BriefItem, BriefItemSkeleton, FlagRow, Icon, cn, evidenceLabel, type CitationSource as UiCitation } from "@/components/ui";
 import { DROPPED_LINE_REASON_TEXT, type Brief, type CitationSource, type OfferFlag } from "@/lib/api/contracts";
 import { indexSources, numbersFor, type SourceIndex } from "@/lib/client/citations";
 
@@ -77,10 +77,10 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
   );
 }
 
-export function FlagList({ flags, anchors, animate = true, sources }: { flags: readonly OfferFlag[]; anchors?: ReadonlySet<string>; animate?: boolean; sources?: SourceIndex }) {
+export function FlagList({ flags, anchors, animate = true, sources, className }: { flags: readonly OfferFlag[]; anchors?: ReadonlySet<string>; animate?: boolean; sources?: SourceIndex; className?: string }) {
   const idx = sources ?? indexSources([], flags);
   return (
-    <ul className="flex flex-col gap-2" aria-label="Claims in the offer">
+    <ul className={cn("flex flex-col gap-2", className)} aria-label="Claims in the offer">
       {flags.map((f, i) => (
         <FlagRow
           key={f.id}

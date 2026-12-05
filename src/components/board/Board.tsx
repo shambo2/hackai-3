@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Button,
   Card,
   Disclosure,
   EmptyState,
@@ -183,6 +184,8 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
   if (check.offerText && offerSeen?.text !== check.offerText) setOfferSeen({ text: check.offerText, at: now });
   const offerQuiet = offerSeen !== null && now - offerSeen.at > OFFER_QUIET_MS;
   const offerEmpty = flags.length === 0 && !offerState.checking && (offerState.empty || offerQuiet);
+  const offerActive = hasOffer && briefStarted;
+  const [briefOpen, setBriefOpen] = useState(false);
   // The paste box stays mounted while checking (so a failure can show its message), gone once flags exist.
   const showOfferBox = flags.length === 0 && check.offerText === null;
 
@@ -304,8 +307,36 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
             </Panel>
           ) : null}
 
+          {/*
+            Short projector (1280x720): once the offer check starts, the brief folds to one line on top
+            so the claims are fully in view without scrolling. Taller screens keep the full brief.
+          */}
+          {briefStarted && offerActive && !briefOpen ? (
+            <Card as="section" tone="focus" padding="sm" aria-label="Your brief, folded" className="hidden shrink-0 items-center justify-between gap-3 lg:[@media(max-height:799px)]:flex">
+              <p className="min-w-0 text-body text-ink">
+                <span className="font-semibold">Your brief</span>
+                <span className="text-ink-muted"> · {brief.items.length} talking {brief.items.length === 1 ? "point" : "points"}</span>
+              </p>
+              <Button variant="ghost" size="sm" iconEnd="chevronDown" onClick={() => setBriefOpen(true)} aria-controls="brief-panel" aria-expanded={false}>
+                Show
+              </Button>
+            </Card>
+          ) : null}
           {briefStarted ? (
-            <Panel tone="focus" title={brief.ready ? "Your brief" : "Writing your brief…"} headingId="brief-h" className="shrink-0">
+            <Panel
+              id="brief-panel"
+              tone="focus"
+              title={brief.ready ? "Your brief" : "Writing your brief…"}
+              headingId="brief-h"
+              className={cn("shrink-0", offerActive && !briefOpen && "lg:[@media(max-height:799px)]:hidden")}
+              aside={
+                offerActive && briefOpen ? (
+                  <Button variant="ghost" size="sm" onClick={() => setBriefOpen(false)} aria-controls="brief-panel" aria-expanded className="hidden lg:[@media(max-height:799px)]:inline-flex">
+                    Hide
+                  </Button>
+                ) : null
+              }
+            >
               <div className="flex flex-col gap-4" aria-live="polite">
                 <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} />
                 {brief.ready && (intro?.intro || showOfferBox) ? (
@@ -334,7 +365,8 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls }: Liv
           {hasOffer ? (
             <Panel tone={briefStarted ? undefined : "focus"} title="Offer check" headingId="offer-h" className="shrink-0">
               <div className="flex flex-col gap-3" aria-live="polite">
-                {offerText ? <p className="text-caption text-ink-muted text-pretty">&ldquo;{offerText}&rdquo;</p> : null}
+                {/* Short projector: the pasted text shrinks to one line so all the claims fit without scrolling. */}
+                {offerText ? <p className="text-caption text-ink-muted text-pretty lg:[@media(max-height:799px)]:line-clamp-1">&ldquo;{offerText}&rdquo;</p> : null}
                 {flags.length ? (
                   <FlagList flags={flags} anchors={anchors} sources={sources} />
                 ) : offerEmpty ? (
