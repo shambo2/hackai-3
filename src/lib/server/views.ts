@@ -1,0 +1,312 @@
+// Builders from DB rows to the contract shapes in src/lib/api/contracts.ts. Pure reads.
+// Nothing here ever reads or returns a token column.
+import type {
+  Answer,
+  CheckInfo,
+  CheckStage,
+  CitationSource,
+  EvidenceChip,
+  Graph,
+  GraphLink,
+  GraphNode,
+  Insider,
+  PersonCard,
+  Route,
+  RouteHop,
+  TargetBrand,
+} from "@/lib/api/contracts";
+import { ageInDays, decayFactor, insiderScores, type InsiderScore } from "@/lib/graph";
+import { loadAllEvidenceInputs, loadTargetBrandIds } from "@/lib/db/graph-input";
+import { clipText, FIELD_CAPS } from "@/lib/db/field-caps";
+import type { Db } from "@/lib/db/open";
+import {
+  getAnswer,
+  getBrand,
+  getBrandFamilyIds,
+  getCreator,
+  getRoute,
+  listAllEvidence,
+  listBrands,
+  listCreators,
+  listTies,
+} from "@/lib/db/queries";
+import type { AnswerRow, CheckRow, CreatorRow, EvidenceRow, RouteRow, TieRow } from "@/lib/db/types";
+import type { PublicFact } from "@/lib/llm/schemas";
+import { mutualIdOf, parsePath } from "./checks";
+
+const CAP = FIELD_CAPS;
+const clip = (s: string | null | undefined, max: number): string => clipText(s, max) ?? "";
+const clip01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+
+export function creatorName(db: Db, id: string | null | undefined): string {
+  if (!id) return "";
+  return clip(getCreator(db, id)?.name ?? "Unknown", CAP.personName) || "Unknown";
+}
+
+export function personCard(c: CreatorRow | undefined): PersonCard {
+  return {
+    name: clip(c?.name ?? "Unknown", CAP.personName) || "Unknown",
+    handle: c ? clip(c.handle, 80) : null,
+    niche: c?.niche ?? null,
+    followers: c?.followers ?? null,
+  };
+}
+
+// ---------------------------------------------------------------- check + target
+
+export function checkInfo(db: Db, check: CheckRow, stage: CheckStage): CheckInfo {
+  return {
+    id: check.id,
+    status: check.status,
+    stage,
+    goal: clip(check.goal, CAP.goal),
+    offerText: clipText(check.offer_text, CAP.offerText),
+    createdAt: check.created_at,
+    requester: { id: check.requester_id, name: creatorName(db, check.requester_id) },
+  };
+}
+
+export function targetBrand(db: Db, brandId: string): TargetBrand {
+  const brand = getBrand(db, brandId);
+  if (!brand) throw new Error("targetBrand: unknown brand");
+  const related = getBrandFamilyIds(db, brandId)
+    .filter((id) => id !== brandId)
+    .map((id) => getBrand(db, id))
+    .filter((b): b is NonNullable<typeof b> => Boolean(b))
+    .slice(0, 10)
+    .map((b) => ({ id: b.id, name: clip(b.name, CAP.brandName), kind: b.kind }));
+  return { id: brand.id, name: clip(brand.name, CAP.brandName), domain: brand.domain, kind: brand.kind, related };
+}
+
+// ---------------------------------------------------------------- insiders
+
+/** Normalised (0..1) insider scores keyed by creator id: score / best score. */
+export function normalisedScores(scores: readonly InsiderScore[]): Map<string, number> {
+  const max = Math.max(0, ...scores.map((s) => s.score));
+  return new Map(scores.filter((s) => s.score > 0).map((s) => [s.creatorId, max > 0 ? clip01(s.score / max) : 0]));
+}
+
+function evidenceChip(e: EvidenceRow, brandNames: Map<string, string>, now: Date): EvidenceChip {
+  return {
+    id: e.id,
+    type: e.type,
+    brandId: e.brand_id,
+    brandName: clip(brandNames.get(e.brand_id) ?? "Unknown", CAP.brandName) || "Unknown",
+    detail: clip(e.detail, CAP.evidenceDetail) || e.type,
+    lastAt: e.last_at,
+    score: clip01(e.weight * decayFactor(ageInDays(e.last_at, now))),
+    amountUsd: e.amount_usd,
+    daysToPay: e.days_to_pay,
+  };
+}
+
+export interface InsiderContext {
+  scores: InsiderScore[];
+  normalised: Map<string, number>;
+  familyIds: string[];
+  now: Date;
+}
+
+/** Insider card (InsiderSchema) for one creator in this target's family, or null if no evidence. */
+export function insiderView(db: Db, creatorId: string, ctx: InsiderContext): Insider | null {
+  const c = getCreator(db, creatorId);
+  if (!c) return null;
+  const brandNames = new Map(listBrands(db).map((b) => [b.id, b.name]));
+  const family = new Set(ctx.familyIds);
+  const evidence = listAllEvidence(db)
+    .filter((e) => e.creator_id === creatorId && family.has(e.brand_id))
+    .map((e) => evidenceChip(e, brandNames, ctx.now))
+    .sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1))
+    .slice(0, 20);
+  if (evidence.length === 0) return null;
+  return {
+    id: c.id,
+    name: clip(c.name, CAP.personName),
+    handle: clip(c.handle, 80),
+    niche: c.niche,
+    followers: c.followers,
+    score: ctx.normalised.get(creatorId) ?? 0,
+    evidence,
+  };
+}
+
+// ---------------------------------------------------------------- graph
+
+/** The whole map: every creator, the target family's brands, every tie, and insider -> brand evidence links. */
+export function buildGraph(db: Db, check: CheckRow, ctx: InsiderContext): Graph {
+  const family = new Set(ctx.familyIds);
+  const nodes: GraphNode[] = listCreators(db).map((c) => ({
+    id: c.id,
+    name: clip(c.name, CAP.brandName),
+    kind: c.id === check.requester_id ? "you" : "creator",
+    niche: c.niche,
+    followers: c.followers,
+  }));
+  for (const b of listBrands(db).filter((b) => family.has(b.id))) {
+    nodes.push({ id: b.id, name: clip(b.name, CAP.brandName), kind: "brand", niche: null, followers: null });
+  }
+  const links: GraphLink[] = listTies(db).map((t) => ({
+    id: t.id,
+    source: t.a_id,
+    target: t.b_id,
+    kind: "tie",
+    tieType: t.type,
+    weight: clip01(t.weight),
+  }));
+  const seen = new Set<string>();
+  for (const e of listAllEvidence(db)) {
+    if (!family.has(e.brand_id) || !ctx.normalised.has(e.creator_id)) continue;
+    const id = `evl:${e.creator_id}:${e.brand_id}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    links.push({ id, source: e.creator_id, target: e.brand_id, kind: "evidence", tieType: null, weight: ctx.normalised.get(e.creator_id) ?? 0 });
+  }
+  return { nodes: nodes.slice(0, 500), links: links.slice(0, 2000) };
+}
+
+// ---------------------------------------------------------------- routes
+
+function tieIndex(db: Db): Map<string, TieRow> {
+  const m = new Map<string, TieRow>();
+  for (const t of listTies(db)) m.set(`${t.a_id}|${t.b_id}`, t);
+  return m;
+}
+
+function tieBetween(ix: Map<string, TieRow>, a: string, b: string): TieRow | undefined {
+  return a < b ? ix.get(`${a}|${b}`) : ix.get(`${b}|${a}`);
+}
+
+/** Contract Route for a stored route row at `rank`. Times/intro start empty; events fill them. */
+export function routeView(db: Db, route: RouteRow, rank: number, extra: Partial<Route> = {}): Route {
+  const path = parsePath(route);
+  const ix = tieIndex(db);
+  const hops: RouteHop[] = path.map((id, i) => {
+    const next = path[i + 1];
+    const tie = next ? tieBetween(ix, id, next) : undefined;
+    const role: RouteHop["role"] = i === 0 ? "you" : i === path.length - 1 ? "insider" : "mutual";
+    return {
+      id,
+      name: creatorName(db, id),
+      role,
+      tie: tie?.type ?? null,
+      tieWeight: tie ? clip01(tie.weight) : null,
+      linkId: tie?.id ?? null,
+    };
+  });
+  const mutualId = mutualIdOf(route);
+  return {
+    id: route.id,
+    rank,
+    score: Math.max(0, route.score),
+    status: route.status,
+    insiderId: route.insider_id,
+    insiderName: creatorName(db, route.insider_id),
+    mutualId,
+    mutualName: mutualId ? creatorName(db, mutualId) : null,
+    hops,
+    linkIds: hops.map((h) => h.linkId).filter((x): x is string => x !== null),
+    deadlineAt: route.deadline_at,
+    forwardedAt: null,
+    answeredAt: null,
+    stallReason: null,
+    replacesRouteId: null,
+    replacedByRouteId: null,
+    intro: null,
+    ...extra,
+  };
+}
+
+// ---------------------------------------------------------------- answers + citations
+
+/** Contract Answer. `route` is the route of THIS check it arrives on (for the late answer: Tessa's route). */
+export function answerView(db: Db, a: AnswerRow, route: RouteRow, opts: { live: boolean; createdAt?: string }): Answer {
+  const mutualId = mutualIdOf(route);
+  return {
+    id: a.id,
+    routeId: route.id,
+    insiderId: route.insider_id,
+    insiderName: creatorName(db, route.insider_id),
+    viaName: mutualId ? creatorName(db, mutualId) : null,
+    rateRange: clipText(a.rate_range, CAP.rateRange),
+    daysToPay: a.days_to_pay,
+    daysToPayLabel: clipText(a.days_to_pay_label, CAP.daysToPayLabel),
+    contact: clipText(a.contact, CAP.contact),
+    again: a.again,
+    redFlags: clipText(a.red_flags, CAP.redFlags),
+    note: clipText(a.note, CAP.note),
+    createdAt: opts.createdAt ?? a.created_at,
+    live: opts.live,
+  };
+}
+
+function whenLabel(iso: string, now: Date): string {
+  const days = Math.floor(ageInDays(iso, now));
+  if (!Number.isFinite(days) || days < 1) return "today";
+  return `${days} d ago`;
+}
+
+function answerExcerpt(a: AnswerRow): string {
+  if (a.note?.trim()) return a.note.trim();
+  const parts = [a.rate_range, a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} d` : null), a.contact]
+    .filter((x): x is string => Boolean(x && x.trim()));
+  parts.push(`would work again: ${a.again}`);
+  return parts.join(" · ");
+}
+
+/** Resolve one citation id (answer, evidence, or a public fact) to a CitationSource; null if unknown. */
+export function citationSource(db: Db, id: string, now: Date, publicFacts: readonly PublicFact[] = []): CitationSource | null {
+  const a = getAnswer(db, id);
+  if (a) {
+    const r = getRoute(db, a.route_id);
+    return {
+      id,
+      kind: "answer",
+      author: clip(`${creatorName(db, r?.insider_id)} (insider)`, 200),
+      excerpt: clip(answerExcerpt(a), 500),
+      when: whenLabel(a.created_at, now),
+    };
+  }
+  const e = db.prepare("SELECT * FROM evidence WHERE id = ?").get(id) as EvidenceRow | undefined;
+  if (e) {
+    return { id, kind: e.type, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(e.detail, 500), when: whenLabel(e.last_at, now) };
+  }
+  const f = publicFacts.find((p) => p.id === id);
+  if (f) return { id, kind: "post", author: clip(f.source ?? "public source", 200), excerpt: clip(f.fact, 500) };
+  return null;
+}
+
+export function citationSources(db: Db, ids: readonly string[], now: Date, publicFacts: readonly PublicFact[] = []): CitationSource[] {
+  const out: CitationSource[] = [];
+  for (const id of ids) {
+    const c = citationSource(db, id, now, publicFacts);
+    if (c && !out.some((x) => x.id === c.id)) out.push(c);
+  }
+  return out.slice(0, 8);
+}
+
+// ---------------------------------------------------------------- insider context
+
+export function insiderContext(db: Db, brandId: string, now: Date): InsiderContext {
+  const familyIds = loadTargetBrandIds(db, brandId);
+  const scores = insiderScores(loadAllEvidenceInputs(db), familyIds, now);
+  return { scores, normalised: normalisedScores(scores), familyIds, now };
+}
+
+/** One plain sentence: why this insider (the /f page). */
+export function whySentence(db: Db, insiderId: string, brandId: string): string {
+  const insider = creatorName(db, insiderId);
+  const brand = getBrand(db, brandId);
+  const brandName = brand?.name ?? "this brand";
+  const family = new Set(getBrandFamilyIds(db, brandId));
+  const best = listAllEvidence(db)
+    .filter((e) => e.creator_id === insiderId && family.has(e.brand_id))
+    .sort((a, b) => b.weight - a.weight || (a.last_at < b.last_at ? 1 : -1))[0];
+  if (!best) return clip(`${insider} has worked with ${brandName}.`, 300);
+  const via = best.brand_id === brandId ? brandName : (getBrand(db, best.brand_id)?.name ?? brandName);
+  if (best.type === "invoice" && best.amount_usd != null) {
+    return clip(`${insider} invoiced ${via} $${Math.round(best.amount_usd).toLocaleString("en-US")} for a paid post.`, 300);
+  }
+  if (best.type === "email") return clip(`${insider} has emailed with ${via}'s partnerships team.`, 300);
+  if (best.type === "post") return clip(`${insider} posted a paid partnership with ${via}.`, 300);
+  return clip(`${insider} has worked with ${via}.`, 300);
+}

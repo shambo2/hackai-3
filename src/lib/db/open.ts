@@ -14,7 +14,8 @@ export const DEFAULT_DATABASE_PATH = "data/app.db";
 /** Resolved DB file path: env DATABASE_PATH, else data/app.db relative to cwd. */
 export function resolveDatabasePath(): string {
   const p = process.env.DATABASE_PATH?.trim() || DEFAULT_DATABASE_PATH;
-  return p === ":memory:" ? p : path.resolve(process.cwd(), p);
+  // Runtime path from env: tell Turbopack not to trace the whole project for it.
+  return p === ":memory:" ? p : path.resolve(/*turbopackIgnore: true*/ process.cwd(), p);
 }
 
 /**
