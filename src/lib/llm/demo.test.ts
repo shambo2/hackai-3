@@ -55,7 +55,12 @@ describe("DEMO_MODE", () => {
     expect(brief.some((i) => (i.kind as string) === "opener")).toBe(false);
 
     const claims = await checkOffer(DEMO_OFFER_TEXT, REHEARSED_ANSWERS, REHEARSED_PUBLIC_FACTS);
-    expect(claims.filter((c) => c.status === "contradicted").length).toBeGreaterThanOrEqual(3);
+    // Only direct conflicts: the look-alike domain and the fee. Better pay or terms stay unverified.
+    expect(claims.filter((c) => c.status === "contradicted").map((c) => c.claim)).toEqual([
+      expect.stringContaining("lumen-skincare-partners.example"),
+      expect.stringContaining("$149"),
+    ]);
+    expect(claims.find((c) => c.claim.includes("net-15"))?.status).toBe("unverified");
 
     const intro = await draftIntro(
       REHEARSED_PEOPLE.requester,

@@ -425,7 +425,8 @@ export function demoCheckOffer(input: CheckOfferInput): unknown {
       : { claim: t.rate.claim, status: "unverified", citations: [seedOk], reason: fill(t.rate.none) },
     {
       claim: t.terms.claim,
-      status: "contradicted",
+      // Past payment times don't contradict a new promise of faster pay (checkOffer@3).
+      status: "unverified",
       citations: days ? [L, seedLate] : [seedLate],
       reason: fill(days ? t.terms.withDays : t.terms.none, { days }),
     },

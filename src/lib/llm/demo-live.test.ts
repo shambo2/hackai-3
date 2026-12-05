@@ -293,7 +293,8 @@ describe("DEMO_MODE checkOffer follows the live answer", () => {
             const live: AnswerForLlm = { id: liveId, rateRange, daysToPay, contact, again, live: true };
             const claims = await checkOffer(offerText, [...answers, live], publicFacts);
             for (const c of claims) for (const id of c.citations) expect(known).toContain(id);
-            expect(claims.filter((c) => c.status === "contradicted").length).toBeGreaterThanOrEqual(3);
+            expect(claims.filter((c) => c.status === "contradicted")).toHaveLength(2);
+            expect(claims.find((c) => c.claim.includes("net-15"))?.status).toBe("unverified");
             const approval = claims.find((c) => c.claim.startsWith("Dana"));
             expect(approval?.citations.includes(liveId)).toBe(contact.startsWith("Dana"));
             const rate = claims.find((c) => c.claim.includes("$2,500"));
