@@ -206,10 +206,10 @@ export function listStalledRoutesAwaitingReroute(db: Db, stalledBeforeIso: strin
          AND EXISTS (SELECT 1 FROM events e
                      WHERE e.check_id = r.check_id AND e.type = 'route.stalled'
                        AND json_extract(e.payload_json, '$.routeId') = r.id AND e.ts <= ?)
-         AND NOT EXISTS (SELECT 1 FROM app_state s WHERE s.key = '${NO_REROUTE_PREFIX}' || r.id)
+         AND NOT EXISTS (SELECT 1 FROM app_state s WHERE s.key = ? || r.id)
        ORDER BY r.id`,
     )
-    .all(stalledBeforeIso) as RouteRow[];
+    .all(stalledBeforeIso, NO_REROUTE_PREFIX) as RouteRow[];
 }
 
 const NO_REROUTE_PREFIX = "no_reroute_candidate:";

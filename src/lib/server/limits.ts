@@ -6,6 +6,8 @@ import { ApiFailure } from "./errors";
 interface Counters {
   checks: number;
   offers: Map<string, number>;
+  /** Offer-check attempts per check, successful or not; never given back. */
+  attempts?: Map<string, number>;
 }
 const g = globalThis as unknown as { __appLimits?: Counters };
 const counters = (): Counters => (g.__appLimits ??= { checks: 0, offers: new Map() });
@@ -15,6 +17,18 @@ export function takeCheckSlot(): void {
   const c = counters();
   if (c.checks >= MAX_CHECKS_PER_PROCESS) throw new ApiFailure("rate_limited", "Too many checks on this server. Restart it to continue.");
   c.checks += 1;
+}
+
+/** Attempts allowed per check, failures included (a failed check returns its slot, not this). */
+export const OFFER_ATTEMPTS_PER_CHECK = 10;
+
+/** Count one offer-check attempt for `checkId`; 429 above OFFER_ATTEMPTS_PER_CHECK. Never released. */
+export function takeOfferAttempt(checkId: string): void {
+  const c = counters();
+  const attempts = (c.attempts ??= new Map());
+  const n = attempts.get(checkId) ?? 0;
+  if (n >= OFFER_ATTEMPTS_PER_CHECK) throw new ApiFailure("rate_limited", "Too many offer checks for this brief. Reset the demo to start over.");
+  attempts.set(checkId, n + 1);
 }
 
 /** Count one offer check for `checkId`; 429 above OFFER_CHECKS_PER_CHECK. */
@@ -36,6 +50,7 @@ export function releaseOfferSlot(checkId: string): void {
 /** Admin reset: per-check offer counts restart (the per-process check cap does not). */
 export function resetOfferLimits(): void {
   counters().offers.clear();
+  counters().attempts?.clear();
 }
 
 /** Tests only. */

@@ -9,7 +9,7 @@ import { checkOffer, isLlmError } from "@/lib/llm";
 import { emit } from "./emit";
 import { ApiFailure, notFound } from "./errors";
 import { emitAiStep, plural, withAiSource } from "./ai-steps";
-import { releaseOfferSlot, takeOfferSlot } from "./limits";
+import { releaseOfferSlot, takeOfferAttempt, takeOfferSlot } from "./limits";
 import { buildCheckOfferInput, listCitableIdsForOfferCheck, publicFactsForBrand } from "./synthesis-input";
 import { citationSources } from "./views";
 
@@ -20,6 +20,7 @@ export async function submitOffer(db: Db, checkId: string, offerText: string, no
   if (!check) throw notFound("Check");
   // The slot is held while the check runs and given back on any failure, so only
   // successful checks count against OFFER_CHECKS_PER_CHECK (merge-review note 2).
+  takeOfferAttempt(checkId); // hard cap, failures included (never given back)
   takeOfferSlot(checkId);
   try {
     return await runOfferCheck(db, checkId, check.brand_id, offerText, now);

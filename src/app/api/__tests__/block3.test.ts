@@ -1,6 +1,7 @@
 // Block 3 "demo strength": ai.step events, privacy redaction before an insider answers,
 // the one-tap answer, the brief page after a replay, offer-slot give-back, the scheduler's
 // "no candidate" mark, and the persisted presenter-session epoch.
+import fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BoardSnapshotSchema,
@@ -18,6 +19,9 @@ import { configureLlm, getLlmRuntime, readLlmConfig, type ChatTransport } from "
 import { DEMO_OFFER_TEXT } from "@/lib/llm/demo-ids";
 import { isOpen } from "@/lib/graph";
 import { resetDemo, startReplay } from "@/lib/server/admin";
+import { goldenPath, loadGolden, saveGolden } from "@/lib/server/golden";
+import { OFFER_ATTEMPTS_PER_CHECK } from "@/lib/server/limits";
+import { matchReason, scrubPrivate } from "@/lib/server/match-candidates";
 import { rerouteAfterStall, stallRoute, stopPendingReroutes } from "@/lib/server/route-flow";
 import { createSessionValue, verifySessionValue } from "@/lib/server/session";
 import { POST as createCheck } from "../checks/route";
@@ -238,5 +242,89 @@ describe("presenter session epoch", () => {
     await resetDemo(getDb());
     expect(verifySessionValue(s.value)).toBe(false);
     expect(verifySessionValue(createSessionValue()!.value)).toBe(true);
+  });
+});
+
+describe("security gate fixes", () => {
+  it("[MEDIUM] a live model's free-text match reasons never reach the board; only fixed sentences do", async () => {
+    const nasty = [
+      "Dana at Lumen paid $1,800 on 60-day terms",
+      "Invoice for 1.8k, USD 1800, paid after 3 reminders",
+      "Emailed dana@lumenskincare.example, net-60, took 8 weeks",
+      "Paid 1800 dollars in two months via @dana.lumen",
+    ];
+    const fake: ChatTransport = {
+      provider: "openrouter",
+      modelFor: () => "test-model",
+      chat: async (req) => {
+        if (req.schemaName === "parseTarget") {
+          return { content: JSON.stringify({ brand: "Lumen Skincare", domain: "lumenskincare.example", kind: "brand", category: "skincare", goal: "paid reel deal" }) };
+        }
+        const user = req.messages.map((m) => m.content).join("\n");
+        const ids = [...new Set([...user.matchAll(/"id":\s*"(ev_[^"]+)"/g)].map((m) => m[1]))];
+        return {
+          content: JSON.stringify({
+            matches: ids.map((id, i) => ({ candidateId: id, matches: true, relation: i % 2 ? "agency" : "brand", reason: nasty[i % nasty.length] })),
+          }),
+        };
+      },
+    };
+    configureLlm({ config: { ...readLlmConfig(), demoMode: false, apiKey: "test-key-not-real", retries: 0 }, transports: { primary: fake } });
+    const s = await snapshot((await newCheck()).checkId);
+    const match = stepOf(s, "matchEvidence")!;
+    expect(match.source).toBe("model");
+    expect(match.details.length).toBeGreaterThan(1);
+    const allowed = [
+      "Refers to Lumen Skincare by name or domain.",
+      "Refers to Glow Agency, the agency that runs Lumen Skincare's creator deals.",
+    ];
+    for (const d of match.details) expect(allowed).toContain(d.reason);
+    expect(JSON.stringify(s.aiSteps)).not.toMatch(/dana|1,?800|1\.8k|usd|60-day|reminder|weeks|months|net-60/i);
+  });
+
+  it("scrubPrivate (second layer) removes adversarial specifics", () => {
+    for (const t of [
+      "Dana's invoice: $1,800",
+      "paid 1.8k",
+      "USD 1800 up front",
+      "1800 dollars",
+      "60-day terms",
+      "net-60",
+      "paid in 58 d",
+      "after 3 reminders",
+      "took 8 weeks",
+      "two months late",
+      "ask dana@lumenskincare.example",
+      "ping @dana.lumen",
+    ]) {
+      expect(scrubPrivate(t), t).not.toMatch(/\d|dana@|@dana|weeks?|months?/i);
+    }
+    expect(matchReason("none", { name: "Lumen Skincare" })).toBeNull();
+  });
+
+  it("[LOW] offer attempts are capped per check even when every attempt fails", async () => {
+    const { checkId } = await newCheck();
+    for (let i = 0; i < OFFER_ATTEMPTS_PER_CHECK; i++) {
+      expect((await offer(postReq("", { offerText: "Totally unrelated text" }, presenter), ctx({ id: checkId }))).status).toBe(503);
+    }
+    expect((await offer(postReq("", { offerText: DEMO_OFFER_TEXT }, presenter), ctx({ id: checkId }))).status).toBe(429);
+  });
+
+  it("[LOW] a golden run with unredacted chips before the answer is refused with a clear 409", async () => {
+    const { checkId } = await newCheck();
+    saveGolden(env.db, checkId);
+    expect(loadGolden(env.db).events.length).toBeGreaterThan(0); // a fresh save is clean
+    const file = JSON.parse(fs.readFileSync(goldenPath(), "utf8")) as { events: { type: string; payload: { insider?: { evidence: { redacted: boolean; amountUsd: number | null }[] } } }[] };
+    const found = file.events.find((e) => e.type === "insider.found")!;
+    found.payload.insider!.evidence[0] = { ...found.payload.insider!.evidence[0], redacted: false, amountUsd: 1800 };
+    fs.writeFileSync(goldenPath(), JSON.stringify(file), "utf8");
+    let err: unknown;
+    try {
+      loadGolden(env.db);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toMatchObject({ code: "conflict" });
+    expect((err as Error).message).toMatch(/save the golden run again/i);
   });
 });

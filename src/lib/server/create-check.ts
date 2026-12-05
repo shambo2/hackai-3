@@ -17,7 +17,7 @@ import { createCheckWithRoutes } from "./checks";
 import { emit } from "./emit";
 import { ApiFailure } from "./errors";
 import { takeCheckSlot } from "./limits";
-import { buildMatchCandidates, scrubPrivate } from "./match-candidates";
+import { buildMatchCandidates, matchReason } from "./match-candidates";
 import { buildBrandRef } from "./synthesis-input";
 import { buildGraph, checkInfo, insiderContext, insiderView, routeView, targetBrand } from "./views";
 import type { AiStepSource } from "@/lib/api/contracts";
@@ -109,7 +109,8 @@ async function matchStep(db: Db, checkId: string, brand: BrandRow, insiderIds: s
   const matched = result.value.filter((m) => m.matches);
   const details: AiStepDetail[] = matched.flatMap((m) => {
     const e = byId.get(m.candidateId);
-    return e ? [{ text: matchedLine(db, e, now), reason: scrubPrivate(m.reason) || null }] : [];
+    // m.reason (model free text) is never shown: see matchReason.
+    return e ? [{ text: matchedLine(db, e, now), reason: matchReason(m.relation, ref) }] : [];
   });
   const names = [ref.name, ...(ref.related ?? []).map((r) => r.name)].join(" or ");
   emitAiStep(
