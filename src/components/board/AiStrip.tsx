@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Card, Icon, cn } from "@/components/ui";
 import type { AiStep } from "@/lib/api/contracts";
-import { AI_SOURCE_DETAIL, aiStepLabel, isDemoOnly, orderedSteps } from "@/lib/client/ai-steps";
+import { AI_SOURCE_DETAIL, aiStepLabel, isDemoOnly, orderedSteps, showsStepDemoTag } from "@/lib/client/ai-steps";
 
 /**
  * "What the AI did": one compact row under the board header. Each step is a few plain words
@@ -50,6 +50,7 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
               >
                 {aiStepLabel(s)}
               </button>
+              {showsStepDemoTag(s, ordered) ? <span className="text-caption text-ink-subtle">(demo)</span> : null}
             </li>
           ))}
         </ol>

@@ -93,3 +93,11 @@ export function aiSourceSummary(steps: readonly AiStep[]): string {
 export function isDemoOnly(steps: readonly AiStep[]): boolean {
   return sharedSource(steps) === AI_SOURCE_LABEL.demo;
 }
+
+/**
+ * Mixed sources: the brief step says "(demo)" right after itself when it fell back to a demo
+ * template. When every step is demo, only the row-end tag shows (never both).
+ */
+export function showsStepDemoTag(step: AiStep, steps: readonly AiStep[]): boolean {
+  return step.step === "synthesizeBrief" && step.source === "demo" && !isDemoOnly(steps);
+}

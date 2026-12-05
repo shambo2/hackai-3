@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiStep } from "@/lib/api/contracts";
-import { aiSourceSummary, aiStepLabel, isDemoOnly, orderedSteps, sharedSource } from "./ai-steps";
+import { aiSourceSummary, aiStepLabel, isDemoOnly, orderedSteps, sharedSource, showsStepDemoTag } from "./ai-steps";
 
 const at = "2026-12-06T15:00:00.000Z";
 const step = (p: Partial<AiStep> & Pick<AiStep, "step">): AiStep => ({
@@ -61,5 +61,19 @@ describe("isDemoOnly (visible '(demo)' tag)", () => {
     expect(isDemoOnly([step({ step: "parseTarget", source: "cache" })])).toBe(false);
     expect(isDemoOnly([step({ step: "parseTarget", source: "model" })])).toBe(false);
     expect(isDemoOnly([])).toBe(false);
+  });
+});
+
+describe("showsStepDemoTag (brief fell back to demo)", () => {
+  it("tags the brief step only when sources are mixed", () => {
+    const brief = step({ step: "synthesizeBrief", source: "demo" });
+    const mixed = [step({ step: "parseTarget", source: "cache" }), step({ step: "matchEvidence", source: "cache" }), brief];
+    expect(showsStepDemoTag(brief, mixed)).toBe(true);
+    expect(showsStepDemoTag(mixed[0], mixed)).toBe(false);
+    const allDemo = [step({ step: "parseTarget", source: "demo" }), brief, step({ step: "grounding", source: "code" })];
+    expect(showsStepDemoTag(brief, allDemo)).toBe(false);
+    expect(isDemoOnly(allDemo)).toBe(true);
+    const cachedBrief = step({ step: "synthesizeBrief", source: "cache" });
+    expect(showsStepDemoTag(cachedBrief, [step({ step: "parseTarget", source: "demo" }), cachedBrief])).toBe(false);
   });
 });
