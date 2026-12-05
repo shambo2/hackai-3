@@ -39,3 +39,4 @@ npm-debug.log*
 *.db-shm
 data/
 .playwright-mcp/
+docs/screenshots/
