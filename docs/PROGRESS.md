@@ -9,7 +9,7 @@ Deadline: Sun Dec 6, 2026, 4:00 PM ET (target 3:00 PM). Maintained by the orches
 | 2 Scoring, path finding, ranking | Sat 3–6 AM | done (in #1) | qa PASS@c4f0199 | yes (#1) |
 | 3 OpenRouter client, calls 1–4, cache | Sat 9 AM–12 PM | done, all 6 calls (in #1) | qa PASS@c4f0199 | yes (#1) |
 | 4–7 Live demo (branch block/2-live-demo): contracts + demo timing spec (backend-data) → API routes, SSE, timers, admin (backend-data) ∥ pages incl. one-tap /join waiting room, board, /f, /a, brief + offer box (frontend-engineer, worktree) → tunnel on a real phone (demo-ops) | Sat 12 PM–Sun 1 AM | done | qa PASS@06e0e15 (+e2e 8fb33b7, 4/4 green) / ui PASS@06e0e15 / sec PASS@06e0e15 / judge 6/10@06e0e15 / merge APPROVE@cce4fe8 | yes (#2, fcffd08) |
-| 3 Demo strength (judge gaps: punchline tap, visible AI, projector map, close state) | Sat | merging | qa PASS@74a349d (+e2e 99595da, 3/3) / ui PASS@74a349d / sec PASS@3318023, fixes deedf72 (confirm pending) / judge 7/10@3318023 / overseer GREEN | |
+| 3 Demo strength (judge gaps: punchline tap, visible AI, projector map, close state) | Sat | merging | qa PASS@74a349d (+e2e 99595da, 3/3) / ui PASS@74a349d / sec PASS@3318023 + delta PASS@deedf72 (confirmed at df68183) / judge 7/10@3318023 / overseer GREEN | |
 | 8 P1 red flags, Gmail/CSV | Sun 8–11 AM | F12 done; F14 next (block 4, timebox 3 h); F13 cut | | |
 | 9 Design polish | Sun 11 AM–1 PM | todo | | |
 | 10 Video, README, Devpost | Sun 1–3 PM | todo | | |
