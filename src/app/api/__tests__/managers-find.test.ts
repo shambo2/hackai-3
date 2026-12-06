@@ -45,7 +45,7 @@ describe("GET /api/managers/find", () => {
 
     const top = r.managers[0];
     expect(top).toMatchObject({ rank: 1, managerId: SEED_IDS.managerTop, name: "Brightline Creator Management" });
-    expect(top.commissionPct).toBe(17.5);
+    expect(top.commissionPct).toBe(17); // three "15-19%" answers
     expect(top.signAgain).toMatchObject({ yes: 3, total: 3, share: 1 });
     expect(top.dealsCameIn).toMatchObject({ yes: 3, total: 3, share: 1 });
     expect(top.redFlags).toEqual([]);

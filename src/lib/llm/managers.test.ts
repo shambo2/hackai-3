@@ -60,7 +60,7 @@ describe("manager inputs (synthesis-input builders)", () => {
   it("a manager check carries the manager fields, targetKind and the manager public facts", () => {
     const a = M.riskyBrief.answers.find((x) => x.id === "ans_mgr_star_1");
     expect(a).toMatchObject({
-      commissionRange: "30%+",
+      commissionRange: "30% or more",
       contractLength: "24 months",
       exitTerms: "Buyout fee to leave early",
       dealsCameIn: "no",
@@ -175,7 +175,7 @@ describe("DEMO_MODE manager fixtures", () => {
     const known = idsOf(M.riskyBrief.answers, M.riskyBrief.evidence);
     for (const i of items) for (const c of i.citations) expect(known.has(c), c).toBe(true);
     const text = (k: BriefItem["kind"]) => items.filter((i) => i.kind === k).map((i) => i.text).join(" | ");
-    expect(text("ask_for")).toContain("25-30% and 30%+ commission");
+    expect(text("ask_for")).toContain("25-29% and 30% or more commission");
     expect(text("avoid")).toMatch(/lock-in: 3 clients signed for 18-24 months/);
     expect(text("avoid")).toMatch(/cut of deals they found themselves/);
     expect(text("red_flag")).toMatch(/upfront fee \(\$299 and \$249\)/);

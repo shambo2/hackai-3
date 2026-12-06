@@ -6,8 +6,8 @@
 // carries the answer ids behind it (F9). Read-only (no writes); the only AI step is the pick's referral intro.
 //
 // Privacy: only what answers state leaves the server (commission ranges, red-flag texts).
-// Contract evidence detail (fees, terms) is never copied out; a contract is cited by id and
-// its generic label ("Contract with Brightline Creator Management").
+// Contract evidence detail (fees, terms) is never copied out; a contract is cited by id, its
+// label ("Contract with Brightline Creator Management") and who signed at how many followers.
 import {
   MANAGER_RED_FLAG_LABELS,
   type CitationSource,
@@ -42,7 +42,7 @@ import {
 } from "@/lib/graph";
 import { draftReferralIntro, isLlmError, type ReferralIntro } from "@/lib/llm";
 import { buildReferralIntroRequest } from "./synthesis-input";
-import { citationLabel } from "./views";
+import { citationSource } from "./views";
 
 /** Managers returned. */
 export const FIND_MANAGERS_TOP_N = 3;
@@ -95,9 +95,32 @@ function share(s: ShareScore): ManagerShare {
   return { yes: s.positive, total: s.total, share: s.share, answerIds: [...s.answerIds] };
 }
 
-function cite(db: Db, id: string, kind: CitationSource["kind"]): CitationSource {
-  const label = citationLabel(db, id);
-  return label ? { id, kind, label } : { id, kind };
+/**
+ * Resolve one cited id with views.citationSource: label, role ("Client of X"), when, and an
+ * excerpt built by code (answer fields; a contract says only who signed, never its terms).
+ * No check id: this page shows seeded and past client answers, which are all answered.
+ */
+function cite(db: Db, id: string, kind: CitationSource["kind"], now: Date = new Date()): CitationSource {
+  return citationSource(db, null, id, now) ?? { id, kind };
+}
+
+/** Every id the picks cite, resolved once, in first-seen order (FindManagersResponse.sources). */
+export function pickSources(db: Db, picks: readonly ManagerPick[], now: Date = new Date()): CitationSource[] {
+  const seen = new Map<string, CitationSource>();
+  const add = (id: string, kind: CitationSource["kind"] = "answer") => {
+    if (seen.has(id) || seen.size >= 100) return;
+    seen.set(id, cite(db, id, kind, now));
+  };
+  for (const p of picks) {
+    p.commissionAnswerIds.forEach((id) => add(id));
+    p.signAgain.answerIds.forEach((id) => add(id));
+    p.dealsCameIn.answerIds.forEach((id) => add(id));
+    for (const f of p.redFlags) f.answerIds.forEach((id) => add(id));
+    for (const c of p.readiness?.citations ?? []) if (!seen.has(c.id) && seen.size < 100) seen.set(c.id, c);
+    p.happyClient?.answerIds.forEach((id) => add(id));
+    p.referral?.intro?.citations.forEach((id) => add(id));
+  }
+  return [...seen.values()];
 }
 
 /**
@@ -263,5 +286,6 @@ export async function findManagers(db: Db, creatorId: string): Promise<FindManag
     similarCount: similar.length,
     managers: picks,
     pickManagerId: pick?.managerId ?? null,
+    sources: pickSources(db, picks),
   };
 }

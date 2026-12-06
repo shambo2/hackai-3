@@ -757,6 +757,14 @@ export const FindManagersResponseSchema = z.object({
   managers: z.array(ManagerPickSchema).max(3),
   /** First manager by rank with a positive score and a referral path (the suggested ask); null if none. */
   pickManagerId: Id.nullable(),
+  /**
+   * Every id cited anywhere in `managers` (answer ids, readiness and intro citations) resolved to a
+   * CitationSource, so a popover shows a checkable excerpt built by code: an answer reads "Cut:
+   * 15-19% · Contract: 6 months · Would sign again: yes · Got paid deals: yes"; a contract only
+   * says who signed and at how many followers (never its terms). Look up by id; an id missing
+   * here falls back to the client's generic label. Optional (additive).
+   */
+  sources: z.array(CitationSourceSchema).max(100).optional(),
 });
 export type FindManagersResponse = z.infer<typeof FindManagersResponseSchema>;
 
@@ -920,6 +928,11 @@ export const MANAGER_ANSWER_QUESTION_ORDER = [
   "red_flags",
   "contact",
 ] as const satisfies readonly QuestionField[];
+/**
+ * Manager /a commission options: whole-percent bands that do not overlap (20% is only in
+ * "20-24%"). Midpoints by parseCommissionMidpoint: 15, 17, 22, 27, 30 (strictly increasing).
+ */
+export const MANAGER_COMMISSION_OPTIONS = ["Under 15%", "15-19%", "20-24%", "25-29%", "30% or more"] as const;
 
 /** Question.field -> AnswerRequest key. */
 export const ANSWER_FIELD_KEYS = {

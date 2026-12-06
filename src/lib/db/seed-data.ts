@@ -581,9 +581,9 @@ const MANAGER_BG_CHECKS: { id: string; requester: string; manager: string; goal:
     goal: "deciding whether to sign",
     daysAgo: 25,
     answers: [
-      { id: "ans_mgr_bright_1", routeId: "rt_seed_mgr_b1", insider: "cr_m01", path: ["cr_m10", "cr_m01"], commission: "15-20%", length: "6 months", exit: "30 days notice, no fee", again: "yes", deals: "yes", redFlags: null, contact: "Their talent lead, by email", note: "Signed at about 6K. They brought in 2-3 paid deals a month and never took a cut of deals I found myself.", daysAgo: 24 },
-      { id: "ans_mgr_bright_2", routeId: "rt_seed_mgr_b2", insider: "cr_m02", path: ["cr_m10", "cr_m01", "cr_m02"], commission: "15-20%", length: "12 months", exit: "30 days notice", again: "yes", deals: "yes", redFlags: null, contact: null, note: "Clear contract. Paid out within 30 days of each deal.", daysAgo: 23 },
-      { id: "ans_mgr_bright_3", routeId: "rt_seed_mgr_b3", insider: "cr_m03", path: ["cr_m10", "cr_m01", "cr_m03"], commission: "15-20%", length: "6 months", exit: "30 days notice, no fee", again: "yes", deals: "yes", redFlags: null, contact: null, note: "I was under 4K when I signed and they still pitched me to beauty brands every week.", daysAgo: 22 },
+      { id: "ans_mgr_bright_1", routeId: "rt_seed_mgr_b1", insider: "cr_m01", path: ["cr_m10", "cr_m01"], commission: "15-19%", length: "6 months", exit: "30 days notice, no fee", again: "yes", deals: "yes", redFlags: null, contact: "Their talent lead, by email", note: "Signed at about 6K. They brought in 2-3 paid deals a month and never took a cut of deals I found myself.", daysAgo: 24 },
+      { id: "ans_mgr_bright_2", routeId: "rt_seed_mgr_b2", insider: "cr_m02", path: ["cr_m10", "cr_m01", "cr_m02"], commission: "15-19%", length: "12 months", exit: "30 days notice", again: "yes", deals: "yes", redFlags: null, contact: null, note: "Clear contract. Paid out within 30 days of each deal.", daysAgo: 23 },
+      { id: "ans_mgr_bright_3", routeId: "rt_seed_mgr_b3", insider: "cr_m03", path: ["cr_m10", "cr_m01", "cr_m03"], commission: "15-19%", length: "6 months", exit: "30 days notice, no fee", again: "yes", deals: "yes", redFlags: null, contact: null, note: "I was under 4K when I signed and they still pitched me to beauty brands every week.", daysAgo: 22 },
     ],
   },
   {
@@ -593,9 +593,9 @@ const MANAGER_BG_CHECKS: { id: string; requester: string; manager: string; goal:
     goal: "they sent me a DM",
     daysAgo: 20,
     answers: [
-      { id: "ans_mgr_star_1", routeId: "rt_seed_mgr_s1", insider: "cr_m05", path: ["cr_m10", "cr_m05"], commission: "30%+", length: "24 months", exit: "Buyout fee to leave early", again: "no", deals: "no", redFlags: "Charged a $299 upfront fee. Took a 30% cut of self-found deals. 24 months exclusive.", contact: null, note: "They found me through a cold DM. In 7 months they brought one gifted deal.", daysAgo: 19 },
-      { id: "ans_mgr_star_2", routeId: "rt_seed_mgr_s2", insider: "cr_m06", path: ["cr_m10", "cr_m06"], commission: "25-30%", length: "18 months", exit: "Paid a buyout to leave", again: "no", deals: "no", redFlags: "Upfront fee of $249. Cut of self-found deals. 18 months exclusive.", contact: null, note: "Left after 8 months and had to pay to get out.", daysAgo: 18 },
-      { id: "ans_mgr_star_3", routeId: "rt_seed_mgr_s3", insider: "cr_m07", path: ["cr_m10", "cr_m05", "cr_m07"], commission: "30%+", length: "24 months", exit: "No exit before 24 months", again: "no", deals: "unsure", redFlags: "Upfront fee before any deal. 24 months exclusive.", contact: null, note: "Still waiting on a first paid deal.", daysAgo: 17 },
+      { id: "ans_mgr_star_1", routeId: "rt_seed_mgr_s1", insider: "cr_m05", path: ["cr_m10", "cr_m05"], commission: "30% or more", length: "24 months", exit: "Buyout fee to leave early", again: "no", deals: "no", redFlags: "Charged a $299 upfront fee. Took a 30% cut of self-found deals. 24 months exclusive.", contact: null, note: "They found me through a cold DM. In 7 months they brought one gifted deal.", daysAgo: 19 },
+      { id: "ans_mgr_star_2", routeId: "rt_seed_mgr_s2", insider: "cr_m06", path: ["cr_m10", "cr_m06"], commission: "25-29%", length: "18 months", exit: "Paid a buyout to leave", again: "no", deals: "no", redFlags: "Upfront fee of $249. Cut of self-found deals. 18 months exclusive.", contact: null, note: "Left after 8 months and had to pay to get out.", daysAgo: 18 },
+      { id: "ans_mgr_star_3", routeId: "rt_seed_mgr_s3", insider: "cr_m07", path: ["cr_m10", "cr_m05", "cr_m07"], commission: "30% or more", length: "24 months", exit: "No exit before 24 months", again: "no", deals: "unsure", redFlags: "Upfront fee before any deal. 24 months exclusive.", contact: null, note: "Still waiting on a first paid deal.", daysAgo: 17 },
     ],
   },
   {
@@ -605,8 +605,8 @@ const MANAGER_BG_CHECKS: { id: string; requester: string; manager: string; goal:
     goal: "deciding whether to sign",
     daysAgo: 15,
     answers: [
-      { id: "ans_mgr_harbor_1", routeId: "rt_seed_mgr_h1", insider: "cr_m08", path: ["cr_m10", "cr_m08"], commission: "20-25%", length: "12 months", exit: "60 days notice", again: "unsure", deals: "unsure", redFlags: null, contact: null, note: "Some good deals, but replies can take a week.", daysAgo: 14 },
-      { id: "ans_mgr_harbor_2", routeId: "rt_seed_mgr_h2", insider: "cr_m09", path: ["cr_m10", "cr_m08", "cr_m09"], commission: "20-25%", length: "12 months", exit: "60 days notice", again: "yes", deals: "yes", redFlags: null, contact: null, note: "Steady tech deals. Fair split.", daysAgo: 13 },
+      { id: "ans_mgr_harbor_1", routeId: "rt_seed_mgr_h1", insider: "cr_m08", path: ["cr_m10", "cr_m08"], commission: "20-24%", length: "12 months", exit: "60 days notice", again: "unsure", deals: "unsure", redFlags: null, contact: null, note: "Some good deals, but replies can take a week.", daysAgo: 14 },
+      { id: "ans_mgr_harbor_2", routeId: "rt_seed_mgr_h2", insider: "cr_m09", path: ["cr_m10", "cr_m08", "cr_m09"], commission: "20-24%", length: "12 months", exit: "60 days notice", again: "yes", deals: "yes", redFlags: null, contact: null, note: "Steady tech deals. Fair split.", daysAgo: 13 },
     ],
   },
 ];
