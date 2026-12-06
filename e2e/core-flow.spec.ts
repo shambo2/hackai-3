@@ -234,16 +234,9 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   // Revealed on the board: the brief now quotes Judge B's invoice amount.
   await expect(points).toContainText("$1,800");
 
-  // The one unsourced line planted by the DEMO_MODE fixture is shown struck through, labelled as removed.
-  const removed = board.getByRole("list", { name: "Lines removed because they had no source" });
-  await expect(removed.getByRole("listitem")).toHaveCount(1);
-  await expect(removed.locator("s")).toHaveCount(1);
-  await expect(removed.locator("s")).not.toHaveText(/^\s*(Removed line:)?\s*$/);
-  await expect(removed.getByRole("listitem")).toContainText("removed: no source");
-  await expect(removed).not.toContainText("cited a source we don't have");
-  // No struck line is also a kept talking point.
-  const struck = (await removed.locator("s").innerText()).replace(/^Removed line:\s*/, "").trim();
-  await expect(points.getByText(struck, { exact: true })).toHaveCount(0);
+  // The one unsourced line planted by the DEMO_MODE fixture is not in the brief: the AI strip's
+  // "Dropped 1 line with no source" step shows it struck through, labelled as removed.
+  await expect(board.getByRole("list", { name: "Lines removed because they had no source" })).toHaveCount(0);
 
   // AI strip after the brief: drafted, then code dropped the uncited line; the detail is struck through.
   await expect(aiStrip.getByText(/^Drafted \d+ lines?$/)).toBeVisible();
@@ -255,8 +248,17 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   await dropStep.click();
   const aiDetail = board.locator("#ai-detail");
   await expect(aiDetail).toBeVisible();
-  const decoration = await aiDetail.locator("li span").first().evaluate((el) => getComputedStyle(el).textDecorationLine);
+  const removed = aiDetail.getByRole("list", { name: "Lines removed because they had no source" });
+  await expect(removed.getByRole("listitem")).toHaveCount(1);
+  await expect(removed.locator("s")).toHaveCount(1);
+  await expect(removed.locator("s")).not.toHaveText(/^\s*(Removed line:)?\s*$/);
+  await expect(removed.getByRole("listitem")).toContainText("removed: no source");
+  await expect(removed).not.toContainText("cited a source we don't have");
+  const decoration = await removed.locator("s").evaluate((el) => getComputedStyle(el).textDecorationLine);
   expect(decoration).toContain("line-through");
+  // No struck line is also a kept talking point.
+  const struck = (await removed.locator("s").innerText()).replace(/^Removed line:\s*/, "").trim();
+  await expect(points.getByText(struck, { exact: true })).toHaveCount(0);
   await board.keyboard.press("Escape");
   await expect(aiDetail).toHaveCount(0);
 
@@ -348,12 +350,15 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   // Exactly one Share brief at the close; the old folded bar is gone.
   await expect(admin.getByRole("link", { name: "Share brief" })).toHaveCount(1);
   await expect(admin.getByRole("region", { name: "Your brief, folded" })).toHaveCount(0);
-  // Expand opens the full brief again: the golden brief (built from events) keeps the struck line.
+  // Expand opens the full brief again; the golden run (built from events) keeps the struck line in the AI strip.
   await admin.getByRole("button", { name: "Expand" }).click();
-  const replayRemoved = admin.getByRole("list", { name: "Lines removed because they had no source" });
+  const replayStrip = admin.getByRole("region", { name: /^AI( \(demo\))?:? what it did$/ });
+  await replayStrip.getByRole("button", { name: "Dropped 1 line with no source" }).click();
+  const replayRemoved = admin.locator("#ai-detail").getByRole("list", { name: "Lines removed because they had no source" });
   await expect(replayRemoved).toBeVisible();
   await expect(replayRemoved.locator("s")).toHaveCount(1);
   await expect(replayRemoved.getByRole("listitem")).toContainText("removed: no source");
+  await admin.keyboard.press("Escape");
   const fullPoints = admin.getByRole("list", { name: "Talking points" });
   await expect(fullPoints).toHaveCount(1);
   expect(await fullPoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
