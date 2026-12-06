@@ -284,6 +284,23 @@ BEGIN
 END;
 `,
   },
+  {
+    // Offer check: public domain registration dates (RDAP), cached 24 h per domain so a
+    // rehearsal and the demo don't query again. Like llm_cache it is NOT in TABLES_DROP_ORDER,
+    // so reset and `npm run seed` keep it; IF NOT EXISTS makes re-running after a reset a no-op.
+    // status: found (registered_at set), none (no record / no registration date), error
+    // (timeout or network; short retry window, see src/lib/server/domain-age.ts).
+    version: 8,
+    name: "domain_lookups",
+    sql: `
+CREATE TABLE IF NOT EXISTS domain_lookups (
+  domain        TEXT PRIMARY KEY CHECK (length(domain) BETWEEN 3 AND 253 AND domain = lower(domain)),
+  status        TEXT NOT NULL CHECK (status IN ('found','none','error')),
+  registered_at TEXT CHECK ((status = 'found') = (registered_at IS NOT NULL)),
+  checked_at    TEXT NOT NULL
+);
+`,
+  },
 ];
 
 /** All tables, in an order that is safe to DROP with foreign keys on. */

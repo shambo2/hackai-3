@@ -181,7 +181,7 @@ describe("migration 7 (managers) on an existing v6 database", () => {
     const before = buildV6();
     const db = openDb(file);
     try {
-      expect(currentVersion(db)).toBe(7);
+      expect(currentVersion(db)).toBe(8);
       expect(db.pragma("foreign_keys", { simple: true })).toBe(1);
       expect(db.pragma("foreign_key_check")).toEqual([]);
       for (const t of TABLES) {
