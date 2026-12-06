@@ -13,7 +13,6 @@ import {
   Skeleton,
   SkeletonText,
   SHORT_BOARD_QUERY,
-  StatusPill,
   Theme,
   buttonClasses,
   cn,
@@ -31,6 +30,7 @@ import { boardNewsEntries } from "@/lib/client/news";
 import { BriefList, FlagList } from "@/components/brief/BriefList";
 import { NewsFeed } from "./FeedPanel";
 import { GraphMapLazy } from "./GraphMapLazy";
+import { MapLegend } from "./MapLegend";
 import { AiStrip } from "./AiStrip";
 import { OfferBox } from "./OfferBox";
 import { noAnswersYet, offerCheckingLine } from "@/lib/client/kind-copy";
@@ -274,9 +274,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
   if (stallBeat && heldStall?.text !== rawHeadline) setHeldStall({ text: rawHeadline, at: now });
   const headline = !stallBeat && heldStall && now - heldStall.at < STALL_HOLD_MS ? heldStall.text : rawHeadline;
   const live = activeRoutes(snapshot);
-  // Once the brief is being written nobody is waiting on a path, so "Pending" leaves the legend.
-  const waiting = check.stage === "finding_insiders" || check.stage === "waiting_for_answers";
-  const statuses = ([...new Set(snapshot.routes.map((r) => r.status))] as RouteStatus[]).filter((s) => waiting || s !== "pending");
+  const statuses = [...new Set(snapshot.routes.map((r) => r.status))] as RouteStatus[];
 
   const hasNews = news.length > 0 || briefStarted || hasOffer;
   const intro = snapshot.routes.find((r) => r.intro && r.status !== "rerouted");
@@ -355,13 +353,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
             <GraphMapLazy snapshot={snapshot} />
           </div>
           {/* The legend once the paths list has stepped aside (before that, each row's pill says the same). */}
-          {statuses.length && brief.ready ? (
-            <div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap gap-2" aria-hidden>
-              {statuses.map((s) => (
-                <StatusPill key={s} status={s} size="sm" />
-              ))}
-            </div>
-          ) : null}
+          {brief.ready ? <MapLegend statuses={statuses} /> : null}
         </section>
 
         {/* The glass sheet: the warm paths until the brief is ready, then one news column, newest on top. */}

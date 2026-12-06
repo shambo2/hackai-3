@@ -41,10 +41,10 @@ describe("BriefList removed lines", () => {
   it("fold (the share page) says how many lines were dropped and keeps them one tap away", () => {
     const out = renderToStaticMarkup(h(BriefList, { brief, animate: false, removed: "fold" }));
     expect(out).toContain("<details");
-    expect(out).toContain("2 lines dropped, no source");
+    expect(out).toContain("Dropped 2 lines with no source");
     expect(out).toContain('aria-label="Lines removed because they had no source"');
     expect(out.match(/<s /g)?.length).toBe(2);
-    expect(droppedSummary(1)).toBe("1 line dropped, no source");
+    expect(droppedSummary(1)).toBe("Dropped 1 line with no source");
   });
 });
 

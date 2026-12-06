@@ -300,7 +300,7 @@ export const TargetBrandSchema = z.object({
 export type TargetBrand = z.infer<typeof TargetBrandSchema>;
 
 /**
- * Map node. Shaped for react-force-graph-2d (`nodeId: "id"`, the default).
+ * Map node, drawn by the board's SVG route map (`id` is the node key).
  * kind "you" = the requester, "creator" = everyone else in the network, "brand" = the
  * target brand/agency nodes (insiders link to them with kind "evidence" links).
  */
@@ -314,7 +314,7 @@ export const GraphNodeSchema = z.object({
 export type GraphNode = z.infer<typeof GraphNodeSchema>;
 
 /**
- * Map link (undirected). `source`/`target` are node ids, as react-force-graph-2d expects.
+ * Map link (undirected). `source`/`target` are node ids; the SVG route map draws only the links on a route.
  * kind "tie": a ties row (id = tie id, tieType set). kind "evidence": insider -> brand
  * (id = `evl:<creatorId>:<brandId>`, tieType null, weight = that insider's evidence score).
  */

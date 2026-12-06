@@ -282,6 +282,9 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
     throw new Error(`/brief/[id] never rendered the brief.\n/api traffic:\n${briefNet.join("\n")}\nerrors:\n${errors.join("\n")}\n\n${String(err)}`);
   }
   expect(await sharePoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
+  // The share page folds the removed line: same words as the board's strip step, one tap to open.
+  await share.getByText("Dropped 1 line with no source", { exact: true }).click();
+  await expect(share.getByRole("list", { name: "Lines removed because they had no source" }).getByRole("listitem")).toContainText("removed: no source");
   // Sources "1." is Judge B's live answer (the rate line cites her first; cite-support keeps live answers first).
   const { name: judgeBName } = await judgeBInvoice(board, checkId);
   const firstSource = share.getByRole("region", { name: "Sources" }).getByRole("listitem").first();

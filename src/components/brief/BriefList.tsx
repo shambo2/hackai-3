@@ -27,7 +27,7 @@ export interface BriefListProps {
   density?: "full" | "compact";
   /**
    * Full density only: how the model's uncited lines show. "list": struck through under the
-   * points. "fold": one line ("1 line dropped, no source") that opens to the struck lines (the
+   * points. "fold": one line ("Dropped 1 line with no source") that opens to the struck lines (the
    * share page). "hidden": another part of the page shows them (the board's AI strip).
    */
   removed?: "list" | "fold" | "hidden";
@@ -36,9 +36,9 @@ export interface BriefListProps {
 /** The one label for every removed line, whatever the grounding check's reason. */
 export const REMOVED_LINE_LABEL = "removed: no source";
 
-/** "1 line dropped, no source" / "2 lines dropped, no source". */
+/** "Dropped 1 line with no source" / "Dropped 2 lines with no source": the same words as the board's AI strip step. */
 export function droppedSummary(n: number): string {
-  return `${n} ${n === 1 ? "line" : "lines"} dropped, no source`;
+  return `Dropped ${n} ${n === 1 ? "line" : "lines"} with no source`;
 }
 
 /** The model's uncited lines, struck through: proof that code checked what the AI wrote. */

@@ -109,15 +109,15 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
       {...getFloatingProps()}
     >
       <div className="glass motion-toast rounded-lg p-4 text-left text-ink">
+        {/* Type and date on one line, the name on its own full-width row below: no cramped three-column header. */}
         <p className="flex items-center gap-2 text-micro font-semibold leading-tight text-ink-muted">
           <Icon name={kindIcon[source.kind]} className="shrink-0" />
-          {/* The type never breaks ("Public / source"); the name beside it takes the wrap. */}
           <span className="shrink-0">{kindName}</span>
-          {/* At most two lines: a long name ("Contract with Brightline Creator Management") never stacks four high. */}
-          <span className="min-w-0 line-clamp-2 font-medium text-ink-subtle" title={name}>
-            {name}
-          </span>
           {source.when ? <span className="ml-auto shrink-0 font-medium text-ink-subtle">{source.when}</span> : null}
+        </p>
+        {/* At most two lines: a long name ("Contract with Brightline Creator Management") never stacks four high. */}
+        <p className="mt-1 line-clamp-2 text-caption font-semibold leading-snug text-ink" title={name}>
+          {name}
         </p>
         {source.excerpt ? <p className="mt-1.5 text-caption text-ink text-pretty">{source.excerpt}</p> : null}
         {source.author ? <p className="mt-1 text-micro text-ink-muted">{source.author}</p> : null}

@@ -147,11 +147,11 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
         data-state={open ? "open" : "closed"}
         className={cn(
           // Plain small text, not a link row: underline only on hover and while open.
-          "relative inline-flex min-h-8 items-center gap-1.5 rounded-full px-1.5 font-medium text-ink-muted decoration-current underline-offset-4 transition-colors hover:text-ink hover:underline max-[1399px]:px-1",
-          "data-[state=open]:text-ink data-[state=open]:underline",
+          "relative inline-flex min-h-8 items-center gap-1.5 rounded-full px-1.5 decoration-current underline-offset-4 transition-colors hover:underline max-[1399px]:px-1 data-[state=open]:underline",
+          // One colour class only (both would let the cascade pick): the dropped step stays red in every state.
+          dropped ? "font-semibold text-danger" : "font-medium text-ink-muted hover:text-ink data-[state=open]:text-ink",
           // Hit area: at least 44 px tall on touch.
           "after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']",
-          dropped && "font-semibold text-danger hover:text-danger data-[state=open]:text-danger",
         )}
         {...getReferenceProps()}
       >

@@ -13,13 +13,13 @@
  *   glide to their new rows (motion.duration.path) and the new path draws in after the glide.
  * - One colour per route status, the same as the status pills (routeStatusColor): pending grey,
  *   forwarded ember (the only glowing line, with moving dots), answered jade, stalled grey
- *   dashed, rerouted cyan dotted. Once the brief is ready an open path goes quiet.
+ *   dashed, rerouted cyan dotted (muted name, dotted ring, no fading). Once the brief is ready an open path goes quiet.
  * - Reduced motion: no glide, no draw-in, no moving dots.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { board, graph, motion, routeStatusColor, useMediaQuery } from "@/components/ui";
-import type { BoardSnapshot, RouteStatus } from "@/lib/api/contracts";
-import { edgePath, mapLabel, placeNodes, routeLayout, type MapEdge, type MapNode } from "./graph-style";
+import type { BoardSnapshot } from "@/lib/api/contracts";
+import { edgePath, mapLabel, placeNodes, routeLayout, strokeFor, type MapNode, type Stroke } from "./graph-style";
 
 /** Size scale from the panel width: 1 at a big projector map, smaller in a narrow side view. */
 function scaleFor(w: number) {
@@ -27,38 +27,6 @@ function scaleFor(w: number) {
 }
 
 const RADIUS = { you: 18, insider: 15, mutual: 12, brand: 17 } as const;
-
-interface Stroke {
-  color: string;
-  width: number;
-  alpha: number;
-  dash: string | undefined;
-  glow: boolean;
-}
-
-function strokeFor(status: RouteStatus, kind: MapEdge["kind"], closed: boolean): Stroke {
-  const open = status === "pending" || status === "forwarded";
-  const s: RouteStatus | "idle" = closed && open ? "idle" : status;
-  const color = s === "idle" ? routeStatusColor.pending : routeStatusColor[s];
-  if (kind === "brand") {
-    // The insider's record with the brand: a thin dotted line in the route's colour.
-    return { color, width: 2, alpha: s === "rerouted" || s === "idle" ? 0.35 : 0.6, dash: "2 7", glow: false };
-  }
-  switch (s) {
-    case "idle":
-      return { color, width: 2.5, alpha: 0.6, dash: "2 7", glow: false };
-    case "pending":
-      return { color, width: 4, alpha: 0.9, dash: undefined, glow: false };
-    case "forwarded":
-      return { color, width: 6, alpha: 1, dash: undefined, glow: true };
-    case "answered":
-      return { color, width: 6, alpha: 1, dash: undefined, glow: false };
-    case "stalled":
-      return { color, width: 4, alpha: 1, dash: "10 8", glow: false };
-    case "rerouted":
-      return { color, width: 2.5, alpha: 0.6, dash: "2 8", glow: false };
-  }
-}
 
 function nodeColor(n: MapNode, closed: boolean): string {
   if (!n.status) return board.lineStrong;
@@ -106,7 +74,8 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
   const brandNode = layout.nodes.find((n) => n.role === "brand");
   const gap = 10 * k;
   const pos = placeNodes(layout, size.w, size.h, {
-    left: Math.max(textWidth("You", fs) / 2, r("you")) + 24,
+    // "You" sits left of its dot, so it never lines up with a first-hop name on the lane beside it.
+    left: r("you") + gap + textWidth("You", fs) + 16,
     right: Math.max(textWidth(brandNode ? labelOf(brandNode) : "", fs) / 2, r("brand")) + 24,
     // A label above (people between, the brand) and below (you, insiders): room for one line each side.
     top: r("insider") + gap + fs + 12,
@@ -159,14 +128,16 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
             if (!p) return null;
             const rad = r(n.role);
             const color = nodeColor(n, closed);
+            // A closed, rerouted path: muted name and dotted ring. No opacity (DESIGN: never fade text).
             const quiet = n.status === "rerouted";
             const above = n.role === "mutual" || (n.role === "brand" && brandAbove);
+            const left = n.role === "you";
             const label = labelOf(n);
             return (
               <g
                 key={n.id}
                 data-node={n.id}
-                style={{ transform: `translate(${p.x}px, ${p.y}px)`, transition: glide, opacity: quiet ? 0.55 : 1 }}
+                style={{ transform: `translate(${p.x}px, ${p.y}px)`, transition: glide }}
               >
                 {n.role === "brand" ? (
                   <rect x={-rad} y={-rad} width={rad * 2} height={rad * 2} rx={rad * 0.35} fill={board.raised} stroke={board.inkMuted} strokeWidth={2} />
@@ -178,16 +149,17 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
                     fill={board.raised}
                     stroke={color}
                     strokeWidth={n.role === "insider" ? 3.5 : 2.5}
-                    strokeDasharray={n.status === "stalled" ? "5 4" : undefined}
+                    strokeDasharray={n.status === "stalled" ? "5 4" : quiet ? "2 4" : undefined}
                     style={reduced ? undefined : { transition: `stroke ${motion.duration.stall}ms ${motion.easing.standard}` }}
                   />
                 )}
                 <text
-                  y={above ? -(rad + gap) : rad + gap + fs * 0.8}
-                  textAnchor="middle"
+                  x={left ? -(rad + gap) : 0}
+                  y={left ? fs * 0.35 : above ? -(rad + gap) : rad + gap + fs * 0.8}
+                  textAnchor={left ? "end" : "middle"}
                   fontSize={fs}
                   fontWeight={600}
-                  fill={quiet ? graph.label.mutedColor : graph.label.color}
+                  fill={quiet ? board.inkSubtle : graph.label.color}
                   stroke={graph.label.haloColor}
                   strokeWidth={5}
                   strokeLinejoin="round"

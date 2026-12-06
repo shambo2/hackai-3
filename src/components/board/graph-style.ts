@@ -3,6 +3,7 @@
  * Colours and sizes come from `graph` in @/components/ui (docs/DESIGN.md, Graph view).
  */
 import type { BoardSnapshot, Route, RouteStatus } from "@/lib/api/contracts";
+import { routeStatusColor } from "@/components/ui/tokens";
 
 /** When two routes share a link, the livelier status wins. */
 const PRIORITY: Record<RouteStatus, number> = { forwarded: 5, answered: 4, pending: 3, stalled: 2, rerouted: 1 };
@@ -253,4 +254,37 @@ export function edgePath(a: { x: number; y: number }, b: { x: number; y: number 
   }
   const mx = a.x + dx / 2;
   return `M ${r(a.x)} ${r(a.y)} C ${r(mx)} ${r(a.y)} ${r(mx)} ${r(b.y)} ${r(b.x)} ${r(b.y)}`;
+}
+
+/** How a map line is drawn. Shared by the map and its legend so the key always matches the lines. */
+export interface Stroke {
+  color: string;
+  width: number;
+  alpha: number;
+  dash: string | undefined;
+  glow: boolean;
+}
+
+export function strokeFor(status: RouteStatus, kind: MapEdge["kind"], closed: boolean): Stroke {
+  const open = status === "pending" || status === "forwarded";
+  const s: RouteStatus | "idle" = closed && open ? "idle" : status;
+  const color = s === "idle" ? routeStatusColor.pending : routeStatusColor[s];
+  if (kind === "brand") {
+    // The insider's record with the brand: a thin dotted line in the route's colour.
+    return { color, width: 2, alpha: s === "rerouted" || s === "idle" ? 0.35 : 0.6, dash: "2 7", glow: false };
+  }
+  switch (s) {
+    case "idle":
+      return { color, width: 2.5, alpha: 0.6, dash: "2 7", glow: false };
+    case "pending":
+      return { color, width: 4, alpha: 0.9, dash: undefined, glow: false };
+    case "forwarded":
+      return { color, width: 6, alpha: 1, dash: undefined, glow: true };
+    case "answered":
+      return { color, width: 6, alpha: 1, dash: undefined, glow: false };
+    case "stalled":
+      return { color, width: 4, alpha: 1, dash: "10 8", glow: false };
+    case "rerouted":
+      return { color, width: 2.5, alpha: 0.6, dash: "2 8", glow: false };
+  }
 }
