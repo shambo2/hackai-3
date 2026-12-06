@@ -15,7 +15,7 @@ import type {
   RouteHop,
   TargetBrand,
 } from "@/lib/api/contracts";
-import { ageInDays, decayFactor, formatFollowers, insiderScores, type InsiderScore } from "@/lib/graph";
+import { ageInDays, classifyRedFlag, decayFactor, formatFollowers, insiderScores, type InsiderScore } from "@/lib/graph";
 import { loadAllEvidenceInputs, loadTargetBrandIds } from "@/lib/db/graph-input";
 import { clipText, FIELD_CAPS } from "@/lib/db/field-caps";
 import type { Db } from "@/lib/db/open";
@@ -289,12 +289,74 @@ function whenLabel(iso: string, now: Date): string {
 }
 
 /**
+ * One red_flags text -> one flag per sentence or list item, so "Charged a $299 upfront fee.
+ * Took a 30% cut of self-found deals." counts as two kinds, not one. Same separators as the
+ * graph (, ; newline) plus sentence ends; a trailing period is dropped. Words are unchanged.
+ * (Lives here so the excerpt and the /managers stats split the same way; managers.ts re-exports it.)
+ */
+export function splitRedFlagText(text: string | null): string[] {
+  if (!text) return [];
+  return text
+    .split(/(?<=[.!?])\s+|[;\n]|,(?!\d{3}\b)/)
+    .map((s) => s.trim().replace(/\.$/, "").trim())
+    .filter((s) => s.length > 0);
+}
+
+const EMAIL_RE = /[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[a-z]{2,}/gi;
+// 7+ digits with optional separators: a phone number.
+const PHONE_RE = /\+?\d[\d\s().-]{5,}\d/g;
+
+/** Strip email addresses and phone numbers, then tidy what is left. */
+function withoutContactDetails(s: string): string {
+  return s
+    .replace(EMAIL_RE, " ")
+    .replace(PHONE_RE, " ")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s,.;:-]+|[\s,;:-]+$/g, "")
+    .trim();
+}
+
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/**
+ * The client's tapped red flags for the excerpt: each flag the graph counts (classifyRedFlag,
+ * so "None" drops out), contact details removed, e.g. "charged a $299 upfront fee, 24 months
+ * exclusive". Null when there is none.
+ */
+export function managerFlagsExcerpt(redFlags: string | null | undefined): string | null {
+  const kept = splitRedFlagText(redFlags ?? null)
+    .filter((f) => classifyRedFlag(f) !== null)
+    .map((f) => withoutContactDetails(f))
+    .filter((f) => /[a-z0-9]/i.test(f))
+    .map(lowerFirst);
+  return kept.length ? kept.join(", ") : null;
+}
+
+/**
+ * The contact a client named, without exposing it: the role or channel they wrote ("their talent
+ * lead, by email"), never an email address or phone number. Only a raw address -> "shared a
+ * contact". Null when the field is empty.
+ */
+export function managerContactExcerpt(contact: string | null | undefined): string | null {
+  const raw = contact?.trim();
+  if (!raw) return null;
+  const rest = withoutContactDetails(raw).replace(/^(e-?mail|phone|tel|contact)\b[\s:]*$/i, "").trim();
+  if (!/[a-z]{2,}/i.test(rest)) return "shared a contact";
+  return lowerFirst(rest);
+}
+
+/**
  * Excerpt for a manager client's answer, built by code from the tapped fields (never the free-text
  * note), e.g. "Cut: 15-19% · Contract: 6 months · Leaving: 30 days notice, no fee · Would sign
- * again: yes · Got paid deals: yes".
+ * again: yes · Got paid deals: yes · Flagged: charged a $299 upfront fee · Contact: their talent
+ * lead, by email". Flags and contact never carry an email address or phone number.
  * Empty string when none of the fields is set.
  */
-export function managerAnswerExcerpt(a: Pick<AnswerRow, "commission_range" | "contract_length" | "exit_terms" | "again" | "deals_came_in">): string {
+export function managerAnswerExcerpt(
+  a: Pick<AnswerRow, "commission_range" | "contract_length" | "exit_terms" | "again" | "deals_came_in"> &
+    Partial<Pick<AnswerRow, "red_flags" | "contact">>,
+): string {
   const parts: string[] = [];
   const add = (label: string, v: string | null | undefined) => {
     if (v && v.trim()) parts.push(`${label}: ${v.trim()}`);
@@ -307,6 +369,9 @@ export function managerAnswerExcerpt(a: Pick<AnswerRow, "commission_range" | "co
   add("Leaving", exit ? exit.charAt(0).toLowerCase() + exit.slice(1) : null);
   add("Would sign again", a.again);
   add("Got paid deals", a.deals_came_in);
+  // The flags the /managers stats and the brief count, so a cited answer shows the fee it backs.
+  add("Flagged", managerFlagsExcerpt(a.red_flags));
+  add("Contact", managerContactExcerpt(a.contact));
   return parts.join(" · ");
 }
 

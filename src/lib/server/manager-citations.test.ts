@@ -88,9 +88,11 @@ describe("find page citations (finding 2)", () => {
       kind: "answer",
       label: "Leah's answer",
       author: "Client of Brightline Creator Management",
-      excerpt: "Cut: 15-19% · Contract: 6 months · Leaving: 30 days notice, no fee · Would sign again: yes · Got paid deals: yes",
+      excerpt: "Cut: 15-19% · Contract: 6 months · Leaving: 30 days notice, no fee · Would sign again: yes · Got paid deals: yes · Contact: their talent lead, by email",
     });
-    expect(sources.get("ans_mgr_star_1")?.excerpt).toBe("Cut: 30% or more · Contract: 24 months · Leaving: buyout fee to leave early · Would sign again: no · Got paid deals: no");
+    expect(sources.get("ans_mgr_star_1")?.excerpt).toBe(
+      "Cut: 30% or more · Contract: 24 months · Leaving: buyout fee to leave early · Would sign again: no · Got paid deals: no · Flagged: charged a $299 upfront fee, took a 30% cut of self-found deals, 24 months exclusive",
+    );
     for (const s of sources.values()) {
       expect(CitationSourceSchema.parse(s)).toEqual(s);
       expect(s.excerpt, s.id).toBeTruthy();
