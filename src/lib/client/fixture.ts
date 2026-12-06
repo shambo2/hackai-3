@@ -236,5 +236,5 @@ export async function connectActive(): Promise<string | null> {
 /** F13 /connect: Gmail is not set up in fixture mode (the button stays hidden). */
 export async function gmailStatus(): Promise<GmailStatusResponse> {
   await wait(100);
-  return { configured: false, lastImport: null };
+  return { configured: false, lastImport: null, calendarImport: null };
 }

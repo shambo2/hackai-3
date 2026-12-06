@@ -3,6 +3,9 @@ import { API_PATHS, CONNECT_CSV_MAX_BYTES, type BuyerMatch } from "@/lib/api/con
 import { ApiRequestError, requestJson } from "./api";
 import {
   belowThresholdLine,
+  calendarBrandLine,
+  calendarHeadline,
+  calendarSummaryLine,
   removedLine,
   connectErrorMessage,
   getActiveCheck,
@@ -240,5 +243,19 @@ describe("Gmail (F13) wording", () => {
     vi.stubGlobal("fetch", fetchMock);
     await expect(getGmailStatus()).resolves.toEqual({ configured: false, lastImport: null });
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain(API_PATHS.connectGmail);
+  });
+});
+
+describe("Calendar (F13) wording", () => {
+  const lumen = { brandId: "br_lumen", name: "Lumen Skincare", domain: "lumenskincare.example", meetings: 2, lastDate: "2026-11-28" };
+  it("one brand gets the full sentence; several get a count; none gets the empty line", () => {
+    expect(calendarHeadline({ brands: [lumen] })).toBe("From your Calendar: 2 meetings with Lumen Skincare, last on Nov 28.");
+    expect(calendarHeadline({ brands: [{ ...lumen, meetings: 1 }] })).toBe("From your Calendar: 1 meeting with Lumen Skincare, last on Nov 28.");
+    expect(calendarHeadline({ brands: [lumen, { ...lumen, brandId: "br_glow" }] })).toBe("From your Calendar: meetings with 2 brands in the network.");
+    expect(calendarHeadline({ brands: [] })).toBe("From your Calendar: no meetings with brands in the network yet.");
+  });
+  it("summary and rows are counts, names and dates only", () => {
+    expect(calendarSummaryLine({ scanned: 340, distinctDomains: 85, partial: false })).toBe("Read 340 events from the last 12 months · 85 email domains seen");
+    expect(calendarBrandLine(lumen)).toEqual({ key: "br_lumen", name: "Lumen Skincare", detail: "2 meetings · last Nov 28, 2026" });
   });
 });

@@ -1249,15 +1249,39 @@ export const GmailImportSchema = z.object({
 });
 export type GmailImport = z.infer<typeof GmailImportSchema>;
 
+/** One network brand with meetings in the presenter's Google Calendar (attendee domains). */
+export const CalendarBrandMatchSchema = z.object({
+  brandId: Id,
+  name: z.string().max(200),
+  domain: z.string().max(253),
+  meetings: z.number().int().nonnegative(),
+  /** YYYY-MM-DD of the latest matching meeting. */
+  lastDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type CalendarBrandMatch = z.infer<typeof CalendarBrandMatchSchema>;
+
+export const CalendarImportSchema = z.object({
+  /** Events read from the primary calendar, last CALENDAR_LOOKBACK_DAYS days. */
+  scanned: z.number().int().nonnegative(),
+  /** Distinct attendee email domains, a count only. */
+  distinctDomains: z.number().int().nonnegative(),
+  partial: z.boolean(),
+  importedAt: IsoTime,
+  brands: z.array(CalendarBrandMatchSchema).max(200),
+});
+export type CalendarImport = z.infer<typeof CalendarImportSchema>;
+
 /**
- * GET /api/connect/gmail (presenter session or admin header; 401 otherwise). `configured` is
- * false when GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are unset: /connect then hides the Gmail
- * button and /start + /callback answer 404. `lastImport` is null until an import ran (and
- * after a reset). No token is ever stored, so there is nothing to disconnect.
+ * GET /api/connect/gmail (presenter session or admin header; 401 otherwise). One Google
+ * sign-in covers Gmail and Calendar. `configured` is false when GOOGLE_CLIENT_ID /
+ * GOOGLE_CLIENT_SECRET are unset: /connect then hides the button and /start + /callback answer
+ * 404. `lastImport` (Gmail) and `calendarImport` are null until that import ran (and after a
+ * reset). No token is ever stored, so there is nothing to disconnect.
  */
 export const GmailStatusResponseSchema = z.object({
   configured: z.boolean(),
   lastImport: GmailImportSchema.nullable(),
+  calendarImport: CalendarImportSchema.nullable(),
 });
 export type GmailStatusResponse = z.infer<typeof GmailStatusResponseSchema>;
 
@@ -1265,6 +1289,10 @@ export type GmailStatusResponse = z.infer<typeof GmailStatusResponseSchema>;
 export const GMAIL_MAX_MESSAGES = 500;
 export const GMAIL_CONCURRENCY = 10;
 export const GMAIL_IMPORT_BUDGET_MS = 20_000;
+/** Calendar import: past window, event cap (singleEvents expands repeats), time cap. */
+export const CALENDAR_LOOKBACK_DAYS = 365;
+export const CALENDAR_MAX_EVENTS = 2500;
+export const CALENDAR_IMPORT_BUDGET_MS = 15_000;
 
 // ================================================================ live events
 

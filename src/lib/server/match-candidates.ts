@@ -23,7 +23,7 @@ export function buildMatchCandidates(db: Db, insiderIds: readonly string[]): Evi
   if (insiderIds.length === 0) return [];
   const rows = db
     .prepare(
-      `SELECT * FROM evidence WHERE creator_id IN (${insiderIds.map(() => "?").join(",")}) AND source <> 'gmail'
+      `SELECT * FROM evidence WHERE creator_id IN (${insiderIds.map(() => "?").join(",")}) AND source = 'seed'
        ORDER BY weight DESC, last_at DESC, id`,
     )
     .all(...insiderIds) as EvidenceRow[];

@@ -1,11 +1,12 @@
 // GET /api/connect/gmail/callback (F13): Google sends the presenter back here with ?code&state.
 // The state must match the HttpOnly cookie set by /start and a live pending flow (400 if not).
-// Then: exchange the code (PKCE), read headers of up to 500 recent messages, store matched
-// brand domains only, revoke the token, and 303 to /connect?gmail=done (or =error).
+// Then: exchange the code (PKCE), read headers of up to 500 recent messages and/or the last
+// 12 months of Calendar attendees (whichever scope was granted), store matched brand domains
+// only, revoke the token, and 303 to /connect?gmail=done (or =error if nothing worked).
 // 404 when Gmail is not set up. The token is never stored, logged or put in a URL.
 import { connection } from "next/server";
 import { exchangeCode, googleConfig, GmailError } from "@/lib/sources/gmail/google";
-import { clearStateCookieHeader, finishFlow, importGmail, readStateCookie } from "@/lib/server/gmail";
+import { clearStateCookieHeader, finishFlow, importGoogle, readStateCookie } from "@/lib/server/gmail";
 import { apiError, API_ERROR_STATUS } from "@/lib/api/contracts";
 import { errorResponse } from "@/lib/server/http";
 import { initServer } from "@/lib/server/init";
@@ -44,12 +45,12 @@ export async function GET(req: Request): Promise<Response> {
   g.__gmailImportBusy = true;
   try {
     const db = initServer();
-    const token = await exchangeCode(cfg, code, verifier);
-    await importGmail(db, token);
-    return back(req, "done");
+    const grant = await exchangeCode(cfg, code, verifier);
+    const r = await importGoogle(db, grant);
+    return back(req, r.gmail || r.calendar ? "done" : "error");
   } catch (err) {
     // Category only: never the token, a header value or Google's response body.
-    console.warn(`[gmail] import failed: ${err instanceof GmailError ? err.kind : err instanceof Error ? err.name : "unknown"}`);
+    console.warn(`[google] sign-in failed: ${err instanceof GmailError ? err.kind : err instanceof Error ? err.name : "unknown"}`);
     return back(req, "error");
   } finally {
     g.__gmailImportBusy = false;

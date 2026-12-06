@@ -137,13 +137,13 @@ export function listEvidenceForBrands(db: Db, brandIds: readonly string[]): Evid
   if (brandIds.length === 0) return [];
   const ph = brandIds.map(() => "?").join(",");
   return db
-    .prepare(`SELECT * FROM evidence WHERE brand_id IN (${ph}) AND source <> 'gmail' ORDER BY id`)
+    .prepare(`SELECT * FROM evidence WHERE brand_id IN (${ph}) AND source = 'seed' ORDER BY id`)
     .all(...brandIds) as EvidenceRow[];
 }
 
-/** Every evidence row that feeds scoring, the board and the brief (never 'gmail' rows). */
+/** Every evidence row that feeds scoring, the board and the brief (seeded rows only, never a Google import). */
 export function listAllEvidence(db: Db): EvidenceRow[] {
-  return db.prepare("SELECT * FROM evidence WHERE source <> 'gmail' ORDER BY id").all() as EvidenceRow[];
+  return db.prepare("SELECT * FROM evidence WHERE source = 'seed' ORDER BY id").all() as EvidenceRow[];
 }
 
 export function listTies(db: Db): TieRow[] {

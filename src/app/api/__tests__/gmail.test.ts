@@ -6,7 +6,7 @@ import { GmailStatusResponseSchema, type ApiError, type GmailStatusResponse } fr
 import { SEED_IDS } from "@/lib/db/seed-data";
 import { resetGmailFlowsForTests } from "@/lib/server/gmail";
 import { insiderContext } from "@/lib/server/views";
-import { GMAIL_SCOPE } from "@/lib/sources/gmail/google";
+import { CALENDAR_SCOPE, GMAIL_SCOPE } from "@/lib/sources/gmail/google";
 import { GET as gmailStatus } from "../connect/gmail/route";
 import { GET as gmailStart } from "../connect/gmail/start/route";
 import { GET as gmailCallback } from "../connect/gmail/callback/route";
@@ -47,12 +47,43 @@ const INBOX: { id: string; internalDate: string; headers: Record<string, string>
   },
 ];
 
+/** Two pages of past events. Titles and descriptions are here to prove they are never kept. */
+const CAL_PAGES: Record<string, { items: unknown[]; nextPageToken?: string }> = {
+  first: {
+    items: [
+      {
+        summary: "Secret launch sync",
+        description: "Budget talk with dana",
+        start: { dateTime: "2026-11-28T16:00:00-05:00" },
+        organizer: { email: "presenter.test@gmail.test", self: true },
+        attendees: [
+          { email: "presenter.test@gmail.test", self: true, displayName: "Presenter Test" },
+          { email: "dana@lumenskincare.example", displayName: "Dana Park" },
+          { email: "room-4@resource.calendar.test", resource: true },
+        ],
+      },
+      { summary: "Dentist", start: { date: "2026-09-01" } },
+    ],
+    nextPageToken: "page-2",
+  },
+  "page-2": {
+    items: [
+      {
+        summary: "Glow intro",
+        start: { dateTime: "2026-03-10T10:00:00Z" },
+        organizer: { email: "talent@glowagency.example" },
+        attendees: [{ email: "Talent@GlowAgency.example" }, { email: "pal@friends.test" }, { email: "ops@lumenskincare.example" }],
+      },
+    ],
+  },
+};
+
 interface FetchLog {
   url: string;
   init?: RequestInit;
 }
 
-function stubGoogle(opts: { scope?: string; tokenStatus?: number; gmailStatus?: number } = {}): FetchLog[] {
+function stubGoogle(opts: { scope?: string; tokenStatus?: number; gmailStatus?: number; calendarStatus?: number } = {}): FetchLog[] {
   const calls: FetchLog[] = [];
   vi.stubGlobal(
     "fetch",
@@ -61,7 +92,7 @@ function stubGoogle(opts: { scope?: string; tokenStatus?: number; gmailStatus?: 
       calls.push({ url, init });
       if (url === "https://oauth2.googleapis.com/token") {
         if (opts.tokenStatus && opts.tokenStatus !== 200) return Response.json({ error: "invalid_grant" }, { status: opts.tokenStatus });
-        return Response.json({ access_token: ACCESS_TOKEN, refresh_token: REFRESH_TOKEN, expires_in: 3599, token_type: "Bearer", scope: opts.scope ?? GMAIL_SCOPE });
+        return Response.json({ access_token: ACCESS_TOKEN, refresh_token: REFRESH_TOKEN, expires_in: 3599, token_type: "Bearer", scope: opts.scope ?? `${GMAIL_SCOPE} ${CALENDAR_SCOPE}` });
       }
       if (url === "https://oauth2.googleapis.com/revoke") return new Response(null, { status: 200 });
       if (url.startsWith("https://gmail.googleapis.com/gmail/v1/users/me/messages")) {
@@ -72,6 +103,10 @@ function stubGoogle(opts: { scope?: string; tokenStatus?: number; gmailStatus?: 
         const m = INBOX.find((x) => x.id === id);
         if (!m) return Response.json({}, { status: 404 });
         return Response.json({ id: m.id, internalDate: m.internalDate, payload: { headers: Object.entries(m.headers).map(([name, value]) => ({ name, value })) } });
+      }
+      if (url.startsWith("https://www.googleapis.com/calendar/v3/calendars/primary/events?")) {
+        if (opts.calendarStatus) return Response.json({ error: { code: opts.calendarStatus } }, { status: opts.calendarStatus });
+        return Response.json(CAL_PAGES[new URL(url).searchParams.get("pageToken") ?? "first"] ?? { items: [] });
       }
       throw new Error(`unexpected fetch ${url}`);
     }),
@@ -117,7 +152,7 @@ describe("Gmail not set up (no GOOGLE_CLIENT_ID / SECRET)", () => {
 
   it("status says not configured; start and callback answer 404", async () => {
     const s = GmailStatusResponseSchema.parse(await body(await gmailStatus(getReq("/api/connect/gmail", presenter))));
-    expect(s).toEqual({ configured: false, lastImport: null });
+    expect(s).toEqual({ configured: false, lastImport: null, calendarImport: null });
     await expectError(await gmailStart(getReq("/api/connect/gmail/start", presenter)), 404, "not_found");
     await expectError(await gmailCallback(callbackReq(`code=${CODE}&state=x`, "gmail_oauth_state=x")), 404, "not_found");
   });
@@ -145,7 +180,7 @@ describe("Gmail set up", () => {
     const loc = new URL(res.headers.get("location")!);
     expect(loc.origin + loc.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
     const q = loc.searchParams;
-    expect(q.get("scope")).toBe("https://www.googleapis.com/auth/gmail.metadata");
+    expect(q.get("scope")).toBe("https://www.googleapis.com/auth/gmail.metadata https://www.googleapis.com/auth/calendar.events.readonly");
     expect(q.get("access_type")).toBe("online");
     expect(q.get("response_type")).toBe("code");
     expect(q.get("client_id")).toBe(GOOGLE_ENV.GOOGLE_CLIENT_ID);
@@ -297,7 +332,8 @@ describe("Gmail set up", () => {
     const cases: { stub: Parameters<typeof stubGoogle>[0]; query?: string }[] = [
       { stub: { scope: "openid email" } },
       { stub: { tokenStatus: 400 } },
-      { stub: { gmailStatus: 403 } },
+      { stub: { gmailStatus: 403, scope: GMAIL_SCOPE } },
+      { stub: { gmailStatus: 500, calendarStatus: 403 } },
       { stub: {}, query: "error=access_denied" },
     ];
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -310,10 +346,12 @@ describe("Gmail set up", () => {
       expect(res.headers.get("location")).toBe("/connect?gmail=error");
       if (c.query) expect(calls).toHaveLength(0);
       // Any token we did get is revoked.
-      if (c.stub?.scope || c.stub?.gmailStatus) expect(calls.some((x) => x.url.endsWith("/revoke"))).toBe(true);
+      if (c.stub.scope || c.stub.gmailStatus) expect(calls.some((x) => x.url.endsWith("/revoke"))).toBe(true);
     }
-    expect(env.db.prepare("SELECT COUNT(*) FROM evidence WHERE source = 'gmail'").pluck().get()).toBe(0);
-    expect((await body<GmailStatusResponse>(await gmailStatus(getReq("/api/connect/gmail", presenter)))).lastImport).toBeNull();
+    expect(env.db.prepare("SELECT COUNT(*) FROM evidence WHERE source <> 'seed'").pluck().get()).toBe(0);
+    const st = await body<GmailStatusResponse>(await gmailStatus(getReq("/api/connect/gmail", presenter)));
+    expect(st.lastImport).toBeNull();
+    expect(st.calendarImport).toBeNull();
   });
 
   it("stops at the time budget and reports a partial scan", async () => {
@@ -330,5 +368,100 @@ describe("Gmail set up", () => {
     );
     const r = await importGmail(env.db, ACCESS_TOKEN, { budgetMs: 50 });
     expect(r).toMatchObject({ scanned: 0, partial: true, brands: [] });
+  });
+
+  it("calendar: attendee domains of the last 12 months, fields-limited, stored as counts and dates only", async () => {
+    const calls = stubGoogle();
+    const { state, cookie } = await start();
+    const res = await gmailCallback(callbackReq(`code=${CODE}&state=${state}`, cookie));
+    expect(res.headers.get("location")).toBe("/connect?gmail=done");
+
+    const calCalls = calls.filter((c) => c.url.includes("/calendar/v3/"));
+    expect(calCalls).toHaveLength(2); // two pages
+    const q = new URL(calCalls[0].url).searchParams;
+    expect(q.get("fields")).toBe("items(start,attendees(email,self,resource),organizer(email,self)),nextPageToken");
+    expect(q.get("singleEvents")).toBe("true");
+    const span = Date.parse(q.get("timeMax")!) - Date.parse(q.get("timeMin")!);
+    expect(span).toBe(365 * 86_400_000);
+    expect(new URL(calCalls[1].url).searchParams.get("pageToken")).toBe("page-2");
+    // One sign-in, one revoke, after both imports.
+    expect(calls.filter((c) => c.url.endsWith("/revoke"))).toHaveLength(1);
+    expect(calls[calls.length - 1].url).toBe("https://oauth2.googleapis.com/revoke");
+
+    const rows = env.db.prepare("SELECT id, creator_id, brand_id, type, detail, first_at, last_at, weight, source FROM evidence WHERE source = 'calendar' ORDER BY id").all();
+    expect(rows).toEqual([
+      {
+        id: "ev_cal_br_glow",
+        creator_id: SEED_IDS.requester,
+        brand_id: "br_glow",
+        type: "email",
+        detail: "1 meeting with glowagency.example (last 2026-03-10)",
+        first_at: "2026-03-10T10:00:00.000Z",
+        last_at: "2026-03-10T10:00:00.000Z",
+        weight: 0.35,
+        source: "calendar",
+      },
+      {
+        id: "ev_cal_br_lumen",
+        creator_id: SEED_IDS.requester,
+        brand_id: "br_lumen",
+        type: "email",
+        detail: "2 meetings with lumenskincare.example (last 2026-11-28)",
+        first_at: "2026-03-10T10:00:00.000Z",
+        last_at: "2026-11-28T21:00:00.000Z",
+        weight: 0.4,
+        source: "calendar",
+      },
+    ]);
+    const text = dbText();
+    for (const x of ["Secret launch", "Budget talk", "Dentist", "Glow intro", "Dana Park", "room-4", "resource.calendar.test", "friends.test", "pal@", "ops@lumen", "Talent@"]) expect(text, x).not.toContain(x);
+
+    const s = GmailStatusResponseSchema.parse(await body(await gmailStatus(getReq("/api/connect/gmail", presenter))));
+    expect(s.calendarImport).toMatchObject({
+      scanned: 3,
+      // lumenskincare.example, glowagency.example, friends.test (self and rooms left out)
+      distinctDomains: 3,
+      partial: false,
+      brands: [
+        { brandId: "br_lumen", name: "Lumen Skincare", domain: "lumenskincare.example", meetings: 2, lastDate: "2026-11-28" },
+        { brandId: "br_glow", name: "Glow Agency", domain: "glowagency.example", meetings: 1, lastDate: "2026-03-10" },
+      ],
+    });
+    expect(JSON.stringify(s.calendarImport)).not.toMatch(/@|friends\.test|Secret|Dentist/);
+    // Calendar rows stay off scoring like Gmail rows.
+    expect(insiderContext(env.db, SEED_IDS.lumen, new Date()).scores.some((x) => x.creatorId === SEED_IDS.requester)).toBe(false);
+  });
+
+  it("only one scope granted: that import runs, the other is left alone", async () => {
+    let calls = stubGoogle({ scope: CALENDAR_SCOPE });
+    let f = await start();
+    expect((await gmailCallback(callbackReq(`code=${CODE}&state=${f.state}`, f.cookie))).headers.get("location")).toBe("/connect?gmail=done");
+    expect(calls.some((c) => c.url.includes("gmail.googleapis.com"))).toBe(false);
+    let st = await body<GmailStatusResponse>(await gmailStatus(getReq("/api/connect/gmail", presenter)));
+    expect(st.lastImport).toBeNull();
+    expect(st.calendarImport?.brands).toHaveLength(2);
+
+    vi.unstubAllGlobals();
+    calls = stubGoogle({ scope: GMAIL_SCOPE });
+    f = await start();
+    await gmailCallback(callbackReq(`code=${CODE}&state=${f.state}`, f.cookie));
+    expect(calls.some((c) => c.url.includes("/calendar/v3/"))).toBe(false);
+    st = await body<GmailStatusResponse>(await gmailStatus(getReq("/api/connect/gmail", presenter)));
+    expect(st.lastImport?.brands).toHaveLength(2);
+    expect(st.calendarImport?.brands).toHaveLength(2);
+  });
+
+  it("Gmail failing does not stop Calendar (and the reverse)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    stubGoogle({ gmailStatus: 500 });
+    let f = await start();
+    expect((await gmailCallback(callbackReq(`code=${CODE}&state=${f.state}`, f.cookie))).headers.get("location")).toBe("/connect?gmail=done");
+    expect(env.db.prepare("SELECT source, COUNT(*) n FROM evidence WHERE source <> 'seed' GROUP BY source").all()).toEqual([{ source: "calendar", n: 2 }]);
+
+    vi.unstubAllGlobals();
+    stubGoogle({ calendarStatus: 500 });
+    f = await start();
+    expect((await gmailCallback(callbackReq(`code=${CODE}&state=${f.state}`, f.cookie))).headers.get("location")).toBe("/connect?gmail=done");
+    expect(env.db.prepare("SELECT COUNT(*) FROM evidence WHERE source = 'gmail'").pluck().get()).toBe(2);
   });
 });

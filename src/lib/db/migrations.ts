@@ -285,13 +285,13 @@ END;
 `,
   },
   {
-    // F13 Gmail metadata (docs/DECISIONS.md). evidence.source tells seeded rows from rows the
-    // presenter's Gmail import wrote. 'gmail' rows are the requester's own contacts with a
-    // brand: shown on /connect only, never fed to insider scoring, the board or the brief
-    // (the requester is never their own insider), so the Lumen board cannot change.
+    // F13 Gmail + Calendar metadata (docs/DECISIONS.md). evidence.source tells seeded rows from
+    // rows the presenter's Google import wrote. 'gmail' / 'calendar' rows are the requester's own
+    // contacts with a brand: shown on /connect only, never fed to insider scoring, the board or
+    // the brief (the requester is never their own insider), so the Lumen board cannot change.
     version: 8,
     name: "evidence_source",
-    sql: `ALTER TABLE evidence ADD COLUMN source TEXT NOT NULL DEFAULT 'seed' CHECK (source IN ('seed','gmail'));`,
+    sql: `ALTER TABLE evidence ADD COLUMN source TEXT NOT NULL DEFAULT 'seed' CHECK (source IN ('seed','gmail','calendar'));`,
   },
 ];
 

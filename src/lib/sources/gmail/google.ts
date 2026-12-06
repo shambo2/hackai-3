@@ -1,6 +1,7 @@
-// F13 Gmail metadata: plain-fetch calls to Google's OAuth 2.0 and Gmail REST endpoints.
-// No SDK. Scope is gmail.metadata only (headers, never bodies), online access only (no
-// refresh token). The access token is a function argument: never stored, logged or returned.
+// F13 Gmail + Calendar metadata: plain-fetch calls to Google's OAuth 2.0 and Gmail REST
+// endpoints (Calendar is in ./calendar.ts). No SDK. Scopes: gmail.metadata (headers, never
+// bodies) and calendar.events.readonly; online access only (no refresh token). The access token
+// is a function argument: never stored, logged or returned.
 import { GMAIL_CONCURRENCY, GMAIL_IMPORT_BUDGET_MS, GMAIL_MAX_MESSAGES } from "@/lib/api/contracts";
 import { domainsFromHeader } from "./domains";
 
@@ -9,6 +10,9 @@ export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 export const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.metadata";
+export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly";
+/** Asked for in one sign-in. The presenter may untick either one on Google's page. */
+export const GOOGLE_SCOPES = [GMAIL_SCOPE, CALENDAR_SCOPE] as const;
 export const DEFAULT_REDIRECT_URI = "http://localhost:3000/api/connect/gmail/callback";
 
 const TOKEN_TIMEOUT_MS = 10_000;
@@ -45,7 +49,7 @@ export function authUrl(cfg: GoogleConfig, state: string, codeChallenge: string)
     client_id: cfg.clientId,
     redirect_uri: cfg.redirectUri,
     response_type: "code",
-    scope: GMAIL_SCOPE,
+    scope: GOOGLE_SCOPES.join(" "),
     access_type: "online",
     include_granted_scopes: "false",
     prompt: "select_account",
@@ -56,11 +60,18 @@ export function authUrl(cfg: GoogleConfig, state: string, codeChallenge: string)
   return `${GOOGLE_AUTH_URL}?${q.toString()}`;
 }
 
+export interface GoogleGrant {
+  token: string;
+  gmail: boolean;
+  calendar: boolean;
+}
+
 /**
- * Exchange the code for an access token. Any refresh_token or id_token in the reply is
- * ignored (and none is asked for). Throws GmailError("scope") if gmail.metadata was not granted.
+ * Exchange the code for an access token and which of our scopes were granted. Any
+ * refresh_token or id_token in the reply is ignored (and none is asked for). Throws
+ * GmailError("scope") (after revoking) if neither scope was granted.
  */
-export async function exchangeCode(cfg: GoogleConfig, code: string, codeVerifier: string): Promise<string> {
+export async function exchangeCode(cfg: GoogleConfig, code: string, codeVerifier: string): Promise<GoogleGrant> {
   let res: Response;
   try {
     res = await fetch(GOOGLE_TOKEN_URL, {
@@ -85,11 +96,12 @@ export async function exchangeCode(cfg: GoogleConfig, code: string, codeVerifier
   const token = typeof body?.access_token === "string" ? body.access_token : "";
   if (!token) throw new GmailError("token", "Google sign-in could not be finished.");
   const scopes = typeof body?.scope === "string" ? body.scope.split(/\s+/) : [];
-  if (!scopes.includes(GMAIL_SCOPE)) {
+  const grant = { token, gmail: scopes.includes(GMAIL_SCOPE), calendar: scopes.includes(CALENDAR_SCOPE) };
+  if (!grant.gmail && !grant.calendar) {
     await revokeToken(token);
-    throw new GmailError("scope", "Gmail access was not granted.");
+    throw new GmailError("scope", "Gmail and Calendar access were not granted.");
   }
-  return token;
+  return grant;
 }
 
 /** Best effort: end the token now instead of waiting for it to expire. Never throws. */
@@ -109,7 +121,8 @@ export async function revokeToken(token: string): Promise<void> {
 
 /** Per-domain tally. Dates are epoch ms (NaN-free); first <= last. */
 export interface DomainTally {
-  messages: number;
+  /** Messages or events. */
+  count: number;
   firstMs: number | null;
   lastMs: number | null;
 }
@@ -131,15 +144,20 @@ export interface ScanOptions {
   groupOf?: (domain: string) => string | null;
 }
 
-async function gmailGet(token: string, path: string, signal: AbortSignal): Promise<unknown> {
-  const res = await fetch(`${GMAIL_API}${path}`, {
+/** GET a Google API URL with the bearer token. 401/403 -> GmailError("scope"), other errors "api". */
+export async function googleGet(token: string, url: string, signal: AbortSignal): Promise<unknown> {
+  const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     signal,
     cache: "no-store",
   });
   if (res.status === 401 || res.status === 403) throw new GmailError("scope", "Gmail access was not granted.");
-  if (!res.ok) throw new GmailError("api", "Gmail did not answer.");
+  if (!res.ok) throw new GmailError("api", "Google did not answer.");
   return res.json();
+}
+
+function gmailGet(token: string, path: string, signal: AbortSignal): Promise<unknown> {
+  return googleGet(token, `${GMAIL_API}${path}`, signal);
 }
 
 /** Epoch ms of a message: Gmail's internalDate, else its Date header. Null if neither parses. */
@@ -150,9 +168,9 @@ function messageMs(internalDate: unknown, dateHeader: string | undefined): numbe
   return Number.isFinite(d) ? d : null;
 }
 
-function tally(map: Map<string, DomainTally>, key: string, ms: number | null): void {
-  const t = map.get(key) ?? { messages: 0, firstMs: null, lastMs: null };
-  t.messages += 1;
+export function tally(map: Map<string, DomainTally>, key: string, ms: number | null): void {
+  const t = map.get(key) ?? { count: 0, firstMs: null, lastMs: null };
+  t.count += 1;
   if (ms !== null) {
     t.firstMs = t.firstMs === null ? ms : Math.min(t.firstMs, ms);
     t.lastMs = t.lastMs === null ? ms : Math.max(t.lastMs, ms);
