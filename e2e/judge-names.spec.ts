@@ -197,7 +197,12 @@ test("name typed before hydration is kept: board shows Priya Shah, not Judge A",
   const field = a.getByLabel("Your first name (optional)");
   await field.pressSequentially(A_NAME);
   // Still server HTML: the join button can't submit yet (a native submit would drop ?slot).
-  await expect(a.getByRole("button", { name: "I'm in" })).toBeDisabled();
+  // It shows the loading look at full strength, not a dimmed dead button.
+  const loadingBtn = a.getByRole("button", { name: "Loading…" });
+  await expect(loadingBtn).toBeDisabled();
+  await expect(loadingBtn).toHaveAttribute("aria-busy", "true");
+  expect(Number(await loadingBtn.evaluate((el) => getComputedStyle(el).opacity)), "pre-hydration button opacity").toBeGreaterThanOrEqual(0.7);
+  await expect(a.getByRole("button", { name: "I'm in" })).toHaveCount(0);
 
   release();
   // Clicking waits for the button to turn on, i.e. for hydration.
@@ -205,6 +210,21 @@ test("name typed before hydration is kept: board shows Priya Shah, not Judge A",
   await a.waitForURL(/\/f\/[A-Za-z0-9_-]{22,64}$/);
   const saved = await a.evaluate(() => JSON.parse(localStorage.getItem("join:A") ?? "{}") as { name?: string });
   expect(saved.name, "name the server stored for seat A").toBe(A_NAME);
+
+  // Judge B tries the same name: the clash shows under the field, which gets focus back.
+  // (No error watcher here: the browser logs the expected 400.)
+  const judgeB = await browser.newContext(PHONE);
+  const b = await judgeB.newPage();
+  await b.goto("/join?slot=b");
+  const bField = b.getByLabel("Your first name (optional)");
+  await bField.fill(A_NAME);
+  await b.getByRole("button", { name: "I'm in" }).click();
+  await expect(b.getByText("That name is taken. Try another, or leave it blank.")).toBeVisible();
+  await expect(bField).toHaveAttribute("aria-invalid", "true");
+  await expect(bField).toBeFocused();
+  await expect(b.getByText("Couldn't join")).toHaveCount(0);
+  await expect(b).toHaveURL(/\/join\?slot=b$/);
+  await judgeB.close();
 
   const presenter = await browser.newContext();
   watchErrors(presenter, "presenter", errors);

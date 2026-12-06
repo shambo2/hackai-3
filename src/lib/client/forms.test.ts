@@ -3,7 +3,8 @@ import { AnswerRequestSchema, JoinRequestSchema } from "@/lib/api/contracts";
 import { DEMO_INSIDER_PAGE } from "@/lib/api/demo-fixture";
 import { validateStart } from "@/components/home/StartForm";
 import { UPFRONT_FIELDS, buildAnswer } from "./answer-form";
-import { JOIN_NAME_FIELD, joinBody, nameFromForm, parseSlot } from "./join";
+import { ApiRequestError } from "./api";
+import { JOIN_NAME_FIELD, NAME_TAKEN_COPY, joinBody, joinNameError, nameFromForm, parseSlot } from "./join";
 
 const questions = DEMO_INSIDER_PAGE.state === "open" ? DEMO_INSIDER_PAGE.questions : [];
 
@@ -70,6 +71,15 @@ describe("join", () => {
     withFile.set(JOIN_NAME_FIELD, new Blob(["x"]), "x.txt");
     expect(nameFromForm(withFile)).toBe("");
     expect(joinBody("B", nameFromForm(new FormData())).name).toBe("Judge B");
+  });
+
+  it("a name clash (400 on field name) maps to the field copy; other errors don't", () => {
+    const clash = new ApiRequestError("invalid_input", "Please use a different name.", 400, "name");
+    expect(joinNameError(clash)).toBe(NAME_TAKEN_COPY);
+    expect(NAME_TAKEN_COPY).toBe("That name is taken. Try another, or leave it blank.");
+    expect(joinNameError(new ApiRequestError("invalid_input", "Bad slot.", 400, "slot"))).toBeNull();
+    expect(joinNameError(new ApiRequestError("conflict", "Taken.", 409))).toBeNull();
+    expect(joinNameError(new Error("offline"))).toBeNull();
   });
 });
 

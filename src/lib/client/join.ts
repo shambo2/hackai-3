@@ -1,5 +1,6 @@
 /** /join helpers. Pure where possible; unit-tested. */
 import { JOIN_NAME_MAX, type JoinRequest, type JudgeSlot } from "@/lib/api/contracts";
+import { isApiError } from "./api";
 
 /** `?slot=a` / `?slot=B` -> "A" | "B"; anything else -> null (show the picker). */
 export function parseSlot(raw: string | string[] | undefined | null): JudgeSlot | null {
@@ -23,6 +24,14 @@ export const JOIN_NAME_FIELD = "name";
 export function nameFromForm(form: Pick<FormData, "get">): string {
   const v = form.get(JOIN_NAME_FIELD);
   return typeof v === "string" ? v : "";
+}
+
+/** Shown under the name field when someone else already has that name. */
+export const NAME_TAKEN_COPY = "That name is taken. Try another, or leave it blank.";
+
+/** The server rejects a name that belongs to someone else with a 400 on field `name`. */
+export function joinNameError(e: unknown): string | null {
+  return isApiError(e, "invalid_input") && e.field === JOIN_NAME_FIELD ? NAME_TAKEN_COPY : null;
 }
 
 export const SLOT_COPY: Record<JudgeSlot, { title: string; role: string; does: string }> = {
