@@ -9,6 +9,9 @@ import { insertAnswer, insertCheck, insertRoute, listRoutesForCheck } from "@/li
 import type { AnswerRow } from "@/lib/db/types";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import { DEMO_MANAGER_ENTITIES, DEMO_MANAGER_OFFER_TEXT } from "@/lib/llm/demo-ids";
+import { demoSynthesizeManagerBrief } from "@/lib/llm/demo-managers";
+import { BriefOutputSchema } from "@/lib/llm/schemas";
+import { buildManagerRehearsedInputs } from "@/lib/llm/warm";
 import { briefDueAt, settleBriefs } from "@/lib/server/brief";
 import { chainReferralIntro, findManagers } from "@/lib/server/managers";
 import { schedulerTick } from "@/lib/server/scheduler";
@@ -241,5 +244,17 @@ describe("3-hop referral note goes to the next hop", () => {
     expect(i.body).toMatch(/^Hi Sam Lee, could you pass this to Sam Rivera, who can pass it to Leah\?/);
     expect(i.body.endsWith("\n\nAna")).toBe(true);
     expect(i.citations).toEqual(["a1"]);
+  });
+});
+
+describe("brief fee amounts match the excerpt amounts", () => {
+  it("a trailing comma after an amount is dropped in the brief, as in the excerpt ($299, not $299,)", () => {
+    const base = buildManagerRehearsedInputs().riskyBrief;
+    const answers = base.answers.map((a) => (a.id === "ans_mgr_star_2" ? { ...a, redFlags: "Upfront fee of $299, then 18 months exclusive" } : { ...a, redFlags: null }));
+    const evidence = base.evidence.filter((e) => !/\$/.test(e.detail));
+    const out = BriefOutputSchema.parse(demoSynthesizeManagerBrief({ ...base, answers, evidence }));
+    const fee = out.items.find((i) => /upfront fee/.test(i.text))!;
+    expect(fee.text).toContain("($299)");
+    expect(managerFlagsExcerpt("Upfront fee of $299, then 18 months exclusive")).toBe("upfront fee $299, long lock-in");
   });
 });

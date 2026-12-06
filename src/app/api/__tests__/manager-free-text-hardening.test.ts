@@ -108,6 +108,44 @@ describe("board answer feed never shows an email or phone number", () => {
     expect(boardSafeText(null)).toBeNull();
   });
 
+  it("must hide: every phone form, glued to text by a hyphen or not, leaves no 7-digit run", () => {
+    const mustHide = [
+      "+1 416 555 0199",
+      "(416) 555-0199",
+      "4165550199",
+      "(+1) 416 555 0199",
+      "416-555-0199",
+      "phone-416-555-0199",
+      "ref-4165550199",
+      "2026-03-15-4165550199",
+      "Call:-416 555 0199",
+      "2345-6789",
+      "416/555-0199",
+      "416–555–0199",
+    ];
+    for (const s of mustHide) {
+      const out = boardSafeText(s) ?? "";
+      expect(out, s).toContain("(phone hidden)");
+      // No phone digits left: no run of 3+ digits that is not part of the kept date.
+      expect(out.replace(/2026-03-15/g, "").replace(/\D/g, "").length, `${s} -> ${out}`).toBeLessThan(3);
+    }
+    expect(boardSafeText("Call:-416 555 0199")).toBe("Call:- (phone hidden)");
+    expect(boardSafeText("(+1) 416 555 0199")).toBe("(phone hidden)");
+  });
+
+  it("must keep: dates, year ranges and money ranges are byte-identical", () => {
+    const mustKeep = [
+      "on 2026-03-15",
+      "2024 - 2025",
+      "2024-2025",
+      "2024–2025",
+      "Paid 2026/03/15 and 03/15/2026.",
+      "$1,500-$2,000",
+      "Rate was $1,500-$2,000 for 2024 - 2025, paid on 2026-03-15.",
+    ];
+    for (const s of mustKeep) expect(boardSafeText(s), s).toBe(s);
+  });
+
   it("manager check: the note in the snapshot and the stored event has no email", async () => {
     const route = await managerRoute();
     const ok = await send(route, { commissionRange: "30% or more", again: "no", note: "Ask them about the fee. Reach the owner at dana.k@starpath.example or 416-555-0199." });

@@ -304,11 +304,17 @@ export function splitRedFlagText(text: string | null): string[] {
 }
 
 const EMAIL_RE = /[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[a-z]{2,}/gi;
-// A digit run with optional separators; it is a phone number only with 7+ digits (hasPhoneDigits).
-// It may open with "+" or "(" ("(416) 555-0199"), never starts inside a number or right after a
-// hyphen, and never at an ISO date ("2026-03-15") or a year range ("2024 - 2025").
-const PHONE_RE = /(?<![\d+(-])[+(]?(?!\d{4}-\d{2}-\d{2}\b)(?!\d{4}\s*-\s*\d{4}\b)\d[\d\s().-]{5,}\d/g;
-const hasPhoneDigits = (m: string) => (m.match(/\d/g)?.length ?? 0) >= 7;
+// A digit run with optional separators (space ( ) . / - and the en dash); it may open with "+",
+// "(" or "(+" ("(416) 555-0199", "(+1) 416 555 0199") and never starts inside a number. Glued
+// text before it ("phone-416-555-0199", "ref-4165550199") does not exempt it.
+const PHONE_RE = /(?<![\d+(])(?:\(\+|[+(])?\d[\d\s()./–-]{5,}\d/g;
+// Dates and year ranges inside a run are not phone digits: ISO ("2026-03-15"), slashed
+// ("2026/03/15", "03/15/2026") and year ranges ("2024 - 2025", "2024-2025", "2024–2025"), only when
+// the years look like years (19xx/20xx), so "2345-6789" is still a phone number.
+const DATE_TOKEN_RE =
+  /(?<!\d)(?:(?:19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}\/\d{1,2}\/(?:19|20)\d{2}|(?:19|20)\d{2}\s*[-/–]\s*(?:19|20)\d{2})(?!\d)/g;
+/** A run is a phone number when 7+ digits are left once its dates and year ranges are set aside. */
+const hasPhoneDigits = (m: string) => (m.replace(DATE_TOKEN_RE, " ").match(/\d/g)?.length ?? 0) >= 7;
 const EMAIL_HIDDEN = "(email hidden)";
 const PHONE_HIDDEN = "(phone hidden)";
 

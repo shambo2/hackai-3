@@ -231,7 +231,7 @@ const NOTICE_RE = /(\d+)\s*days?(?:'|’)?\s*notice/i;
 const MONEY_RE = /\$\s?\d[\d,]*/g;
 
 function amounts(texts: string[]): string[] {
-  return uniq(texts.flatMap((t) => t.match(MONEY_RE) ?? []).map((m) => m.replace(/\s/g, "")));
+  return uniq(texts.flatMap((t) => t.match(MONEY_RE) ?? []).map((m) => m.replace(/\s/g, "").replace(/,+$/, "")));
 }
 
 /** Months as "6-12" or "24". */
