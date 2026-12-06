@@ -103,7 +103,7 @@ describe("manager brief waits for every route", () => {
     // Nothing stalled or rerouted the open one.
     expect(listRoutesForCheck(env.db, checkId).find((r) => r.id === second.id)?.status).toBe("pending");
 
-    await tap(second.token_insider, { commissionRange: "15-20%", again: "yes" });
+    await tap(second.token_insider, { commissionRange: "15-19%", again: "yes" });
     const due = briefDueAt(env.db, checkId);
     expect(due).not.toBeNull();
     schedulerTick(env.db, new Date(due!));

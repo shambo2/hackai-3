@@ -1,6 +1,7 @@
 // ui-reviewer findings on manager pages: (1) commission options do not overlap and stay
 // consistent with the seed and parseCommissionMidpoint; (2) every manager citation carries a
-// checkable excerpt built by code (contracts never show terms); (3) label + author never repeat
+// checkable excerpt built by code (contract terms only on a check where that client answered,
+// never on /find); (3) label + author never repeat
 // a name, and manager answers say "client", not "insider".
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CitationSourceSchema, FindManagersResponseSchema, MANAGER_COMMISSION_OPTIONS } from "@/lib/api/contracts";
@@ -87,9 +88,9 @@ describe("find page citations (finding 2)", () => {
       kind: "answer",
       label: "Leah's answer",
       author: "Client of Brightline Creator Management",
-      excerpt: "Cut: 15-19% · Contract: 6 months · Would sign again: yes · Got paid deals: yes",
+      excerpt: "Cut: 15-19% · Contract: 6 months · Leaving: 30 days notice, no fee · Would sign again: yes · Got paid deals: yes",
     });
-    expect(sources.get("ans_mgr_star_1")?.excerpt).toBe("Cut: 30% or more · Contract: 24 months · Would sign again: no · Got paid deals: no");
+    expect(sources.get("ans_mgr_star_1")?.excerpt).toBe("Cut: 30% or more · Contract: 24 months · Leaving: buyout fee to leave early · Would sign again: no · Got paid deals: no");
     for (const s of sources.values()) {
       expect(CitationSourceSchema.parse(s)).toEqual(s);
       expect(s.excerpt, s.id).toBeTruthy();
@@ -104,13 +105,20 @@ describe("find page citations (finding 2)", () => {
       expect(c.excerpt).toMatch(/signed with .+\. Terms not shown\.$/);
       expect(c.excerpt).not.toMatch(/%|\$|fee|exclusive|month|notice|commission/i);
     }
-    // The same rule on any board: even after that client answered on a check.
-    for (const id of ["ev_mgr_bright_1", "ev_mgr_star_1", "ev_mgr_harbor_2"]) {
-      const c = citationSource(db, SEED_IDS.managerTopCheck, id, NOW)!;
-      expect(c.excerpt).not.toMatch(/%|\$|fee|exclusive|month|notice|commission/i);
-      expect(c.excerpt).toMatch(/signed with/);
-    }
+    // No check (the /find page): hidden whoever has answered.
     expect(citationSource(db, null, "ev_mgr_bright_1", NOW)?.excerpt).toMatch(/^Leah signed with Brightline Creator Management at \d+(\.\d)?K followers\. Terms not shown\.$/);
+  });
+
+  it("on a check, a contract shows its terms once that client answered on that check (DECISIONS 2026-12-06)", () => {
+    // Leah (ev_mgr_bright_1) answered on the seeded Brightline check: terms shown there.
+    const shown = citationSource(db, SEED_IDS.managerTopCheck, "ev_mgr_bright_1", NOW)!;
+    expect(shown.excerpt).toMatch(/15% commission/);
+    expect(shown.excerpt).not.toMatch(/Terms not shown/);
+    // Same contract on a check where Leah has not answered: hidden.
+    const other = insertCheck(db, { requesterId: SEED_IDS.requester, brandId: SEED_IDS.managerTop, goal: "sign with a manager" });
+    const hidden = citationSource(db, other.id, "ev_mgr_bright_1", NOW)!;
+    expect(hidden.excerpt).not.toMatch(/%|\$|fee|exclusive|month|notice|commission/i);
+    expect(hidden.excerpt).toMatch(/signed with .+\. Terms not shown\.$/);
   });
 });
 
