@@ -139,6 +139,8 @@ test("F14 connect: sample list -> Ravi Menon shares 15 buyers, live tie.added on
   const matches = connect.getByRole("list", { name: "Creators you share buyers with" });
   await expect(matches.getByText(RAVI_LINE, { exact: true })).toBeVisible();
   await expect(connect.getByRole("link", { name: "See it on the board" })).toHaveAttribute("href", `/check/${encodeURIComponent(checkId)}`);
+  // The plain next step is there too, as the quieter option while the board link leads.
+  await expect(connect.getByRole("link", { name: "Next: pick a brand" })).toHaveAttribute("href", "/");
   expect(await emailsOnPage(connect), "emails on /connect after upload").toEqual([]);
 
   // ---------------------------------------------------------------- board: tie.added arrives live

@@ -30,7 +30,8 @@ export function SourceCard({ id, title, chip, description, howTo, className, chi
       data-testid={rest["data-testid"]}
     >
       <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-x-3">
+        {/* Same row height with or without a chip, so the descriptions line up across a row. */}
+        <div className="flex min-h-8 items-center gap-x-3">
           <h3 id={id} className="min-w-0 text-lead font-semibold text-ink text-balance">
             {title}
           </h3>

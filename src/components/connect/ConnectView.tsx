@@ -170,7 +170,7 @@ export function ConnectView() {
             {matches.length ? (
               <ul className="flex flex-col gap-1" aria-label="Creators you share buyers with">
                 {matches.map((m) => (
-                  <li key={m.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+                  <li key={m.key} className="grid grid-cols-1 items-center justify-items-start gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <p className="min-w-0 text-lead text-ink text-pretty">
                       {m.sentence}
                     </p>
@@ -195,7 +195,7 @@ export function ConnectView() {
                 <Icon name="arrowRight" />
               </Link>
             ) : checkId === null ? (
-              <p className="text-caption text-ink-subtle">Pick a brand next to see the new connection on the board.</p>
+              <p className="text-caption text-ink-subtle">Pick a brand next to see it on the board.</p>
             ) : null}
           </Card>
         ) : null}
@@ -219,7 +219,8 @@ export function ConnectView() {
           title="More sources"
           description="Optional. Skip any you don't use."
         />
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        {/* items-start: a card grows with its own result; the one beside it keeps its height. */}
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
           <GoogleConnect onResult={onSourceResult} />
           <StripeConnect onResult={onSourceResult} />
           <LinkedInConnect onResult={onSourceResult} />

@@ -47,10 +47,11 @@ export function InstagramDemo() {
           </div>
           <div className="flex flex-col gap-2">
             {[0, 1, 2].map((i) => (
-              <p key={i} className="flex h-[1lh] items-center justify-between gap-4 text-body">
-                <Skeleton shape="text" className="w-2/5" />
-                <Skeleton shape="text" className="w-1/4" />
-              </p>
+              // Matches a loaded row: name over counts on a phone, one line from sm up.
+              <div key={i} className="flex flex-col gap-y-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-x-4">
+                <p className="flex h-[1lh] w-2/5 items-center text-body"><Skeleton shape="text" className="w-full" /></p>
+                <p className="flex h-[1lh] w-1/3 items-center text-caption sm:w-1/4"><Skeleton shape="text" className="w-full" /></p>
+              </div>
             ))}
           </div>
         </Card>
@@ -69,7 +70,7 @@ export function InstagramDemo() {
           {state.data.brands.length ? (
             <ul className="flex flex-col gap-2" aria-label="Brands tagged most often">
               {state.data.brands.map((b) => (
-                <li key={b.brandId} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <li key={b.brandId} className="flex flex-col gap-y-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-x-4">
                   <span className="text-body font-semibold text-ink">{b.name}</span>
                   <span className="tabular text-caption text-ink-muted">{instagramBrandLine(b)}</span>
                 </li>

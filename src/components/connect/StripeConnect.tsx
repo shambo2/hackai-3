@@ -95,7 +95,7 @@ export function StripeConnect({ onResult }: { onResult?: () => void } = {}) {
                 const chip = brandChip(b);
                 return (
                   // Two columns on every row, so a chip always sits in the same place (or the slot stays empty).
-                  <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 py-2">
+                  <li key={b.id} className="grid grid-cols-1 items-start justify-items-start gap-x-4 gap-y-2 py-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <p className="min-w-0 text-body text-ink text-pretty [overflow-wrap:anywhere]">{brandLine(b)}</p>
                     {chip ? (
                       <Chip fit color={CHIP_COLOR[chip.tone]} icon={CHIP_ICON[chip.tone]}>

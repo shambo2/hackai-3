@@ -47,6 +47,12 @@ for (const vp of [
     await expect(result.getByText("From the sample file: 24 connections at 17 companies.")).toBeVisible();
     await expect(result.getByText("Dana K., Brand Manager")).toBeVisible();
     await expect(result.getByText("Most common title words: Manager (9), Marketing (3), Partnerships (3)")).toBeVisible();
+    // Chip sits beside the headline, not under it.
+    const head = await result.getByRole("heading", { name: "You know 3 people at brands in the network" }).boundingBox();
+    const chip = await result.getByText("sample file", { exact: true }).boundingBox();
+    expect(head && chip && chip.x >= head.x + head.width && chip.y < head.y + head.height).toBe(true);
+    // A result makes "pick a brand" the next step.
+    await expect(page.getByRole("link", { name: "Next: pick a brand" })).toBeVisible();
     const text = await page.locator("body").innerText();
     expect(text).not.toMatch(/linkedin\.example|mail\.example|Kowalczyk|Ramsay|Okafor/);
     await result.scrollIntoViewIfNeeded();
