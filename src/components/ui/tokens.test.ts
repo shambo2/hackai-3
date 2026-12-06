@@ -304,26 +304,57 @@ describe("design tokens", () => {
       expect(contrast(graph.label.color, graph.label.haloColor)).toBeGreaterThanOrEqual(7);
     });
 
-    it("primary button: AA text in every theme, quieter than the live ember, no outer glow on dark", () => {
+    it("primary button: tinted ember glass, AA text over everything it sits on, solid fallback, no glow on dark", () => {
+      // Light: translucent ember over the field's lights, light glass (the phone tray), white and mid grey.
       const lp = l.primary;
-      for (const fill of [lp.fill, lp.hover]) expect(contrast(lp.ink, fill), `light primary ${fill}`).toBeGreaterThanOrEqual(4.5);
-      expect(css).toContain(`--primary-fill: ${lp.fill}`);
+      expect(css).toContain(`--primary-fill: rgb(${lp.fill.rgb} / ${lp.fill.alpha})`);
+      expect(css).toContain(`--primary-fill-hover: rgb(${lp.fill.rgb} / ${lp.hoverAlpha})`);
       expect(css).toContain(`--primary-ink: ${lp.ink}`);
+      expect(css).toContain(`--primary-solid: ${lp.solid}`);
+      const lightUnders = [...lightPeaks, ...lightPeaks.map((f) => over(l.glass.hex, l.glass.alpha, f)), "#ffffff", over(l.glass.hex, l.glass.alpha, "#808080")];
+      for (const under of lightUnders)
+        for (const a of [lp.fill.alpha, lp.hoverAlpha]) {
+          const fill = over(lp.fill.hex, a, under);
+          expect(contrast(lp.ink, fill), `light primary on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        }
+      expect(contrast(lp.ink, lp.solid)).toBeGreaterThanOrEqual(4.5);
+      // Dark and board: over the page, the glass sheet (each light) and the phone's dark field, with the top sheen.
       const bp = b.primary;
       expect(css).toContain(`--primary-fill: rgb(${bp.fill.rgb} / ${bp.fill.alpha})`);
+      expect(css).toContain(`--primary-fill-hover: rgb(${bp.fill.rgb} / ${bp.hoverAlpha})`);
       expect(css).toContain(`--primary-ink: ${bp.ink}`);
-      // Dark and board: translucent ember over the page, the glass sheet (each light) and the phone's dark field.
+      expect(css).toContain(`--primary-solid: ${bp.solid}`);
       const unders = [board.bg, "#0e1014", ...boardGlass, ...boardPeaks];
       for (const under of unders)
-        for (const a of [bp.fill.alpha, bp.fill.alpha + 0.08]) {
+        for (const a of [bp.fill.alpha, bp.hoverAlpha]) {
           const fill = over(bp.fill.hex, a, under);
-          expect(contrast(bp.ink, fill), `dark primary on ${fill}`).toBeGreaterThanOrEqual(4.5);
+          for (const bg of [fill, over("#ffffff", bp.sheenAlpha, fill)])
+            expect(contrast(bp.ink, bg), `dark primary on ${bg}`).toBeGreaterThanOrEqual(4.5);
         }
-      // Not the neon live ember: a deep fill on light, a translucent tint on dark.
-      expect(contrast(lp.fill, light.accent)).toBeGreaterThan(1.3);
+      expect(contrast(bp.ink, bp.solid)).toBeGreaterThanOrEqual(4.5);
+      // Translucent in every theme (quieter than the solid live ember).
+      expect(lp.fill.alpha).toBeLessThan(0.35);
       expect(bp.fill.alpha).toBeLessThan(0.35);
-      const darkEdge = css.slice(css.indexOf("--primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.16)")).split(";")[0];
+      // Dark edge: inset only (hairline + lit top), no outer glow that would out-shout the live ember.
+      const darkEdge = css.slice(css.indexOf("--primary-edge: inset 0 0 0 1px rgb(255 154 85 / 0.7)")).split(";")[0];
+      expect(darkEdge.length).toBeGreaterThan(20);
       expect(darkEdge.split("),").every((part) => part.includes("inset"))).toBe(true);
+      // Reduced transparency swaps to the solid fill; more contrast drops the sheen for a 2px edge.
+      const btn = css.slice(css.indexOf("@utility btn-primary"), css.indexOf("@utility liquid"));
+      expect(btn).toContain("prefers-reduced-transparency: reduce");
+      expect(btn).toContain("var(--primary-solid)");
+      expect(btn).toContain("backdrop-filter: none");
+      expect(btn).toContain("prefers-contrast: more");
+    });
+
+    it("plates: light ones carry a top-lit sheen; dark ones none, so board text keeps 7:1", () => {
+      expect(css).toContain("--plate-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.55)");
+      expect(b.plateSheenAlpha).toBe(0);
+      expect(css).toContain("--plate-sheen: none");
+      for (const g of boardGlass) {
+        const lit = over("#ffffff", b.plateSheenAlpha, over("#ffffff", b.plateAlpha, g));
+        for (const [name, fg] of Object.entries(boardText)) expect(contrast(fg, lit), `${name} on lit plate ${lit}`).toBeGreaterThanOrEqual(7);
+      }
     });
 
     it("glass has a solid fallback for reduced transparency and a real edge for more contrast", () => {

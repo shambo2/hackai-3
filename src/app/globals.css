@@ -52,11 +52,15 @@
   --shadow-3: 0 16px 40px -8px rgb(21 23 28 / 0.18), 0 4px 10px rgb(21 23 28 / 0.06);
   --edge-highlight: inset 0 0 0 1px transparent;
 
-  /* Primary button: a deep, quiet ember (not the neon live ember), white text, a lit top edge, no glow. */
-  --primary-fill: #b9501a;
-  --primary-fill-hover: #a84716;
-  --primary-ink: #ffffff;
-  --primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(120 45 8 / 0.25), 0 2px 6px -3px rgb(120 45 8 / 0.3);
+  /* Primary button: tinted ember glass (Apple's "tinted" button style). A translucent ember wash, a 1px ember
+     hairline, a lit top edge and deep-ember text. Solid fallback for reduced transparency. */
+  --primary-fill: rgb(240 122 42 / 0.14);
+  --primary-fill-hover: rgb(240 122 42 / 0.22);
+  --primary-solid: #fdece1;
+  --primary-ink: #8a3a0c;
+  --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 60%);
+  --primary-edge: inset 0 0 0 1px rgb(194 88 26 / 0.8), inset 0 2px 0 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(120 45 8 / 0.08), 0 8px 18px -10px rgb(194 88 26 / 0.4);
+  --primary-edge-hover: inset 0 0 0 1px rgb(168 70 11 / 0.95), inset 0 2px 0 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(120 45 8 / 0.1), 0 10px 22px -10px rgb(194 88 26 / 0.5);
 
   /* Materials (see "Materials" below). Light: white glass over a pale field with three soft lights. */
   --field-1: rgb(255 140 70 / 0.22);
@@ -69,10 +73,13 @@
   --glass-blur: blur(28px) saturate(180%);
   --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 45%);
   --glass-rim: linear-gradient(135deg, rgb(255 255 255 / 1), rgb(255 255 255 / 0.5) 30%, rgb(20 24 32 / 0.07) 60%, rgb(255 255 255 / 0.8));
-  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 30px 70px -30px rgb(40 45 70 / 0.3), 0 8px 20px -10px rgb(40 45 70 / 0.14);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 30px 70px -30px rgb(40 45 70 / 0.3), 0 8px 20px -10px rgb(40 45 70 / 0.14), 0 0 0 1px rgb(20 24 32 / 0.05);
   --plate: rgb(255 255 255 / 0.62);
   --plate-strong: rgb(255 255 255 / 0.85);
   --plate-rim: linear-gradient(135deg, rgb(255 255 255 / 1), rgb(20 24 32 / 0.08) 45%, rgb(20 24 32 / 0.1));
+  /* Layered edge, lit from above: a white top highlight inside, a low-alpha hairline outside, a soft lift. */
+  --plate-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%);
+  --plate-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.9), 0 0 0 1px rgb(20 24 32 / 0.06), 0 1px 2px rgb(20 24 32 / 0.04), 0 10px 24px -14px rgb(40 45 70 / 0.2);
   --scrim: rgb(255 255 255 / 0.66);
   --well: rgb(20 24 32 / 0.05);
   --well-shadow: inset 0 1px 3px rgb(20 24 32 / 0.08), inset 0 0 0 1px rgb(20 24 32 / 0.04);
@@ -149,12 +156,15 @@
   --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
   --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
 
-  /* Primary button: tinted glass. Translucent ember over whatever is under it, light-ember text,
-     an ember rim and a lit top edge. No outer glow, so it never out-shouts the live ember. */
-  --primary-fill: rgb(255 143 69 / 0.24);
-  --primary-fill-hover: rgb(255 143 69 / 0.32);
+  /* Primary button: tinted ember glass. Translucent ember over whatever is under it, light-ember text,
+     a 1px ember hairline and a lit top edge. No outer glow, so it never out-shouts the live ember. */
+  --primary-fill: rgb(255 143 69 / 0.2);
+  --primary-fill-hover: rgb(255 143 69 / 0.28);
+  --primary-solid: #3d2a20;
   --primary-ink: #ffd4b8;
-  --primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 160 100 / 0.42);
+  --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 60%);
+  --primary-edge: inset 0 0 0 1px rgb(255 154 85 / 0.7), inset 0 2px 0 0 rgb(255 255 255 / 0.14);
+  --primary-edge-hover: inset 0 0 0 1px rgb(255 176 120 / 0.85), inset 0 2px 0 0 rgb(255 255 255 / 0.18);
 
   /* Materials: smoked glass over a night field with three soft lights (ember, violet, blue). */
   --field-1: rgb(255 122 48 / 0.25);
@@ -166,10 +176,12 @@
   --glass-blur: blur(28px) saturate(180%);
   --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 45%);
   --glass-rim: linear-gradient(135deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14) 28%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.3));
-  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 18px 24px -22px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.03), 0 40px 90px -30px rgb(0 0 0 / 0.85), 0 10px 30px -10px rgb(0 0 0 / 0.55);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 18px 24px -22px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.03), 0 40px 90px -30px rgb(0 0 0 / 0.85), 0 10px 30px -10px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(0 0 0 / 0.45);
   --plate: rgb(255 255 255 / 0.04);
   --plate-strong: rgb(255 255 255 / 0.08);
   --plate-rim: linear-gradient(135deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05) 40%, rgb(255 255 255 / 0.12));
+  --plate-sheen: none;
+  --plate-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.3), 0 1px 1px rgb(0 0 0 / 0.2);
   --scrim: rgb(9 11 15 / 0.72);
   --well: rgb(0 0 0 / 0.25);
   --well-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.04);
@@ -211,12 +223,14 @@
     --shadow-2: 0 8px 24px -6px rgb(0 0 0 / 0.55);
     --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
     --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
-    /* Primary button: tinted glass. Translucent ember over whatever is under it, light-ember text,
-       an ember rim and a lit top edge. No outer glow, so it never out-shouts the live ember. */
-    --primary-fill: rgb(255 143 69 / 0.24);
-    --primary-fill-hover: rgb(255 143 69 / 0.32);
+    /* Primary button: tinted ember glass (see the dark block above). */
+    --primary-fill: rgb(255 143 69 / 0.2);
+    --primary-fill-hover: rgb(255 143 69 / 0.28);
+    --primary-solid: #3d2a20;
     --primary-ink: #ffd4b8;
-    --primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 160 100 / 0.42);
+    --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 60%);
+    --primary-edge: inset 0 0 0 1px rgb(255 154 85 / 0.7), inset 0 2px 0 0 rgb(255 255 255 / 0.14);
+    --primary-edge-hover: inset 0 0 0 1px rgb(255 176 120 / 0.85), inset 0 2px 0 0 rgb(255 255 255 / 0.18);
 
     /* Materials: smoked glass over a night field with three soft lights (ember, violet, blue). */
     --field-1: rgb(255 122 48 / 0.25);
@@ -228,10 +242,12 @@
     --glass-blur: blur(28px) saturate(180%);
     --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 45%);
     --glass-rim: linear-gradient(135deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14) 28%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.3));
-    --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 18px 24px -22px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.03), 0 40px 90px -30px rgb(0 0 0 / 0.85), 0 10px 30px -10px rgb(0 0 0 / 0.55);
+    --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 18px 24px -22px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.03), 0 40px 90px -30px rgb(0 0 0 / 0.85), 0 10px 30px -10px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(0 0 0 / 0.45);
     --plate: rgb(255 255 255 / 0.04);
     --plate-strong: rgb(255 255 255 / 0.08);
     --plate-rim: linear-gradient(135deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05) 40%, rgb(255 255 255 / 0.12));
+    --plate-sheen: none;
+    --plate-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.3), 0 1px 1px rgb(0 0 0 / 0.2);
     --scrim: rgb(9 11 15 / 0.72);
     --well: rgb(0 0 0 / 0.25);
     --well-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.04);
@@ -325,6 +341,8 @@
   --tie-community: var(--cat-pink);
   --tie-contact: var(--cat-lilac);
   --tie-met: var(--cat-sand);
+  /* Hairline between rows and under card headers (grouped lists, source cards). */
+  --divider: color-mix(in oklab, var(--ink) 10%, transparent);
   /* Feedback */
   --danger: var(--cat-red);
   --success: var(--cat-jade);
@@ -370,6 +388,7 @@
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
   --color-focus: var(--focus);
+  --color-divider: var(--divider);
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-info: var(--info);
@@ -554,7 +573,8 @@
 @utility plate {
   position: relative;
   background-color: var(--plate);
-  box-shadow: var(--specular-soft);
+  background-image: var(--plate-sheen);
+  box-shadow: var(--plate-shadow);
   &::before {
     content: "";
     position: absolute;
@@ -578,7 +598,8 @@
 @utility plate-strong {
   position: relative;
   background-color: var(--plate-strong);
-  box-shadow: var(--specular-soft);
+  background-image: var(--plate-sheen);
+  box-shadow: var(--plate-shadow);
   &::before {
     content: "";
     position: absolute;
@@ -632,16 +653,33 @@
   }
 }
 
-/* The primary action (Find insiders, Share brief, Forward, Send). Theme tokens set the look:
-   a deep solid ember on light, tinted ember glass on dark and the board. */
+/* The primary action (Find insiders, Share brief, Forward, Send): tinted ember glass in every theme.
+   A translucent ember wash with a top sheen, a 1px ember hairline, a lit top edge, ember text.
+   It blurs what is under it (the phone tray, the field). Hover deepens the wash and the hairline;
+   press squashes on the spring (liquid). Reduced transparency: the same look as a solid fill. */
 @utility btn-primary {
   background-color: var(--primary-fill);
+  background-image: var(--primary-sheen);
   color: var(--primary-ink);
   box-shadow: var(--primary-edge);
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    -webkit-backdrop-filter: blur(12px) saturate(170%);
+    backdrop-filter: blur(12px) saturate(170%);
+  }
   &:hover:not(:disabled) {
     background-color: var(--primary-fill-hover);
+    box-shadow: var(--primary-edge-hover);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--primary-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    &:hover:not(:disabled) {
+      background-color: color-mix(in oklab, var(--primary-solid), var(--primary-ink) 8%);
+    }
   }
   @media (prefers-contrast: more) {
+    background-image: none;
     box-shadow: inset 0 0 0 2px var(--primary-ink);
   }
 }
@@ -775,6 +813,30 @@
   }
 }
 
+/* Success badge on the phone: pops in on the spring, then one soft ring goes out (once, ~0.9 s total). */
+@keyframes w-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes w-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 35%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 16px transparent;
+  }
+}
+
 @keyframes w-sheet-in {
   from {
     opacity: 0;
@@ -836,6 +898,12 @@
   .motion-toast {
     animation: w-toast-in var(--dur-spring) var(--ease-spring) both;
   }
+  /* The phone success badge: pop, then one ring (no loop). */
+  .motion-pop {
+    animation:
+      w-pop var(--dur-spring) var(--ease-spring) both,
+      w-ring 700ms var(--ease-standard) var(--dur-base) 1 both;
+  }
   /* A glass sheet settling in when the board changes phase (opacity + scale, never blur). */
   .motion-sheet {
     animation: w-sheet-in var(--dur-spring) var(--ease-spring) both;
@@ -870,7 +938,8 @@
   }
   .motion-stagger,
   .motion-toast,
-  .motion-sheet {
+  .motion-sheet,
+  .motion-pop {
     animation: none;
   }
   .motion-draw {

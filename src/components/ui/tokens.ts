@@ -97,8 +97,10 @@ export const materials = {
     fieldWarm: { rgb: "232 214 190", hex: "#e8d6be", alpha: 0.06 },
     glass: { rgb: "14 16 22", hex: "#0e1016", alpha: 0.68 },
     glassSolid: "#14161d",
-    /** Primary button: translucent ember fill and its text. */
-    primary: { fill: { rgb: "255 143 69", hex: "#ff8f45", alpha: 0.24 }, ink: "#ffd4b8" },
+    /** Primary button: tinted ember glass (fill alpha, hover alpha), its text and the reduced-transparency fill. */
+    primary: { fill: { rgb: "255 143 69", hex: "#ff8f45", alpha: 0.2 }, hoverAlpha: 0.28, ink: "#ffd4b8", solid: "#3d2a20", sheenAlpha: 0.06 },
+    /** Dark plates get no sheen fill (text on plates holds 7:1 with no headroom); light comes from the 1px top edge. */
+    plateSheenAlpha: 0,
     /** White sheen at the glass's top-left corner (its brightest point). */
     sheenAlpha: 0.035,
     /** Plate on the glass (answer cards, chips): white at this alpha. */
@@ -116,8 +118,8 @@ export const materials = {
     ],
     glass: { rgb: "255 255 255", hex: "#ffffff", alpha: 0.78 },
     glassSolid: "#fbfbfc",
-    /** Primary button: a deep solid ember with white text. */
-    primary: { fill: "#b9501a", hover: "#a84716", ink: "#ffffff" },
+    /** Primary button: tinted ember glass with deep-ember text; solid fill for reduced transparency. */
+    primary: { fill: { rgb: "240 122 42", hex: "#f07a2a", alpha: 0.14 }, hoverAlpha: 0.22, ink: "#8a3a0c", solid: "#fdece1" },
     /** Plate (answer rows, options) on the field: white at this alpha. */
     plateAlpha: 0.62,
     fieldWarm: { rgb: "196 178 150", hex: "#c4b296", alpha: 0.16 },

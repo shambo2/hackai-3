@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Disclosure, ErrorState, PathTrail } from "@/components/ui";
+import { Button, Card, Disclosure, ErrorState, Icon, PathTrail } from "@/components/ui";
 import type { MutualPage, MutualPageReady } from "@/lib/api/contracts";
 import { forwardRoute, getMutualPage, isApiError, plainError } from "@/lib/client/api";
 import { useLoad } from "@/lib/client/hooks";
@@ -69,8 +69,11 @@ export function MutualView({ token }: { token: string }) {
       <PhoneHeadline sub={mutualAskLine({ requester: d.requester.name, brand: d.brand.name, goal: d.goal, manager })}>
         Can you pass this to {d.insider.name}?
       </PhoneHeadline>
-      <Card tone="sunken" className="flex flex-col gap-3">
-        <p className="text-caption font-semibold text-ink">Why {d.insider.name}</p>
+      <Card tone="raised" className="flex flex-col gap-2 rounded-xl">
+        <p className="flex items-center gap-2 text-caption font-semibold text-ink-muted">
+          <Icon name="users" size={18} className="shrink-0" />
+          Why {d.insider.name}
+        </p>
         <p className="text-body text-ink text-pretty">{d.why}</p>
       </Card>
       <PathTrail

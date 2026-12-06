@@ -13,18 +13,22 @@ export interface QuestionOptionProps extends Omit<InputHTMLAttributes<HTMLInputE
 }
 
 /**
- * One-tap answer: a full-width 56px label wrapping a native radio, so it
- * works without JS and with the keyboard (arrow keys move within a group).
+ * One-tap answer: a full-width 56px row wrapping a native radio, so it works without JS and with
+ * the keyboard (arrow keys move within a group). Rows sit in one grouped card (QuestionGroup),
+ * split by inset hairlines, like an iOS grouped list. Tap feedback is a highlight, not a bounce;
+ * the picked row takes the ember wash and a filled check.
  */
 export function QuestionOption({ name, value, label, hint, multiple, className, disabled, ...rest }: QuestionOptionProps) {
   return (
     <label
       className={cn(
-        "plate-strong group relative flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-4 py-3",
-        "transition-[background-color,box-shadow,transform] duration-200 ease-spring active:scale-[0.985]",
-        "hover:bg-[color-mix(in_oklab,var(--ink)_6%,var(--plate-strong))]",
-        "has-[:checked]:bg-accent-soft has-[:checked]:shadow-[inset_0_0_0_2px_var(--accent)]",
-        "has-[:focus-visible]:outline-[length:var(--focus-width)] has-[:focus-visible]:outline-offset-[var(--focus-offset)] has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-solid",
+        "group relative flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3",
+        // Inset hairline above every row but the first (starts at the text, runs to the edge).
+        "not-first:before:pointer-events-none not-first:before:absolute not-first:before:top-0 not-first:before:right-0 not-first:before:left-4 not-first:before:h-px not-first:before:bg-divider not-first:before:content-['']",
+        "transition-[background-color] duration-200 ease-standard",
+        "hover:bg-[color-mix(in_oklab,var(--ink)_4%,transparent)] active:bg-[color-mix(in_oklab,var(--ink)_9%,transparent)] active:duration-75",
+        "has-[:checked]:bg-accent-soft",
+        "has-[:focus-visible]:outline-[length:var(--focus-width)] has-[:focus-visible]:-outline-offset-[var(--focus-width)] has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-solid",
         "has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50",
         className,
       )}
@@ -45,8 +49,9 @@ export function QuestionOption({ name, value, label, hint, multiple, className, 
         aria-hidden
         className={cn(
           "inline-flex size-7 shrink-0 items-center justify-center border-2 border-line-strong text-transparent",
+          "transition-[background-color,border-color,transform] duration-200 ease-spring",
           multiple ? "rounded-sm" : "rounded-full",
-          "peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink",
+          "peer-checked:scale-105 peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink",
         )}
       >
         <Icon name="check" size={16} strokeWidth={3} />
@@ -65,7 +70,7 @@ export interface QuestionGroupProps {
   className?: string;
 }
 
-/** Fieldset for one question; stack QuestionOptions inside. */
+/** Fieldset for one question: the question as a title, then its options in one grouped card. */
 export function QuestionGroup({ legend, step, description, children, error, className }: QuestionGroupProps) {
   return (
     <fieldset className={cn("flex flex-col gap-2.5", className)} aria-invalid={error ? true : undefined}>
@@ -76,7 +81,7 @@ export function QuestionGroup({ legend, step, description, children, error, clas
         <span className="block text-title font-semibold text-ink text-balance">{legend}</span>
       </legend>
       {description ? <p className="-mt-1 text-caption text-ink-muted">{description}</p> : null}
-      <div className="mt-1 flex flex-col gap-2">{children}</div>
+      <div className="plate-strong mt-1 flex flex-col overflow-hidden rounded-xl">{children}</div>
       {error ? (
         <p role="alert" className="flex items-center gap-1.5 text-caption font-medium text-danger">
           <Icon name="alert" /> {error}

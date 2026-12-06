@@ -53,19 +53,23 @@ export function PhoneMessage({
     <Card
       tone="glass"
       padding="lg"
-      className="motion-arrive flex flex-col items-start gap-3"
+      className="motion-sheet flex flex-col items-center gap-3 text-center"
       role="status"
       aria-live="polite"
       aria-busy={busy || undefined}
     >
+      {/* Success pops in with one soft ring (motion-pop); waiting and closed stay still. */}
       <span
-        className={cn("tint-bg inline-flex size-12 items-center justify-center rounded-full", tone === "success" ? "text-success" : "text-ink-muted")}
+        className={cn(
+          "tint-bg mb-2 inline-flex size-16 items-center justify-center rounded-full",
+          tone === "success" ? "motion-pop text-success" : "text-ink-muted",
+        )}
         aria-hidden
       >
-        <Icon name={icon} size={26} className={busy ? "motion-spin" : undefined} />
+        <Icon name={icon} size={32} strokeWidth={tone === "success" ? 2.5 : undefined} className={busy ? "motion-spin" : undefined} />
       </span>
       <h1 className="font-serif text-display leading-tight text-ink text-balance">{title}</h1>
-      {children ? <div className="text-body text-ink-muted text-pretty">{children}</div> : null}
+      {children ? <div className="max-w-[32ch] text-body text-ink-muted text-pretty">{children}</div> : null}
     </Card>
   );
 }

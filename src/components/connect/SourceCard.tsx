@@ -27,10 +27,11 @@ export function SourceCard({ id, title, chip, description, howTo, className, chi
       tone="default"
       padding="md"
       aria-labelledby={id}
-      className={cn("flex min-w-0 flex-col gap-4", className)}
+      className={cn("flex min-w-0 flex-col gap-4 rounded-xl", className)}
       data-testid={rest["data-testid"]}
     >
-      <div className="flex flex-col gap-1">
+      {/* Header band: title, honesty chip and one line, set off by a full-bleed hairline. */}
+      <div className="-mx-4 flex flex-col gap-1 border-b border-divider px-4 pb-4 sm:-mx-5 sm:px-5">
         {/* Same row height with or without a chip, so the descriptions line up across a row. */}
         <div className="flex min-h-8 items-center gap-x-3">
           <h3 id={id} className="min-w-0 text-lead font-semibold text-ink text-balance">
