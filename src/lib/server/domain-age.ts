@@ -317,6 +317,6 @@ export function domainFlagWords(f: DomainAgeFact): { claim: string; reason: stri
   const when = f.ageDays === 0 ? "today" : `${ageWords(f.ageDays)} ago`;
   const reason = f.young
     ? `${f.domain} was registered ${when}, on ${f.registeredAt.slice(0, 10)}. A brand-new domain is a common sign of a fake offer.`
-    : `${f.domain} was registered on ${f.registeredAt.slice(0, 10)}, ${ageWords(f.ageDays)} ago. An old domain doesn't prove who sent the offer.`;
+    : `${f.domain} was registered on ${f.registeredAt.slice(0, 10)}, ${ageWords(f.ageDays)} ago. Its age alone doesn't prove who sent the offer.`;
   return { claim, reason };
 }

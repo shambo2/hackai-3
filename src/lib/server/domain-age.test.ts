@@ -293,7 +293,7 @@ describe("wording", () => {
     expect(f.fact.fact).toBe("old-brand.com was registered on 1997-09-15 (29 years before this offer).");
     expect(domainFlagWords(f)).toEqual({
       claim: "Offer links to the domain old-brand.com",
-      reason: "old-brand.com was registered on 1997-09-15, 29 years ago. An old domain doesn't prove who sent the offer.",
+      reason: "old-brand.com was registered on 1997-09-15, 29 years ago. Its age alone doesn't prove who sent the offer.",
     });
   });
 

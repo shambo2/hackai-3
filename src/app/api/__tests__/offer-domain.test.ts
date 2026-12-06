@@ -117,7 +117,7 @@ describe("offer check: domain registration line", () => {
     const text = "Apply at https://www.old-brand.com/creators for a $900 reel.";
     const [, line] = await submitOffer(env.db, checkId, text, () => NOW, { domainLookup: { fetchImpl } });
     expect(line).toMatchObject({ claim: "Offer links to the domain old-brand.com", status: "unverified" });
-    expect(line.reason).toBe("old-brand.com was registered on 1997-09-15, 29 years ago. An old domain doesn't prove who sent the offer.");
+    expect(line.reason).toBe("old-brand.com was registered on 1997-09-15, 29 years ago. Its age alone doesn't prove who sent the offer.");
     await submitOffer(env.db, checkId, text, () => NOW, { domainLookup: { fetchImpl } });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
