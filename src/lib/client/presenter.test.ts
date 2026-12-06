@@ -13,12 +13,20 @@ describe("presenter gate on the client", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("asks once per page load and throws the same unauthorized error a 401 would", async () => {
+  it("shares one request between calls made together and throws the same unauthorized error a 401 would", async () => {
     fetchMock.mockResolvedValue(json({ unlocked: false }));
-    await expect(requirePresenter()).rejects.toMatchObject({ code: "unauthorized", status: 401 });
-    await expect(requirePresenter()).rejects.toMatchObject({ code: "unauthorized" });
+    const [a, b] = await Promise.allSettled([requirePresenter(), requirePresenter()]);
+    expect(a).toMatchObject({ status: "rejected", reason: { code: "unauthorized", status: 401 } });
+    expect(b).toMatchObject({ status: "rejected", reason: { code: "unauthorized" } });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0][0])).toContain("/api/admin/session");
+  });
+
+  it("does not keep a locked answer: unlocking without a reload is seen on the next call", async () => {
+    fetchMock.mockResolvedValueOnce(json({ unlocked: false })).mockResolvedValueOnce(json({ unlocked: true }));
+    await expect(requirePresenter()).rejects.toMatchObject({ code: "unauthorized" });
+    await expect(requirePresenter()).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("lets the call through when unlocked", async () => {

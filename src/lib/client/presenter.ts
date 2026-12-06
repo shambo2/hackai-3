@@ -1,8 +1,9 @@
 /**
- * Is the presenter session unlocked in this browser? Asked once per page load (GET
- * /api/admin/session, always 200). The /connect presenter-only calls check it first and throw
- * the same "unauthorized" error a 401 would, without the request, so a locked page logs no
- * failed requests in the console. Unlocking happens on /admin, so a reload picks it up.
+ * Is the presenter session unlocked in this browser? Asks GET /api/admin/session (always 200).
+ * The /connect presenter-only calls check it first and throw the same "unauthorized" error a 401
+ * would, without the request, so a locked page logs no failed requests in the console.
+ * Calls made at the same time share one request, but the answer is not kept: unlocking on /admin
+ * and coming back (client-side navigation, no reload) must see the new state.
  */
 import { API_PATHS, type AdminSessionStatus } from "@/lib/api/contracts";
 import { ApiRequestError, USE_FIXTURE, requestJson } from "./api";
@@ -16,7 +17,10 @@ export function presenterUnlocked(): Promise<boolean> {
     // Only an explicit "false" skips the call; anything else lets the real call decide.
     .then((r) => r.unlocked !== false)
     // Unknown: let the real call decide (it may 401, as before).
-    .catch(() => true);
+    .catch(() => true)
+    .finally(() => {
+      unlocked = null;
+    });
   return unlocked;
 }
 
@@ -25,7 +29,7 @@ export async function requirePresenter(): Promise<void> {
   if (!(await presenterUnlocked())) throw new ApiRequestError("unauthorized", LOCKED_MESSAGE, 401);
 }
 
-/** Test hook: forget the cached answer. */
+/** Test hook: drop a request still in flight. */
 export function resetPresenterCache(): void {
   unlocked = null;
 }

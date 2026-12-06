@@ -266,7 +266,7 @@ describe("Gmail (F13) wording", () => {
     const fetchMock = vi.fn(async () => Response.json({ configured: false, lastImport: null, calendarImport: null }));
     vi.stubGlobal("fetch", fetchMock);
     await expect(getGmailStatus()).resolves.toEqual({ configured: false, lastImport: null, calendarImport: null });
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain(API_PATHS.connectGmail);
+    expect(String((fetchMock.mock.calls.at(-1) as unknown[])[0])).toContain(API_PATHS.connectGmail);
   });
 });
 
