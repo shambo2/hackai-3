@@ -1,9 +1,7 @@
 <div align="center">
   <!-- TODO(screenshot): docs/images/header.png (the final glass UI board, 1920x1080 crop). Uncomment once the file exists:
-  <img src="./docs/images/header.png" alt="[NAME]: reach any brand through the creators who've already worked with it" width="100%"/>
+  <img src="./docs/images/header.png" alt="Parrha: reach any brand through the creators who've already worked with it" width="100%"/>
   -->
-  <!-- The product name is not final. Replace every [NAME] in this file once it is picked.
-       In the app, the name lives only in src/config/brand.ts (BRAND.name). -->
 
   [![Next.js](https://img.shields.io/badge/Next.js-16-000000)](https://nextjs.org/)
   [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6)](https://www.typescriptlang.org/)
@@ -19,11 +17,11 @@
 
 ## 🧭 Overview
 
-**[NAME] finds the creators who have already worked with a brand, the warmest path to each of them through people you know, and turns their one-tap answers into a negotiation brief where every line cites its source.**
+**Parrha finds the creators who have already worked with a brand, the warmest path to each of them through people you know, and turns their one-tap answers into a negotiation brief where every line cites its source.**
 
-> *A creator with 20K followers gets a paid reel offer from Lumen Skincare. [NAME] finds three creators with invoices, emails or posts tying them to Lumen, and a path to each through friends. One judge in the room forwards the ask from a phone; another taps "$1,500-$2,000" and Send. One route goes quiet and reroutes on its own, and a late answer says the agency paid 97 days late. The brief says what to ask for, who to contact and what to watch for, each line cited. The offer she pasted comes back with two claims contradicted: a reply domain registered 9 days ago that isn't Lumen's, and a $149 starter-kit fee.*
+> *A creator with 20K followers gets a paid reel offer from Lumen Skincare. Parrha finds three creators with invoices, emails or posts tying them to Lumen, and a path to each through friends. One judge in the room forwards the ask from a phone; another taps "$1,500-$2,000" and Send. One route goes quiet and reroutes on its own, and a late answer says the agency paid 97 days late. The brief says what to ask for, who to contact and what to watch for, each line cited. The offer she pasted comes back with two claims contradicted: a reply domain registered 9 days ago that isn't Lumen's, and a $149 starter-kit fee.*
 
-Big creators have managers who know what a brand pays, how slowly it pays and which agency is real. Small creators have each other, but they rarely know which friend of a friend has already been paid by that brand. [NAME] finds that person and the friend who can get you to them.
+Big creators have managers who know what a brand pays, how slowly it pays and which agency is real. Small creators have each other, but they rarely know which friend of a friend has already been paid by that brand. Parrha finds that person and the friend who can get you to them.
 
 ### Why it's different
 
