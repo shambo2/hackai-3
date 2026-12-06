@@ -107,28 +107,39 @@ if ($Tunnel -eq 'quick') {
   $cfArgs = @('tunnel', '--no-autoupdate')
   if ($TunnelProtocol -ne 'auto') { $cfArgs += @('--protocol', $TunnelProtocol) }
   $cfArgs += @('--url', "http://localhost:$Port")
-  $tp = Start-Process -FilePath $cloudflared -ArgumentList $cfArgs -WindowStyle Hidden -PassThru `
-    -RedirectStandardOutput $tOut -RedirectStandardError $tErr
-  $tunnelPid = $tp.Id
-  Write-Host 'Waiting for the quick tunnel URL (up to 40 s)...'
+  # Cloudflare sometimes refuses a new quick tunnel (429 "Tunnelstore request failed"); a
+  # retry a few seconds later usually works, so try up to 3 times before giving up.
   $found = $null
-  $deadline = (Get-Date).AddSeconds(40)
-  while (-not $found -and (Get-Date) -lt $deadline) {
-    Start-Sleep -Milliseconds 500
-    foreach ($f in @($tErr, $tOut)) {
-      if (Test-Path $f) {
-        $txt = Get-Content -Raw -LiteralPath $f -ErrorAction SilentlyContinue
-        if ($txt) {
-          $m = [regex]::Match($txt, 'https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com')
-          if ($m.Success) { $found = $m.Value }
+  $tries = 3
+  for ($try = 1; $try -le $tries -and -not $found; $try++) {
+    if ($try -gt 1) {
+      $wait = 5 * $try
+      Write-Status WARN "no tunnel URL on try $($try - 1) of $tries; retrying in $wait s"
+      Start-Sleep -Seconds $wait
+    }
+    foreach ($f in @($tOut, $tErr)) { if (Test-Path $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } }
+    $tp = Start-Process -FilePath $cloudflared -ArgumentList $cfArgs -WindowStyle Hidden -PassThru `
+      -RedirectStandardOutput $tOut -RedirectStandardError $tErr
+    $tunnelPid = $tp.Id
+    Write-Host "Waiting for the quick tunnel URL (up to 40 s, try $try of $tries)..."
+    $deadline = (Get-Date).AddSeconds(40)
+    while (-not $found -and (Get-Date) -lt $deadline) {
+      Start-Sleep -Milliseconds 500
+      foreach ($f in @($tErr, $tOut)) {
+        if (Test-Path $f) {
+          $txt = Get-Content -Raw -LiteralPath $f -ErrorAction SilentlyContinue
+          if ($txt) {
+            $m = [regex]::Match($txt, 'https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com')
+            if ($m.Success) { $found = $m.Value }
+          }
         }
       }
+      if ($tp.HasExited) { break }
     }
-    if ($tp.HasExited) { break }
+    if (-not $found -and -not $tp.HasExited) { Stop-Process -Id $tp.Id -Force -ErrorAction SilentlyContinue }
   }
   if (-not $found) {
-    Write-Status FAIL "no trycloudflare URL. See $tErr. Fallback: .\scripts\demo\start-demo.ps1 -Tunnel lan -SkipBuild -SkipSeed"
-    if (-not $tp.HasExited) { Stop-Process -Id $tp.Id -Force }
+    Write-Status FAIL "no trycloudflare URL after $tries tries. See $tErr. Fallback: .\scripts\demo\start-demo.ps1 -Tunnel lan -SkipBuild -SkipSeed"
     exit 1
   }
   $publicUrl = $found
