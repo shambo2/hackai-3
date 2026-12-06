@@ -26,6 +26,7 @@ export const YOUNG_DOMAIN_DAYS = 90;
 export const DOMAIN_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 export const DOMAIN_ERROR_TTL_MS = 10 * 60 * 1000;
 export const DOMAIN_FACT_SOURCE = "domain registration record";
+export const RDAP_USER_AGENT = "domain-age-lookup/1.0";
 const MAX_REDIRECTS = 2;
 const MAX_BODY_CHARS = 512 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -168,7 +169,8 @@ async function fetchRegistration(domain: string, fetchImpl: FetchLike, signal: A
       method: "GET",
       redirect: "manual",
       signal,
-      headers: { accept: "application/rdap+json, application/json" },
+      // rdap.org (Cloudflare) answers 403 to a request with no User-Agent; a generic one, no app name.
+      headers: { accept: "application/rdap+json, application/json", "user-agent": RDAP_USER_AGENT },
     });
     if (res.status >= 300 && res.status < 400) {
       const next = safeRedirect(res.headers.get("location"), url);

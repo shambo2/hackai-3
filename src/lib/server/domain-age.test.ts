@@ -16,6 +16,7 @@ import {
   lookupOfferDomains,
   normalizeDomain,
   rdapUrl,
+  RDAP_USER_AGENT,
   registrationDate,
   type FetchLike,
 } from "./domain-age";
@@ -194,6 +195,15 @@ describe("lookup, timeout and cache", () => {
       fact: "brandname-collabs.com was registered on 2026-11-20 (16 days before this offer).",
       source: "domain registration record",
     });
+  });
+
+  it("sends a User-Agent and the RDAP accept header (rdap.org answers 403 without a User-Agent)", async () => {
+    const { fn } = rdapFetch(daysBefore(16));
+    await lookupOfferDomains(db, "a@ua-check.com", { fetchImpl: fn, now: NOW });
+    const headers = fn.mock.calls[0][1].headers as Record<string, string>;
+    expect(headers["user-agent"]).toBe(RDAP_USER_AGENT);
+    expect(headers.accept).toMatch(/application\/rdap\+json/);
+    expect(fn.mock.calls[0][1].redirect).toBe("manual");
   });
 
   it("a timeout skips quietly within the budget and is not retried", async () => {
