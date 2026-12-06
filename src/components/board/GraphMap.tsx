@@ -23,7 +23,7 @@ import { edgePath, mapLabel, placeNodes, routeLayout, type MapEdge, type MapNode
 
 /** Size scale from the panel width: 1 at a big projector map, smaller in a narrow side view. */
 function scaleFor(w: number) {
-  return w >= 1000 ? 1.15 : w >= 760 ? 1 : w >= 560 ? 0.9 : 0.8;
+  return w >= 1000 ? 1.15 : w >= 680 ? 1.05 : w >= 500 ? 0.92 : 0.82;
 }
 
 const RADIUS = { you: 18, insider: 15, mutual: 12, brand: 17 } as const;
@@ -100,7 +100,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
   if (!size) return <div ref={wrapRef} className="absolute inset-0" aria-hidden />;
 
   const k = scaleFor(size.w);
-  const fs = Math.round(18 * k);
+  const fs = Math.round(19 * k);
   const r = (role: MapNode["role"]) => RADIUS[role] * k;
   const labelOf = (n: MapNode) => mapLabel(n.name, n.role === "mutual" ? "mutual" : n.role, manager);
   const brandNode = layout.nodes.find((n) => n.role === "brand");
@@ -111,16 +111,22 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     // A label above (people between, the brand) and below (you, insiders): room for one line each side.
     top: r("insider") + gap + fs + 12,
     bottom: r("insider") + gap + fs + 48,
-    maxLaneGap: 190 * k,
+    // The calm side view (brief ready) keeps the lanes closer, with more air around the map.
+    maxLaneGap: (closed ? 150 : 190) * k,
   });
 
+  const youId = layout.nodes[0]?.id;
+  // The brand's name sits clear of the insider beside it: above when a person shares the middle lane
+  // (odd lane count), below when the middle is empty (even), where the nearest names are further off.
+  const brandAbove = layout.lanes % 2 === 1;
   const glide = reduced ? undefined : `transform ${motion.duration.path}ms ${motion.easing.standard}`;
 
   return (
     <div ref={wrapRef} className="absolute inset-0" aria-hidden>
       <svg width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} className="block overflow-visible font-sans">
         <defs>
-          <filter id="map-glow" x="-20%" y="-50%" width="140%" height="200%">
+          {/* User-space region: a straight path has a zero-height box, which would clip a box-relative filter to nothing. */}
+          <filter id="map-glow" filterUnits="userSpaceOnUse" x={0} y={0} width={size.w} height={size.h}>
             <feGaussianBlur stdDeviation={5} result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -137,7 +143,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
               <Edge
                 key={e.id}
                 id={e.id}
-                d={edgePath(a, b)}
+                d={edgePath(a, b, e.kind === "brand" ? "late" : e.from === youId ? "early" : "mid")}
                 stroke={strokeFor(e.status, e.kind, closed)}
                 particles={!reduced && !closed && e.kind === "hop" && e.status === "forwarded"}
                 hop={e.hop}
@@ -154,7 +160,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
             const rad = r(n.role);
             const color = nodeColor(n, closed);
             const quiet = n.status === "rerouted";
-            const above = n.role === "mutual" || n.role === "brand";
+            const above = n.role === "mutual" || (n.role === "brand" && brandAbove);
             const label = labelOf(n);
             return (
               <g

@@ -141,18 +141,21 @@ function BoardShell({ children }: { children: React.ReactNode }) {
  */
 function Header({ context, headline, subline, strip, aside }: { context: React.ReactNode; headline: React.ReactNode; subline: React.ReactNode; strip: React.ReactNode; aside: React.ReactNode }) {
   return (
-    <header className="flex shrink-0 flex-col-reverse items-start justify-between gap-x-8 gap-y-3 lg:flex-row">
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <h1 className="text-title font-semibold leading-tight tracking-[-0.02em] text-ink text-balance lg:line-clamp-1">{headline}</h1>
-        <p className="text-body text-ink-muted text-pretty lg:line-clamp-1">
-          <span className="font-medium text-ink">{context}</span>
-          <span aria-hidden> · </span>
-          {subline}
-        </p>
-        {strip}
+    <header className="flex shrink-0 flex-col gap-2">
+      <div className="flex flex-col-reverse items-start justify-between gap-x-8 gap-y-3 lg:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <h1 className="text-title font-semibold leading-tight tracking-[-0.02em] text-ink text-balance lg:line-clamp-1">{headline}</h1>
+          <p className="text-body text-ink-muted text-pretty lg:line-clamp-1">
+            <span className="font-medium text-ink">{context}</span>
+            <span aria-hidden> · </span>
+            {subline}
+          </p>
+        </div>
+        {/* min-h-11: the Done + Share brief pair is as tall as the live capsule, so the title never shifts at the close. */}
+        <div className="flex min-h-11 shrink-0 items-center gap-3">{aside}</div>
       </div>
-      {/* min-h-11: the Done + Share brief pair is as tall as the live capsule, so the title never shifts at the close. */}
-      <div className="flex min-h-11 shrink-0 items-center gap-3">{aside}</div>
+      {/* The strip gets the full width, so every step fits on its one line. */}
+      {strip}
     </header>
   );
 }
@@ -293,7 +296,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
   useGrowOnly(pathsCard, `${desktop}:${shortScreen}:${hasNews}`);
 
   // Space follows the moment: the map leads until the brief is ready, then the brief leads.
-  const mapBasis = brief.ready ? (closeWide ? "lg:basis-[32%] lg:py-6" : "lg:basis-[38%] lg:py-10 lg:pl-2") : "lg:basis-[58%]";
+  const mapBasis = brief.ready ? (closeWide ? "lg:basis-[36%] lg:py-6" : "lg:basis-[38%] lg:py-10 lg:pl-2") : "lg:basis-[58%]";
 
   return (
     <BoardShell>

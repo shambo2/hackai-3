@@ -113,8 +113,12 @@ describe("placeNodes", () => {
 });
 
 describe("edgePath", () => {
-  it("is straight on one lane and an S between lanes", () => {
-    expect(edgePath({ x: 0, y: 10 }, { x: 100, y: 10 })).toBe("M 0 10 L 100 10");
+  it("is an even S by default (flat control points make a straight line on one lane)", () => {
+    expect(edgePath({ x: 0, y: 10 }, { x: 100, y: 10 })).toBe("M 0 10 C 50 10 50 10 100 10");
     expect(edgePath({ x: 0, y: 0 }, { x: 100, y: 50 })).toBe("M 0 0 C 50 0 50 50 100 50");
+  });
+  it("bends early from you and late into the brand, flat at the person's end", () => {
+    expect(edgePath({ x: 0, y: 0 }, { x: 100, y: 50 }, "early")).toBe("M 0 0 C 30 0 30 50 62 50 L 100 50");
+    expect(edgePath({ x: 0, y: 0 }, { x: 100, y: 50 }, "late")).toBe("M 0 0 L 38 0 C 70 0 70 50 100 50");
   });
 });

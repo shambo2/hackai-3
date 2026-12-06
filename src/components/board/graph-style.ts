@@ -232,10 +232,25 @@ export function placeNodes(layout: MapLayout, w: number, h: number, pad: FramePa
   return out;
 }
 
-/** A smooth left-to-right curve between two points (an S when the lanes differ, straight when not). */
-export function edgePath(a: { x: number; y: number }, b: { x: number; y: number }): string {
+/**
+ * A left-to-right line between two points. `early` bends right after the start and runs flat into
+ * the end (you fanning out to the first people); `late` runs flat out of the start and bends near
+ * the end (insiders fanning in to the brand); `mid` is an even S. Flat ends keep the lines off the
+ * names above and below each person. Same command structure per kind, so a lane change can glide.
+ */
+export function edgePath(a: { x: number; y: number }, b: { x: number; y: number }, bend: "early" | "late" | "mid" = "mid"): string {
   const r = (v: number) => Math.round(v * 10) / 10;
-  if (Math.abs(a.y - b.y) < 0.5) return `M ${r(a.x)} ${r(a.y)} L ${r(b.x)} ${r(b.y)}`;
-  const mx = (a.x + b.x) / 2;
+  const dx = b.x - a.x;
+  if (bend === "early") {
+    const c = a.x + dx * 0.3;
+    const e = a.x + dx * 0.62;
+    return `M ${r(a.x)} ${r(a.y)} C ${r(c)} ${r(a.y)} ${r(c)} ${r(b.y)} ${r(e)} ${r(b.y)} L ${r(b.x)} ${r(b.y)}`;
+  }
+  if (bend === "late") {
+    const st = a.x + dx * 0.38;
+    const c = a.x + dx * 0.7;
+    return `M ${r(a.x)} ${r(a.y)} L ${r(st)} ${r(a.y)} C ${r(c)} ${r(a.y)} ${r(c)} ${r(b.y)} ${r(b.x)} ${r(b.y)}`;
+  }
+  const mx = a.x + dx / 2;
   return `M ${r(a.x)} ${r(a.y)} C ${r(mx)} ${r(a.y)} ${r(mx)} ${r(b.y)} ${r(b.x)} ${r(b.y)}`;
 }
