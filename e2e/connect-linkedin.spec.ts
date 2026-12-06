@@ -51,8 +51,17 @@ for (const vp of [
     // Lumen (the demo's brand) first, then its agency, then the rest.
     await expect(result.getByRole("listitem")).toHaveText([/^Lumen Skincare/, /^Glow Agency/, /^Kettle & Crumb/]);
     await expect(result.getByText("Most common title words: Manager (9), Marketing (3), Partnerships (3)")).toBeVisible();
-    const head = await result.getByRole("heading", { name: "You know 3 people at brands in the network" }).boundingBox();
-    const chip = await result.getByText("sample file", { exact: true }).boundingBox();
+    // Both boxes read in one frame: the result scrolls into view smoothly, so two separate reads
+    // can land at different scroll positions.
+    await expect(result.getByText("sample file", { exact: true })).toBeVisible();
+    const [head, chip] = await result.evaluate((el) => {
+      const box = (n: Element | null | undefined) => {
+        const r = n?.getBoundingClientRect();
+        return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+      };
+      const chipEl = [...el.querySelectorAll("*")].find((n) => n.children.length === 0 && n.textContent?.trim() === "sample file");
+      return [box(el.querySelector("h2, h3, h4, [role=heading]")), box(chipEl?.closest("span, div") ?? chipEl)];
+    });
     if (vp.name === "1920") {
       // Projector: the chip sits beside the headline, not under it.
       expect(head && chip && chip.x >= head.x + head.width && chip.y < head.y + head.height).toBe(true);
