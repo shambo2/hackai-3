@@ -146,3 +146,6 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - lumen-regression fingerprint flake fixed in the test (nanoid ids ending in "-").
 - Follow-up small PRs after merge: fix/manager-brief-latest, fix/manager-cite-excerpts. Then llm:warm on the demo DB, golden re-save, Lumen re-run with a phone join.
 - fix/manager-brief-latest-v2 (Full tier: prompt bump + synthesis input): qa final PASS@69b601b (880 tests, build, e2e x3 14/14, new API-level test managers-brief-latest.qa.test.ts); security PASS@69b601b (1 LOW: test printed briefs, now behind QA_PRINT); merge review round 1 REQUEST_CHANGES (docs only, fixed). 14 manager warm keys change; re-warm after merge (31 jobs).
+
+## LinkedIn connections (branch fix/linkedin-connections, Full tier)
+- POST /api/connect/linkedin + /connect "LinkedIn connections" section with "Try a sample file". Evidence only (app_state), no graph change; lumen-regression unchanged. Gates pending.
