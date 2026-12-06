@@ -15,7 +15,7 @@ import type {
   RouteHop,
   TargetBrand,
 } from "@/lib/api/contracts";
-import { ageInDays, decayFactor, formatFollowers, insiderScores, type InsiderScore } from "@/lib/graph";
+import { ageInDays, classifyRedFlag, decayFactor, formatFollowers, insiderScores, type InsiderScore } from "@/lib/graph";
 import { loadAllEvidenceInputs, loadTargetBrandIds } from "@/lib/db/graph-input";
 import { clipText, FIELD_CAPS } from "@/lib/db/field-caps";
 import type { Db } from "@/lib/db/open";
@@ -259,10 +259,11 @@ export function answerView(db: Db, a: AnswerRow, route: RouteRow, opts: { live: 
     rateRange: clipText(a.rate_range, CAP.rateRange),
     daysToPay: a.days_to_pay,
     daysToPayLabel: clipText(a.days_to_pay_label, CAP.daysToPayLabel),
-    contact: clipText(a.contact, CAP.contact),
+    // Free text a person typed: never an email address or phone number on the board (boardSafeText).
+    contact: clipText(boardSafeText(a.contact), CAP.contact),
     ...(a.again ? { again: a.again } : {}),
-    redFlags: clipText(a.red_flags, CAP.redFlags),
-    note: clipText(a.note, CAP.note),
+    redFlags: clipText(boardSafeText(a.red_flags), CAP.redFlags),
+    note: clipText(boardSafeText(a.note), CAP.note),
     ...managerAnswerFields(a),
     createdAt: opts.createdAt ?? a.created_at,
     live: opts.live,
@@ -289,12 +290,163 @@ function whenLabel(iso: string, now: Date): string {
 }
 
 /**
+ * One red_flags text -> one flag per sentence or list item, so "Charged a $299 upfront fee.
+ * Took a 30% cut of self-found deals." counts as two kinds, not one. Same separators as the
+ * graph (, ; newline) plus sentence ends; a trailing period is dropped. Words are unchanged.
+ * (Lives here so the excerpt and the /managers stats split the same way; managers.ts re-exports it.)
+ */
+export function splitRedFlagText(text: string | null): string[] {
+  if (!text) return [];
+  return text
+    .split(/(?<=[.!?])\s+|[;\n]|,(?!\d{3}\b)/)
+    .map((s) => s.trim().replace(/\.$/, "").trim())
+    .filter((s) => s.length > 0);
+}
+
+const EMAIL_RE = /[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[a-z]{2,}/gi;
+// A digit run with optional separators (space ( ) . / - and the en dash); it may open with "+",
+// "(" or "(+" ("(416) 555-0199", "(+1) 416 555 0199") and never starts inside a number. Glued
+// text before it ("phone-416-555-0199", "ref-4165550199") does not exempt it.
+const PHONE_RE = /(?<![\d+(])(?:\(\+|[+(])?\d[\d\s()./–-]{5,}\d/g;
+// Dates and year ranges inside a run are not phone digits: ISO ("2026-03-15"), slashed
+// ("2026/03/15", "03/15/2026") and year ranges ("2024 - 2025", "2024-2025", "2024–2025"), only when
+// the years look like years (19xx/20xx), so "2345-6789" is still a phone number.
+const DATE_TOKEN_RE =
+  /(?<!\d)(?:(?:19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}\/\d{1,2}\/(?:19|20)\d{2}|(?:19|20)\d{2}\s*[-/–]\s*(?:19|20)\d{2})(?!\d)/g;
+/** A run is a phone number when 7+ digits are left once its dates and year ranges are set aside. */
+const hasPhoneDigits = (m: string) => (m.replace(DATE_TOKEN_RE, " ").match(/\d/g)?.length ?? 0) >= 7;
+const EMAIL_HIDDEN = "(email hidden)";
+const PHONE_HIDDEN = "(phone hidden)";
+
+/**
+ * Replace email addresses and phone numbers (7+ digits) with a visible placeholder ("(email
+ * hidden)", "(phone hidden)"), or with nothing when `placeholders` is false, then tidy spacing.
+ */
+function withoutContactDetails(s: string, placeholders = true): string {
+  const email = placeholders ? ` ${EMAIL_HIDDEN} ` : " ";
+  const phone = placeholders ? ` ${PHONE_HIDDEN} ` : " ";
+  return s
+    .replace(EMAIL_RE, email)
+    .replace(PHONE_RE, (m) => (hasPhoneDigits(m) ? phone : m))
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/\(\s+/g, "(")
+    .replace(/\s+\)/g, ")")
+    .trim();
+}
+
+function hasContactDetails(s: string): boolean {
+  EMAIL_RE.lastIndex = 0;
+  if (EMAIL_RE.test(s)) return true;
+  return (s.match(PHONE_RE) ?? []).some(hasPhoneDigits);
+}
+
+/**
+ * Board text (answer note, contact, red flags) with each email address or phone number replaced by
+ * "(email hidden)" / "(phone hidden)", so the projector never shows one and the sentence still
+ * reads. Text without either comes back byte-identical (seeded Lumen notes stay unchanged).
+ */
+export function boardSafeText(s: string | null | undefined): string | null {
+  if (s == null) return null;
+  if (!hasContactDetails(s)) return s;
+  return withoutContactDetails(s);
+}
+
+// The brief's amount regex (MONEY_RE in src/lib/llm/demo-managers.ts, not exported there): a
+// "Flagged: upfront fee $299" excerpt shows the same amounts the brief's fee line prints.
+const MONEY_RE = /\$\s?\d[\d,]*/g;
+
+/** Dollar amounts in a text, "$" plus digits and commas only (no free text), in order, deduped. */
+function dollarAmounts(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.match(MONEY_RE) ?? []) {
+    const a = m.replace(/\s/g, "").replace(/,+$/, "");
+    if (/^\$\d[\d,]*$/.test(a) && !out.includes(a)) out.push(a);
+  }
+  return out;
+}
+
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** Fixed label per counted red-flag kind; "other" has none (free text never reaches an excerpt). */
+const FLAG_EXCERPT_LABEL: Partial<Record<NonNullable<ReturnType<typeof classifyRedFlag>>, string>> = {
+  upfront_fee: "upfront fee",
+  cut_of_own_deals: "cut of own deals",
+  long_exclusive: "long lock-in",
+};
+
+/**
+ * The red flags on a (seeded) manager answer, as fixed labels only: each flag classifyRedFlag
+ * counts, deduped, in order, e.g. "upfront fee $299, cut of own deals, long lock-in". Free text and
+ * "other" never show. The one thing taken from the text is a dollar amount ("$" and digits only),
+ * added to the upfront-fee label: every amount in the client's flags, as the brief's fee line
+ * reads them all (demo-managers amounts()), so each amount that line prints shows in a cited
+ * excerpt. Null when there is no counted flag.
+ */
+export function managerFlagsExcerpt(redFlags: string | null | undefined): string | null {
+  const kept: string[] = [];
+  for (const f of splitRedFlagText(redFlags ?? null)) {
+    const kind = classifyRedFlag(f);
+    const label = kind ? FLAG_EXCERPT_LABEL[kind] : undefined;
+    if (label && !kept.includes(label)) kept.push(label);
+  }
+  if (!kept.length) return null;
+  const fee = kept.indexOf(FLAG_EXCERPT_LABEL.upfront_fee as string);
+  const amounts = dollarAmounts(withoutContactDetails(redFlags ?? "", false));
+  if (fee >= 0 && amounts.length) kept[fee] = `${kept[fee]} ${amounts.join(" and ")}`;
+  return kept.join(", ");
+}
+
+/** Roles a contact may name, longest first; only these words ever reach an excerpt. */
+const CONTACT_ROLES = [
+  "partnerships team",
+  "account manager",
+  "account team",
+  "talent manager",
+  "talent lead",
+  "talent team",
+  "booking team",
+  "founder",
+  "manager",
+  "owner",
+  "agent",
+] as const;
+const CONTACT_CHANNELS: readonly [RegExp, string][] = [
+  [/\be-?mail\b/i, "by email"],
+  [/\b(phone|call|tel)\b/i, "by phone"],
+  [/\b(text|sms)\b/i, "by text"],
+  [/\b(dm|instagram|ig)\b/i, "by DM"],
+];
+
+/**
+ * The contact a client named, as a fixed role phrasing only: "their <role>" plus the channel if
+ * named ("their talent lead, by email"). Anything else (an address, a name, free text) reads
+ * "shared a contact". Null when the field is empty.
+ */
+export function managerContactExcerpt(contact: string | null | undefined): string | null {
+  const raw = contact?.trim();
+  if (!raw) return null;
+  // Addresses and numbers dropped outright: a placeholder's word ("email") must not read as a channel.
+  const text = withoutContactDetails(raw, false).toLowerCase();
+  // Whole words only: " talent lead " in " their talent lead by email ".
+  const words = ` ${text.replace(/[^a-z]+/g, " ").trim()} `;
+  const role = CONTACT_ROLES.find((r) => words.includes(` ${r} `));
+  if (!role) return "shared a contact";
+  const channel = CONTACT_CHANNELS.find(([re]) => re.test(text))?.[1];
+  return channel ? `their ${role}, ${channel}` : `their ${role}`;
+}
+
+/**
  * Excerpt for a manager client's answer, built by code from the tapped fields (never the free-text
  * note), e.g. "Cut: 15-19% · Contract: 6 months · Leaving: 30 days notice, no fee · Would sign
- * again: yes · Got paid deals: yes".
+ * again: yes · Got paid deals: yes · Flagged: upfront fee · Contact: their talent lead, by email".
+ * Flags and contact are fixed labels only (managerFlagsExcerpt, managerContactExcerpt).
  * Empty string when none of the fields is set.
  */
-export function managerAnswerExcerpt(a: Pick<AnswerRow, "commission_range" | "contract_length" | "exit_terms" | "again" | "deals_came_in">): string {
+export function managerAnswerExcerpt(
+  a: Pick<AnswerRow, "commission_range" | "contract_length" | "exit_terms" | "again" | "deals_came_in"> &
+    Partial<Pick<AnswerRow, "red_flags" | "contact">>,
+): string {
   const parts: string[] = [];
   const add = (label: string, v: string | null | undefined) => {
     if (v && v.trim()) parts.push(`${label}: ${v.trim()}`);
@@ -304,20 +456,25 @@ export function managerAnswerExcerpt(a: Pick<AnswerRow, "commission_range" | "co
   // The client's own tap on how leaving went (not the contract's terms): "Had to pay to leave"
   // reads "Leaving: had to pay to leave".
   const exit = a.exit_terms?.trim();
-  add("Leaving", exit ? exit.charAt(0).toLowerCase() + exit.slice(1) : null);
+  add("Leaving", exit ? lowerFirst(exit) : null);
   add("Would sign again", a.again);
   add("Got paid deals", a.deals_came_in);
+  // The flags the /managers stats and the brief count, so a cited answer shows the fee it backs.
+  add("Flagged", managerFlagsExcerpt(a.red_flags));
+  add("Contact", managerContactExcerpt(a.contact));
   return parts.join(" · ");
 }
 
 function answerExcerpt(a: AnswerRow, isManager: boolean): string {
   // A manager answer's excerpt is the tapped fields only, never the free-text note: "" if none.
   if (isManager) return managerAnswerExcerpt(a);
-  if (a.note?.trim()) return a.note.trim();
+  // Same email/phone strip as the board feed (boardSafeText); other text is unchanged.
+  const note = boardSafeText(a.note?.trim());
+  if (note) return note;
   const parts = [
     a.rate_range,
     a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} days` : null),
-    a.contact,
+    boardSafeText(a.contact),
   ].filter((x): x is string => Boolean(x && x.trim()));
   if (a.again) parts.push(`would work again: ${a.again}`);
   return parts.join(" · ");
@@ -427,7 +584,11 @@ export function citationSource(db: Db, checkId: string | null, id: string, now: 
   }
   const e = db.prepare("SELECT * FROM evidence WHERE id = ? AND source = 'seed'").get(id) as EvidenceRow | undefined;
   if (e) {
-    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(evidenceExcerpt(db, checkId, e), 500), when: whenLabel(e.last_at, now) };
+    // A manager's record (a contract) belongs to one of its clients: "Jules Moreno (client)", so it
+    // reads next to that client's answer ("Client of X"). Brand evidence keeps the plain name.
+    const name = creatorName(db, e.creator_id);
+    const author = getBrand(db, e.brand_id)?.kind === "manager" ? `${name} (client)` : name;
+    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(author, 200), excerpt: clip(evidenceExcerpt(db, checkId, e), 500), when: whenLabel(e.last_at, now) };
   }
   const f = publicFacts.find((p) => p.id === id);
   // The label already carries the source ("Public source: Creator managers guide (demo)"), so no

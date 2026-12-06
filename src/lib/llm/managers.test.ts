@@ -186,7 +186,7 @@ describe("DEMO_MODE manager fixtures", () => {
     const text = (k: BriefItem["kind"]) => items.filter((i) => i.kind === k).map((i) => i.text).join(" | ");
     // No client would sign again: the brief opens with that red flag, never by negotiating,
     // and the commission ask comes later, framed "If you still talk to them".
-    expect(items[0]).toMatchObject({ kind: "red_flag", text: "None of the 3 clients would sign again, and two said no paid deals came in." });
+    expect(items[0]).toMatchObject({ kind: "red_flag", text: "None of the 3 clients would sign again. Two said no paid deals came in and one was unsure." });
     expect(items.findIndex((i) => i.kind === "ask_for")).toBeGreaterThan(items.findIndex((i) => i.kind === "avoid"));
     expect(text("ask_for")).toBe("If you still talk to them, ask for 20% or less, in writing. All 3 clients paid 25% or more.");
     expect(text("ask_for")).not.toMatch(/expect the same/i);
@@ -194,7 +194,9 @@ describe("DEMO_MODE manager fixtures", () => {
       "Avoid a long lock-in. All 3 clients signed for 18-24 months. Two of the 3 clients had to pay to leave early, and one could not leave early.",
     );
     expect(text("avoid")).toMatch(/cut of deals they found themselves/);
-    expect(text("red_flag")).toMatch(/upfront fee \(\$299 and \$249\)/);
+    // Every client's own answer or contract shows the fee; the amounts come from those records.
+    expect(text("red_flag")).toContain("All 3 clients had to pay an upfront fee ($299 and $249) before any deal.");
+    expect(text("avoid")).toContain("Two of the 3 clients had to give a cut of deals they found themselves.");
     expect(text("red_flag")).toContain("None of the 3 clients would sign again");
     expect(text("contact")).toContain("scouts@starpathtalent.example");
     for (const i of items) expect(i.text).not.toMatch(EM_DASH);
@@ -221,12 +223,35 @@ describe("DEMO_MODE manager fixtures", () => {
     expect(ask?.text).toBe("If you still talk to them, ask for 20% or less, in writing. All 3 clients paid 25% or more.");
     expect(ask?.citations).toContain(DEMO_MANAGER_IDS.answers.starpathLive);
     // Jules's latest answer skipped "would sign again": unknown, not yes, and his older "no" no longer counts.
-    expect(out.items[0].text).toBe("None of the 3 clients would sign again, and one said no paid deals came in.");
+    // Two clients answered "would sign again" and "paid deals": both lines count out of those 2.
+    expect(out.items[0].text).toBe("None of the 2 clients who answered would sign again. Of the 2 who answered about paid deals, one said none came in and one was unsure.");
     expect(out.items[0].citations).not.toContain("ans_mgr_star_1");
-    // His latest answer has no red flags either: two clients (Omar, Brynn) reported the fee. His
-    // contract still shows $299, so the line says "reported", never "paid" (that would undercount).
-    expect(all).toMatch(/Two of the 3 clients reported an upfront fee \(\$\d+ and \$\d+\) before any deal\./);
-    expect(all).not.toMatch(/clients paid an upfront fee/);
+    // His latest answer flags nothing, but his own contract shows the $299 fee: he counts, and
+    // every amount comes from a counted client's record (never a count of N with others' amounts).
+    const fee = out.items.find((i) => /upfront fee/.test(i.text))!;
+    expect(fee.text).toBe("All 3 clients had to pay an upfront fee ($249 and $299) before any deal. Do not pay a manager to sign.");
+    expect(fee.citations).toEqual(expect.arrayContaining(["ev_mgr_star_1", "ev_mgr_star_2", "ev_mgr_star_3"]));
+  });
+
+  it("the fee line never pairs a count of clients with an amount from someone outside the count", () => {
+    const base = M.riskyBrief;
+    // Only Brynn (ans_mgr_star_2, $249) still has a fee record among the clients; a $499 contract
+    // from a creator who never answered is not added to her count or amounts.
+    const answers = base.answers.map((a) => (a.id === "ans_mgr_star_2" ? a : { ...a, redFlags: null }));
+    const brynn = base.answers.find((a) => a.id === "ans_mgr_star_2")!;
+    const evidence = [
+      ...base.evidence.filter((e) => e.id === "ev_mgr_star_2" || !/upfront fee/i.test(e.detail)),
+      { id: "ev_other", type: "contract" as const, detail: "Agreement with Starpath Talent Group: $499 upfront fee", creatorName: "Not A Client", brandName: base.evidence[0].brandName },
+    ];
+    const out = BriefOutputSchema.parse(demoSynthesizeManagerBrief({ ...base, answers, evidence }));
+    const fee = out.items.find((i) => /upfront fee/.test(i.text))!;
+    expect(fee.text).toBe("One of the 3 clients had to pay an upfront fee ($249) before any deal. Do not pay a manager to sign.");
+    expect(new Set(fee.citations)).toEqual(new Set([brynn.id, "ev_mgr_star_2"]));
+    // With no client fee record at all, contracts alone speak, and only theirs are cited.
+    const none = BriefOutputSchema.parse(
+      demoSynthesizeManagerBrief({ ...base, answers: answers.map((a) => ({ ...a, redFlags: null })), evidence: evidence.filter((e) => e.id !== "ev_mgr_star_2") }),
+    );
+    expect(none.items.find((i) => /upfront fee/.test(i.text))).toMatchObject({ text: expect.stringMatching(/^Contracts show an upfront fee \(\$499\)/), citations: ["ev_other"] });
   });
 
   it("commission labels in either option set read as one range", () => {
@@ -283,7 +308,11 @@ describe("DEMO_MODE manager fixtures", () => {
     expect(cut.reason).toContain("deals you find yourself");
     expect(cut.status).toBe("contradicted");
     expect(cut.citations).toEqual(expect.arrayContaining(["ans_mgr_star_1", "ans_mgr_star_2"]));
-    expect(byClaim(/first month$/).status).toBe("contradicted");
+    expect(byClaim(/first month$/)).toMatchObject({ status: "contradicted", reason: "Two of the 3 clients said no paid deals came in." });
+    // A client who skipped "paid deals" leaves the denominator: never "of 3" when 2 answered.
+    const skipped = M.riskyOffer.answers.map((a) => (a.id === "ans_mgr_star_1" ? { ...a, dealsCameIn: null } : a));
+    const partial = CheckOfferOutputSchema.parse(demoCheckManagerOffer({ ...M.riskyOffer, answers: skipped }));
+    expect(partial.claims.find((c) => /first month$/.test(c.claim))?.reason).toBe("One of the 2 clients who answered about paid deals said none came in.");
     // The board shows claims in quote marks: each is the offer's own words, no paraphrase.
     expect(claims.map((c) => c.claim)).toEqual([
       "$299 onboarding fee sets up your media kit",

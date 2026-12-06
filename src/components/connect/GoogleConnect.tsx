@@ -55,7 +55,13 @@ export function GoogleConnect() {
         Gmail and Calendar
       </h2>
       <div className="flex flex-col gap-3">
-        <a href={GMAIL_START_HREF} className={buttonClasses({ variant: ran ? "ghost" : "secondary", size: "tap" })}>
+        <a href={GMAIL_START_HREF} className={buttonClasses({
+            variant: ran ? "ghost" : "secondary",
+            size: "tap",
+            // The label wraps at 375 instead of overflowing (the base button is nowrap).
+            className: "whitespace-normal! py-3 text-center",
+          })}
+        >
           <Icon name="mail" className="shrink-0" />
           {ran ? "Check Gmail and Calendar again" : "Connect Gmail and Calendar"}
         </a>

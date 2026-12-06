@@ -229,7 +229,8 @@ export function calendarHeadline(r: Pick<CalendarImport, "brands">): string {
 export function calendarSummaryLine(r: Pick<CalendarImport, "scanned" | "distinctDomains" | "timedOut" | "capped">): string {
   const parts = [`Read ${count(r.scanned, "event")} from the last 12 months`, `${count(r.distinctDomains, "email domain")} seen`];
   if (r.timedOut) parts.push("stopped early to save time");
-  else if (r.capped) parts.push(`only the first ${r.scanned.toLocaleString("en-US")} were read`);
+  // The scan reads oldest first, so a capped scan misses the newest events.
+  else if (r.capped) parts.push("the newest weren't read");
   return parts.join(" · ");
 }
 

@@ -1,0 +1,2 @@
+# Fake positives from gitleaks default rules (type names, not secrets). Fingerprint: commit:file:rule:line
+1003a7d827c74458f6b1b7aff96bb81d5b173fed:src/lib/client/linkedin.ts:linkedin-client-id:77

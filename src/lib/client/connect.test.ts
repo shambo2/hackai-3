@@ -278,7 +278,7 @@ describe("Calendar (F13) wording", () => {
   it("summary and rows are counts, names and dates only", () => {
     expect(calendarSummaryLine({ scanned: 340, distinctDomains: 85, timedOut: false, capped: false })).toBe("Read 340 events from the last 12 months · 85 email domains seen");
     expect(calendarSummaryLine({ scanned: 2500, distinctDomains: 85, timedOut: false, capped: true })).toBe(
-      "Read 2,500 events from the last 12 months · 85 email domains seen · only the first 2,500 were read",
+      "Read 2,500 events from the last 12 months · 85 email domains seen · the newest weren't read",
     );
     expect(calendarSummaryLine({ scanned: 90, distinctDomains: 5, timedOut: true, capped: false })).toContain("stopped early to save time");
     expect(calendarBrandLine(lumen)).toEqual({ key: "br_lumen", name: "Lumen Skincare", detail: "2 meetings · last Nov 28, 2026" });

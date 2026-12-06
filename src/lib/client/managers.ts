@@ -25,17 +25,26 @@ export function formatFollowers(n: number): string {
   return `${(Math.round(n / 100_000) / 10).toString()}M`;
 }
 
-/** "3 of 3", or null when no answer said. */
+/**
+ * Clients who answered this question (yes, no or unsure). `answered` is new in the contract;
+ * falls back to `total` for a response that predates it.
+ */
+function answeredOf(s: ManagerShare): number {
+  return (s as ManagerShare & { answered?: number }).answered ?? s.total;
+}
+
+/** "3 of 3" (yes out of clients who answered), or null when no client answered. */
 export function shareValue(s: ManagerShare): string | null {
-  return s.total > 0 ? `${s.yes} of ${s.total}` : null;
+  const answered = answeredOf(s);
+  return answered > 0 ? `${s.yes} of ${answered}` : null;
 }
 
 /** One compact line of numbers for a manager that is not the pick. */
 export function managerGist(m: ManagerPick): string {
   const parts = [
     m.commissionPct !== null ? `${formatPct(m.commissionPct)} cut` : null,
-    m.signAgain.total ? `${m.signAgain.yes} of ${m.signAgain.total} would sign again` : null,
-    m.dealsCameIn.total ? `${m.dealsCameIn.yes} of ${m.dealsCameIn.total} got paid deals` : null,
+    answeredOf(m.signAgain) > 0 ? `${shareValue(m.signAgain)} would sign again` : null,
+    answeredOf(m.dealsCameIn) > 0 ? `${shareValue(m.dealsCameIn)} got paid deals` : null,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : "No client answers yet";
 }
@@ -55,7 +64,9 @@ export function nextStepLine(m: ManagerPick): string | null {
   if (hops.length === 2) return `Ask ${client.name} what it is like to work with ${m.name}.`;
   const first = hops[1];
   if (hops.length === 3) return `Ask ${first.name} to introduce you to ${client.name}.`;
-  return `Ask ${first.name} to pass your note on to ${client.name}.`;
+  // 3-hop path (You -> friend -> friend -> client): name the middle hop so the line matches the note.
+  const knowsClient = hops[hops.length - 2];
+  return `Ask ${first.name} to pass your note to ${knowsClient.name}, who knows ${client.name}.`;
 }
 
 /** The manager to lead with, or null. */
