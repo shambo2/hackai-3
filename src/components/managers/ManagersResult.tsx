@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Fragment } from "react";
 import { Avatar, Card, CitationMark, EmptyState, Icon, SectionHeader, Stat, buttonClasses, cn, type CitationSource } from "@/components/ui";
 import type { FindManagersResponse, ManagerPick } from "@/lib/api/contracts";
 import {
@@ -59,19 +58,24 @@ export function TextWithMarks({
   );
 }
 
-/** You -> Tamsin Reid -> Leah Ferreira. Stacked on a phone, one row from sm up. */
+/**
+ * You -> Tamsin Reid -> Leah Ferreira. Stacked on a phone, one row from sm up.
+ * Each arrow sits in the same no-wrap item as the chip after it, so a long path wraps a whole
+ * hop to the next line and never leaves an arrow dangling at a row's end. Tight gaps fit
+ * 4 chips (a 3-hop path) on one row in the pick card at 1440 and 1920.
+ */
 function ReferralChain({ pick }: { pick: ManagerPick }) {
   const hops = pick.referral?.hops ?? [];
   return (
-    <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3" aria-label="Referral path">
+    <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-2" aria-label="Referral path">
       {hops.map((h, i) => (
-        <Fragment key={h.id}>
+        <li key={h.id} className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
           {i > 0 ? (
-            <li aria-hidden className="flex items-center pl-3 text-ink-subtle sm:pl-0">
+            <span aria-hidden className="flex items-center pl-3 text-ink-subtle sm:pl-0">
               <Icon name="arrowRight" className="rotate-90 sm:rotate-0" />
-            </li>
+            </span>
           ) : null}
-          <li className="plate flex min-w-0 items-center gap-3 rounded-full py-1.5 pl-1.5 pr-4">
+          <span className="plate flex min-w-0 items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3.5">
             <Avatar name={h.name} seed={h.id} size="md" decorative />
             <span className="min-w-0">
               <span className="block truncate text-body font-semibold text-ink" title={h.name}>
@@ -79,8 +83,8 @@ function ReferralChain({ pick }: { pick: ManagerPick }) {
               </span>
               {h.role !== "you" ? <span className="block text-caption text-ink-muted">{referralRole(h)}</span> : null}
             </span>
-          </li>
-        </Fragment>
+          </span>
+        </li>
       ))}
     </ol>
   );
