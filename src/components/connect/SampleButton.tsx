@@ -18,7 +18,8 @@ export function SampleButton(props: {
       loadingLabel={props.loadingLabel ?? "Reading…"}
       disabled={props.disabled}
       onClick={props.onClick}
-      className="self-center underline underline-offset-4"
+      // No grey fill on hover: on a phone :hover sticks after a tap. The text darkens instead.
+      className="self-center underline underline-offset-4 hover:bg-transparent! active:bg-transparent!"
     >
       {props.children}
     </Button>

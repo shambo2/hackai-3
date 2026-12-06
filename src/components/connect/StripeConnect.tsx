@@ -6,7 +6,8 @@
 import { useEffect, useState } from "react";
 import type { StripeImportResponse } from "@/lib/api/stripe";
 import { Button, Card, Chip, ErrorState, LiveRegion } from "@/components/ui";
-import { SourceCard } from "./SourceCard";
+import { SourceCard, SourceNextLink, type NextStep } from "./SourceCard";
+import { useRevealOnResult } from "@/lib/client/reveal";
 import {
   brandChip,
   brandLine,
@@ -21,12 +22,15 @@ const CHIP_COLOR = { warning: "var(--danger)", success: "var(--success)" } as co
 const CHIP_ICON = { warning: "clock", success: "check" } as const;
 
 /** onResult: an import finished in this visit (not the last one loaded with the page). */
-export function StripeConnect({ onResult }: { onResult?: () => void } = {}) {
+export function StripeConnect({ onResult, next }: { onResult?: () => void; next?: NextStep } = {}) {
+  const { ref: resultRef, reveal } = useRevealOnResult();
   // false until the server says Stripe is set up (and the session is unlocked): render nothing.
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<StripeImportResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // An import finished in this visit (not the last one loaded with the page).
+  const [fresh, setFresh] = useState(false);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -49,7 +53,9 @@ export function StripeConnect({ onResult }: { onResult?: () => void } = {}) {
     setError(null);
     try {
       setResult(await importStripeInvoices());
+      setFresh(true);
       onResult?.();
+      reveal();
     } catch (e) {
       setError(stripeErrorMessage(e));
     } finally {
@@ -84,7 +90,7 @@ export function StripeConnect({ onResult }: { onResult?: () => void } = {}) {
       <LiveRegion message={result ? [stripeHeadline(result), stripeSummary(result)].filter(Boolean).join(". ") + "." : ""} />
 
       {result ? (
-        <Card as="div" tone="raised" padding="md" className="flex flex-col gap-3">
+        <Card as="div" ref={resultRef} tone="raised" padding="md" className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <h4 className="text-body font-semibold text-ink text-pretty">{stripeHeadline(result)}</h4>
             {summary ? <p className="tabular text-caption text-ink-muted">{summary}</p> : null}
@@ -111,6 +117,8 @@ export function StripeConnect({ onResult }: { onResult?: () => void } = {}) {
               Invoices are matched by the customer&apos;s email domain or exact brand name.
             </p>
           ) : null}
+          {/* Only after an import in this visit: an old import shown at load is not a step forward. */}
+          {next && fresh ? <SourceNextLink next={next} /> : null}
         </Card>
       ) : null}
     </SourceCard>

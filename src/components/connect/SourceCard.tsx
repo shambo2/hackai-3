@@ -1,5 +1,6 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
-import { Card, Chip, Disclosure, cn } from "@/components/ui";
+import { Card, Chip, Disclosure, Icon, cn } from "@/components/ui";
 
 export interface SourceCardProps {
   /** Heading id; the card is a region named by its title. */
@@ -50,5 +51,25 @@ export function SourceCard({ id, title, chip, description, howTo, className, chi
         </Disclosure>
       ) : null}
     </Card>
+  );
+}
+
+/** Where to go after a result: the same target and words as the page's primary next step. */
+export interface NextStep {
+  href: string;
+  label: string;
+}
+
+/** The small next-step link at the bottom of a source's result, so it is in view with the result. */
+export function SourceNextLink({ next }: { next: NextStep }) {
+  return (
+    <Link
+      href={next.href}
+      data-testid="source-next"
+      className="inline-flex min-h-11 items-center gap-1.5 self-start text-caption font-semibold text-ink underline underline-offset-4 hover:text-ink-muted"
+    >
+      {next.label}
+      <Icon name="arrowRight" size={16} />
+    </Link>
   );
 }

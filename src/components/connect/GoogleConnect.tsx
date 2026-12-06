@@ -18,12 +18,16 @@ import {
   type GmailBrandLine,
   type GmailOutcome,
 } from "@/lib/client/connect";
-import { SourceCard } from "./SourceCard";
+import { SourceCard, SourceNextLink, type NextStep } from "./SourceCard";
+import { useRevealOnResult } from "@/lib/client/reveal";
 
 /** onResult: Google sent the presenter back with a finished import in this visit. */
-export function GoogleConnect({ onResult }: { onResult?: () => void } = {}) {
+export function GoogleConnect({ onResult, next }: { onResult?: () => void; next?: NextStep } = {}) {
   const [status, setStatus] = useState<GmailStatusResponse | null>(null);
   const [failed, setFailed] = useState(false);
+  // Google just sent the presenter back with a finished import (?gmail=done).
+  const [fresh, setFresh] = useState(false);
+  const { ref: resultRef, reveal } = useRevealOnResult<HTMLDivElement>();
   // undefined = not read yet. A ref survives StrictMode's dev re-run of the effect below.
   const outcomeRef = useRef<GmailOutcome | null | undefined>(undefined);
 
@@ -37,7 +41,11 @@ export function GoogleConnect({ onResult }: { onResult?: () => void } = {}) {
         if (!live) return;
         setStatus(s);
         setFailed(outcome === "error");
-        if (outcome === "done" && (s.lastImport || s.calendarImport)) onResult?.();
+        if (outcome === "done" && (s.lastImport || s.calendarImport)) {
+          setFresh(true);
+          onResult?.();
+          reveal();
+        }
       })
       .catch(() => {
         // Locked or offline: no Google section.
@@ -75,28 +83,33 @@ export function GoogleConnect({ onResult }: { onResult?: () => void } = {}) {
       {failed ? (
         <ErrorState layout="inline" icon="alert" title="Couldn't read your Google account" description="Try again, or carry on without it." />
       ) : null}
-      {mail ? (
-        <ResultCard
-          id="gmail-result"
-          headline={gmailHeadline(mail)}
-          summary={gmailSummaryLine(mail)}
-          lines={mail.brands.map(gmailBrandLine)}
-          icon="mail"
-          listLabel="Network brands in your Gmail"
-          empty="None of your recent emails were with a brand in the network."
-        />
-      ) : null}
-      {cal ? (
-        <ResultCard
-          id="calendar-result"
-          headline={calendarHeadline(cal)}
-          summary={calendarSummaryLine(cal)}
-          // One brand: the headline already names it, its count and date, so no list under it.
-          lines={cal.brands.length === 1 ? [] : cal.brands.map(calendarBrandLine)}
-          icon="clock"
-          listLabel="Network brands in your Calendar"
-          empty={cal.brands.length ? null : "None of your meetings in the last 12 months were with a brand in the network."}
-        />
+      {mail || cal ? (
+        <div ref={resultRef} className="flex flex-col gap-4">
+          {mail ? (
+            <ResultCard
+              id="gmail-result"
+              headline={gmailHeadline(mail)}
+              summary={gmailSummaryLine(mail)}
+              lines={mail.brands.map(gmailBrandLine)}
+              icon="mail"
+              listLabel="Network brands in your Gmail"
+              empty="None of your recent emails were with a brand in the network."
+            />
+          ) : null}
+          {cal ? (
+            <ResultCard
+              id="calendar-result"
+              headline={calendarHeadline(cal)}
+              summary={calendarSummaryLine(cal)}
+              // One brand: the headline already names it, its count and date, so no list under it.
+              lines={cal.brands.length === 1 ? [] : cal.brands.map(calendarBrandLine)}
+              icon="clock"
+              listLabel="Network brands in your Calendar"
+              empty={cal.brands.length ? null : "None of your meetings in the last 12 months were with a brand in the network."}
+            />
+          ) : null}
+          {next && fresh ? <SourceNextLink next={next} /> : null}
+        </div>
       ) : null}
     </SourceCard>
   );

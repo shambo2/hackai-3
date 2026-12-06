@@ -18,12 +18,14 @@ import {
   uploadLinkedInSample,
   type LinkedInSource,
 } from "@/lib/client/linkedin";
-import { SourceCard } from "./SourceCard";
+import { SourceCard, SourceNextLink, type NextStep } from "./SourceCard";
+import { useRevealOnResult } from "@/lib/client/reveal";
 
 type Busy = "file" | "sample" | null;
 
 /** /connect section: upload LinkedIn's Connections.csv and see who you know at brands in the network. */
-export function LinkedInConnect({ onResult }: { onResult?: () => void } = {}) {
+export function LinkedInConnect({ onResult, next }: { onResult?: () => void; next?: NextStep } = {}) {
+  const { ref: resultRef, reveal } = useRevealOnResult();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [result, setResult] = useState<{ data: LinkedInResponse; source: LinkedInSource } | null>(null);
@@ -35,6 +37,7 @@ export function LinkedInConnect({ onResult }: { onResult?: () => void } = {}) {
     try {
       setResult({ data: await work(), source: kind === "sample" ? "sample" : "upload" });
       onResult?.();
+      reveal();
     } catch (e) {
       // No old result under a new error.
       setResult(null);
@@ -122,11 +125,11 @@ export function LinkedInConnect({ onResult }: { onResult?: () => void } = {}) {
       <LiveRegion message={data ? `${summary} ${linkedInHeadline(data)}.` : ""} />
 
       {result && data ? (
-        <Card as="div" tone="raised" padding="md" className="flex flex-col gap-4" data-testid="linkedin-result">
+        <Card as="div" ref={resultRef} tone="raised" padding="md" className="flex flex-col gap-4" data-testid="linkedin-result">
           <div className="flex flex-col gap-1">
-            {/* No wrap: the chip stays beside the headline and the headline wraps instead. */}
-            <div className="flex items-start gap-x-3">
-              <h4 className="min-w-0 flex-1 text-body font-semibold text-ink text-pretty">{linkedInHeadline(data)}</h4>
+            {/* From sm up the chip stays beside the headline; on a phone it wraps under it. */}
+            <div className="flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap">
+              <h4 className="min-w-0 text-body font-semibold text-ink text-pretty sm:flex-1">{linkedInHeadline(data)}</h4>
               {result.source === "sample" ? (
                 <Chip fit color="var(--cat-sand)" icon="info" className="shrink-0">
                   sample file
@@ -156,6 +159,7 @@ export function LinkedInConnect({ onResult }: { onResult?: () => void } = {}) {
               None of your connections work at a brand in this network. The counts above come from your file.
             </p>
           )}
+          {next ? <SourceNextLink next={next} /> : null}
         </Card>
       ) : null}
     </SourceCard>

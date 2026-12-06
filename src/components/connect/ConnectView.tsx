@@ -25,6 +25,7 @@ import { GoogleConnect } from "./GoogleConnect";
 import { LinkedInConnect } from "./LinkedInConnect";
 import { InstagramDemo } from "./InstagramDemo";
 import { SampleButton } from "./SampleButton";
+import type { NextStep } from "./SourceCard";
 
 type Busy = "file" | "sample" | null;
 
@@ -90,6 +91,11 @@ export function ConnectView() {
   // upload steps back. Only one primary on screen at a time.
   const boardNext = result !== null && typeof checkId === "string";
   const anyResult = result !== null || sourceDone;
+  const boardHref = typeof checkId === "string" ? `/check/${encodeURIComponent(checkId)}` : null;
+  // After a source result with a board open, going back to it is the step forward.
+  const backToBoard = sourceDone && !boardNext && boardHref !== null;
+  // The in-card link under each source result: same target and words as the primary.
+  const next: NextStep = boardHref ? { href: boardHref, label: "Back to the board" } : { href: "/", label: "Next: pick a brand" };
 
   return (
     <div className="flex flex-col gap-12">
@@ -200,17 +206,26 @@ export function ConnectView() {
           </Card>
         ) : null}
 
-        <Link
-          href="/"
-          className={buttonClasses({
-            variant: !anyResult ? "ghost" : boardNext ? "secondary" : "primary",
-            size: anyResult ? "tap" : "lg",
-            fullWidth: true,
-          })}
-        >
-          Next: pick a brand
-          <Icon name="arrowRight" />
-        </Link>
+        <div className="flex flex-col gap-3">
+          {backToBoard && boardHref ? (
+            <Link href={boardHref} data-testid="board-next" className={buttonClasses({ variant: "primary", size: "tap" })}>
+              Back to the board
+              <Icon name="arrowRight" />
+            </Link>
+          ) : null}
+          <Link
+            href="/"
+            data-testid="next-step"
+            className={buttonClasses({
+              variant: !anyResult ? "ghost" : boardNext || backToBoard ? "secondary" : "primary",
+              size: anyResult ? "tap" : "lg",
+              fullWidth: true,
+            })}
+          >
+            Next: pick a brand
+            <Icon name="arrowRight" />
+          </Link>
+        </div>
       </div>
 
       <section aria-labelledby="sources-heading" className="mx-auto flex w-full max-w-xl flex-col gap-5 xl:max-w-5xl">
@@ -221,9 +236,9 @@ export function ConnectView() {
         />
         {/* items-start: a card grows with its own result; the one beside it keeps its height. */}
         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
-          <GoogleConnect onResult={onSourceResult} />
-          <StripeConnect onResult={onSourceResult} />
-          <LinkedInConnect onResult={onSourceResult} />
+          <GoogleConnect onResult={onSourceResult} next={next} />
+          <StripeConnect onResult={onSourceResult} next={next} />
+          <LinkedInConnect onResult={onSourceResult} next={next} />
           <InstagramDemo />
         </div>
       </section>
