@@ -19,6 +19,7 @@ import {
 } from "@/lib/api/contracts";
 import { ApiRequestError, USE_FIXTURE, isApiError, plainError, requestJson } from "./api";
 import * as fixture from "./fixture";
+import { requirePresenter } from "./presenter";
 
 /** Reading and matching a few thousand rows can take longer than a plain request. */
 const CONNECT_TIMEOUT_MS = 20_000;
@@ -167,6 +168,7 @@ function capitalize(s: string): string {
  */
 export async function getActiveCheck(): Promise<string | null> {
   if (USE_FIXTURE) return fixture.connectActive();
+  await requirePresenter();
   const r = await requestJson<ConnectActiveResponse>(API_PATHS.connectActive);
   return r.checkId;
 }
@@ -182,6 +184,7 @@ export const GMAIL_START_HREF = API_PATHS.connectGmailStart;
  */
 export async function getGmailStatus(): Promise<GmailStatusResponse> {
   if (USE_FIXTURE) return fixture.gmailStatus();
+  await requirePresenter();
   return requestJson<GmailStatusResponse>(API_PATHS.connectGmail);
 }
 

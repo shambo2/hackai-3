@@ -1,10 +1,24 @@
 // POST /api/admin/session {} (header x-admin-secret): unlock the presenter session for this
 // browser. Sets the signed httpOnly, SameSite=Strict cookie (~12 h).
-import { AdminSessionRequestSchema, type AdminSessionResponse } from "@/lib/api/contracts";
+// GET /api/admin/session -> { unlocked }: whether this request carries a valid presenter session
+// (or the admin header). Reveals nothing else; lets /connect skip calls that would 401.
+import { AdminSessionRequestSchema, type AdminSessionResponse, type AdminSessionStatus } from "@/lib/api/contracts";
 import { isAdminRequest } from "@/lib/server/admin";
 import { errorResponse, handleError, parseBody } from "@/lib/server/http";
 import { initServer } from "@/lib/server/init";
-import { createSessionValue, sessionCookieHeader } from "@/lib/server/session";
+import { createSessionValue, isPresenterRequest, sessionCookieHeader } from "@/lib/server/session";
+
+export async function GET(req: Request): Promise<Response> {
+  try {
+    initServer();
+    return Response.json({ unlocked: isPresenterRequest(req) } satisfies AdminSessionStatus, {
+      status: 200,
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (err) {
+    return handleError(err);
+  }
+}
 
 export async function POST(req: Request): Promise<Response> {
   try {

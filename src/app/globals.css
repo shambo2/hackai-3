@@ -987,3 +987,49 @@
     transition-duration: 1ms !important;
   }
 }
+
+/* ---------- Start, connect and phone pages: the bridge field ----------
+   One ember glow low behind the card, and the logo arc scaled up into four faint nested
+   arcs, one lit in ember. Replaces the three coloured lights on the auto/light/dark roots;
+   the board and the brief page (data-field) keep their own field. Unlayered, so it wins over
+   the field utility. The glow is at or below field-1 alpha, so the contrast tests still hold.
+   Fixed to the viewport, so a tall page (connect) does not stretch the arcs; phones get the
+   glow only, since the arcs would cross the answer cards at 375 px. /connect is glow only too. */
+:is([data-theme="light"], [data-theme="auto"], [data-theme="dark"])[data-theme-root].field:not([data-field])::before {
+  position: fixed;
+}
+/* Glow only (no arcs): below 1024 px, and on tall pages whose wide sections would sit over
+   the arcs (data-arcs="off", e.g. /connect). */
+[data-theme-root][data-arcs="off"].field::before {
+  background-size: 100% 100%, 0 0 !important;
+}
+@media (max-width: 1023px) {
+  :is([data-theme="light"], [data-theme="auto"], [data-theme="dark"])[data-theme-root].field:not([data-field])::before {
+    background-size: 100% 100%, 0 0 !important;
+  }
+}
+:is([data-theme="light"], [data-theme="auto"])[data-theme-root].field:not([data-field])::before {
+  inset: 0;
+  animation: none;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(52rem 34rem at 50% 92%, rgb(255 140 70 / 0.16), transparent 70%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'><path d='M-120 900C-120 240 1560 240 1560 900' stroke='%2315171c' stroke-opacity='.10' stroke-width='1.2' fill='none'/><path d='M-40 900C-40 340 1480 340 1480 900' stroke='%2315171c' stroke-opacity='.08' stroke-width='1.2' fill='none'/><path d='M40 900C40 440 1400 440 1400 900' stroke='%2315171c' stroke-opacity='.06' stroke-width='1.2' fill='none'/><path d='M120 900C120 540 1320 540 1320 900' stroke='%2315171c' stroke-opacity='.05' stroke-width='1.2' fill='none'/><path d='M-120 900C-120 669 86 519 353 450' stroke='%23ff8f45' stroke-opacity='.45' stroke-width='1.8' fill='none' stroke-linecap='round'/><circle cx='353' cy='450' r='4' fill='%23ff8f45' fill-opacity='.7'/><circle cx='1286' cy='560' r='3' fill='%2315171c' fill-opacity='.25'/><circle cx='186' cy='610' r='3' fill='%2315171c' fill-opacity='.25'/></svg>");
+}
+[data-theme="dark"][data-theme-root].field:not([data-field])::before {
+  inset: 0;
+  animation: none;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(52rem 34rem at 50% 92%, rgb(255 122 48 / 0.22), transparent 70%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'><path d='M-120 900C-120 240 1560 240 1560 900' stroke='%23ffffff' stroke-opacity='.09' stroke-width='1.2' fill='none'/><path d='M-40 900C-40 340 1480 340 1480 900' stroke='%23ffffff' stroke-opacity='.07' stroke-width='1.2' fill='none'/><path d='M40 900C40 440 1400 440 1400 900' stroke='%23ffffff' stroke-opacity='.05' stroke-width='1.2' fill='none'/><path d='M120 900C120 540 1320 540 1320 900' stroke='%23ffffff' stroke-opacity='.04' stroke-width='1.2' fill='none'/><path d='M-120 900C-120 669 86 519 353 450' stroke='%23ff8f45' stroke-opacity='.38' stroke-width='1.8' fill='none' stroke-linecap='round'/><circle cx='353' cy='450' r='4' fill='%23ff8f45' fill-opacity='.7'/><circle cx='1286' cy='560' r='3' fill='%23ffffff' fill-opacity='.25'/><circle cx='186' cy='610' r='3' fill='%23ffffff' fill-opacity='.25'/></svg>");
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"][data-theme-root].field:not([data-field])::before {
+    background-image:
+      radial-gradient(52rem 34rem at 50% 92%, rgb(255 122 48 / 0.22), transparent 70%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'><path d='M-120 900C-120 240 1560 240 1560 900' stroke='%23ffffff' stroke-opacity='.09' stroke-width='1.2' fill='none'/><path d='M-40 900C-40 340 1480 340 1480 900' stroke='%23ffffff' stroke-opacity='.07' stroke-width='1.2' fill='none'/><path d='M40 900C40 440 1400 440 1400 900' stroke='%23ffffff' stroke-opacity='.05' stroke-width='1.2' fill='none'/><path d='M120 900C120 540 1320 540 1320 900' stroke='%23ffffff' stroke-opacity='.04' stroke-width='1.2' fill='none'/><path d='M-120 900C-120 669 86 519 353 450' stroke='%23ff8f45' stroke-opacity='.38' stroke-width='1.8' fill='none' stroke-linecap='round'/><circle cx='353' cy='450' r='4' fill='%23ff8f45' fill-opacity='.7'/><circle cx='1286' cy='560' r='3' fill='%23ffffff' fill-opacity='.25'/><circle cx='186' cy='610' r='3' fill='%23ffffff' fill-opacity='.25'/></svg>");
+  }
+}
