@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FindManagersResponseSchema, type CitationSource, type FindManagersResponse } from "@/lib/api/contracts";
 import { FIND_MANAGERS_FIXTURE } from "@/lib/client/managers-fixture";
-import { byNumber, managerGist, messageParagraphs, nextStepLine, numberSources, sharedSourcesLabel, sharedStatSources, splitLastWord } from "@/lib/client/managers";
+import { byNumber, managerGist, messageParagraphs, shareValue, nextStepLine, numberSources, sharedSourcesLabel, sharedStatSources, splitLastWord } from "@/lib/client/managers";
 import { MANAGER_START_HREF, ManagersResult } from "./ManagersResult";
 
 const render = (data: FindManagersResponse) => renderToStaticMarkup(h(ManagersResult, { data }));
@@ -140,7 +140,24 @@ describe("manager helpers", () => {
   it("one-line gist leaves out what no answer said", () => {
     const [, harbor, star] = FIND_MANAGERS_FIXTURE.managers;
     expect(managerGist(harbor)).toBe("22% cut · 0 of 1 would sign again");
-    expect(managerGist(star)).toBe("30% cut · 0 of 2 would sign again · 0 of 1 got paid deals");
+    // Out of clients who answered: one said no, one was unsure -> "0 of 2", not "0 of 1".
+    expect(managerGist(star)).toBe("30% cut · 0 of 2 would sign again · 0 of 2 got paid deals");
+  });
+
+  it("counts out of clients who answered; no answer leaves the number out", () => {
+    const star = clone().managers[2];
+    expect(shareValue(star.dealsCameIn)).toBe("0 of 2");
+    star.dealsCameIn = { ...star.dealsCameIn, answered: 0 };
+    expect(shareValue(star.dealsCameIn)).toBeNull();
+    expect(managerGist(star)).toBe("30% cut · 0 of 2 would sign again");
+    // A response from before `answered` existed still reads from total.
+    const legacy: Partial<typeof star.signAgain> = { ...star.signAgain };
+    delete legacy.answered;
+    expect(shareValue(legacy as typeof star.signAgain)).toBe("0 of 2");
+    // Starpath as the pick: "0 of 2 clients" under Got paid deals.
+    const d = clone();
+    d.pickManagerId = d.managers[2].managerId;
+    expect(text(render(d))).toMatch(/Got paid deals 0 of 2 clients/);
   });
 
   it("numbers only what the page marks", () => {
