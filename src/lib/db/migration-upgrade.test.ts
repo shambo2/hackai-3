@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { insertGroundedBriefItems } from "./brief-items";
 import { currentVersion, migrate, MIGRATIONS } from "./migrations";
 import { openDb } from "./open";
-import { resetAndSeed } from "./seed";
+import { resetAndSeed, seedDatabase } from "./seed";
 import { buildSeedData, SEED_IDS } from "./seed-data";
 import { seedLegacy } from "./test-utils";
 import { insertAnswer, insertCheck, insertRoute } from "./queries";
@@ -69,7 +69,7 @@ describe("migration 3 on an existing v2 database", () => {
       expect(currentVersion(db)).toBeGreaterThanOrEqual(3);
       expect(counts(db)).toEqual(before);
       expect(db.prepare("SELECT citations_json FROM brief_items WHERE id='bi_legacy'").get()).toEqual({ citations_json: "[]" });
-      expect(triggers(db)).toEqual(["trg_brief_items_citations_insert", "trg_brief_items_citations_update", "trg_managerships_kind"]);
+      expect(triggers(db)).toEqual(["trg_brief_items_citations_insert", "trg_brief_items_citations_update", "trg_managerships_kind", "trg_managerships_kind_update"]);
       // Reopening is a no-op.
       db.close();
       const again = openDb(file);
@@ -120,11 +120,11 @@ describe("migration 3 on an existing v2 database", () => {
       expect(seeded.creators).toBe(buildSeedData().creators.length);
       expect(seeded.creators).toBeGreaterThan(before.creators); // + the manager world
       expect(currentVersion(db)).toBe(MIGRATIONS.at(-1)!.version);
-      expect(triggers(db)).toEqual(["trg_brief_items_citations_insert", "trg_brief_items_citations_update", "trg_managerships_kind"]);
+      expect(triggers(db)).toEqual(["trg_brief_items_citations_insert", "trg_brief_items_citations_update", "trg_managerships_kind", "trg_managerships_kind_update"]);
       expect(counts(db).brief_items).toBe(0);
       // Twice in a row, as a demo reset would.
       resetAndSeed(db);
-      expect(triggers(db)).toHaveLength(3);
+      expect(triggers(db)).toHaveLength(4);
     } finally {
       db.close();
     }
@@ -181,7 +181,7 @@ describe("migration 7 (managers) on an existing v6 database", () => {
     const before = buildV6();
     const db = openDb(file);
     try {
-      expect(currentVersion(db)).toBe(7);
+      expect(currentVersion(db)).toBe(MIGRATIONS.at(-1)!.version);
       expect(db.pragma("foreign_keys", { simple: true })).toBe(1);
       expect(db.pragma("foreign_key_check")).toEqual([]);
       for (const t of TABLES) {
@@ -240,6 +240,63 @@ describe("migration 7 (managers) on an existing v6 database", () => {
       expect(db.prepare("SELECT COUNT(*) FROM evidence").pluck().get()).toBe(1);
     } finally {
       db.close();
+    }
+  });
+});
+
+describe("migration 8 (managerships kind on UPDATE) on a copy of a seeded v7 database", () => {
+  const SNAP = ["creators", "brands", "evidence", "answers", "managerships"] as const;
+  const snapshot = (db: Database.Database) => Object.fromEntries(SNAP.map((t) => [t, db.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()]));
+
+  /** Migrations 1-7 plus the full seed (manager world included), then the file is copied. */
+  function buildV7Copy(): { copy: string; before: Record<string, unknown[]> } {
+    const db = new Database(file);
+    db.pragma("foreign_keys = ON");
+    for (const m of MIGRATIONS.filter((x) => x.version <= 7)) {
+      db.exec(m.sql);
+      db.pragma(`user_version = ${m.version}`);
+    }
+    expect(currentVersion(db)).toBe(7);
+    seedDatabase(db, buildSeedData(), { emailSalt: null });
+    // Under v7 an UPDATE can repoint a managership at a brand: the gap migration 8 closes.
+    const ms = db.prepare("SELECT id, manager_id FROM managerships ORDER BY rowid LIMIT 1").get() as { id: string; manager_id: string };
+    db.prepare("UPDATE managerships SET manager_id = 'br_lumen' WHERE id = ?").run(ms.id);
+    db.prepare("UPDATE managerships SET manager_id = ? WHERE id = ?").run(ms.manager_id, ms.id);
+    const before = snapshot(db);
+    db.close();
+    const copy = path.join(dir, "copy.db");
+    fs.copyFileSync(file, copy);
+    return { copy, before };
+  }
+
+  it("upgrades the copy to 8, keeps every row, and rejects repointing a managership at a non-manager", () => {
+    const { copy, before } = buildV7Copy();
+    const db = openDb(copy);
+    try {
+      expect(currentVersion(db)).toBe(8);
+      expect(snapshot(db)).toEqual(before);
+      expect(triggers(db)).toContain("trg_managerships_kind_update");
+      const ms = db.prepare("SELECT id, manager_id FROM managerships ORDER BY rowid LIMIT 1").get() as { id: string; manager_id: string };
+      expect(() => db.prepare("UPDATE managerships SET manager_id = 'br_lumen' WHERE id = ?").run(ms.id)).toThrow(/kind manager/);
+      // An agency is not a manager either; a missing brand is caught too (kind IS NULL).
+      const agency = db.prepare("SELECT id FROM brands WHERE kind = 'agency' LIMIT 1").pluck().get() as string;
+      expect(() => db.prepare("UPDATE managerships SET manager_id = ? WHERE id = ?").run(agency, ms.id)).toThrow(/kind manager/);
+      expect(db.prepare("SELECT manager_id FROM managerships WHERE id = ?").pluck().get(ms.id)).toBe(ms.manager_id);
+      // Repointing to another manager and updating other columns still work.
+      const other = db.prepare("SELECT id FROM brands WHERE kind = 'manager' AND id <> ? LIMIT 1").pluck().get(ms.manager_id) as string;
+      db.prepare("UPDATE managerships SET manager_id = ? WHERE id = ?").run(other, ms.id);
+      db.prepare("UPDATE managerships SET ended_at = '2099-01-01' WHERE id = ?").run(ms.id);
+      expect(db.prepare("SELECT manager_id FROM managerships WHERE id = ?").pluck().get(ms.id)).toBe(other);
+      // Reopening is a no-op; the original v7 file was not touched.
+      db.close();
+      const again = openDb(copy);
+      expect(currentVersion(again)).toBe(8);
+      again.close();
+      const orig = new Database(file, { readonly: true });
+      expect(currentVersion(orig)).toBe(7);
+      orig.close();
+    } finally {
+      if (db.open) db.close();
     }
   });
 });

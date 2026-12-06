@@ -150,3 +150,8 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 ## LinkedIn connections (branch fix/linkedin-connections, Full tier)
 - POST /api/connect/linkedin + /connect "LinkedIn connections" section with "Try a sample file". Evidence only (app_state), no graph change; lumen-regression unchanged. Gates pending.
 - Instagram (demo data) card on /connect: GET /api/connect/instagram counts the seeded post evidence, read-only.
+- fix/runbook-managers: qa PASS@1000e0b, security PASS@1000e0b, merge review r3 APPROVE@825188a (delta two runbook lines). Merged #15 (502f556).
+- Leaner gates (user: "chomp down on reviews"): parallel gates, e2e once, no per-merge overseer. Merged #16 (c95a215).
+- fix/manager-cite-excerpts-v2: security PASS@d92d8fb (LOW free-text redFlags/contact, fixed in 3b35990); ui-reviewer FAIL@d92d8fb (fee line vs sources, /dev/ui labels, deals denominator, 3-hop wrap; fixed in 8ff8c5f graph, 3b35990/41949f5 backend, cc8034b/1d75599/e8cde92 frontend, 023cb34 llm @6). 8 manager warm keys change again (brief @6); job count 31. Final parallel gates pending.
+- Started: fix/live-domain-check (RDAP registration date on real domains in pasted offers), fix/gmail-connect (F13, headers-only, test mode).
+- fix/linkedin-connections gates: qa PASS@ca094e6 (914 tests, e2e 16/16), security PASS@9f973ed, ui FAIL@9f973ed (sample shown as real network, 375 overflow) → fixed 29a98aa, ui PASS@29a98aa, merge review APPROVE@29a98aa. Merged main (docs conflicts only).

@@ -27,7 +27,7 @@ export interface CitationSource {
   kind: EvidenceType;
   /** Human-readable name, e.g. "Tessa's answer". Shown instead of the id. */
   label?: string;
-  /** Who it came from, e.g. "Priya N. (insider)". */
+  /** Who it came from, as a role, e.g. "Insider at Lumen Skincare" or "Client of Brightline Creator Management". */
   author?: string;
   /** The cited text or a one-line summary. */
   excerpt?: ReactNode;

@@ -369,3 +369,12 @@ Actions for the orchestrator (ranked, each with an owner agent):
 5. launch-writer: one short managers section in the Devpost draft and an optional 10–15 s video cut, unslopped. Note that manager public facts come from an invented guide.
 6. frontend-engineer (low, any later docs/fixture PR): demo-fixture.ts author labels → "Insider at Lumen Skincare". Fix the CitationMark.tsx:30 comment. Re-sort the DECISIONS managers entries newest-first.
 7. orchestrator (after the merge): remove the merged managers sub-worktrees safely (junction first, no --force).
+
+## 2026-12-06T01:05-05:00 — overseer @ fix/runbook-managers 825188a (pre-merge: manager-brief-latest-v2 2a589ab, runbook-managers 825188a)
+Health: GREEN
+- Both merges cleared: gates at 69b601b / 1000e0b still hold; the deltas were docs, one test print guard and two runbook lines. Trial merge of main + both: clean, typecheck clean, 880/880 tests.
+- Merge order #14 → #15 → cite-excerpts; only conflict expected in DECISIONS.md (keep both, newest first).
+- cite-excerpts changes Lumen-visible labels ("Insider at Lumen Skincare") and adds a brand-answer check on the Judge B path, so its e2e must include the brand /a answer, and golden.ps1 -Save must run after it lands.
+- Morning order: warm, golden and the Lumen walk run only on the final main SHA; re-save golden after the 11:00 name swap.
+- Record gaps (runbook gate SHAs, cite-excerpts LOW as a named follow-up): recorded in PROGRESS by the orchestrator.
+
