@@ -129,7 +129,10 @@ export interface DomainTally {
 
 export interface ScanResult {
   scanned: number;
-  partial: boolean;
+  /** The time budget ran out before everything was read. */
+  timedOut: boolean;
+  /** An item cap stopped the scan with more left (Calendar's maxEvents). */
+  capped: boolean;
   /** Domain (ASCII, lowercase) -> tally. Domains only: no address ever enters this map. */
   domains: Map<string, DomainTally>;
   /** groupOf(domain) -> tally, each message counted once per group (e.g. per brand). */
@@ -186,7 +189,7 @@ interface MetadataMessage {
 /**
  * Read the newest messages' From / To / Cc / Date headers (format=metadata) and tally email
  * domains. Up to `maxMessages`, `concurrency` requests at a time, stopping at `budgetMs`
- * (partial: true). Header values are reduced to domains immediately and then dropped.
+ * (timedOut: true). A message Google fails to return is skipped, not counted as a time-out. Header values are reduced to domains immediately and then dropped.
  */
 export async function scanMessageDomains(token: string, opts: ScanOptions = {}): Promise<ScanResult> {
   const max = opts.maxMessages ?? GMAIL_MAX_MESSAGES;
@@ -196,6 +199,7 @@ export async function scanMessageDomains(token: string, opts: ScanOptions = {}):
   const domains = new Map<string, DomainTally>();
   const groups = new Map<string, DomainTally>();
   let scanned = 0;
+  let skipped = 0;
   try {
     let list: { messages?: { id?: unknown }[] };
     try {
@@ -221,6 +225,7 @@ export async function scanMessageDomains(token: string, opts: ScanOptions = {}):
         } catch (e) {
           if (budget.signal.aborted) return;
           if (e instanceof GmailError && e.kind === "scope") stop.fatal = e;
+          skipped += 1;
           continue; // one unreadable message does not stop the scan
         }
         let dateHeader: string | undefined;
@@ -244,7 +249,8 @@ export async function scanMessageDomains(token: string, opts: ScanOptions = {}):
     };
     await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, ids.length)) }, worker));
     if (stop.fatal) throw stop.fatal;
-    return { scanned, partial: scanned < ids.length, domains, groups };
+    const timedOut = budget.signal.aborted && scanned + skipped < ids.length;
+    return { scanned, timedOut, capped: false, domains, groups };
   } finally {
     clearTimeout(timer);
   }

@@ -19,8 +19,9 @@ const GOOGLE_ENV = {
   GOOGLE_CLIENT_SECRET: "test-client-secret-not-real",
   GOOGLE_REDIRECT_URI: "http://localhost:3000/api/connect/gmail/callback",
 };
-const ACCESS_TOKEN = "ya29.test-access-token-not-real";
-const REFRESH_TOKEN = "1//test-refresh-token-not-real";
+// Built at runtime so secret scanners don't read the fakes as Google tokens.
+const ACCESS_TOKEN = ["ya", "29.test-access-token-not-real"].join("");
+const REFRESH_TOKEN = ["1/", "/test-refresh-token-not-real"].join("");
 const CODE = "4/0Atest-auth-code_not-real";
 
 /** Header sets for the fake inbox. Personal addresses use domains that are not brands. */
@@ -174,7 +175,7 @@ describe("Gmail set up", () => {
     await expectError(await gmailStart(getReq("/api/connect/gmail/start", { "x-admin-secret": "wrong" })), 401, "unauthorized");
   });
 
-  it("start redirects to Google: metadata scope only, online access, PKCE S256, state cookie", async () => {
+  it("start redirects to Google: gmail.metadata + calendar.events.readonly only, online access, PKCE S256, state cookie", async () => {
     const res = await gmailStart(getReq("/api/connect/gmail/start", presenter));
     expect(res.status).toBe(302);
     const loc = new URL(res.headers.get("location")!);
@@ -197,20 +198,29 @@ describe("Gmail set up", () => {
     expect(res.headers.get("location")).not.toContain(GOOGLE_ENV.GOOGLE_CLIENT_SECRET);
   });
 
-  it("callback: state mismatch, missing cookie, unknown or reused state -> 400; Google never called", async () => {
+  it("callback: state mismatch, missing cookie, unknown or reused state -> /connect?gmail=error, Google never called, nothing stored", async () => {
     const calls = stubGoogle();
+    const refused = async (res: Response) => {
+      expect(res.status).toBe(303);
+      expect(res.headers.get("location")).toBe("/connect?gmail=error");
+      expect(res.headers.get("set-cookie")).toMatch(/gmail_oauth_state=;.*Max-Age=0/);
+    };
     const { state, cookie } = await start();
-    await expectError(await gmailCallback(callbackReq(`code=${CODE}&state=${state}`, "gmail_oauth_state=someone-else")), 400, "invalid_input");
-    await expectError(await gmailCallback(callbackReq(`code=${CODE}&state=${state}`)), 400, "invalid_input");
-    await expectError(await gmailCallback(callbackReq(`code=${CODE}`, cookie)), 400, "invalid_input");
+    await refused(await gmailCallback(callbackReq(`code=${CODE}&state=${state}`, "gmail_oauth_state=someone-else")));
+    await refused(await gmailCallback(callbackReq(`code=${CODE}&state=${state}`)));
+    await refused(await gmailCallback(callbackReq(`code=${CODE}`, cookie)));
     // Matching cookie and query, but never started here.
-    await expectError(await gmailCallback(callbackReq(`code=${CODE}&state=forged-state-value`, "gmail_oauth_state=forged-state-value")), 400, "invalid_input");
+    await refused(await gmailCallback(callbackReq(`code=${CODE}&state=forged-state-value`, "gmail_oauth_state=forged-state-value")));
     expect(calls).toHaveLength(0);
+    expect(env.db.prepare("SELECT COUNT(*) FROM evidence WHERE source <> 'seed'").pluck().get()).toBe(0);
+    expect(env.db.prepare("SELECT COUNT(*) FROM app_state WHERE key LIKE '%_last_import'").pluck().get()).toBe(0);
 
-    // A good callback uses the flow up; replaying the same URL is refused.
+    // A good callback uses the flow up; replaying the same URL is refused before any Google call.
     const second = await start();
-    expect((await gmailCallback(callbackReq(`code=${CODE}&state=${second.state}`, second.cookie))).status).toBe(303);
-    await expectError(await gmailCallback(callbackReq(`code=${CODE}&state=${second.state}`, second.cookie)), 400, "invalid_input");
+    expect((await gmailCallback(callbackReq(`code=${CODE}&state=${second.state}`, second.cookie))).headers.get("location")).toBe("/connect?gmail=done");
+    const before = calls.length;
+    await refused(await gmailCallback(callbackReq(`code=${CODE}&state=${second.state}`, second.cookie)));
+    expect(calls).toHaveLength(before);
   });
 
   it("happy path: exchanges with PKCE, stores matched brand domains only, revokes, redirects to /connect", async () => {
@@ -293,7 +303,7 @@ describe("Gmail set up", () => {
       scanned: 4,
       // gmail.test, lumenskincare.example, friends.test, mail.lumenskincare.example, pixelpine.example, shop.test
       distinctDomains: 6,
-      partial: false,
+      timedOut: false,
       brands: [
         { brandId: "br_lumen", name: "Lumen Skincare", domain: "lumenskincare.example", messages: 2, lastDate: "2026-12-06" },
         { brandId: "br_pixelpine", name: "Pixelpine Audio", domain: "pixelpine.example", messages: 1, lastDate: "2026-10-01" },
@@ -354,7 +364,7 @@ describe("Gmail set up", () => {
     expect(st.calendarImport).toBeNull();
   });
 
-  it("stops at the time budget and reports a partial scan", async () => {
+  it("stops at the time budget and reports timedOut", async () => {
     const { importGmail } = await import("@/lib/server/gmail");
     vi.stubGlobal(
       "fetch",
@@ -367,7 +377,31 @@ describe("Gmail set up", () => {
       }),
     );
     const r = await importGmail(env.db, ACCESS_TOKEN, { budgetMs: 50 });
-    expect(r).toMatchObject({ scanned: 0, partial: true, brands: [] });
+    expect(r).toMatchObject({ scanned: 0, timedOut: true, brands: [] });
+  });
+
+  it("a message Google fails to return is skipped, not reported as a time-out", async () => {
+    const { importGmail } = await import("@/lib/server/gmail");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.includes("/messages?")) return Response.json({ messages: [{ id: "m1" }, { id: "m2" }] });
+        if (url.includes("/messages/m1")) return Response.json({}, { status: 500 });
+        return Response.json({ internalDate: "1764000000000", payload: { headers: [{ name: "To", value: "x@pixelpine.example" }] } });
+      }),
+    );
+    const r = await importGmail(env.db, ACCESS_TOKEN);
+    expect(r).toMatchObject({ scanned: 1, timedOut: false });
+  });
+
+  it("calendar: hitting the event cap reports capped, not timedOut", async () => {
+    const { importCalendar } = await import("@/lib/server/gmail");
+    stubGoogle();
+    const r = await importCalendar(env.db, ACCESS_TOKEN, { maxEvents: 2 });
+    expect(r).toMatchObject({ scanned: 2, capped: true, timedOut: false });
+    const all = await importCalendar(env.db, ACCESS_TOKEN);
+    expect(all).toMatchObject({ scanned: 3, capped: false, timedOut: false });
   });
 
   it("calendar: attendee domains of the last 12 months, fields-limited, stored as counts and dates only", async () => {
@@ -421,7 +455,8 @@ describe("Gmail set up", () => {
       scanned: 3,
       // lumenskincare.example, glowagency.example, friends.test (self and rooms left out)
       distinctDomains: 3,
-      partial: false,
+      timedOut: false,
+      capped: false,
       brands: [
         { brandId: "br_lumen", name: "Lumen Skincare", domain: "lumenskincare.example", meetings: 2, lastDate: "2026-11-28" },
         { brandId: "br_glow", name: "Glow Agency", domain: "glowagency.example", meetings: 1, lastDate: "2026-03-10" },

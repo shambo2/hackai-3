@@ -1242,8 +1242,8 @@ export const GmailImportSchema = z.object({
   scanned: z.number().int().nonnegative(),
   /** Distinct email domains seen, a count only: unmatched domains are never stored or shown. */
   distinctDomains: z.number().int().nonnegative(),
-  /** True when the time cap stopped the scan early. */
-  partial: z.boolean(),
+  /** True only when GMAIL_IMPORT_BUDGET_MS ran out before every listed message was read. */
+  timedOut: z.boolean(),
   importedAt: IsoTime,
   brands: z.array(GmailBrandMatchSchema).max(200),
 });
@@ -1265,7 +1265,10 @@ export const CalendarImportSchema = z.object({
   scanned: z.number().int().nonnegative(),
   /** Distinct attendee email domains, a count only. */
   distinctDomains: z.number().int().nonnegative(),
-  partial: z.boolean(),
+  /** True only when CALENDAR_IMPORT_BUDGET_MS ran out. */
+  timedOut: z.boolean(),
+  /** True when the window held more than CALENDAR_MAX_EVENTS events (the oldest were read). */
+  capped: z.boolean(),
   importedAt: IsoTime,
   brands: z.array(CalendarBrandMatchSchema).max(200),
 });

@@ -132,7 +132,8 @@ const SOURCES: Record<GoogleSource, { key: string; idPrefix: string; detail: (do
 interface StoredSummary {
   scanned: number;
   distinctDomains: number;
-  partial: boolean;
+  timedOut: boolean;
+  capped: boolean;
   importedAt: string;
   /** Matched brand id -> message / meeting count (the evidence row holds dates and the line). */
   counts: Record<string, number>;
@@ -162,7 +163,8 @@ function persist(db: Db, source: GoogleSource, scan: ScanResult, now: Date): voi
   const summary: StoredSummary = {
     scanned: scan.scanned,
     distinctDomains: scan.domains.size,
-    partial: scan.partial,
+    timedOut: scan.timedOut,
+    capped: scan.capped,
     importedAt: now.toISOString(),
     counts: Object.fromEntries([...scan.groups].map(([id, t]) => [id, t.count])),
   };
@@ -240,7 +242,7 @@ function readSummary(db: Db, source: GoogleSource): StoredSummary | null {
     if (typeof v.scanned !== "number" || typeof v.distinctDomains !== "number" || typeof v.importedAt !== "string") return null;
     const counts: Record<string, number> = {};
     for (const [k, n] of Object.entries(v.counts ?? {})) if (Number.isInteger(n) && n >= 0) counts[k] = n;
-    return { scanned: v.scanned, distinctDomains: v.distinctDomains, partial: v.partial === true, importedAt: v.importedAt, counts };
+    return { scanned: v.scanned, distinctDomains: v.distinctDomains, timedOut: v.timedOut === true, capped: v.capped === true, importedAt: v.importedAt, counts };
   } catch {
     return null;
   }
@@ -266,7 +268,8 @@ function lastImport(db: Db, source: GoogleSource): (Omit<StoredSummary, "counts"
   return {
     scanned: summary.scanned,
     distinctDomains: summary.distinctDomains,
-    partial: summary.partial,
+    timedOut: summary.timedOut,
+    capped: summary.capped,
     importedAt: summary.importedAt,
     brands: rows.slice(0, 200).map((r) => ({
       brandId: r.brand_id,
@@ -281,7 +284,15 @@ function lastImport(db: Db, source: GoogleSource): (Omit<StoredSummary, "counts"
 /** The last Gmail import: counts plus the matched brands (newest contact first). Null if none ran. */
 export function lastGmailImport(db: Db): GmailImport | null {
   const r = lastImport(db, "gmail");
-  return r && { ...r, brands: r.brands.map(({ count, ...b }) => ({ ...b, messages: count })) };
+  if (!r) return null;
+  // Gmail only ever asks for the newest 500, so there is no cap to report.
+  return {
+    scanned: r.scanned,
+    distinctDomains: r.distinctDomains,
+    timedOut: r.timedOut,
+    importedAt: r.importedAt,
+    brands: r.brands.map(({ count, ...b }) => ({ ...b, messages: count })),
+  };
 }
 
 /** The last Calendar import: counts plus the matched brands (latest meeting first). Null if none ran. */

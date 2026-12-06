@@ -185,9 +185,9 @@ export function gmailHeadline(r: Pick<GmailImport, "brands">): string {
 }
 
 /** "Read 500 emails · 212 email domains seen", counts only. */
-export function gmailSummaryLine(r: Pick<GmailImport, "scanned" | "distinctDomains" | "partial">): string {
+export function gmailSummaryLine(r: Pick<GmailImport, "scanned" | "distinctDomains" | "timedOut">): string {
   const parts = [`Read ${count(r.scanned, "email")}`, `${count(r.distinctDomains, "email domain")} seen`];
-  if (r.partial) parts.push("stopped early to save time");
+  if (r.timedOut) parts.push("stopped early to save time");
   return parts.join(" · ");
 }
 
@@ -226,9 +226,10 @@ export function calendarHeadline(r: Pick<CalendarImport, "brands">): string {
 }
 
 /** "Read 340 events · 85 email domains seen", counts only. */
-export function calendarSummaryLine(r: Pick<CalendarImport, "scanned" | "distinctDomains" | "partial">): string {
+export function calendarSummaryLine(r: Pick<CalendarImport, "scanned" | "distinctDomains" | "timedOut" | "capped">): string {
   const parts = [`Read ${count(r.scanned, "event")} from the last 12 months`, `${count(r.distinctDomains, "email domain")} seen`];
-  if (r.partial) parts.push("stopped early to save time");
+  if (r.timedOut) parts.push("stopped early to save time");
+  else if (r.capped) parts.push(`only the first ${r.scanned.toLocaleString("en-US")} were read`);
   return parts.join(" · ");
 }
 
@@ -237,8 +238,28 @@ export function calendarBrandLine(b: CalendarImport["brands"][number]): GmailBra
   return { key: b.brandId, name: b.name, detail: `${count(b.meetings, "meeting")} · last ${shortDate(b.lastDate)}` };
 }
 
+export type GmailOutcome = "done" | "error";
+
+/**
+ * The ?gmail= outcome, read once per component instance. `memo` (a useRef) keeps it across
+ * StrictMode's dev-only effect re-run, which would otherwise find the query already removed by
+ * the first run's `replace` and lose the error. `replace` (history.replaceState) runs only on
+ * the first read, and only when there was an outcome.
+ */
+export function takeGmailOutcome(
+  memo: { current: GmailOutcome | null | undefined },
+  loc: { search: string; pathname: string },
+  replace: (path: string) => void,
+): GmailOutcome | null {
+  if (memo.current === undefined) {
+    memo.current = gmailOutcome(loc.search);
+    if (memo.current) replace(loc.pathname);
+  }
+  return memo.current;
+}
+
 /** ?gmail=done|error after Google sends the presenter back; null otherwise. */
-export function gmailOutcome(search: string): "done" | "error" | null {
+export function gmailOutcome(search: string): GmailOutcome | null {
   const v = new URLSearchParams(search).get("gmail");
   return v === "done" || v === "error" ? v : null;
 }

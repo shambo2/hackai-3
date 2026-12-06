@@ -1,5 +1,6 @@
 // GET /api/connect/gmail/callback (F13): Google sends the presenter back here with ?code&state.
-// The state must match the HttpOnly cookie set by /start and a live pending flow (400 if not).
+// The state must match the HttpOnly cookie set by /start and a live pending flow; if not,
+// nothing runs and the presenter lands on /connect?gmail=error (no raw error page).
 // Then: exchange the code (PKCE), read headers of up to 500 recent messages and/or the last
 // 12 months of Calendar attendees (whichever scope was granted), store matched brand domains
 // only, revoke the token, and 303 to /connect?gmail=done (or =error if nothing worked).
@@ -7,7 +8,6 @@
 import { connection } from "next/server";
 import { exchangeCode, googleConfig, GmailError } from "@/lib/sources/gmail/google";
 import { clearStateCookieHeader, finishFlow, importGoogle, readStateCookie } from "@/lib/server/gmail";
-import { apiError, API_ERROR_STATUS } from "@/lib/api/contracts";
 import { errorResponse } from "@/lib/server/http";
 import { initServer } from "@/lib/server/init";
 
@@ -31,12 +31,8 @@ export async function GET(req: Request): Promise<Response> {
   if (!cfg) return errorResponse("not_found", "Gmail isn't set up on this server.");
   const url = new URL(req.url);
   const verifier = finishFlow(url.searchParams.get("state"), readStateCookie(req));
-  if (!verifier) {
-    return Response.json(apiError("invalid_input", "This Gmail sign-in expired or was not started here. Go back to /connect and try again.", "state"), {
-      status: API_ERROR_STATUS.invalid_input,
-      headers: { "Set-Cookie": clearStateCookieHeader(req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
-    });
-  }
+  // Mismatched, missing, unknown, expired or reused state: no token exchange, no DB write.
+  if (!verifier) return back(req, "error");
   // The presenter said no on Google's page, or Google sent an error.
   if (url.searchParams.has("error")) return back(req, "error");
   const code = url.searchParams.get("code") ?? "";

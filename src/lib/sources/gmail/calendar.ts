@@ -43,7 +43,7 @@ function startMs(e: CalendarEvent): number | null {
 /**
  * Past events (last `lookbackDays`, repeats expanded, cancelled left out by Google) and the
  * domains of the people in them, the presenter excluded. An event counts once per domain and
- * once per group. Stops at `maxEvents` or `budgetMs` (partial: true).
+ * once per group. Stops at `maxEvents` (capped: true) or `budgetMs` (timedOut: true).
  */
 export async function scanCalendarDomains(token: string, opts: CalendarScanOptions = {}): Promise<ScanResult> {
   const max = opts.maxEvents ?? CALENDAR_MAX_EVENTS;
@@ -54,7 +54,8 @@ export async function scanCalendarDomains(token: string, opts: CalendarScanOptio
   const domains = new Map<string, DomainTally>();
   const groups = new Map<string, DomainTally>();
   let scanned = 0;
-  let partial = false;
+  let timedOut = false;
+  let capped = false;
   try {
     let pageToken: string | undefined;
     for (;;) {
@@ -72,14 +73,17 @@ export async function scanCalendarDomains(token: string, opts: CalendarScanOptio
         page = (await googleGet(token, `${CALENDAR_EVENTS_URL}?${q.toString()}`, budget.signal)) as typeof page;
       } catch (e) {
         if (budget.signal.aborted) {
-          partial = true;
+          timedOut = true;
           break;
         }
         if (e instanceof GmailError) throw e;
         throw new GmailError("api", "Google did not answer.");
       }
       for (const ev of page.items ?? []) {
-        if (scanned >= max) break;
+        if (scanned >= max) {
+          capped = true;
+          break;
+        }
         const seen = new Set<string>();
         const people = [...(ev.attendees ?? []), ...(ev.organizer ? [ev.organizer] : [])];
         for (const p of people) {
@@ -100,11 +104,11 @@ export async function scanCalendarDomains(token: string, opts: CalendarScanOptio
       pageToken = typeof page.nextPageToken === "string" && page.nextPageToken.length < 2048 ? page.nextPageToken : undefined;
       if (!pageToken) break;
       if (scanned >= max) {
-        partial = true;
+        capped = true;
         break;
       }
     }
-    return { scanned, partial, domains, groups };
+    return { scanned, timedOut, capped, domains, groups };
   } finally {
     clearTimeout(timer);
   }

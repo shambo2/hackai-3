@@ -10,6 +10,7 @@ import {
   connectErrorMessage,
   getActiveCheck,
   getGmailStatus,
+  takeGmailOutcome,
   gmailBrandLine,
   gmailHeadline,
   gmailOutcome,
@@ -222,13 +223,33 @@ describe("Gmail (F13) wording", () => {
   });
 
   it("summary is counts only", () => {
-    expect(gmailSummaryLine({ scanned: 500, distinctDomains: 1, partial: false })).toBe("Read 500 emails · 1 email domain seen");
-    expect(gmailSummaryLine({ scanned: 212, distinctDomains: 40, partial: true })).toBe("Read 212 emails · 40 email domains seen · stopped early to save time");
+    expect(gmailSummaryLine({ scanned: 500, distinctDomains: 1, timedOut: false })).toBe("Read 500 emails · 1 email domain seen");
+    expect(gmailSummaryLine({ scanned: 212, distinctDomains: 40, timedOut: true })).toBe("Read 212 emails · 40 email domains seen · stopped early to save time");
   });
 
   it("brand line: name, count and a UTC date", () => {
     expect(gmailBrandLine(brand)).toEqual({ key: "br_lumen", name: "Lumen Skincare", detail: "3 emails · last Dec 6, 2026" });
     expect(gmailBrandLine({ ...brand, messages: 1 }).detail).toBe("1 email · last Dec 6, 2026");
+  });
+
+  it("takeGmailOutcome reads the query once and survives a StrictMode effect re-run", () => {
+    const memo: { current: "done" | "error" | null | undefined } = { current: undefined };
+    const loc = { search: "?gmail=error", pathname: "/connect" };
+    const replace = vi.fn((p: string) => {
+      loc.search = "";
+      loc.pathname = p;
+    });
+    // First effect run: reads "error", then cleans the URL.
+    expect(takeGmailOutcome(memo, loc, replace)).toBe("error");
+    expect(replace).toHaveBeenCalledWith("/connect");
+    // StrictMode unmounts and runs the effect again: the query is gone but the outcome stays.
+    expect(takeGmailOutcome(memo, loc, replace)).toBe("error");
+    expect(replace).toHaveBeenCalledTimes(1);
+    // No query: nothing to clean.
+    const none: typeof memo = { current: undefined };
+    const r2 = vi.fn();
+    expect(takeGmailOutcome(none, { search: "", pathname: "/connect" }, r2)).toBeNull();
+    expect(r2).not.toHaveBeenCalled();
   });
 
   it("reads ?gmail=done|error only", () => {
@@ -239,9 +260,9 @@ describe("Gmail (F13) wording", () => {
   });
 
   it("getGmailStatus calls the status route", async () => {
-    const fetchMock = vi.fn(async () => Response.json({ configured: false, lastImport: null }));
+    const fetchMock = vi.fn(async () => Response.json({ configured: false, lastImport: null, calendarImport: null }));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(getGmailStatus()).resolves.toEqual({ configured: false, lastImport: null });
+    await expect(getGmailStatus()).resolves.toEqual({ configured: false, lastImport: null, calendarImport: null });
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain(API_PATHS.connectGmail);
   });
 });
@@ -255,7 +276,11 @@ describe("Calendar (F13) wording", () => {
     expect(calendarHeadline({ brands: [] })).toBe("From your Calendar: no meetings with brands in the network yet.");
   });
   it("summary and rows are counts, names and dates only", () => {
-    expect(calendarSummaryLine({ scanned: 340, distinctDomains: 85, partial: false })).toBe("Read 340 events from the last 12 months · 85 email domains seen");
+    expect(calendarSummaryLine({ scanned: 340, distinctDomains: 85, timedOut: false, capped: false })).toBe("Read 340 events from the last 12 months · 85 email domains seen");
+    expect(calendarSummaryLine({ scanned: 2500, distinctDomains: 85, timedOut: false, capped: true })).toBe(
+      "Read 2,500 events from the last 12 months · 85 email domains seen · only the first 2,500 were read",
+    );
+    expect(calendarSummaryLine({ scanned: 90, distinctDomains: 5, timedOut: true, capped: false })).toContain("stopped early to save time");
     expect(calendarBrandLine(lumen)).toEqual({ key: "br_lumen", name: "Lumen Skincare", detail: "2 meetings · last Nov 28, 2026" });
   });
 });
