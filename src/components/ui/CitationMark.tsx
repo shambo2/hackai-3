@@ -111,7 +111,8 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
       <div className="glass motion-toast rounded-lg p-4 text-left text-ink">
         <p className="flex items-center gap-2 text-micro font-semibold leading-tight text-ink-muted">
           <Icon name={kindIcon[source.kind]} className="shrink-0" />
-          {kindName}
+          {/* The type never breaks ("Public / source"); the name beside it takes the wrap. */}
+          <span className="shrink-0">{kindName}</span>
           {/* At most two lines: a long name ("Contract with Brightline Creator Management") never stacks four high. */}
           <span className="min-w-0 line-clamp-2 font-medium text-ink-subtle" title={name}>
             {name}

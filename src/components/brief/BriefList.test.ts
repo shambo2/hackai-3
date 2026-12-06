@@ -2,7 +2,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Brief, OfferFlag } from "@/lib/api/contracts";
-import { CitationMark } from "@/components/ui";
+import { CitationMark, claimTag } from "@/components/ui";
 import { indexSources } from "@/lib/client/citations";
 import { BriefList, COMPACT_CLAIM_WRAPS, FlagList, REMOVED_LINE_LABEL } from "./BriefList";
 
@@ -99,6 +99,24 @@ describe("BriefList and FlagList layout (r2 review)", () => {
     const full = renderToStaticMarkup(h(FlagList, { flags, animate: false, sources }));
     expect(full).not.toContain(html(COMPACT_CLAIM_WRAPS));
     expect(full).not.toContain("span.truncate");
+  });
+});
+
+describe("claimTag for the manager offer (exact offer words)", () => {
+  it("names each Starpath claim; Lumen tags are unchanged", () => {
+    expect(claimTag("we take 30% of all your brand income, including deals you find yourself, like every agency does")).toBe("Cut of your own deals");
+    expect(claimTag("Most of our creators land a paid deal in their first month")).toBe("Paid deal in month one");
+    expect(claimTag("A one-time $299 onboarding fee sets up your media kit")).toBe("Upfront fee");
+    expect(claimTag("Our standard terms: a 24-month exclusive contract")).toBe("Exclusive contract");
+    expect(claimTag("we take 30% of all your brand income")).toBe("Commission");
+    expect(claimTag("I'm Jade, a talent scout at Starpath Talent Group")).toBe("Who sent it");
+    // Lumen (brand) claims keep their tags.
+    expect(claimTag("Hi! I'm with Lumen Skincare's official partner team, writing from lumen-skincare-partners.example")).toBe("Sender");
+    expect(claimTag("Dana on the Lumen team approved you personally")).toBe("Approval");
+    expect(claimTag("We pay $2,500 for one reel")).toBe("Rate");
+    expect(claimTag("paid net-15")).toBe("Pay terms");
+    expect(claimTag("A $149 starter-kit fee is required upfront to ship your products")).toBe("Upfront fee");
+    expect(claimTag("Exclusive for 6 months")).toBe("Exclusivity");
   });
 });
 
