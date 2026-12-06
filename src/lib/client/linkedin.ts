@@ -78,7 +78,7 @@ export function linkedInSummary(r: Pick<LinkedInResponse, "connections" | "compa
 }
 
 /** "You know 2 people at brands in the network" or the empty line. */
-export function linkedInHeadline(r: Pick<LinkedInResponse, "peopleAtBrands">): string {
+export function linkedInHeadline(r: { peopleAtBrands: number }): string {
   if (!r.peopleAtBrands) return "No one you know works at a brand in the network yet";
   return `You know ${plural(r.peopleAtBrands, "person", "people")} at brands in the network`;
 }
