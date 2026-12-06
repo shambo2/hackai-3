@@ -285,7 +285,8 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
   const firstSource = share.getByRole("region", { name: "Sources" }).getByRole("listitem").first();
   await expect(firstSource).toContainText(/^\s*1\./);
   await expect(firstSource).toContainText("answer");
-  await expect(firstSource).toContainText(`${judgeBName} (insider)`);
+  await expect(firstSource).toContainText(judgeBName.split(" ")[0]);
+  await expect(firstSource).toContainText("Insider at Lumen Skincare");
 
   // ---------------------------------------------------------------- offer box: red flags
   await board.getByRole("button", { name: "Paste an offer" }).click();

@@ -2,7 +2,7 @@
 // MutualPage / InsiderPage bodies. A token is a route token (token_mutual for /f and
 // forward, token_insider for /a and answer) or a judge's creator token from /api/join,
 // which resolves to that judge's newest route in the matching role (A = mutual, B = insider).
-import { ANSWER_QUESTION_ORDER, type InsiderPage, type JudgeSlot, type MutualPage } from "@/lib/api/contracts";
+import { ANSWER_QUESTION_ORDER, MANAGER_ANSWER_QUESTION_ORDER, MANAGER_COMMISSION_OPTIONS, type InsiderPage, type JudgeSlot, type MutualPage, type PhoneKind } from "@/lib/api/contracts";
 import type { Question } from "@/lib/llm/schemas";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import type { Db } from "@/lib/db/open";
@@ -58,6 +58,11 @@ export function resolvePhoneToken(db: Db, token: string, role: PhoneRole): Resol
   return own ? { kind: "route", route: own } : { kind: "waiting", judge };
 }
 
+/** The phone pages' check kind, from the target row (never from the goal text). */
+export function phoneKind(brand: { kind: string } | undefined): PhoneKind {
+  return brand?.kind === "manager" ? "manager" : "brand";
+}
+
 // ---------------------------------------------------------------- /api/f/[token]
 
 export async function mutualPage(db: Db, token: string): Promise<MutualPage> {
@@ -68,6 +73,7 @@ export async function mutualPage(db: Db, token: string): Promise<MutualPage> {
   const mutualId = mutualIdOf(route);
   if (!check || !mutualId) throw notFound("Link");
   const state = route.status === "pending" ? "open" : route.status === "forwarded" || route.status === "answered" ? "forwarded" : "closed";
+  const target = getBrand(db, check.brand_id);
   const input = buildDraftIntroInput(db, route.id);
   const intro = (await introForRoute(db, route.id)) ?? (input ? fallbackIntro(input) : { subject: "Quick intro", body: "Could you introduce us?" });
   return {
@@ -75,7 +81,7 @@ export async function mutualPage(db: Db, token: string): Promise<MutualPage> {
     you: { name: creatorName(db, mutualId) },
     requester: personCard(getCreator(db, check.requester_id)),
     insider: personCard(getCreator(db, route.insider_id)),
-    brand: { name: (getBrand(db, check.brand_id)?.name ?? "the brand").slice(0, FIELD_CAPS.brandName) },
+    brand: { name: (target?.name ?? "the brand").slice(0, FIELD_CAPS.brandName), kind: phoneKind(target) },
     goal: check.goal.slice(0, FIELD_CAPS.goal),
     why: whySentence(db, route.insider_id, check.brand_id),
     intro,
@@ -94,11 +100,28 @@ export function defaultQuestions(brandName: string, requesterName: string): Ques
   ]);
 }
 
+/**
+ * Managers feature: the one-tap set for a manager check (no model call yet; llm-engineer owns a
+ * manager designQuestions). Commission is the one required tap. Max 5 questions.
+ */
+export function defaultManagerQuestions(managerName: string): Question[] {
+  return orderQuestions(
+    [
+      { id: "commission", field: "commission_range", label: `What cut did ${managerName} take?`.slice(0, 120), options: [...MANAGER_COMMISSION_OPTIONS] },
+      { id: "length", field: "contract_length", label: "How long was the contract?", options: ["6 months or less", "12 months", "18 months", "24 months or more"] },
+      { id: "exit", field: "exit_terms", label: "How easy was it to leave?", options: ["30 days notice, no fee", "60 days notice", "Had to pay to leave", "Could not leave early"] },
+      { id: "deals", field: "deals_came_in", label: "Did they bring you paid deals?", options: ["yes", "no", "unsure"] },
+      { id: "again", field: "again", label: "Would you sign with them again?", options: ["yes", "no", "unsure"] },
+    ],
+    MANAGER_ANSWER_QUESTION_ORDER,
+  );
+}
+
 /** ANSWER_QUESTION_ORDER: rate (the one required tap), contact, then the optional rest. Stable. */
-export function orderQuestions(questions: readonly Question[]): Question[] {
+export function orderQuestions(questions: readonly Question[], order: readonly string[] = ANSWER_QUESTION_ORDER): Question[] {
   const rank = (q: Question) => {
-    const i = (ANSWER_QUESTION_ORDER as readonly string[]).indexOf(q.field);
-    return i === -1 ? ANSWER_QUESTION_ORDER.length : i;
+    const i = order.indexOf(q.field);
+    return i === -1 ? order.length : i;
   };
   return questions
     .map((q, i) => ({ q, i }))
@@ -135,19 +158,24 @@ export async function insiderPage(db: Db, token: string): Promise<InsiderPage> {
   const route = r.route;
   const check = getCheck(db, route.check_id);
   if (!check) throw notFound("Link");
-  const brandName = getBrand(db, check.brand_id)?.name ?? "the brand";
+  const target = getBrand(db, check.brand_id);
+  const brandName = target?.name ?? "the brand";
   const requester = getCreator(db, check.requester_id);
   const state = route.status === "pending" || route.status === "forwarded" ? "open" : route.status === "answered" ? "answered" : "closed";
-  const questions = await questionsFor(db, check.id, check.brand_id, check.goal, creatorName(db, route.insider_id), () =>
-    defaultQuestions(brandName, requester?.name ?? "they"),
-  );
+  const kind = phoneKind(target);
+  const isManager = kind === "manager";
+  const questions = isManager
+    ? defaultManagerQuestions(brandName)
+    : await questionsFor(db, check.id, check.brand_id, check.goal, creatorName(db, route.insider_id), () =>
+        defaultQuestions(brandName, requester?.name ?? "they"),
+      );
   const mutualId = mutualIdOf(route);
   return {
     state,
     you: { name: creatorName(db, route.insider_id) },
     requester: personCard(requester),
     mutual: mutualId ? { name: creatorName(db, mutualId) } : null,
-    brand: { name: brandName.slice(0, FIELD_CAPS.brandName) },
+    brand: { name: brandName.slice(0, FIELD_CAPS.brandName), kind },
     goal: check.goal.slice(0, FIELD_CAPS.goal),
     questions,
     noteMax: FIELD_CAPS.note,

@@ -17,8 +17,11 @@ import {
 
 // ---------------------------------------------------------------- shared
 
-export const TargetKindSchema = z.enum(["brand", "agency"]);
+export const TargetKindSchema = z.enum(["brand", "agency", "manager"]);
 export type TargetKind = z.infer<typeof TargetKindSchema>;
+/** What parseTarget may return. Managers are resolved by exact name (no model call), and the
+ *  brand-path response schema must stay byte-identical to origin/main (cache guard rail). */
+export const ParsedTargetKindSchema = z.enum(["brand", "agency"]);
 
 const id = z.string().trim().min(1).max(80);
 const shortText = (max: number) => z.string().trim().min(1).max(max);
@@ -62,8 +65,26 @@ export const AnswerForLlmSchema = z.object({
    *  background answers. DEMO_MODE uses it to fill the brief/offer templates from the live
    *  answer; the model just sees it as data. */
   live: z.boolean().nullish(),
+  // Managers feature: set only on answers about a manager (the input builder omits the keys on
+  // brand answers, so brand inputs and their cache keys are byte-identical). Caps = FIELD_CAPS.
+  /** Commission the client paid, the tapped label (e.g. "15-20%"). */
+  commissionRange: z.string().trim().max(120).nullish(),
+  /** Contract length label (e.g. "6 months", "24 months"). */
+  contractLength: z.string().trim().max(120).nullish(),
+  /** How the client can leave (e.g. "30 days notice, no fee", "Buyout fee to leave early"). */
+  exitTerms: z.string().trim().max(200).nullish(),
+  /** Did the manager bring in paid deals: yes | no | unsure. */
+  dealsCameIn: z.string().trim().max(40).nullish(),
 });
 export type AnswerForLlm = z.infer<typeof AnswerForLlmSchema>;
+
+/** Keys only manager answers carry (see AnswerForLlmSchema). */
+export const MANAGER_ANSWER_KEYS = ["commissionRange", "contractLength", "exitTerms", "dealsCameIn"] as const;
+
+/** True when an answer carries any manager field (the key is present, even if null). */
+export function isManagerAnswer(a: AnswerForLlm): boolean {
+  return MANAGER_ANSWER_KEYS.some((k) => a[k] !== undefined);
+}
 
 export const EvidenceTypeSchema = z.enum(EVIDENCE_TYPES);
 
@@ -100,7 +121,7 @@ export type ParseTargetInput = z.infer<typeof ParseTargetInputSchema>;
 export const TargetSchema = z.object({
   brand: shortText(120),
   domain: z.string().trim().max(200).nullable(),
-  kind: TargetKindSchema,
+  kind: ParsedTargetKindSchema,
   category: shortText(80),
   goal: shortText(200),
 });
@@ -108,7 +129,18 @@ export type Target = z.infer<typeof TargetSchema>;
 
 // ---------------------------------------------------------------- 2 designQuestions
 
-export const QuestionFieldSchema = z.enum(["rate_range", "days_to_pay", "contact", "again", "red_flags"]);
+export const QuestionFieldSchema = z.enum([
+  "rate_range",
+  "days_to_pay",
+  "contact",
+  "again",
+  "red_flags",
+  // Managers feature (backend-data; answers columns from migration 7).
+  "commission_range",
+  "contract_length",
+  "exit_terms",
+  "deals_came_in",
+]);
 export type QuestionField = z.infer<typeof QuestionFieldSchema>;
 
 export const REQUIRED_QUESTION_FIELDS: readonly QuestionField[] = ["rate_range", "days_to_pay", "contact", "again"];
@@ -123,10 +155,15 @@ export const QuestionSchema = z.object({
 });
 export type Question = z.infer<typeof QuestionSchema>;
 
+/** Fields the brand designQuestions call may write. Manager one-tap sets are fixed server-side
+ *  (no model call), and this keeps the brand response schema byte-identical to origin/main. */
+export const BrandQuestionFieldSchema = QuestionFieldSchema.extract(["rate_range", "days_to_pay", "contact", "again", "red_flags"]);
+const BrandQuestionSchema = QuestionSchema.extend({ field: BrandQuestionFieldSchema });
+
 export const QuestionsOutputSchema = z
-  .object({ questions: z.array(QuestionSchema).min(4).max(5) })
+  .object({ questions: z.array(BrandQuestionSchema).min(4).max(5) })
   .superRefine((v, ctx) => {
-    const fields = v.questions.map((q) => q.field);
+    const fields: QuestionField[] = v.questions.map((q) => q.field);
     const ids = v.questions.map((q) => q.id);
     if (new Set(fields).size !== fields.length) {
       ctx.addIssue({ code: "custom", path: ["questions"], message: "each field may appear only once" });
@@ -206,6 +243,9 @@ export const BriefContextSchema = z.object({
    *  `answers[].live`; either is enough. When present (even empty), DEMO_MODE trusts it and
    *  skips its content-based guess for the live insider answer. */
   liveAnswerIds: z.array(id).max(30).optional(),
+  /** Managers feature: "manager" routes synthesizeBrief to the manager prompt. Never set on brand
+   *  checks (absent keeps brand inputs, and their cache keys, byte-identical). */
+  targetKind: TargetKindSchema.optional(),
 });
 export type BriefContext = z.infer<typeof BriefContextSchema>;
 
@@ -273,3 +313,31 @@ export type Intro = z.infer<typeof IntroSchema>;
 export function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
+
+// ---------------------------------------------------------------- managers: referral intro
+
+/** draftReferralIntro input as hashed and sent to the model: names only (citations are attached
+ *  after the call, so they never change the cache key). */
+export const ReferralIntroInputSchema = z.object({
+  requester: z.object({ name: shortText(120) }),
+  /** The first hop: the friend the message is written to. May be the client (direct tie). */
+  mutual: z.object({ name: shortText(120) }),
+  /** The manager's happy client the requester wants to ask. */
+  client: z.object({ name: shortText(120) }),
+  manager: z.object({ name: shortText(120) }),
+});
+export type ReferralIntroInput = z.infer<typeof ReferralIntroInputSchema>;
+
+/** What the phase 2 route passes to draftReferralIntro. */
+export const ReferralIntroRequestSchema = z.object({
+  requesterName: shortText(120),
+  mutualName: shortText(120),
+  clientName: shortText(120),
+  managerName: shortText(120),
+  /** Answer ids behind "happy client" (ReferralPath.answerIds); returned as-is with the draft (F9). */
+  citations: z.array(id).max(8).optional(),
+});
+export type ReferralIntroRequest = z.infer<typeof ReferralIntroRequestSchema>;
+
+export const ReferralIntroSchema = IntroSchema.extend({ citations: z.array(id).max(8) });
+export type ReferralIntro = z.infer<typeof ReferralIntroSchema>;

@@ -9,10 +9,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { insertGroundedBriefItems } from "./brief-items";
-import { currentVersion, MIGRATIONS } from "./migrations";
+import { currentVersion, migrate, MIGRATIONS } from "./migrations";
 import { openDb } from "./open";
-import { resetAndSeed, seedDatabase } from "./seed";
-import { SEED_IDS } from "./seed-data";
+import { resetAndSeed } from "./seed";
+import { buildSeedData, SEED_IDS } from "./seed-data";
+import { seedLegacy } from "./test-utils";
 import { insertAnswer, insertCheck, insertRoute } from "./queries";
 
 const COUNTED = ["creators", "brands", "evidence", "ties", "checks", "routes", "answers", "brief_items"] as const;
@@ -41,7 +42,8 @@ function buildV2(): Record<string, number> {
     db.pragma(`user_version = ${m.version}`);
   }
   expect(currentVersion(db)).toBe(2);
-  seedDatabase(db);
+  // What `npm run seed` produced at v2: the brand network only, v2 columns only.
+  seedLegacy(db, buildSeedData());
   // Allowed under v2 (no trigger yet): must be left untouched by migration 3.
   db.prepare("INSERT INTO brief_items (id, check_id, kind, text, citations_json) VALUES ('bi_legacy', ?, 'opener', 'legacy', '[]')").run(
     SEED_IDS.backgroundCheck,
@@ -67,7 +69,7 @@ describe("migration 3 on an existing v2 database", () => {
       expect(currentVersion(db)).toBeGreaterThanOrEqual(3);
       expect(counts(db)).toEqual(before);
       expect(db.prepare("SELECT citations_json FROM brief_items WHERE id='bi_legacy'").get()).toEqual({ citations_json: "[]" });
-      expect(triggers(db)).toEqual(["trg_brief_items_citations_insert", "trg_brief_items_citations_update"]);
+      expect(triggers(db)).toEqual(["trg_brief_items_citations_insert", "trg_brief_items_citations_update", "trg_managerships_kind"]);
       // Reopening is a no-op.
       db.close();
       const again = openDb(file);
@@ -115,13 +117,14 @@ describe("migration 3 on an existing v2 database", () => {
     const db = openDb(file);
     try {
       const seeded = resetAndSeed(db);
-      expect(seeded.creators).toBe(before.creators);
+      expect(seeded.creators).toBe(buildSeedData().creators.length);
+      expect(seeded.creators).toBeGreaterThan(before.creators); // + the manager world
       expect(currentVersion(db)).toBe(MIGRATIONS.at(-1)!.version);
-      expect(triggers(db)).toEqual(["trg_brief_items_citations_insert", "trg_brief_items_citations_update"]);
+      expect(triggers(db)).toEqual(["trg_brief_items_citations_insert", "trg_brief_items_citations_update", "trg_managerships_kind"]);
       expect(counts(db).brief_items).toBe(0);
       // Twice in a row, as a demo reset would.
       resetAndSeed(db);
-      expect(triggers(db)).toHaveLength(2);
+      expect(triggers(db)).toHaveLength(3);
     } finally {
       db.close();
     }
@@ -148,6 +151,93 @@ describe("migration 5 (answers.again optional) on an existing v2 database", () =
       ).toThrow(/CHECK/);
       // Seeded answers survived the table rebuild unchanged.
       expect(db.prepare("SELECT id, again, rate_range, note FROM answers WHERE id <> ? ORDER BY id").all(row.id)).toEqual(seeded);
+    } finally {
+      db.close();
+    }
+  });
+});
+
+describe("migration 7 (managers) on an existing v6 database", () => {
+  const TABLES = ["creators", "brands", "evidence", "ties", "checks", "routes", "answers", "customers"] as const;
+  /** customers is WITHOUT ROWID: order by its key instead. */
+  const orderOf = (t: string) => (t === "customers" ? "creator_id, email_hash" : "rowid");
+
+  function buildV6(): Record<string, unknown[]> {
+    const db = new Database(file);
+    db.pragma("foreign_keys = ON");
+    for (const m of MIGRATIONS.filter((x) => x.version <= 6)) {
+      db.exec(m.sql);
+      db.pragma(`user_version = ${m.version}`);
+    }
+    expect(currentVersion(db)).toBe(6);
+    seedLegacy(db, buildSeedData());
+    db.prepare("INSERT INTO customers (creator_id, email_hash, first_seen) VALUES (?, ?, ?)").run(SEED_IDS.requester, "a".repeat(64), "2026-12-01T00:00:00.000Z");
+    const snap = Object.fromEntries(TABLES.map((t) => [t, db.prepare(`SELECT * FROM ${t} ORDER BY ${orderOf(t)}`).all()]));
+    db.close();
+    return snap;
+  }
+
+  it("rebuilds brands + evidence without losing rows, order or foreign keys, and adds the new columns", () => {
+    const before = buildV6();
+    const db = openDb(file);
+    try {
+      expect(currentVersion(db)).toBe(7);
+      expect(db.pragma("foreign_keys", { simple: true })).toBe(1);
+      expect(db.pragma("foreign_key_check")).toEqual([]);
+      for (const t of TABLES) {
+        const after = db.prepare(`SELECT * FROM ${t} ORDER BY ${orderOf(t)}`).all() as Record<string, unknown>[];
+        // Same rows, same order, same values for every old column.
+        const old = before[t] as Record<string, unknown>[];
+        expect(after.map((r) => Object.fromEntries(Object.keys(old[0] ?? {}).map((k) => [k, r[k]])))).toEqual(old);
+      }
+      // New defaults on old rows.
+      expect(db.prepare("SELECT DISTINCT network FROM creators").pluck().all()).toEqual(["brands"]);
+      expect(db.prepare("SELECT COUNT(*) FROM answers WHERE commission_range IS NOT NULL OR deals_came_in IS NOT NULL").pluck().get()).toBe(0);
+      // Indexes recreated by the rebuild.
+      const idx = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%' ORDER BY name").pluck().all();
+      expect(idx).toEqual(expect.arrayContaining(["idx_brands_parent", "idx_evidence_brand", "idx_evidence_creator", "idx_managerships_pair"]));
+
+      // FKs still point at the rebuilt tables: cascades and rejections work.
+      expect(() =>
+        db.prepare("INSERT INTO evidence (id, creator_id, brand_id, type, detail, first_at, last_at, weight) VALUES ('ev_x', 'cr_you', 'br_nope', 'post', 'x', 'a', 'a', 1)").run(),
+      ).toThrow(/FOREIGN KEY/);
+      // New enum values.
+      db.prepare("INSERT INTO brands (id, name, domain, kind, parent_brand_id) VALUES ('br_m', 'M Mgmt', 'm.example', 'manager', NULL)").run();
+      db.prepare("INSERT INTO evidence (id, creator_id, brand_id, type, detail, first_at, last_at, weight) VALUES ('ev_c', 'cr_01', 'br_m', 'contract', 'x', 'a', 'a', 1)").run();
+      expect(() =>
+        db.prepare("INSERT INTO brands (id, name, domain, kind, parent_brand_id) VALUES ('br_m2', 'M2', 'm2.example', 'manager', 'br_lumen')").run(),
+      ).toThrow(/CHECK/);
+      expect(() => db.prepare("UPDATE answers SET deals_came_in = 'maybe' WHERE id = 'ans_seed_ok'").run()).toThrow(/CHECK/);
+      // managerships: manager must be kind 'manager'.
+      db.prepare("INSERT INTO managerships (id, creator_id, manager_id, signed_at) VALUES ('ms_1', 'cr_01', 'br_m', '2026-01-01')").run();
+      expect(() =>
+        db.prepare("INSERT INTO managerships (id, creator_id, manager_id, signed_at) VALUES ('ms_2', 'cr_01', 'br_lumen', '2026-01-01')").run(),
+      ).toThrow(/kind manager/);
+      // Deleting a brand still cascades to its evidence (FK clause survived the rename).
+      db.prepare("DELETE FROM brands WHERE id = 'br_m'").run();
+      expect(db.prepare("SELECT COUNT(*) FROM evidence WHERE id = 'ev_c'").pluck().get()).toBe(0);
+      expect(db.prepare("SELECT COUNT(*) FROM managerships").pluck().get()).toBe(0);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("a failed FK check rolls the migration back and leaves foreign_keys on", () => {
+    // Orphan evidence (inserted with FKs off) must make migration 7 refuse to commit.
+    const db = new Database(file);
+    for (const m of MIGRATIONS.filter((x) => x.version <= 6)) {
+      db.exec(m.sql);
+      db.pragma(`user_version = ${m.version}`);
+    }
+    db.pragma("foreign_keys = OFF");
+    db.prepare("INSERT INTO evidence (id, creator_id, brand_id, type, detail, first_at, last_at, weight) VALUES ('ev_orphan', 'cr_gone', 'br_gone', 'post', 'x', 'a', 'a', 1)").run();
+    db.pragma("foreign_keys = ON");
+    try {
+      expect(() => migrate(db)).toThrow(/foreign key violation/);
+      expect(db.pragma("foreign_keys", { simple: true })).toBe(1);
+      expect(currentVersion(db)).toBe(6);
+      expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'managerships'").get()).toBeUndefined();
+      expect(db.prepare("SELECT COUNT(*) FROM evidence").pluck().get()).toBe(1);
     } finally {
       db.close();
     }

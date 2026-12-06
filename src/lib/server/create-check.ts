@@ -7,7 +7,7 @@
 // blocks the check: its step is simply not emitted (we never claim work that didn't happen).
 import type { AiStepDetail, CreateCheckRequest } from "@/lib/api/contracts";
 import type { Db } from "@/lib/db/open";
-import { findBrandByNameOrDomain, getBrand, getBrandFamilyIds, getCreator, setActiveCheckId } from "@/lib/db/queries";
+import { findBrandByNameOrDomain, findManagerByNameOrDomain, getBrand, getBrandFamilyIds, getCreator, setActiveCheckId } from "@/lib/db/queries";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import type { BrandRow, EvidenceRow } from "@/lib/db/types";
 import { ageInDays } from "@/lib/graph";
@@ -62,6 +62,18 @@ export async function resolveBrandWithParse(db: Db, text: string, goal: string):
   return { brand: found, parse: source ? { target, source } : null };
 }
 
+const UNKNOWN_MANAGER = "We don't know anyone who has worked with that manager yet. Try Starpath Talent Group.";
+
+/**
+ * Managers feature: exact manager name/domain match only, no model call. Manager checks don't
+ * run parseTarget or matchEvidence, so no AI step is claimed for this part of a manager check.
+ */
+export function resolveManager(db: Db, text: string): ResolvedBrand {
+  const found = findManagerByNameOrDomain(db, text);
+  if (!found) throw new ApiFailure("not_found", UNKNOWN_MANAGER);
+  return { brand: found, parse: null };
+}
+
 /** Kept for callers that only need the brand. */
 export async function resolveBrand(db: Db, text: string, goal: string): Promise<BrandRow> {
   return (await resolveBrandWithParse(db, text, goal)).brand;
@@ -78,7 +90,7 @@ export function parseSummary(db: Db, typed: string, target: Target, brand: Brand
   return `Read “${typed.trim().slice(0, 60)}” as ${where}${related ? `, ${related}` : ""}`;
 }
 
-const TYPE_WORD: Record<EvidenceRow["type"], string> = { invoice: "invoice", email: "email thread", post: "post", answer: "answer" };
+const TYPE_WORD: Record<EvidenceRow["type"], string> = { invoice: "invoice", email: "email thread", post: "post", answer: "answer", contract: "contract" };
 
 /** One matched record for the strip, private-safe: "Judge B's invoice, 40 days ago". */
 function matchedLine(db: Db, e: EvidenceRow, now: Date): string {
@@ -128,7 +140,8 @@ async function matchStep(db: Db, checkId: string, brand: BrandRow, insiderIds: s
 }
 
 export async function createCheck(db: Db, req: CreateCheckRequest, now: Date = new Date()): Promise<string> {
-  const { brand, parse } = await resolveBrandWithParse(db, req.brand, req.goal);
+  const isManager = req.kind === "manager";
+  const { brand, parse } = isManager ? resolveManager(db, req.brand) : await resolveBrandWithParse(db, req.brand, req.goal);
   takeCheckSlot(); // only real checks count against the per-process cap
   const { check, routes } = createCheckWithRoutes(db, {
     requesterId: SEED_IDS.requester,
@@ -149,7 +162,7 @@ export async function createCheck(db: Db, req: CreateCheckRequest, now: Date = n
   if (parse) {
     emitAiStep(db, check.id, { id: "ai_parse", step: "parseTarget", source: parse.source, summary: parseSummary(db, req.brand, parse.target, brand) }, now);
   }
-  await matchStep(db, check.id, brand, routes.map((r) => r.insider_id), now);
+  if (!isManager) await matchStep(db, check.id, brand, routes.map((r) => r.insider_id), now);
   for (const r of routes) {
     const ins = insiderView(db, r.insider_id, ctx);
     if (ins) emit(db, check.id, "insider.found", { insider: ins }, ts);

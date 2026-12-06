@@ -48,11 +48,13 @@ import { z } from "zod";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import { BRAND_KINDS, CHECK_STATUSES, NICHES } from "@/lib/db/types";
 import { EVENT_TYPES, type EventType } from "@/lib/events/types";
-import { IntroSchema, QuestionSchema, type QuestionField } from "@/lib/llm/schemas";
+import { IntroSchema, QuestionSchema, ReferralIntroSchema, type QuestionField } from "@/lib/llm/schemas";
 import {
   ANSWER_AGAIN_VALUES,
   BRIEF_ITEM_KINDS,
+  CHECK_TARGET_KINDS,
   CLAIM_STATUSES,
+  DEALS_CAME_IN_VALUES,
   EVIDENCE_TYPES,
   ROUTE_STATUSES,
   TIE_TYPES,
@@ -177,6 +179,8 @@ export const API_PATHS = {
   connectCsv: "/api/connect/csv",
   connectSample: "/api/connect/sample",
   connectActive: "/api/connect/active",
+  findManagers: (creatorId?: string) =>
+    `/api/managers/find${creatorId ? `?creatorId=${encodeURIComponent(creatorId)}` : ""}`,
 } as const;
 
 // ================================================================ errors
@@ -435,6 +439,12 @@ export const AnswerSchema = z.object({
   again: AnswerAgainSchema.optional(),
   redFlags: z.string().max(FIELD_CAPS.redFlags).nullable(),
   note: z.string().max(FIELD_CAPS.note).nullable(),
+  // Managers feature: present only on answers about a manager (absent on brand answers, so
+  // brand payloads are unchanged).
+  commissionRange: z.string().max(FIELD_CAPS.commissionRange).optional(),
+  contractLength: z.string().max(FIELD_CAPS.contractLength).optional(),
+  exitTerms: z.string().max(FIELD_CAPS.exitTerms).optional(),
+  dealsCameIn: z.enum(DEALS_CAME_IN_VALUES).optional(),
   createdAt: IsoTime,
   /** True when typed live in this check (Judge B); false for seeded/scripted answers. Not shown on screen. */
   live: z.boolean(),
@@ -450,6 +460,17 @@ export const CitationSourceSchema = z.object({
   author: z.string().max(200).optional(),
   excerpt: z.string().max(500).optional(),
   when: z.string().max(40).optional(),
+  /**
+   * Type name to show instead of the evidence-type name, when `kind` alone would mislead:
+   * "Public source" for a public fact (kind "post", which would read "Paid post"). Optional, additive.
+   */
+  kindLabel: z.string().max(40).optional(),
+  /**
+   * The author as a phrase that follows the label, for screen readers and footnotes:
+   * "a client of Brightline Creator Management" -> "Leah's answer, a client of Brightline Creator
+   * Management". Set on answers only. Optional, additive.
+   */
+  authorPhrase: z.string().max(200).optional(),
 });
 export type CitationSource = z.infer<typeof CitationSourceSchema>;
 
@@ -587,11 +608,176 @@ export const CreateCheckRequestSchema = z.object({
   goal: z.string().trim().min(1, "Add a goal").max(FIELD_CAPS.goal),
   /** Optional; the board UI does not send it (offers go through POST /api/checks/[id]/offer). For scripts. */
   offerText: z.string().trim().max(FIELD_CAPS.offerText).optional(),
+  /**
+   * Managers feature: "manager" checks a talent manager (`brand` then holds the manager's name
+   * or domain, e.g. "Starpath Talent Group"). Absent = "brand", the default (Lumen demo).
+   */
+  kind: z.enum(CHECK_TARGET_KINDS).optional(),
 });
 export type CreateCheckRequest = z.infer<typeof CreateCheckRequestSchema>;
 
 export const CreateCheckResponseSchema = z.object({ checkId: Id });
 export type CreateCheckResponse = z.infer<typeof CreateCheckResponseSchema>;
+
+// ================================================================ GET /api/managers/find (managers, phase 2)
+
+/**
+ * "Find a manager through a referral". GET /api/managers/find?creatorId=cr_you (creatorId
+ * optional, default the seeded requester). 200 -> FindManagersResponse, 400 invalid_input on
+ * bad or unknown query params, 404 not_found for an unknown creator. Read-only; one cached AI
+ * step (the pick's referral intro, null on failure).
+ *
+ * Every number is computed by code (src/lib/graph/managers.ts) from manager-client answers and
+ * carries the answer ids it came from (F9). Nothing from contract evidence detail leaves the
+ * server: commission, term and red-flag texts come only from what answers state.
+ */
+export const MANAGER_RED_FLAG_KINDS = ["upfront_fee", "long_exclusive", "cut_of_own_deals", "other"] as const;
+export const ManagerRedFlagKindSchema = z.enum(MANAGER_RED_FLAG_KINDS);
+export type ManagerRedFlagKind = z.infer<typeof ManagerRedFlagKindSchema>;
+/** Plain words for each red-flag kind. */
+export const MANAGER_RED_FLAG_LABELS: Record<ManagerRedFlagKind, string> = {
+  upfront_fee: "Charged an upfront fee",
+  long_exclusive: "Long exclusive contract",
+  cut_of_own_deals: "Took a cut of deals the creator found",
+  other: "Other concern",
+};
+
+export const FindManagersQuerySchema = z
+  .object({
+    creatorId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .regex(/^[A-Za-z0-9_-]+$/, "creatorId must be an id")
+      .optional(),
+  })
+  .strict();
+export type FindManagersQuery = z.infer<typeof FindManagersQuerySchema>;
+
+/** A share of answers: `yes` of `total` answers that set the field. share = yes / total (null when total = 0). */
+export const ManagerShareSchema = z.object({
+  yes: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  share: Score01.nullable(),
+  /** Every answer counted in `total`. */
+  answerIds: z.array(Id),
+});
+export type ManagerShare = z.infer<typeof ManagerShareSchema>;
+
+export const ManagerRedFlagSchema = z.object({
+  kind: ManagerRedFlagKindSchema,
+  /** MANAGER_RED_FLAG_LABELS[kind]. */
+  label: z.string().min(1).max(80),
+  /** Answers reporting it. */
+  count: z.number().int().positive(),
+  /** The flags as the answers wrote them (deduped). */
+  texts: z.array(z.string().max(FIELD_CAPS.redFlags)).max(10),
+  answerIds: z.array(Id).min(1),
+});
+export type ManagerRedFlag = z.infer<typeof ManagerRedFlagSchema>;
+
+/**
+ * "Clients signed at 3.9K-7.4K followers." Built by code from managerships and answers. Only
+ * clients whose signing count has a source (their answer, or their contract evidence with this
+ * manager) count; the line is null (dropped, F9) when no client has one.
+ */
+export const ManagerReadinessSchema = z.object({
+  text: z.string().min(1).max(200),
+  minFollowers: z.number().int().nonnegative(),
+  maxFollowers: z.number().int().nonnegative(),
+  /** e.g. "3.9K-7.4K". */
+  label: z.string().min(1).max(40),
+  /** Answer and contract-evidence citations behind the numbers (>= 1). */
+  citations: z.array(CitationSourceSchema).min(1).max(8),
+});
+export type ManagerReadiness = z.infer<typeof ManagerReadinessSchema>;
+
+export const ManagerPathHopSchema = z.object({
+  id: Id,
+  name: Name,
+  role: z.enum(["you", "mutual", "client"]),
+  /** Tie from this hop to the next (null on the last hop). */
+  tie: TieTypeSchema.nullable(),
+  tieWeight: Score01.nullable(),
+});
+export type ManagerPathHop = z.infer<typeof ManagerPathHopSchema>;
+
+/** The person who gets the referral ask: a client of this manager who would sign again. */
+export const HappyClientSchema = z.object({
+  id: Id,
+  name: Name,
+  followers: z.number().int().nonnegative(),
+  /** Their again = "yes" answers about this manager. */
+  answerIds: z.array(Id).min(1),
+});
+export type HappyClient = z.infer<typeof HappyClientSchema>;
+
+export const ManagerReferralSchema = z.object({
+  /** Requester first, happy client last; 2..4 entries (max 3 hops). */
+  hops: z.array(ManagerPathHopSchema).min(2).max(4),
+  hopCount: z.number().int().min(1).max(3),
+  /** Product of tie weights, with the moderate-tie bonus (graph effectiveStrength), 0..1. */
+  strength: Score01,
+  /** The first person the ask goes through (the client when direct). */
+  firstHopId: Id,
+  /**
+   * Drafted referral intro (draftReferralIntro, cached, DEMO_MODE-safe): subject, body and the
+   * happy client's answer ids it rests on. Null when the AI step failed; the page still works.
+   */
+  intro: ReferralIntroSchema.nullable(),
+});
+export type ManagerReferral = z.infer<typeof ManagerReferralSchema>;
+
+export const ManagerPickSchema = z.object({
+  /** 1 = best. */
+  rank: z.number().int().positive(),
+  managerId: Id,
+  name: BrandName,
+  /** Graph score (0..1, sort key only; show the plain numbers below). */
+  score: Score01,
+  /** Creators like you this manager signed. */
+  clientCount: z.number().int().nonnegative(),
+  /** Client answers counted. */
+  answerCount: z.number().int().nonnegative(),
+  /** Mean commission midpoint in percent from answers ("15-20%" -> 17.5); null when no answer said. */
+  commissionPct: z.number().nonnegative().max(100).nullable(),
+  commissionAnswerIds: z.array(Id),
+  /** Would sign again: yes / answers that said. */
+  signAgain: ManagerShareSchema,
+  /** Paid deals came in through the manager: yes / answers that said. */
+  dealsCameIn: ManagerShareSchema,
+  redFlags: z.array(ManagerRedFlagSchema).max(4),
+  readiness: ManagerReadinessSchema.nullable(),
+  happyClient: HappyClientSchema.nullable(),
+  /** Warmest path to the happy client; null when no happy client is reachable in 3 hops. */
+  referral: ManagerReferralSchema.nullable(),
+});
+export type ManagerPick = z.infer<typeof ManagerPickSchema>;
+
+export const FindManagersResponseSchema = z.object({
+  requester: z.object({
+    id: Id,
+    name: Name,
+    niche: NicheSchema.nullable(),
+    followers: z.number().int().nonnegative(),
+  }),
+  /** Creators like you: same niche, 0.5x-2x followers. */
+  similarCount: z.number().int().nonnegative(),
+  /** Top 3 by score (fewer when fewer managers have clients like you). */
+  managers: z.array(ManagerPickSchema).max(3),
+  /** First manager by rank with a positive score and a referral path (the suggested ask); null if none. */
+  pickManagerId: Id.nullable(),
+  /**
+   * Every id cited anywhere in `managers` (answer ids, readiness and intro citations) resolved to a
+   * CitationSource, so a popover shows a checkable excerpt built by code: an answer reads "Cut:
+   * 15-19% · Contract: 6 months · Would sign again: yes · Got paid deals: yes"; a contract only
+   * says who signed and at how many followers (never its terms). Look up by id; an id missing
+   * here falls back to the client's generic label. Optional (additive).
+   */
+  sources: z.array(CitationSourceSchema).max(100).optional(),
+});
+export type FindManagersResponse = z.infer<typeof FindManagersResponseSchema>;
 
 // ================================================================ POST /api/checks/[id]/offer (F12)
 
@@ -627,6 +813,13 @@ export type BriefPage = z.infer<typeof BriefPageSchema>;
 
 // ================================================================ phone pages: shared
 
+/**
+ * The check kind on the phone pages, from the target's brands.kind: "manager" for a manager
+ * check, "brand" for anything else (brand, agency). Optional so an older payload reads as brand.
+ */
+export const PhoneKindSchema = z.enum(["brand", "manager"]);
+export type PhoneKind = z.infer<typeof PhoneKindSchema>;
+
 export const PersonCardSchema = z.object({
   name: Name,
   handle: z.string().max(80).nullable(),
@@ -656,7 +849,7 @@ export const MutualPageReadySchema = z.object({
   requester: PersonCardSchema,
   /** Whom to forward to. */
   insider: PersonCardSchema,
-  brand: z.object({ name: BrandName }),
+  brand: z.object({ name: BrandName, kind: PhoneKindSchema.optional() }),
   goal: z.string().max(FIELD_CAPS.goal),
   /** One plain sentence: why this insider, type + recency only, never an amount: "Judge B sent Lumen Skincare an invoice 40 days ago." */
   why: z.string().min(1).max(300),
@@ -687,7 +880,7 @@ export const InsiderPageReadySchema = z.object({
   requester: PersonCardSchema,
   /** The person it came through; null for a direct tie. */
   mutual: z.object({ name: Name }).nullable(),
-  brand: z.object({ name: BrandName }),
+  brand: z.object({ name: BrandName, kind: PhoneKindSchema.optional() }),
   goal: z.string().max(FIELD_CAPS.goal),
   /**
    * 4-5 questions, already in ANSWER_QUESTION_ORDER (rate first, contact second); each `field`
@@ -710,20 +903,54 @@ export type InsiderPage = z.infer<typeof InsiderPageSchema>;
  * route -> 409 conflict; bad token -> 404; over-cap text -> 400 field_too_long.
  * `again: "unsure"` stalls the route (F7); no `again` counts as answered.
  */
-export const AnswerRequestSchema = z.object({
-  rateRange: z.string().trim().min(1, "Pick a rate").max(FIELD_CAPS.rateRange),
-  daysToPay: z.string().trim().min(1).max(FIELD_CAPS.daysToPayLabel).optional(),
-  contact: z.string().trim().min(1).max(FIELD_CAPS.contact).optional(),
-  again: AnswerAgainSchema.optional(),
-  redFlags: z.string().trim().min(1).max(FIELD_CAPS.redFlags).optional(),
-  note: z.string().trim().max(FIELD_CAPS.note).optional(),
-});
+export const AnswerRequestSchema = z
+  .object({
+    /** Required on a brand check (enforced per check kind by the server; see REQUIRED_ANSWER_FIELDS_BY_KIND). */
+    rateRange: z.string().trim().min(1, "Pick a rate").max(FIELD_CAPS.rateRange).optional(),
+    daysToPay: z.string().trim().min(1).max(FIELD_CAPS.daysToPayLabel).optional(),
+    contact: z.string().trim().min(1).max(FIELD_CAPS.contact).optional(),
+    again: AnswerAgainSchema.optional(),
+    redFlags: z.string().trim().min(1).max(FIELD_CAPS.redFlags).optional(),
+    note: z.string().trim().max(FIELD_CAPS.note).optional(),
+    // Managers feature (migration 7). commissionRange is the one required tap on a manager check.
+    commissionRange: z.string().trim().min(1, "Pick a commission").max(FIELD_CAPS.commissionRange).optional(),
+    contractLength: z.string().trim().min(1).max(FIELD_CAPS.contractLength).optional(),
+    exitTerms: z.string().trim().min(1).max(FIELD_CAPS.exitTerms).optional(),
+    /** Tapped label; the server stores yes|no|unsure (parseDealsCameIn). */
+    dealsCameIn: z.string().trim().min(1).max(FIELD_CAPS.dealsCameIn).optional(),
+  })
+  .superRefine((v, ctx) => {
+    // Every check kind needs its one tap; which one is checked again against the check's kind.
+    if (v.rateRange === undefined && v.commissionRange === undefined) {
+      ctx.addIssue({ code: "custom", path: ["rateRange"], message: "Pick a rate" });
+    }
+  });
 export type AnswerRequest = z.infer<typeof AnswerRequestSchema>;
 
-/** The one required tap on /a (see AnswerRequestSchema). */
+/** The one required tap on /a for a brand check (see AnswerRequestSchema). */
 export const REQUIRED_ANSWER_FIELDS = ["rate_range"] as const satisfies readonly QuestionField[];
+/** The one required tap per check kind. */
+export const REQUIRED_ANSWER_FIELDS_BY_KIND = {
+  brand: ["rate_range"],
+  manager: ["commission_range"],
+} as const satisfies Record<(typeof CHECK_TARGET_KINDS)[number], readonly QuestionField[]>;
 /** Order the server returns /a questions in: rate, contact, then the optional rest. */
 export const ANSWER_QUESTION_ORDER = ["rate_range", "contact", "days_to_pay", "again", "red_flags"] as const satisfies readonly QuestionField[];
+/** Manager checks: commission (the one required tap), contract length, exit terms, then the rest. */
+export const MANAGER_ANSWER_QUESTION_ORDER = [
+  "commission_range",
+  "contract_length",
+  "exit_terms",
+  "deals_came_in",
+  "again",
+  "red_flags",
+  "contact",
+] as const satisfies readonly QuestionField[];
+/**
+ * Manager /a commission options: whole-percent bands that do not overlap (20% is only in
+ * "20-24%"). Midpoints by parseCommissionMidpoint: 15, 17, 22, 27, 30 (strictly increasing).
+ */
+export const MANAGER_COMMISSION_OPTIONS = ["Under 15%", "15-19%", "20-24%", "25-29%", "30% or more"] as const;
 
 /** Question.field -> AnswerRequest key. */
 export const ANSWER_FIELD_KEYS = {
@@ -732,6 +959,10 @@ export const ANSWER_FIELD_KEYS = {
   contact: "contact",
   again: "again",
   red_flags: "redFlags",
+  commission_range: "commissionRange",
+  contract_length: "contractLength",
+  exit_terms: "exitTerms",
+  deals_came_in: "dealsCameIn",
 } as const satisfies Record<QuestionField, keyof AnswerRequest>;
 
 export const AnswerResponseSchema = z.object({ answerId: Id, status: RouteStatusSchema });

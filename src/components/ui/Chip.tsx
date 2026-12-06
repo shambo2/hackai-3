@@ -53,6 +53,7 @@ const evidenceIcon: Record<EvidenceType, IconName> = {
   invoice: "invoice",
   post: "post",
   answer: "answer",
+  contract: "contract",
 };
 
 export interface EvidenceChipProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {

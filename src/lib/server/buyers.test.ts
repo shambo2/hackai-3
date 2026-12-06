@@ -116,7 +116,7 @@ describe("connectBuyers (service)", () => {
     // The seeded "Share 14 buyers" tie with Maya is already right.
     expect(upsertSharedBuyersTie(db, you, "cr_05", 14, 0.72).change).toBe("unchanged");
     const n = (db.prepare("SELECT COUNT(*) n FROM ties WHERE a_id = ? OR b_id = ?").get(you, you) as { n: number }).n;
-    expect(n).toBe(9);
+    expect(n).toBe(11); // 8 hand-placed + cr_18 + 2 manager-world ties (cr_m10, cr_m11)
   });
 
   it("the sample adds you <-> Ravi (15 shared) and leaves Maya's tie as is; a second upload changes nothing", () => {

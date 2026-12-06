@@ -12,15 +12,20 @@ import {
   demoParseTarget,
   demoSynthesizeBrief,
 } from "./demo";
+import { demoCheckManagerOffer, demoDraftManagerIntro, demoDraftReferralIntro, demoSynthesizeManagerBrief } from "./demo-managers";
 import { runStructured, type CallSpec } from "./engine";
 import { attachMatchingAnswers } from "./cite-support";
 import {
+  checkManagerOfferPrompt,
   checkOfferPrompt,
   designQuestionsPrompt,
+  draftManagerIntroPrompt,
+  draftReferralIntroPrompt,
   draftIntroPrompt,
   matchEvidencePrompt,
   parseTargetPrompt,
   synthesizeBriefPrompt,
+  synthesizeManagerBriefPrompt,
 } from "./prompts";
 import {
   AGAIN_OPTIONS,
@@ -32,6 +37,9 @@ import {
   EvidenceCandidateSchema,
   INTRO_MAX_WORDS,
   IntroSchema,
+  isManagerAnswer,
+  ReferralIntroInputSchema,
+  ReferralIntroRequestSchema,
   MatchEvidenceOutputSchema,
   ParseTargetInputSchema,
   QuestionsOutputSchema,
@@ -58,8 +66,13 @@ import {
   type Question,
   type QuestionsOutput,
   type SynthesizeBriefInput,
+  type ReferralIntro,
+  type ReferralIntroInput,
+  type ReferralIntroRequest,
   type Target,
+  type TargetKind,
 } from "./schemas";
+import { LlmError } from "./errors";
 
 // ---------------------------------------------------------------- specs
 
@@ -148,6 +161,100 @@ export const draftIntroSpec: CallSpec<DraftIntroInput, Intro> = {
   names: { addressed: (input) => input.mutual.name },
 };
 
+// ---------------------------------------------------------------- managers feature specs
+// Own call names and prompt versions, so no manager input can ever share a cache key with a
+// brand input, and the brand specs above stay byte-identical (src/lib/llm/brand-keys.test.ts).
+
+export const synthesizeManagerBriefSpec: CallSpec<SynthesizeBriefInput, BriefOutput> = {
+  name: "synthesizeManagerBrief",
+  tier: "quality",
+  prompt: synthesizeManagerBriefPrompt,
+  inputSchema: SynthesizeBriefInputSchema,
+  outputSchema: BriefOutputSchema,
+  demo: demoSynthesizeManagerBrief,
+  names: { addressed: (input) => input.context?.mutualName },
+};
+
+export const checkManagerOfferSpec: CallSpec<CheckOfferInput, CheckOfferOutput> = {
+  name: "checkManagerOffer",
+  tier: "quality",
+  prompt: checkManagerOfferPrompt,
+  inputSchema: CheckOfferInputSchema,
+  outputSchema: CheckOfferOutputSchema,
+  // The board shows claims in quote marks: each must be the offer's own words (@5).
+  validate: (out, input) => {
+    const offer = quoteNorm(input.offerText);
+    const bad = out.claims.filter((c) => !offer.includes(quoteNorm(c.claim))).map((c) => `"${c.claim.slice(0, 60)}"`);
+    return bad.length ? `claim(s) not copied word for word from the offer: ${bad.slice(0, 4).join(", ")}; copy the offer's exact words` : null;
+  },
+  demo: demoCheckManagerOffer,
+  names: {},
+};
+
+/** Lowercase, straight quotes, single spaces, no trailing punctuation: for "is this a quote?". */
+function quoteNorm(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[\s,;:.!?]+$/, "");
+}
+
+export const draftReferralIntroSpec: CallSpec<ReferralIntroInput, Intro> = {
+  name: "draftReferralIntro",
+  tier: "quality",
+  prompt: draftReferralIntroPrompt,
+  inputSchema: ReferralIntroInputSchema,
+  outputSchema: IntroSchema,
+  validate: (out, input) => {
+    const problems: string[] = [];
+    const words = wordCount(out.body);
+    if (words >= INTRO_MAX_WORDS) problems.push(`body has ${words} words; it must be under ${INTRO_MAX_WORDS}`);
+    if (!mentionsName(out.body, input.mutual.name)) problems.push("body must name the mutual");
+    if (!mentionsName(out.body, input.client.name)) problems.push("body must name the client");
+    if (!mentionsName(out.body, input.manager.name)) problems.push("body must name the manager");
+    return problems.length ? problems.join("; ") : null;
+  },
+  demo: demoDraftReferralIntro,
+  names: { addressed: (input) => input.mutual.name },
+};
+
+/** The /f note on a manager check's route: pass a question to the manager's client (names only). */
+export const draftManagerIntroSpec: CallSpec<ReferralIntroInput, Intro> = {
+  name: "draftManagerIntro",
+  tier: "quality",
+  prompt: draftManagerIntroPrompt,
+  inputSchema: ReferralIntroInputSchema,
+  outputSchema: IntroSchema,
+  validate: (out, input) => {
+    const problems: string[] = [];
+    const words = wordCount(out.body);
+    if (words >= INTRO_MAX_WORDS) problems.push(`body has ${words} words; it must be under ${INTRO_MAX_WORDS}`);
+    if (!mentionsName(out.body, input.mutual.name)) problems.push("body must name the mutual");
+    if (!mentionsName(out.body, input.client.name)) problems.push("body must name the client");
+    if (!mentionsName(out.body, input.manager.name)) problems.push("body must name the manager");
+    return problems.length ? problems.join("; ") : null;
+  },
+  demo: demoDraftManagerIntro,
+  names: { addressed: (input) => input.mutual.name },
+};
+
+export const MANAGER_CALL_SPECS = {
+  synthesizeManagerBrief: synthesizeManagerBriefSpec,
+  checkManagerOffer: checkManagerOfferSpec,
+  draftReferralIntro: draftReferralIntroSpec,
+  draftManagerIntro: draftManagerIntroSpec,
+} as const;
+
+/** Manager target? Explicit kind wins; otherwise any answer carrying a manager field. Brand
+ *  inputs never carry those fields, so brand calls always take the brand path. */
+function isManagerTarget(answers: readonly AnswerForLlm[], kind: TargetKind | null | undefined): boolean {
+  if (kind) return kind === "manager";
+  return answers.some(isManagerAnswer);
+}
+
 // ---------------------------------------------------------------- calls
 
 /** 1. Normalize what the creator typed into {brand, domain, kind, category, goal}. */
@@ -183,7 +290,19 @@ export async function synthesizeBrief(
   evidence: EvidenceForLlm[],
   context?: BriefContext,
 ): Promise<BriefItem[]> {
-  const out = await runStructured(synthesizeBriefSpec, { answers, evidence, context });
+  const spec = isManagerTarget(answers, context?.targetKind) ? synthesizeManagerBriefSpec : synthesizeBriefSpec;
+  const out = await runStructured(spec, { answers, evidence, context });
+  return attachMatchingAnswers(out.items, answers, context?.liveAnswerIds);
+}
+
+/** 4m. Manager brief: commission to expect, contract length and exit terms, contact, red flags
+ *  (upfront fee, long exclusive, cut of self-found deals), would clients sign again. Cited (F9). */
+export async function synthesizeManagerBrief(
+  answers: AnswerForLlm[],
+  evidence: EvidenceForLlm[],
+  context?: BriefContext,
+): Promise<BriefItem[]> {
+  const out = await runStructured(synthesizeManagerBriefSpec, { answers, evidence, context });
   return attachMatchingAnswers(out.items, answers, context?.liveAnswerIds);
 }
 
@@ -192,14 +311,59 @@ export async function checkOffer(
   offerText: string,
   answers: AnswerForLlm[],
   publicFacts: PublicFact[],
+  opts: { targetKind?: TargetKind | null } = {},
 ): Promise<OfferClaim[]> {
-  const out = await runStructured(checkOfferSpec, { offerText, answers, publicFacts });
+  const spec = isManagerTarget(answers, opts.targetKind) ? checkManagerOfferSpec : checkOfferSpec;
+  const out = await runStructured(spec, { offerText, answers, publicFacts });
+  return out.claims;
+}
+
+/** 5m. Check a talent manager's pitch or contract offer (upfront fee, long exclusive, cut of
+ *  self-found deals, promises) against clients' answers and public facts. */
+export async function checkManagerOffer(
+  offerText: string,
+  answers: AnswerForLlm[],
+  publicFacts: PublicFact[],
+): Promise<OfferClaim[]> {
+  const out = await runStructured(checkManagerOfferSpec, { offerText, answers, publicFacts });
   return out.claims;
 }
 
 /** 6. Short forward request through the mutual (names the mutual, under 90 words). */
 export async function draftIntro(requester: Person, mutual: Person, insider: Person, goal: string): Promise<Intro> {
   return runStructured(draftIntroSpec, { requester, mutual, insider, goal });
+}
+
+/**
+ * 6m. Managers phase 2: "Could you introduce me to your manager?" written to the mutual,
+ * naming the happy client and the manager. Only the names are hashed and sent to the model;
+ * `citations` (the client's answer ids behind "happy client", ReferralPath.answerIds) are
+ * validated and returned unchanged so the page can show the source (F9).
+ */
+export async function draftReferralIntro(request: ReferralIntroRequest): Promise<ReferralIntro> {
+  const req = ReferralIntroRequestSchema.safeParse(request);
+  if (!req.success) {
+    throw new LlmError("invalid_input", `draftReferralIntro: invalid input\n${req.error.issues.map((i) => `- ${i.path.join(".") || "(root)"}: ${i.message}`).join("\n")}`, {
+      call: "draftReferralIntro",
+    });
+  }
+  const { requesterName, mutualName, clientName, managerName, citations } = req.data;
+  const out = await runStructured(draftReferralIntroSpec, {
+    requester: { name: requesterName },
+    mutual: { name: mutualName },
+    client: { name: clientName },
+    manager: { name: managerName },
+  });
+  return { ...out, citations: [...new Set(citations ?? [])] };
+}
+
+/**
+ * 6m'. The /f note on a manager check's route: "Hi Tamsin, could you pass this to Jules? I'm
+ * deciding whether to sign with <manager> and would like to hear how it went for Jules."
+ * Brand routes keep draftIntro (its prompt and keys are unchanged).
+ */
+export async function draftManagerIntro(input: ReferralIntroInput): Promise<Intro> {
+  return runStructured(draftManagerIntroSpec, input);
 }
 
 export const LLM_CALL_SPECS = {

@@ -15,7 +15,7 @@ import type {
   RouteHop,
   TargetBrand,
 } from "@/lib/api/contracts";
-import { ageInDays, decayFactor, insiderScores, type InsiderScore } from "@/lib/graph";
+import { ageInDays, decayFactor, formatFollowers, insiderScores, type InsiderScore } from "@/lib/graph";
 import { loadAllEvidenceInputs, loadTargetBrandIds } from "@/lib/db/graph-input";
 import { clipText, FIELD_CAPS } from "@/lib/db/field-caps";
 import type { Db } from "@/lib/db/open";
@@ -92,12 +92,15 @@ const REDACTED_DETAIL: Record<EvidenceRow["type"], (brand: string) => string> = 
   email: (b) => `Email thread with ${b}`,
   post: (b) => `Post for ${b}`,
   answer: (b) => `Answer about ${b}`,
+  contract: (b) => `Contract with ${b}`,
 };
 
 /**
  * Evidence chip. Privacy (Block 3): unless `reveal`, only type, brand and recency leave the
  * server: no amount, no days-to-pay, no raw detail (which can name contacts or terms).
- * `reveal` is true only once this insider's own answer has arrived.
+ * `reveal` is true only once this insider's own answer has arrived on this check. Contracts follow
+ * the same rule (DECISIONS 2026-12-06): terms hidden until that client answers, then shown; the
+ * citation excerpt (evidenceExcerpt) shows the same text at the same moment.
  */
 function evidenceChip(e: EvidenceRow, brandNames: Map<string, string>, now: Date, reveal: boolean): EvidenceChip {
   const brandName = clip(brandNames.get(e.brand_id) ?? "Unknown", CAP.brandName) || "Unknown";
@@ -150,10 +153,18 @@ export function insiderView(db: Db, creatorId: string, ctx: InsiderContext, opts
 
 // ---------------------------------------------------------------- graph
 
-/** The whole map: every creator, the target family's brands, every tie, and insider -> brand evidence links. */
+/**
+ * The map: the requester plus every creator in the target's network ("brands" for a brand or
+ * agency, "managers" for a manager; see creators.network), the target family's brands, the
+ * ties between shown creators, and insider -> brand evidence links. A brand board never shows
+ * the manager world (and the reverse), so the Lumen board is the same as before managers.
+ */
 export function buildGraph(db: Db, check: CheckRow, ctx: InsiderContext): Graph {
   const family = new Set(ctx.familyIds);
-  const nodes: GraphNode[] = listCreators(db).map((c) => ({
+  const network = getBrand(db, check.brand_id)?.kind === "manager" ? "managers" : "brands";
+  const creators = listCreators(db).filter((c) => c.id === check.requester_id || c.network === network);
+  const shown = new Set(creators.map((c) => c.id));
+  const nodes: GraphNode[] = creators.map((c) => ({
     id: c.id,
     name: clip(c.name, CAP.brandName),
     kind: c.id === check.requester_id ? "you" : "creator",
@@ -163,7 +174,7 @@ export function buildGraph(db: Db, check: CheckRow, ctx: InsiderContext): Graph 
   for (const b of listBrands(db).filter((b) => family.has(b.id))) {
     nodes.push({ id: b.id, name: clip(b.name, CAP.brandName), kind: "brand", niche: null, followers: null });
   }
-  const links: GraphLink[] = listTies(db).map((t) => ({
+  const links: GraphLink[] = listTies(db).filter((t) => shown.has(t.a_id) && shown.has(t.b_id)).map((t) => ({
     id: t.id,
     source: t.a_id,
     target: t.b_id,
@@ -173,7 +184,7 @@ export function buildGraph(db: Db, check: CheckRow, ctx: InsiderContext): Graph 
   }));
   const seen = new Set<string>();
   for (const e of listAllEvidence(db)) {
-    if (!family.has(e.brand_id) || !ctx.normalised.has(e.creator_id)) continue;
+    if (!family.has(e.brand_id) || !ctx.normalised.has(e.creator_id) || !shown.has(e.creator_id)) continue;
     const id = `evl:${e.creator_id}:${e.brand_id}`;
     if (seen.has(id)) continue;
     seen.add(id);
@@ -252,9 +263,23 @@ export function answerView(db: Db, a: AnswerRow, route: RouteRow, opts: { live: 
     ...(a.again ? { again: a.again } : {}),
     redFlags: clipText(a.red_flags, CAP.redFlags),
     note: clipText(a.note, CAP.note),
+    ...managerAnswerFields(a),
     createdAt: opts.createdAt ?? a.created_at,
     live: opts.live,
   };
+}
+
+/** Manager answer fields, only those that are set (brand answers get none: payload unchanged). */
+function managerAnswerFields(a: AnswerRow): Partial<Pick<Answer, "commissionRange" | "contractLength" | "exitTerms" | "dealsCameIn">> {
+  const out: Partial<Pick<Answer, "commissionRange" | "contractLength" | "exitTerms" | "dealsCameIn">> = {};
+  const commission = clipText(a.commission_range, CAP.commissionRange);
+  const length = clipText(a.contract_length, CAP.contractLength);
+  const exit = clipText(a.exit_terms, CAP.exitTerms);
+  if (commission) out.commissionRange = commission;
+  if (length) out.contractLength = length;
+  if (exit) out.exitTerms = exit;
+  if (a.deals_came_in) out.dealsCameIn = a.deals_came_in;
+  return out;
 }
 
 function whenLabel(iso: string, now: Date): string {
@@ -263,12 +288,48 @@ function whenLabel(iso: string, now: Date): string {
   return `${days} d ago`;
 }
 
-function answerExcerpt(a: AnswerRow): string {
+/**
+ * Excerpt for a manager client's answer, built by code from the tapped fields (never the free-text
+ * note), e.g. "Cut: 15-19% · Contract: 6 months · Leaving: 30 days notice, no fee · Would sign
+ * again: yes · Got paid deals: yes".
+ * Empty string when none of the fields is set.
+ */
+export function managerAnswerExcerpt(a: Pick<AnswerRow, "commission_range" | "contract_length" | "exit_terms" | "again" | "deals_came_in">): string {
+  const parts: string[] = [];
+  const add = (label: string, v: string | null | undefined) => {
+    if (v && v.trim()) parts.push(`${label}: ${v.trim()}`);
+  };
+  add("Cut", a.commission_range);
+  add("Contract", a.contract_length);
+  // The client's own tap on how leaving went (not the contract's terms): "Had to pay to leave"
+  // reads "Leaving: had to pay to leave".
+  const exit = a.exit_terms?.trim();
+  add("Leaving", exit ? exit.charAt(0).toLowerCase() + exit.slice(1) : null);
+  add("Would sign again", a.again);
+  add("Got paid deals", a.deals_came_in);
+  return parts.join(" · ");
+}
+
+function answerExcerpt(a: AnswerRow, isManager: boolean): string {
+  // A manager answer's excerpt is the tapped fields only, never the free-text note: "" if none.
+  if (isManager) return managerAnswerExcerpt(a);
   if (a.note?.trim()) return a.note.trim();
-  const parts = [a.rate_range, a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} days` : null), a.contact]
-    .filter((x): x is string => Boolean(x && x.trim()));
+  const parts = [
+    a.rate_range,
+    a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} days` : null),
+    a.contact,
+  ].filter((x): x is string => Boolean(x && x.trim()));
   if (a.again) parts.push(`would work again: ${a.again}`);
   return parts.join(" · ");
+}
+
+/** The target (brand or manager) of the check an answer's route belongs to. */
+function answerTarget(db: Db, route: RouteRow | undefined): { name: string; isManager: boolean } | null {
+  if (!route) return null;
+  const row = db
+    .prepare("SELECT b.name AS name, b.kind AS kind FROM checks c JOIN brands b ON b.id = c.brand_id WHERE c.id = ?")
+    .get(route.check_id) as { name: string; kind: string } | undefined;
+  return row ? { name: row.name, isManager: row.kind === "manager" } : null;
 }
 
 /** "Tessa Okafor" -> "Tessa"; a judge seat name like "Judge A" stays whole. */
@@ -282,6 +343,7 @@ const EVIDENCE_LABEL: Record<string, (brand: string) => string> = {
   invoice: (b) => `Invoice to ${b}`,
   email: (b) => `Email thread with ${b}`,
   post: (b) => `Post for ${b}`,
+  contract: (b) => `Contract with ${b}`,
 };
 
 /** Human-readable source name for chips/footnotes (CitationSource.label, <= 80 chars). */
@@ -311,10 +373,15 @@ function hasAnsweredOnCheck(db: Db, checkId: string | null, creatorId: string): 
  * evidenceChip's `reveal` on that board) it is the generic redacted line ("Email thread with Lumen
  * Skincare"): no contacts, terms or amounts. After: the full detail; an invoice also shows its amount,
  * e.g. "Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60".
+ * A contract follows the same rule (DECISIONS 2026-12-06): before that client has answered on this
+ * check, and always with no check (/api/managers/find), only the signing ("Leah signed with X at
+ * 6.2K followers. Terms not shown."); after, the clipped terms, the same text as its board chip.
  */
 function evidenceExcerpt(db: Db, checkId: string | null, e: EvidenceRow): string {
   const brandName = getBrand(db, e.brand_id)?.name ?? "the brand";
-  if (!hasAnsweredOnCheck(db, checkId, e.creator_id)) return REDACTED_DETAIL[e.type](brandName);
+  const answered = hasAnsweredOnCheck(db, checkId, e.creator_id);
+  if (e.type === "contract") return answered ? clip(e.detail, CAP.evidenceDetail) || contractExcerpt(db, e, brandName) : contractExcerpt(db, e, brandName);
+  if (!answered) return REDACTED_DETAIL[e.type](brandName);
   if (e.type !== "invoice" || e.amount_usd == null) return e.detail;
   const label = REDACTED_DETAIL.invoice(brandName);
   const amount = `$${Math.round(e.amount_usd).toLocaleString("en-US")}`;
@@ -322,17 +389,39 @@ function evidenceExcerpt(db: Db, checkId: string | null, e: EvidenceRow): string
   return [label, amount, rest].filter((x) => x.trim()).join(" · ");
 }
 
+/**
+ * Contract citation excerpt while the terms are hidden (no answer from that client on this check,
+ * or no check at all): who signed and at how many followers (managerships), not the terms, e.g. "Jules signed with Brightline Creator Management at 6.2K followers.
+ * Terms not shown." Falls back to the generic "Contract with X" when no signing is recorded.
+ */
+export function contractExcerpt(db: Db, e: Pick<EvidenceRow, "creator_id" | "brand_id">, brandName: string): string {
+  const m = db
+    .prepare("SELECT followers_at_signing FROM managerships WHERE creator_id = ? AND manager_id = ? ORDER BY signed_at DESC LIMIT 1")
+    .get(e.creator_id, e.brand_id) as { followers_at_signing: number | null } | undefined;
+  if (!m) return REDACTED_DETAIL.contract(brandName);
+  const who = shortName(creatorName(db, e.creator_id));
+  const at = m.followers_at_signing != null && m.followers_at_signing > 0 ? ` at ${formatFollowers(m.followers_at_signing)} followers` : "";
+  return `${who} signed with ${brandName}${at}. Terms not shown.`;
+}
+
 /** Resolve one citation id (answer, evidence, or a public fact) to a CitationSource; null if unknown. */
 export function citationSource(db: Db, checkId: string | null, id: string, now: Date, publicFacts: readonly PublicFact[] = []): CitationSource | null {
   const a = getAnswer(db, id);
   if (a) {
     const r = getRoute(db, a.route_id);
+    const target = answerTarget(db, r);
+    // The label already names the person ("Jules's answer"); the author line gives the role, so
+    // "Jules's answer from Client of Brightline Creator Management" never repeats the name.
+    const isManager = target?.isManager ?? Boolean(a.commission_range);
+    const role = target ? (isManager ? `Client of ${target.name}` : `Insider at ${target.name}`) : isManager ? "Client" : "Insider";
+    const phrase = target ? (isManager ? `a client of ${target.name}` : `an insider at ${target.name}`) : isManager ? "a client" : "an insider";
     return {
       id,
       kind: "answer",
       label: citationLabel(db, id) ?? undefined,
-      author: clip(`${creatorName(db, r?.insider_id)} (insider)`, 200),
-      excerpt: clip(answerExcerpt(a), 500),
+      author: clip(role, 200),
+      authorPhrase: clip(phrase, 200),
+      excerpt: clip(answerExcerpt(a, isManager), 500),
       when: whenLabel(a.created_at, now),
     };
   }
@@ -341,7 +430,10 @@ export function citationSource(db: Db, checkId: string | null, id: string, now: 
     return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(evidenceExcerpt(db, checkId, e), 500), when: whenLabel(e.last_at, now) };
   }
   const f = publicFacts.find((p) => p.id === id);
-  if (f) return { id, kind: "post", label: citationLabel(db, id, publicFacts) ?? undefined, author: clip(f.source ?? "public source", 200), excerpt: clip(f.fact, 500) };
+  // The label already carries the source ("Public source: Creator managers guide (demo)"), so no
+  // author: "X from X" would repeat it.
+  // kindLabel: a public fact is not a paid post; the type line reads "Public source" (all checks).
+  if (f) return { id, kind: "post", kindLabel: "Public source", label: citationLabel(db, id, publicFacts) ?? undefined, excerpt: clip(f.fact, 500) };
   return null;
 }
 
@@ -388,5 +480,6 @@ export function whySentence(db: Db, insiderId: string, brandId: string, now: Dat
   if (best.type === "invoice") return clip(`${insider} sent ${via} an invoice ${ago}.`, 300);
   if (best.type === "email") return clip(`${insider} emailed with ${via} ${ago}.`, 300);
   if (best.type === "post") return clip(`${insider} posted for ${via} ${ago}.`, 300);
+  if (best.type === "contract") return clip(`${insider} signed with ${via}.`, 300);
   return clip(`${insider} has worked with ${via}.`, 300);
 }

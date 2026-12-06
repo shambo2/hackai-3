@@ -30,6 +30,14 @@ export function mockTransport(script: Scripted[], provider = "mock"): MockTransp
   };
 }
 
+/** The JSON in each `<data name="...">` block of a request's user message (for input-aware mocks). */
+export function dataBlocksOf(req: ChatRequest): Record<string, unknown> {
+  const user = req.messages.filter((m) => m.role === "user").map((m) => String(m.content)).join("\n");
+  const out: Record<string, unknown> = {};
+  for (const m of user.matchAll(/<data name="([^"]+)">\n([\s\S]*?)\n<\/data>/g)) out[m[1]] = JSON.parse(m[2]);
+  return out;
+}
+
 export const TEST_CONFIG: LlmConfig = {
   demoMode: false,
   apiKey: "test-key-not-real",

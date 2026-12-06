@@ -18,6 +18,14 @@ const paths = {
       <path d="M9 8h6M9 12h6M9 16h3" />
     </>
   ),
+  contract: (
+    <>
+      <path d="M14 3H6v18h12V7z" />
+      <path d="M14 3v4h4" />
+      <path d="M8.5 16.5c1-1.6 1.8-1.6 2.3 0s1.6 1.6 2.6 0" />
+      <path d="M9 10h5" />
+    </>
+  ),
   post: (
     <>
       <rect x="4" y="4" width="16" height="16" rx="4" />

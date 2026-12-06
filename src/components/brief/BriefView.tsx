@@ -8,6 +8,7 @@ import type { BriefPage, CitationSource } from "@/lib/api/contracts";
 import { getBrief } from "@/lib/client/api";
 import { indexSources } from "@/lib/client/citations";
 import { formatDate } from "@/lib/client/format";
+import { briefTitle, offerCheckIntro } from "@/lib/client/kind-copy";
 import { useLoad } from "@/lib/client/hooks";
 import { BriefList, FlagList } from "./BriefList";
 
@@ -99,7 +100,7 @@ export function BriefView({ checkId }: { checkId: string }) {
       <header className="flex flex-col gap-3">
         <p className="text-caption font-medium text-ink-subtle">{BRAND.name} · Brief</p>
         <h1 className="font-serif text-display leading-tight text-ink text-balance">
-          What to know before you pitch {d.brand.name}
+          {briefTitle(d.brand.name, d.brand.kind)}
         </h1>
         <p className="text-body text-ink-muted">
           For {d.requesterName} · {d.goal} · {formatDate(d.createdAt)}
@@ -135,7 +136,7 @@ export function BriefView({ checkId }: { checkId: string }) {
 
       {d.offerFlags.length ? (
         <section aria-labelledby="offer-h" className="flex flex-col gap-3">
-          <SectionHeader id="offer-h" title="Offer check" description="Claims from the offer you pasted, checked against what insiders said." />
+          <SectionHeader id="offer-h" title="Offer check" description={offerCheckIntro(d.brand.kind)} />
           <FlagList flags={d.offerFlags} anchors={anchors} animate={false} sources={index ?? undefined} />
         </section>
       ) : null}
@@ -149,8 +150,8 @@ export function BriefView({ checkId }: { checkId: string }) {
               <li key={s.id} id={s.id} className="plate scroll-mt-6 rounded-lg p-4 target:shadow-[inset_0_0_0_2px_var(--focus)]">
                 <p className="flex flex-wrap items-baseline gap-x-3 text-caption">
                   <span className="tabular font-semibold text-ink">{i + 1}.</span>
-                  <span className="font-semibold text-ink">{s.label ?? evidenceLabel[s.kind]}</span>
-                  {s.label ? <span className="text-ink-muted">{evidenceLabel[s.kind]}</span> : null}
+                  <span className="font-semibold text-ink">{s.label ?? s.kindLabel ?? evidenceLabel[s.kind]}</span>
+                  {s.label ? <span className="text-ink-muted">{s.kindLabel ?? evidenceLabel[s.kind]}</span> : null}
                   {s.author ? <span className="text-ink-muted">{s.author}</span> : null}
                   {s.when ? <span className="text-ink-subtle">{s.when}</span> : null}
                 </p>

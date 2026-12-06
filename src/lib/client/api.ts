@@ -25,6 +25,7 @@ import {
   type BriefPage,
   type CreateCheckRequest,
   type CreateCheckResponse,
+  type FindManagersResponse,
   type ForwardResponse,
   type InsiderPage,
   type JoinRequest,
@@ -34,6 +35,7 @@ import {
   type OfferResponse,
 } from "@/lib/api/contracts";
 import * as fixture from "./fixture";
+import { FIND_MANAGERS_FIXTURE } from "./managers-fixture";
 
 /** Development-only: serve every call from the demo fixture. */
 export const USE_FIXTURE = process.env.NEXT_PUBLIC_USE_FIXTURE === "1";
@@ -201,6 +203,12 @@ export function submitOffer(id: string, offerText: string): Promise<OfferRespons
 export function getBrief(id: string): Promise<BriefPage> {
   if (USE_FIXTURE) return fixture.getBrief(id);
   return requestJson(API_PATHS.brief(id));
+}
+
+/** Managers, phase 2: top managers for creators like you, with the referral path. Read-only. */
+export function findManagers(creatorId?: string, signal?: AbortSignal): Promise<FindManagersResponse> {
+  if (USE_FIXTURE) return Promise.resolve(FIND_MANAGERS_FIXTURE);
+  return requestJson(API_PATHS.findManagers(creatorId), { signal });
 }
 
 // ---------------------------------------------------------------- phone pages

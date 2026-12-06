@@ -238,13 +238,25 @@ describe("POST /api/routes/[token]/answer", () => {
 // ---------------------------------------------------------------- phone pages + join
 
 describe("phone pages and join", () => {
+  it("a brand check whose goal talks about signing still sends kind brand to /f and /a", async () => {
+    const res = await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "signing a 3-month deal, signed with them before" }, presenter));
+    expect(res.status).toBe(201);
+    const { checkId } = await body<{ checkId: string }>(res);
+    const jb = by(listRoutesForCheck(env.db, checkId), SEED_IDS.judgeB);
+    const f = MutualPageSchema.parse(await body(await mutualPage(getReq(""), ctx({ token: jb.token_mutual }))));
+    const a = InsiderPageSchema.parse(await body(await insiderPage(getReq(""), ctx({ token: jb.token_insider }))));
+    if (f.state === "waiting" || a.state === "waiting") throw new Error("expected ready pages");
+    expect(f.brand.kind).toBe("brand");
+    expect(a.brand.kind).toBe("brand");
+  });
+
   it("GET /api/f and /api/a with route tokens; wrong role or bad token -> 404", async () => {
     const { routes } = await newCheck();
     const jb = by(routes, SEED_IDS.judgeB);
     const f = MutualPageSchema.parse(await body(await mutualPage(getReq(""), ctx({ token: jb.token_mutual }))));
-    expect(f).toMatchObject({ state: "open", you: { name: "Judge A" }, insider: { name: "Judge B" }, brand: { name: "Lumen Skincare" } });
+    expect(f).toMatchObject({ state: "open", you: { name: "Judge A" }, insider: { name: "Judge B" }, brand: { name: "Lumen Skincare", kind: "brand" } });
     const a = InsiderPageSchema.parse(await body(await insiderPage(getReq(""), ctx({ token: jb.token_insider }))));
-    expect(a).toMatchObject({ state: "open", mutual: { name: "Judge A" } });
+    expect(a).toMatchObject({ state: "open", mutual: { name: "Judge A" }, brand: { name: "Lumen Skincare", kind: "brand" } });
     await expectError(await mutualPage(getReq(""), ctx({ token: jb.token_insider })), 404, "not_found");
     await expectError(await insiderPage(getReq(""), ctx({ token: BAD_TOKEN })), 404, "not_found");
     await expectError(await insiderPage(getReq(""), ctx({ token: "bad token!" })), 404, "not_found");

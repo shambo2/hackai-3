@@ -33,7 +33,12 @@ export type CallName =
   | "matchEvidence"
   | "synthesizeBrief"
   | "checkOffer"
-  | "draftIntro";
+  | "draftIntro"
+  // Managers feature: own call names, so manager keys never collide with brand keys.
+  | "synthesizeManagerBrief"
+  | "checkManagerOffer"
+  | "draftReferralIntro"
+  | "draftManagerIntro";
 
 export interface CallSpec<I, O> {
   name: CallName;
@@ -89,7 +94,7 @@ export function getLlmRuntime(): Readonly<LlmRuntime> {
 
 const jsonSchemaCache = new WeakMap<object, Record<string, unknown>>();
 
-function toJsonSchema(schema: z.ZodType): Record<string, unknown> {
+export function toJsonSchema(schema: z.ZodType): Record<string, unknown> {
   let js = jsonSchemaCache.get(schema);
   if (!js) {
     js = z.toJSONSchema(schema, { unrepresentable: "any" }) as Record<string, unknown>;

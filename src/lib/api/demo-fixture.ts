@@ -104,6 +104,7 @@ const REDACTED_DETAIL: Record<EvidenceChip["type"], string> = {
   email: "Email thread with",
   post: "Post for",
   answer: "Answer about",
+  contract: "Contract with",
 };
 const redact = (c: EvidenceChip): EvidenceChip => ({
   ...c,
@@ -494,7 +495,7 @@ export const DEMO_MUTUAL_PAGE: MutualPage = {
   you: { name: "Judge A" },
   requester: { name: "Riley Moreau", handle: "riley.moreau.makes.demo", niche: "beauty", followers: 6200 },
   insider: { name: "Judge B", handle: "judge.b.demo", niche: "beauty", followers: 38000 },
-  brand: { name: "Lumen Skincare" },
+  brand: { name: "Lumen Skincare", kind: "brand" },
   goal: "paid reel deal",
   why: "Judge B sent Lumen Skincare an invoice 40 days ago.",
   intro: INTRO,
@@ -505,7 +506,7 @@ export const DEMO_INSIDER_PAGE: InsiderPage = {
   you: { name: "Judge B" },
   requester: { name: "Riley Moreau", handle: "riley.moreau.makes.demo", niche: "beauty", followers: 6200 },
   mutual: { name: "Judge A" },
-  brand: { name: "Lumen Skincare" },
+  brand: { name: "Lumen Skincare", kind: "brand" },
   goal: "paid reel deal",
   questions: [
     { id: "rate", field: "rate_range", label: "What did Lumen pay per reel?", options: ["Under $500", "$500-$1,500", "$1,500-$2,000", "$2,000+"] },

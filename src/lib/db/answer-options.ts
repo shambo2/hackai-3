@@ -95,3 +95,17 @@ export function parseRateRangeOption(label: string | null | undefined): RateRang
   }
   return null;
 }
+
+/**
+ * "Did deals come in?" tap -> answers.deals_came_in (managers feature). Leading word wins:
+ * "yes" / "Yes, every month" -> yes; "no" / "None" / "Not really" -> no; anything else
+ * ("unsure", "A few") -> unsure; empty -> null.
+ */
+export function parseDealsCameIn(label: string | null | undefined): "yes" | "no" | "unsure" | null {
+  if (label == null) return null;
+  const s = label.trim().toLowerCase();
+  if (!s) return null;
+  if (/^(yes|yeah|yep)\b/.test(s)) return "yes";
+  if (/^(no|none|not really|nope)\b/.test(s)) return "no";
+  return "unsure";
+}

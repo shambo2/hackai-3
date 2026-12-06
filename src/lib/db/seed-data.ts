@@ -14,6 +14,7 @@ import type {
   CreatorRow,
   EvidenceRow,
   EvidenceType,
+  ManagershipRow,
   Niche,
   TieRow,
   TieType,
@@ -40,6 +41,23 @@ export const SEED_IDS = {
   insiderStall: "cr_01",
   /** Seeded insider whose background answer contradicts: agency paid 97 days late. */
   insiderLate: "cr_02",
+
+  // ---- Managers feature (manager-world subgraph; see buildManagerWorld) ----
+  /** Decent manager: the top pick for phase 2 ("find a manager through a referral"). */
+  managerTop: "br_mgr_brightline",
+  /** Risky manager: cold-DMs small creators, upfront fee, 24-month exclusive, cut of self-found deals. Phase 1. */
+  managerRisky: "br_mgr_starpath",
+  /** Middling manager. */
+  managerMid: "br_mgr_harbor",
+  /** The requester's way into the manager world (met, 0.7). Not signed with anyone. */
+  managerMutual: "cr_m10",
+  /** Happy Brightline client, 2 hops from the requester (you -> cr_m10 -> cr_m01). */
+  managerHappyClient: "cr_m01",
+  /** Starpath client with the clearest red flags, 2 hops from the requester. */
+  managerRiskyClient: "cr_m05",
+  managerTopCheck: "chk_seed_mgr_brightline",
+  managerRiskyCheck: "chk_seed_mgr_starpath",
+  managerMidCheck: "chk_seed_mgr_harbor",
 } as const;
 
 export function daysAgo(days: number, now: string = DEMO_NOW): string {
@@ -341,6 +359,11 @@ export interface SeedAnswer {
   note: string | null;
   created_at: string;
   days_to_pay_label: string | null;
+  // Manager answers only (null on brand answers).
+  commission_range: string | null;
+  contract_length: string | null;
+  exit_terms: string | null;
+  deals_came_in: "yes" | "no" | "unsure" | null;
 }
 
 export interface SeedData {
@@ -351,7 +374,10 @@ export interface SeedData {
   checks: CheckRow[];
   routes: SeedRoute[];
   answers: SeedAnswer[];
+  managerships: ManagershipRow[];
 }
+
+const NO_MANAGER_FIELDS = { commission_range: null, contract_length: null, exit_terms: null, deals_came_in: null } as const;
 
 /** Builds the full demo dataset. Pure and deterministic. */
 export function buildSeedData(): SeedData {
@@ -366,6 +392,7 @@ export function buildSeedData(): SeedData {
     city,
     is_judge: id === SEED_IDS.judgeA || id === SEED_IDS.judgeB ? 1 : 0,
     token: null,
+    network: "brands",
   }));
 
   const brands: BrandRow[] = BRAND_SPECS.map(([id, name, domain, kind, parent]) => ({
@@ -423,6 +450,7 @@ export function buildSeedData(): SeedData {
       note: "Booked direct with Lumen. Clear brief, paid in 42 days (net-45).",
       created_at: daysAgo(29),
       days_to_pay_label: null, // background answers carry exact day counts
+      ...NO_MANAGER_FIELDS,
     },
     {
       id: "ans_seed_late",
@@ -435,8 +463,207 @@ export function buildSeedData(): SeedData {
       note: "Booked through Glow Agency. Agency paid 97 days late after three reminders.",
       created_at: daysAgo(28),
       days_to_pay_label: null,
+      ...NO_MANAGER_FIELDS,
     },
   ];
 
-  return { creators, brands, evidence, ties, checks, routes, answers };
+  // Managers feature: appended AFTER the brand network is fully built (random ties above
+  // consumed the RNG first), so every original row, id and order is unchanged.
+  const mw = buildManagerWorld();
+  return {
+    creators: [...creators, ...mw.creators],
+    brands: [...brands, ...mw.brands],
+    evidence: [...evidence, ...mw.evidence],
+    ties: [...ties, ...mw.ties],
+    checks: [...checks, ...mw.checks],
+    routes: [...routes, ...mw.routes],
+    answers: [...answers, ...mw.answers],
+    managerships: mw.managerships,
+  };
+}
+
+// ================================================================ manager world (managers feature)
+//
+// A separate subgraph: its creators (network "managers") tie only to each other and to the
+// requester, so no path from the requester to a brand insider (Lumen included) runs through
+// it, and brand boards filter it out (buildGraph). No RNG: every row is hand-placed.
+//
+// Requester: beauty, 6,200 followers. "Creators like you" (graph managers.ts) = same niche,
+// 0.5x-2x followers (3,100-12,400): cr_m01, cr_m02, cr_m03 (Brightline, happy), cr_m05,
+// cr_m07 (Starpath, unhappy), cr_m08 (Harbor & Vine, unsure), cr_m10 (unsigned mutual).
+
+type ManagerCreatorSpec = [id: string, name: string, handle: string, niche: Niche, followers: number, city: string];
+
+const MANAGER_CREATOR_SPECS: ManagerCreatorSpec[] = [
+  ["cr_m01", "Leah Ferreira", "leah.ferreira.glow.demo", "beauty", 9100, "Toronto"],
+  ["cr_m02", "Sam Whitfield", "samwhitfield.skin.demo", "beauty", 11800, "Toronto"],
+  ["cr_m03", "Carmen Diaz", "carmen.dewdrop.demo", "beauty", 4700, "Mississauga"],
+  ["cr_m04", "Nia Coleman", "nia.moves.demo", "fitness", 24000, "Toronto"],
+  ["cr_m05", "Jules Moreno", "jules.blush.demo", "beauty", 3400, "Toronto"],
+  ["cr_m06", "Omar Saleh", "omar.cooks.demo", "food", 5200, "Toronto"],
+  ["cr_m07", "Brynn Calloway", "brynn.lashes.demo", "beauty", 7900, "Toronto"],
+  ["cr_m08", "Petra Novak", "petra.palette.demo", "beauty", 10400, "Toronto"],
+  ["cr_m09", "Aiden Kowalski", "aiden.builds.demo", "tech", 19000, "Waterloo"],
+  ["cr_m10", "Tamsin Reid", "tamsin.reid.demo", "beauty", 6800, "Toronto"],
+  ["cr_m11", "Victor Lam", "victor.lam.eats.demo", "food", 9600, "Toronto"],
+];
+
+const MANAGER_BRAND_SPECS: BrandSpec[] = [
+  ["br_mgr_brightline", "Brightline Creator Management", "brightlinemgmt.example", "manager", null],
+  ["br_mgr_starpath", "Starpath Talent Group", "starpathtalent.example", "manager", null],
+  ["br_mgr_harbor", "Harbor & Vine Management", "harborandvine.example", "manager", null],
+];
+
+const MANAGER_EVIDENCE_SPECS: EvidenceSpec[] = [
+  { id: "ev_mgr_bright_1", creator: "cr_m01", brand: "br_mgr_brightline", type: "contract", weight: 1.0, detail: "Management agreement with Brightline Creator Management: 15% commission, 6-month term, 30 days notice to leave", firstDaysAgo: 430, lastDaysAgo: 60 },
+  { id: "ev_mgr_bright_2", creator: "cr_m02", brand: "br_mgr_brightline", type: "contract", weight: 1.0, detail: "Management agreement with Brightline Creator Management: 18% of deals they bring in, 12-month term, 30 days notice", firstDaysAgo: 300, lastDaysAgo: 120 },
+  { id: "ev_mgr_bright_3", creator: "cr_m03", brand: "br_mgr_brightline", type: "contract", weight: 1.0, detail: "Management agreement with Brightline Creator Management: 15% commission, 6-month term, no exit fee", firstDaysAgo: 200, lastDaysAgo: 30 },
+  { id: "ev_mgr_bright_4", creator: "cr_m04", brand: "br_mgr_brightline", type: "email", weight: 0.7, detail: "Email thread with team@brightlinemgmt.example (14 messages)", firstDaysAgo: 250, lastDaysAgo: 10 },
+  { id: "ev_mgr_star_1", creator: "cr_m05", brand: "br_mgr_starpath", type: "contract", weight: 1.0, detail: "Agreement with Starpath Talent Group: $299 upfront fee, 30% of all deals including self-found, 24 months exclusive", firstDaysAgo: 210, lastDaysAgo: 210 },
+  { id: "ev_mgr_star_2", creator: "cr_m06", brand: "br_mgr_starpath", type: "contract", weight: 1.0, detail: "Agreement with Starpath Talent Group: $249 upfront fee, 25% of all income, 18 months exclusive, buyout to leave early", firstDaysAgo: 400, lastDaysAgo: 150 },
+  { id: "ev_mgr_star_3", creator: "cr_m07", brand: "br_mgr_starpath", type: "contract", weight: 0.9, detail: "Agreement with Starpath Talent Group: $299 upfront fee, 24 months exclusive", firstDaysAgo: 90, lastDaysAgo: 90 },
+  { id: "ev_mgr_star_4", creator: "cr_m05", brand: "br_mgr_starpath", type: "email", weight: 0.6, detail: "Email thread with scouts@starpathtalent.example after a cold DM (5 messages)", firstDaysAgo: 215, lastDaysAgo: 200 },
+  { id: "ev_mgr_harbor_1", creator: "cr_m08", brand: "br_mgr_harbor", type: "contract", weight: 1.0, detail: "Management agreement with Harbor & Vine Management: 20% commission, 12-month term, 60 days notice", firstDaysAgo: 280, lastDaysAgo: 100 },
+  { id: "ev_mgr_harbor_2", creator: "cr_m09", brand: "br_mgr_harbor", type: "contract", weight: 1.0, detail: "Management agreement with Harbor & Vine Management: 25% commission, 12-month term, 60 days notice", firstDaysAgo: 500, lastDaysAgo: 140 },
+];
+
+/** Manager-world ties. Every one touches only network "managers" creators or the requester. */
+const MANAGER_TIES: TieSpec[] = [
+  ["cr_you", "cr_m10", "met", 0.7, "Met at a beauty creators meetup in Leslieville"],
+  ["cr_you", "cr_m11", "community", 0.45, "Both in the Small Creators TO Discord"],
+  ["cr_m10", "cr_m01", "met", 0.8, "Film together most Saturdays"],
+  ["cr_m10", "cr_m05", "email", 0.6, "Emailed 10 times this year"],
+  ["cr_m10", "cr_m06", "contact", 0.4, "In each other's phone contacts"],
+  ["cr_m10", "cr_m08", "community", 0.4, "Both in the Toronto Lash and Brow Slack"],
+  ["cr_m11", "cr_m02", "shared_buyers", 0.55, "Share 11 buyers"],
+  ["cr_m01", "cr_m02", "met", 0.5, "Met at a skincare launch on King West"],
+  ["cr_m01", "cr_m03", "email", 0.5, "Emailed 7 times since spring"],
+  ["cr_m02", "cr_m04", "met", 0.5, "Met at a Brightline client dinner"],
+  ["cr_m05", "cr_m07", "community", 0.5, "Both in a group chat for Starpath clients"],
+  ["cr_m08", "cr_m09", "email", 0.45, "Emailed 5 times this year"],
+];
+
+type ManagershipSpec = [id: string, creator: string, manager: string, signedDaysAgo: number, followersAtSigning: number, endedDaysAgo: number | null];
+
+const MANAGERSHIP_SPECS: ManagershipSpec[] = [
+  ["ms_bright_m01", "cr_m01", "br_mgr_brightline", 430, 5800, null],
+  ["ms_bright_m02", "cr_m02", "br_mgr_brightline", 300, 7400, null],
+  ["ms_bright_m03", "cr_m03", "br_mgr_brightline", 200, 3900, null],
+  ["ms_bright_m04", "cr_m04", "br_mgr_brightline", 250, 16000, null],
+  ["ms_star_m05", "cr_m05", "br_mgr_starpath", 210, 2900, null],
+  ["ms_star_m06", "cr_m06", "br_mgr_starpath", 400, 4100, 150],
+  ["ms_star_m07", "cr_m07", "br_mgr_starpath", 90, 7600, null],
+  ["ms_harbor_m08", "cr_m08", "br_mgr_harbor", 280, 8200, null],
+  ["ms_harbor_m09", "cr_m09", "br_mgr_harbor", 500, 12500, null],
+];
+
+type ManagerAnswerSpec = {
+  id: string;
+  routeId: string;
+  insider: string;
+  path: string[];
+  commission: string;
+  length: string;
+  exit: string;
+  again: AgainValue;
+  deals: "yes" | "no" | "unsure";
+  redFlags: string | null;
+  contact: string | null;
+  note: string;
+  daysAgo: number;
+};
+
+const MANAGER_BG_CHECKS: { id: string; requester: string; manager: string; goal: string; daysAgo: number; answers: ManagerAnswerSpec[] }[] = [
+  {
+    id: "chk_seed_mgr_brightline",
+    requester: "cr_m10",
+    manager: "br_mgr_brightline",
+    goal: "deciding whether to sign",
+    daysAgo: 25,
+    answers: [
+      { id: "ans_mgr_bright_1", routeId: "rt_seed_mgr_b1", insider: "cr_m01", path: ["cr_m10", "cr_m01"], commission: "15-19%", length: "6 months", exit: "30 days notice, no fee", again: "yes", deals: "yes", redFlags: null, contact: "Their talent lead, by email", note: "Signed at about 6K. They brought in 2-3 paid deals a month and never took a cut of deals I found myself.", daysAgo: 24 },
+      { id: "ans_mgr_bright_2", routeId: "rt_seed_mgr_b2", insider: "cr_m02", path: ["cr_m10", "cr_m01", "cr_m02"], commission: "15-19%", length: "12 months", exit: "30 days notice", again: "yes", deals: "yes", redFlags: null, contact: null, note: "Clear contract. Paid out within 30 days of each deal.", daysAgo: 23 },
+      { id: "ans_mgr_bright_3", routeId: "rt_seed_mgr_b3", insider: "cr_m03", path: ["cr_m10", "cr_m01", "cr_m03"], commission: "15-19%", length: "6 months", exit: "30 days notice, no fee", again: "yes", deals: "yes", redFlags: null, contact: null, note: "I was under 4K when I signed and they still pitched me to beauty brands every week.", daysAgo: 22 },
+    ],
+  },
+  {
+    id: "chk_seed_mgr_starpath",
+    requester: "cr_m10",
+    manager: "br_mgr_starpath",
+    goal: "they sent me a DM",
+    daysAgo: 20,
+    answers: [
+      { id: "ans_mgr_star_1", routeId: "rt_seed_mgr_s1", insider: "cr_m05", path: ["cr_m10", "cr_m05"], commission: "30% or more", length: "24 months", exit: "Buyout fee to leave early", again: "no", deals: "no", redFlags: "Charged a $299 upfront fee. Took a 30% cut of self-found deals. 24 months exclusive.", contact: null, note: "They found me through a cold DM. In 7 months they brought one gifted deal.", daysAgo: 19 },
+      { id: "ans_mgr_star_2", routeId: "rt_seed_mgr_s2", insider: "cr_m06", path: ["cr_m10", "cr_m06"], commission: "25-29%", length: "18 months", exit: "Paid a buyout to leave", again: "no", deals: "no", redFlags: "Upfront fee of $249. Cut of self-found deals. 18 months exclusive.", contact: null, note: "Left after 8 months and had to pay to get out.", daysAgo: 18 },
+      { id: "ans_mgr_star_3", routeId: "rt_seed_mgr_s3", insider: "cr_m07", path: ["cr_m10", "cr_m05", "cr_m07"], commission: "30% or more", length: "24 months", exit: "No exit before 24 months", again: "no", deals: "unsure", redFlags: "Upfront fee before any deal. 24 months exclusive.", contact: null, note: "Still waiting on a first paid deal.", daysAgo: 17 },
+    ],
+  },
+  {
+    id: "chk_seed_mgr_harbor",
+    requester: "cr_m10",
+    manager: "br_mgr_harbor",
+    goal: "deciding whether to sign",
+    daysAgo: 15,
+    answers: [
+      { id: "ans_mgr_harbor_1", routeId: "rt_seed_mgr_h1", insider: "cr_m08", path: ["cr_m10", "cr_m08"], commission: "20-24%", length: "12 months", exit: "60 days notice", again: "unsure", deals: "unsure", redFlags: null, contact: null, note: "Some good deals, but replies can take a week.", daysAgo: 14 },
+      { id: "ans_mgr_harbor_2", routeId: "rt_seed_mgr_h2", insider: "cr_m09", path: ["cr_m10", "cr_m08", "cr_m09"], commission: "20-24%", length: "12 months", exit: "60 days notice", again: "yes", deals: "yes", redFlags: null, contact: null, note: "Steady tech deals. Fair split.", daysAgo: 13 },
+    ],
+  },
+];
+
+/** The manager world, hand-placed. Pure and deterministic. */
+export function buildManagerWorld(): Omit<SeedData, "managerships"> & { managerships: ManagershipRow[] } {
+  const creators: CreatorRow[] = MANAGER_CREATOR_SPECS.map(([id, name, handle, niche, followers, city]) => ({
+    id, name, handle, niche, followers, city, is_judge: 0, token: null, network: "managers",
+  }));
+  const brands: BrandRow[] = MANAGER_BRAND_SPECS.map(([id, name, domain, kind, parent]) => ({ id, name, domain, kind, parent_brand_id: parent }));
+  const evidence: EvidenceRow[] = MANAGER_EVIDENCE_SPECS.map((e) => ({
+    id: e.id,
+    creator_id: e.creator,
+    brand_id: e.brand,
+    type: e.type,
+    detail: e.detail,
+    first_at: daysAgo(e.firstDaysAgo),
+    last_at: daysAgo(e.lastDaysAgo),
+    amount_usd: e.amountUsd ?? null,
+    days_to_pay: e.daysToPay ?? null,
+    weight: e.weight,
+  }));
+  const ties: TieRow[] = MANAGER_TIES.map(([a, b, type, w, detail], i) => makeTie(`tie_m${String(i + 1).padStart(2, "0")}`, a, b, type, w, detail));
+  const managerships: ManagershipRow[] = MANAGERSHIP_SPECS.map(([id, creator, manager, signed, followers, ended]) => ({
+    id,
+    creator_id: creator,
+    manager_id: manager,
+    signed_at: daysAgo(signed),
+    ended_at: ended === null ? null : daysAgo(ended),
+    followers_at_signing: followers,
+  }));
+  const tieW = new Map(ties.map((t) => [pairKey(t.a_id, t.b_id), t.weight]));
+  const pathScore = (p: string[]) => round2(p.slice(1).reduce((s, id, i) => s * (tieW.get(pairKey(p[i], id)) ?? 0), 1));
+  const checks: CheckRow[] = [];
+  const routes: SeedRoute[] = [];
+  const answers: SeedAnswer[] = [];
+  for (const c of MANAGER_BG_CHECKS) {
+    checks.push({ id: c.id, requester_id: c.requester, brand_id: c.manager, goal: c.goal, offer_text: null, status: "complete", created_at: daysAgo(c.daysAgo) });
+    for (const a of c.answers) {
+      routes.push({ id: a.routeId, check_id: c.id, insider_id: a.insider, path: a.path, score: pathScore(a.path), status: "answered" });
+      answers.push({
+        id: a.id,
+        route_id: a.routeId,
+        rate_range: null,
+        days_to_pay: null,
+        contact: a.contact,
+        again: a.again,
+        red_flags: a.redFlags,
+        note: a.note,
+        created_at: daysAgo(a.daysAgo),
+        days_to_pay_label: null,
+        commission_range: a.commission,
+        contract_length: a.length,
+        exit_terms: a.exit,
+        deals_came_in: a.deals,
+      });
+    }
+  }
+  return { creators, brands, evidence, ties, checks, routes, answers, managerships };
 }
