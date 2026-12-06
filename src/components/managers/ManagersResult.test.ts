@@ -137,8 +137,10 @@ describe("find managers page: layout and citation fixes", () => {
   it("keeps the last word with its citation marks", () => {
     const html = render(FIND_MANAGERS_FIXTURE);
     // "6.2K." and its mark share one nowrap span; so does "again." on the happy client line.
-    expect(html).toMatch(/<span class="whitespace-nowrap">6\.2K\.<span[^>]*>/);
-    expect(html).toMatch(/<span class="whitespace-nowrap">again\.<span[^>]*>/);
+    expect(html).toMatch(/<span class="whitespace-nowrap"><span>6\.2K\.<\/span><span[^>]*>/);
+    expect(html).toMatch(/<span class="whitespace-nowrap"><span>again\.<\/span><span[^>]*>/);
+    // A red flag's last word keeps its mark too ("found [7]" never splits), words in red, marks not.
+    expect(html).toMatch(/<span class="whitespace-nowrap"><span class="text-danger">fee<\/span><span[^>]*>/);
   });
 
   it("the empty state links to a manager check", () => {

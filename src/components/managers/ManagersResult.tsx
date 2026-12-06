@@ -33,14 +33,25 @@ function Marks({ sources, numbers, className }: { sources: readonly CitationSour
 export const MANAGER_START_HREF = "/?kind=manager";
 
 /** A sentence whose last word stays on one line with its citation marks, so a mark never wraps alone. */
-export function TextWithMarks({ text, sources, numbers }: { text: string; sources: readonly CitationSource[]; numbers: PageSources }) {
-  if (!sources.length) return <>{text}</>;
+export function TextWithMarks({
+  text,
+  sources,
+  numbers,
+  textClassName,
+}: {
+  text: string;
+  sources: readonly CitationSource[];
+  numbers: PageSources;
+  /** Colour for the words only (the marks keep their own), e.g. text-danger on a red flag. */
+  textClassName?: string;
+}) {
+  if (!sources.length) return <span className={textClassName}>{text}</span>;
   const { head, last } = splitLastWord(text);
   return (
     <>
-      {head}
+      {head ? <span className={textClassName}>{head}</span> : null}
       <span className="whitespace-nowrap">
-        {last}
+        <span className={textClassName}>{last}</span>
         <Marks sources={sources} numbers={numbers} />
       </span>
     </>
@@ -81,7 +92,7 @@ function PickCard({ d, pick, numbers }: { d: FindManagersResponse; pick: Manager
   const shared = sharedStatSources(pick);
   const statMarks = (ids: readonly string[]) => <Marks sources={ids.map((id) => numbers.resolve(id, pick.name))} numbers={numbers} className="-ml-[7px]" />;
   return (
-    <Card tone="glass" padding="lg" as="section" aria-labelledby="pick-h" className="flex flex-col gap-8 xl:gap-6">
+    <Card tone="glass" padding="lg" as="section" aria-labelledby="pick-h" className="flex flex-col gap-8 xl:gap-5">
       <header className="flex flex-col gap-2">
         <p className="text-caption font-medium text-ink-subtle">
           Best fit for creators like you ({formatFollowers(d.requester.followers)} followers)
@@ -176,10 +187,12 @@ function OtherManager({ m, numbers }: { m: ManagerPick; numbers: PageSources }) 
               <li key={f.kind} className="flex items-start gap-1.5 text-caption">
                 <Icon name="flag" className="mt-[0.2em] shrink-0 text-danger" />
                 <span className="min-w-0">
-                  <span className="text-danger">{f.label}</span>
-                  {f.answerIds.map((id) => (
-                    <CitationMark key={id} source={numbers.resolve(id, m.name)} index={numbers.numberOf.get(id)} />
-                  ))}
+                  <TextWithMarks
+                    text={f.label}
+                    textClassName="text-danger"
+                    sources={f.answerIds.map((id) => numbers.resolve(id, m.name))}
+                    numbers={numbers}
+                  />
                 </span>
               </li>
             ))}

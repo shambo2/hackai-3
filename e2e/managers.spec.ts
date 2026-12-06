@@ -127,7 +127,7 @@ test("manager check: switch, Starpath, insider answers, brief with citations, of
 
   // Offer check with the sample Starpath pitch.
   await board.getByRole("button", { name: "Paste an offer" }).click();
-  await board.getByRole("button", { name: "Use the sample pitch" }).click();
+  await board.getByRole("button", { name: "Use the sample offer" }).click();
   await expect(board.getByLabel("Paste the offer you got")).toHaveValue(/Starpath Talent Group/);
   await board.getByRole("button", { name: "Check this offer" }).click();
   const claims = board.getByRole("list", { name: "Claims in the offer" });
