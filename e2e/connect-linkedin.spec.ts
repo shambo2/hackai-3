@@ -35,6 +35,8 @@ for (const vp of [
     await expect(ig.getByText("demo data")).toBeVisible();
     await expect(ig.getByText("Shows sample posts, not a live account.")).toBeVisible();
     await expect(ig.getByText("6 posts in the network tag a brand. 2 marked as paid, 2 gifted.")).toBeVisible();
+    // The demo's brand leads the list.
+    await expect(ig.getByRole("listitem")).toHaveText([/^Lumen Skincare/, /^Kettle & Crumb/, /^Ironleaf Athletics/]);
 
     const li = page.getByTestId("linkedin-connect");
     await expect(li.getByRole("button", { name: "Upload LinkedIn connections" })).toBeVisible();
@@ -46,9 +48,20 @@ for (const vp of [
     await expect(result.getByText("You know 3 people at brands in the network")).toBeVisible();
     await expect(result.getByText("From the sample file: 24 connections at 17 companies.")).toBeVisible();
     await expect(result.getByText("Dana K., Brand Manager")).toBeVisible();
+    // Lumen (the demo's brand) first, then its agency, then the rest.
+    await expect(result.getByRole("listitem")).toHaveText([/^Lumen Skincare/, /^Glow Agency/, /^Kettle & Crumb/]);
     await expect(result.getByText("Most common title words: Manager (9), Marketing (3), Partnerships (3)")).toBeVisible();
-    const head = await result.getByRole("heading", { name: "You know 3 people at brands in the network" }).boundingBox();
-    const chip = await result.getByText("sample file", { exact: true }).boundingBox();
+    // Both boxes read in one frame: the result scrolls into view smoothly, so two separate reads
+    // can land at different scroll positions.
+    await expect(result.getByText("sample file", { exact: true })).toBeVisible();
+    const [head, chip] = await result.evaluate((el) => {
+      const box = (n: Element | null | undefined) => {
+        const r = n?.getBoundingClientRect();
+        return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+      };
+      const chipEl = [...el.querySelectorAll("*")].find((n) => n.children.length === 0 && n.textContent?.trim() === "sample file");
+      return [box(el.querySelector("h2, h3, h4, [role=heading]")), box(chipEl?.closest("span, div") ?? chipEl)];
+    });
     if (vp.name === "1920") {
       // Projector: the chip sits beside the headline, not under it.
       expect(head && chip && chip.x >= head.x + head.width && chip.y < head.y + head.height).toBe(true);
@@ -60,7 +73,7 @@ for (const vp of [
     await expect(result.getByTestId("source-next")).toBeVisible();
     await expect(page.getByTestId("next-step")).toBeVisible();
     const text = await page.locator("body").innerText();
-    expect(text).not.toMatch(/linkedin\.example|mail\.example|Kowalczyk|Ramsay|Okafor/);
+    expect(text).not.toMatch(/linkedin\.example|mail\.example|Kowalczyk|Ramsay|Solberg/);
     await result.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(SHOTS, `connect-linkedin-sample-${vp.name}.png`), fullPage: true });
 

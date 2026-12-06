@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONNECT_CSV_MAX_BYTES, type ApiError } from "@/lib/api/contracts";
 import { LinkedInResponseSchema, LinkedInStoredSchema, type LinkedInResponse } from "@/lib/api/linkedin";
 import { SEED_IDS, DEMO_NOW } from "@/lib/db/seed-data";
-import { getLinkedInConnections, LINKEDIN_STATE_KEY, LINKEDIN_UPLOADS_PER_PROCESS, resetLinkedInLimitForTests } from "@/lib/server/linkedin";
+import { getLinkedInConnections, LINKEDIN_STATE_KEY, matchLinkedIn, LINKEDIN_UPLOADS_PER_PROCESS, resetLinkedInLimitForTests } from "@/lib/server/linkedin";
 import { insiderContext } from "@/lib/server/views";
 import { POST as connectLinkedIn } from "../connect/linkedin/route";
 import { body, postReq, presenter, setupApiTest, type TestEnv } from "./helpers";
@@ -57,7 +57,8 @@ describe("POST /api/connect/linkedin", () => {
       { word: "Marketing", count: 3 },
       { word: "Partnerships", count: 3 },
     ]);
-    expect(r.matches.map((m) => m.brandName)).toEqual(["Glow Agency", "Kettle & Crumb", "Lumen Skincare"]);
+    // One person each: the most recent connection first, so the demo's brand (Lumen) leads.
+    expect(r.matches.map((m) => m.brandName)).toEqual(["Lumen Skincare", "Glow Agency", "Kettle & Crumb"]);
     const lumen = r.matches.find((m) => m.brandId === SEED_IDS.lumen);
     expect(lumen).toEqual({
       brandId: SEED_IDS.lumen,
@@ -67,9 +68,9 @@ describe("POST /api/connect/linkedin", () => {
       latestConnectedOn: "2026-09-12",
       people: [{ name: "Dana K.", position: "Brand Manager" }],
     });
-    expect(r.matches.find((m) => m.brandId === "br_kettle")?.positions).toEqual(["Marketing Coordinator, Social"]);
+    expect(r.matches.find((m) => m.brandId === "br_kettle")?.people).toEqual([{ name: "Greta S.", position: "Marketing Coordinator, Social" }]);
     // Nothing that identifies a person beyond first name + initial leaves the server.
-    expect(text).not.toMatch(/linkedin\.example|@|Kowalczyk|Ramsay|Okafor|Bertrand|Harbourline/);
+    expect(text).not.toMatch(/linkedin\.example|@|Kowalczyk|Ramsay|Solberg|Bertrand|Harbourline/);
   });
 
   it("stores only matched people: first name, last initial, position, date; no URL, email, last name or unmatched row", async () => {
@@ -85,7 +86,7 @@ describe("POST /api/connect/linkedin", () => {
       }
     }
     const all = (env.db.prepare("SELECT key, value FROM app_state").all() as { key: string; value: string }[]).map((r) => `${r.key}=${r.value}`).join("\n");
-    for (const banned of ["linkedin.example", "mail.example", "@", "Kowalczyk", "Ramsay", "Okafor", "Harbourline", "Maplebyte", "Bertrand", "Creative Director", "Student"]) {
+    for (const banned of ["linkedin.example", "mail.example", "@", "Kowalczyk", "Ramsay", "Solberg", "Harbourline", "Maplebyte", "Bertrand", "Creative Director", "Student"]) {
       expect(all).not.toContain(banned);
     }
   });
@@ -97,6 +98,25 @@ describe("POST /api/connect/linkedin", () => {
     expect((await upload(SAMPLE)).status).toBe(200);
     expect(graphTables()).toBe(before);
     expect(JSON.stringify(insiderContext(env.db, SEED_IDS.lumen, now))).toBe(ctxBefore);
+  });
+
+  it("orders brands by people, then most recent connection, then name", () => {
+    const brands = [
+      { id: "b_a", name: "Alder" },
+      { id: "b_b", name: "Birch" },
+      { id: "b_c", name: "Cedar" },
+      { id: "b_d", name: "Dogwood" },
+    ];
+    const row = (company: string, connectedOn: string | null) => ({ name: "Sam T.", company, position: "Lead", connectedOn });
+    const r = matchLinkedIn(
+      {
+        rows: [row("Alder", "2025-01-01"), row("Birch", "2026-03-01"), row("Cedar", null), row("Dogwood", "2024-01-01"), row("Dogwood", "2024-02-01"), row("Cedar", null)],
+        truncated: false,
+      },
+      brands,
+    );
+    // Dogwood and Cedar have 2 people (Dogwood has a date, Cedar none); Birch beats Alder on date.
+    expect(r.matches.map((m) => m.brandName)).toEqual(["Dogwood", "Cedar", "Birch", "Alder"]);
   });
 
   it("a new upload replaces the last one", async () => {
