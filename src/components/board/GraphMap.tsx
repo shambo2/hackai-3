@@ -28,6 +28,7 @@ import {
   bestTurn,
   fitView,
   labelPriority,
+  mapLabel,
   namedNodes,
   nodeRoles,
   pathKey,
@@ -117,6 +118,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
   const roles = useMemo(() => nodeRoles(snapshot), [snapshot]);
   const lit = useMemo(() => new Set(snapshot.graph.highlight.nodeIds), [snapshot.graph.highlight.nodeIds]);
   const closed = snapshot.brief.ready;
+  const manager = snapshot.target.kind === "manager";
   const named = useMemo(() => namedNodes(snapshot), [snapshot]);
   const namedKey = [...named].sort().join(",");
   const style = useRef({
@@ -128,6 +130,8 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     litAt: new Map<string, number>(),
     reduced: false,
     closed: snapshot.brief.ready,
+    /** Manager check: firm names are shortened on the map (see mapLabel). */
+    manager: snapshot.target.kind === "manager",
     font: "system-ui, sans-serif",
     labels: new Map<string, LabelSpot>(),
     labelKey: "",
@@ -141,13 +145,14 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     s.named = named;
     s.reduced = prefersReducedMotion();
     s.closed = closed;
+    s.manager = manager;
     s.labelKey = ""; // re-place labels next frame
     // Start the draw-in for links that just joined a path (staggered by hop).
     const now = performance.now();
     for (const [id, p] of paths) {
       if (!s.litAt.has(id)) s.litAt.set(id, now + p.hop * motion.duration.path * 0.6);
     }
-  }, [paths, roles, lit, hover, named, closed]);
+  }, [paths, roles, lit, hover, named, closed, manager]);
 
   useEffect(() => {
     // next/font exposes the generated family name as a CSS variable on <html>.
@@ -166,7 +171,7 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     return () => ro.disconnect();
   }, []);
 
-  const labelFor = (n: N, role: NodeRole) => (role === "you" ? "You" : String(n.name));
+  const labelFor = (n: N, role: NodeRole) => mapLabel(String(n.name), role, style.current.manager);
 
   /**
    * Orientation: positions as laid out ("base", captured once the warm-up stops) turned by

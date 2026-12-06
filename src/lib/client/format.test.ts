@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyEvents } from "@/lib/api/board-reducer";
 import { DEMO_EVENTS } from "@/lib/api/demo-fixture";
-import { countdown, optionLabel, quotedAmount, relativeTime, stageHeadline } from "./format";
+import { countdown, mapSummary, optionLabel, quotedAmount, relativeTime, stageHeadline } from "./format";
 import { fixtureTimeline } from "./fixture";
 
 const now = Date.parse("2026-12-06T15:00:00.000Z");
@@ -56,5 +56,11 @@ describe("format", () => {
     const t = fixtureTimeline(1);
     expect(t[0].event.id).toBe(2);
     expect(t.every((x) => x.delay >= 250 && x.delay <= 2500)).toBe(true);
+  });
+
+  it("mapSummary says 'path is' for one lit path and 'paths are' otherwise", () => {
+    expect(mapSummary(12, [["You", "Tamsin Reid", "Leah Ferreira"]])).toBe("You, 12 people and brands. 1 warm path is lit: You to Tamsin Reid to Leah Ferreira.");
+    expect(mapSummary(12, [["You", "A"], ["You", "B"]])).toBe("You, 12 people and brands. 2 warm paths are lit: You to A; You to B.");
+    expect(mapSummary(3, [])).toBe("You, 3 people and brands. 0 warm paths are lit.");
   });
 });

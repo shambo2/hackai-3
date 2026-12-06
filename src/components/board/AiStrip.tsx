@@ -38,16 +38,17 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
-    // Never wraps: below 1400 px the labels shorten; anything still too long is clipped on the board
-    // (lg+) and swipes sideways on a phone.
-    <section aria-labelledby="ai-h" className="glass relative flex min-h-11 w-fit max-w-full shrink-0 flex-nowrap items-center gap-2 rounded-full pr-2 pl-4 max-[1399px]:gap-1.5 max-[1399px]:pl-3">
+    // Never wraps from 640 px up: below 1400 px the labels shorten; anything still too long is clipped
+    // on the board (lg+) and swipes sideways on a tablet. On a phone (< 640 px) whole steps wrap onto
+    // more lines, so no label is cut ("Matched 6 r…").
+    <section aria-labelledby="ai-h" className="glass relative flex min-h-11 w-fit max-w-full shrink-0 flex-nowrap items-center gap-2 rounded-full pr-2 pl-4 max-[1399px]:gap-1.5 max-[1399px]:pl-3 max-sm:flex-wrap max-sm:rounded-lg max-sm:py-1">
       {/* Honesty: when every step is a demo template, the label itself says so ("AI (demo):"). Cached and live stay in the cards. */}
       <h2 id="ai-h" className="shrink-0 whitespace-nowrap text-caption font-semibold text-ink-subtle">
         AI{demoOnly ? " (demo)" : ""}<span aria-hidden>:</span>
         <span className="sr-only"> what it did</span>
       </h2>
       {ordered.length ? (
-        <ol className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden text-caption max-[1399px]:gap-0.5 max-lg:overflow-x-auto max-lg:[scrollbar-width:none]" aria-live="polite">
+        <ol className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden text-caption max-[1399px]:gap-0.5 max-lg:overflow-x-auto max-lg:[scrollbar-width:none] max-sm:flex-wrap max-sm:overflow-visible" aria-live="polite">
           {ordered.map((s, i) => (
             <li key={s.step} className="flex shrink-0 items-center gap-1 whitespace-nowrap max-[1399px]:gap-0.5">
               {i > 0 ? <Icon name="arrowRight" className="shrink-0 text-ink-subtle" aria-hidden /> : null}

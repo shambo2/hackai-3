@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitView, labelPriority, overlap, placeLabels, segmentHitsBox, segmentInBox, type Box, type LabelRequest } from "./graph-style";
+import { fitView, labelPriority, mapLabel, overlap, placeLabels, segmentHitsBox, segmentInBox, type Box, type LabelRequest } from "./graph-style";
 
 const view: Box = { x0: -500, y0: -500, x1: 500, y1: 500 };
 const disc = (id: string, x: number, y: number, r = 10) => ({ id, x0: x - r, y0: y - r, x1: x + r, y1: y + r });
@@ -164,6 +164,21 @@ describe("labelPriority", () => {
   it("orders you, brand, insider, mutual, context", () => {
     const order = (["context", "mutual", "insider", "brand", "you"] as const).slice().sort((a, b) => labelPriority(a) - labelPriority(b));
     expect(order).toEqual(["you", "brand", "insider", "mutual", "context"]);
+  });
+});
+
+describe("mapLabel", () => {
+  it("shortens a firm's name on a manager check only", () => {
+    expect(mapLabel("Brightline Creator Management", "brand", true)).toBe("Brightline");
+    expect(mapLabel("Starpath Talent Group", "brand", true)).toBe("Starpath");
+    expect(mapLabel("Harbor & Vine Management", "brand", true)).toBe("Harbor & Vine");
+    // Never empty: a one-word name stays.
+    expect(mapLabel("Management", "brand", true)).toBe("Management");
+    // People keep their names; brand checks (Lumen) are unchanged.
+    expect(mapLabel("Leah Ferreira", "insider", true)).toBe("Leah Ferreira");
+    expect(mapLabel("Lumen Skincare", "brand", false)).toBe("Lumen Skincare");
+    expect(mapLabel("Glow Agency", "brand", false)).toBe("Glow Agency");
+    expect(mapLabel("Riley Moreau", "you", false)).toBe("You");
   });
 });
 
