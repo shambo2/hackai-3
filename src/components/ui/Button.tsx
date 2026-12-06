@@ -13,7 +13,7 @@ const base =
 const dimWhenDisabled = "disabled:opacity-45";
 
 const variants: Record<ButtonVariant, string> = {
-  // Tinted ember glass in every theme: ember wash, 1px ember hairline, lit top edge, ember text (globals.css btn-primary).
+  // Strong ember glass in every theme: deep ember fill, 1px ember hairline, lit top edge, white text (globals.css btn-primary).
   primary: "btn-primary",
   // A clear plate: translucent fill and a specular edge instead of a border.
   secondary: "plate-strong text-ink hover:bg-[color-mix(in_oklab,var(--ink)_10%,transparent)]",

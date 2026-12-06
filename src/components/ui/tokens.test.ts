@@ -304,7 +304,7 @@ describe("design tokens", () => {
       expect(contrast(graph.label.color, graph.label.haloColor)).toBeGreaterThanOrEqual(7);
     });
 
-    it("primary button: tinted ember glass, AA text over everything it sits on, solid fallback, no glow on dark", () => {
+    it("primary button: strong ember glass, AA text over everything it sits on, solid fallback, no glow on dark", () => {
       // Light: translucent ember over the field's lights, light glass (the phone tray), white and mid grey.
       const lp = l.primary;
       expect(css).toContain(`--primary-fill: rgb(${lp.fill.rgb} / ${lp.fill.alpha})`);
@@ -332,11 +332,11 @@ describe("design tokens", () => {
             expect(contrast(bp.ink, bg), `dark primary on ${bg}`).toBeGreaterThanOrEqual(4.5);
         }
       expect(contrast(bp.ink, bp.solid)).toBeGreaterThanOrEqual(4.5);
-      // Translucent in every theme (quieter than the solid live ember).
-      expect(lp.fill.alpha).toBeLessThan(0.35);
-      expect(bp.fill.alpha).toBeLessThan(0.35);
+      // Strong in every theme (user, 2026-12-06: the soft wash read too weak): nearly opaque ember.
+      expect(lp.fill.alpha).toBeGreaterThanOrEqual(0.9);
+      expect(bp.fill.alpha).toBeGreaterThanOrEqual(0.9);
       // Dark edge: inset only (hairline + lit top), no outer glow that would out-shout the live ember.
-      const darkEdge = css.slice(css.indexOf("--primary-edge: inset 0 0 0 1px rgb(255 154 85 / 0.7)")).split(";")[0];
+      const darkEdge = css.slice(css.indexOf("--primary-edge: inset 0 0 0 1px rgb(255 154 85 / 0.75)")).split(";")[0];
       expect(darkEdge.length).toBeGreaterThan(20);
       expect(darkEdge.split("),").every((part) => part.includes("inset"))).toBe(true);
       // Reduced transparency swaps to the solid fill; more contrast drops the sheen for a 2px edge.
