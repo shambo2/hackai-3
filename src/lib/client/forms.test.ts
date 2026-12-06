@@ -3,7 +3,8 @@ import { AnswerRequestSchema, JoinRequestSchema } from "@/lib/api/contracts";
 import { DEMO_INSIDER_PAGE } from "@/lib/api/demo-fixture";
 import { validateStart } from "@/components/home/StartForm";
 import { UPFRONT_FIELDS, buildAnswer } from "./answer-form";
-import { joinBody, parseSlot } from "./join";
+import { ApiRequestError } from "./api";
+import { JOIN_NAME_FIELD, NAME_TAKEN_COPY, joinBody, joinNameError, nameFromForm, parseSlot } from "./join";
 
 const questions = DEMO_INSIDER_PAGE.state === "open" ? DEMO_INSIDER_PAGE.questions : [];
 
@@ -55,6 +56,30 @@ describe("join", () => {
     expect(joinBody("A", "  ")).toEqual({ slot: "A", name: "Judge A" });
     expect(joinBody("B", "x".repeat(80)).name).toHaveLength(40);
     expect(JoinRequestSchema.safeParse(joinBody("B", "")).success).toBe(true);
+  });
+
+  it("reads the typed name from the form itself (text typed before hydration is kept)", () => {
+    const form = new FormData();
+    form.set(JOIN_NAME_FIELD, " Priya ");
+    expect(nameFromForm(form)).toBe(" Priya ");
+    expect(joinBody("A", nameFromForm(form))).toEqual({ slot: "A", name: "Priya" });
+  });
+
+  it("a missing or non-text name field reads as blank, so the judge keeps the seat name", () => {
+    expect(nameFromForm(new FormData())).toBe("");
+    const withFile = new FormData();
+    withFile.set(JOIN_NAME_FIELD, new Blob(["x"]), "x.txt");
+    expect(nameFromForm(withFile)).toBe("");
+    expect(joinBody("B", nameFromForm(new FormData())).name).toBe("Judge B");
+  });
+
+  it("a name clash (400 on field name) maps to the field copy; other errors don't", () => {
+    const clash = new ApiRequestError("invalid_input", "Please use a different name.", 400, "name");
+    expect(joinNameError(clash)).toBe(NAME_TAKEN_COPY);
+    expect(NAME_TAKEN_COPY).toBe("That name is taken. Try another, or leave it blank.");
+    expect(joinNameError(new ApiRequestError("invalid_input", "Bad slot.", 400, "slot"))).toBeNull();
+    expect(joinNameError(new ApiRequestError("conflict", "Taken.", 409))).toBeNull();
+    expect(joinNameError(new Error("offline"))).toBeNull();
   });
 });
 
