@@ -27,7 +27,7 @@ param(
 Set-Location $script:RepoRoot
 Initialize-DemoDir
 
-Write-Host '== Witness demo start ==' -ForegroundColor Cyan
+Write-Host '== Demo start ==' -ForegroundColor Cyan
 
 # ---- 1. prerequisites
 $node = Get-Command node -ErrorAction SilentlyContinue
