@@ -156,3 +156,7 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - Started: fix/live-domain-check (RDAP registration date on real domains in pasted offers), fix/gmail-connect (F13, headers-only, test mode).
 - fix/live-domain-check (Full tier, lean gates): offer check shows when a real domain in the offer was registered (public RDAP, 2.5 s cap, 24 h cache in domain_lookups, migration 9; seed/test domains never looked up). Builder self-check done; gates: qa PASS@cd6eca3+ea62557 (997 tests, e2e 14/14), security PASS@cd6eca3, merge review APPROVE@cd6eca3, copy fix after review (no re-review: string-only).
 - fix/linkedin-connections gates: qa PASS@ca094e6 (914 tests, e2e 16/16), security PASS@9f973ed, ui FAIL@9f973ed (sample shown as real network, 375 overflow) → fixed 29a98aa, ui PASS@29a98aa, merge review APPROVE@29a98aa. Merged main (docs conflicts only).
+
+## Stripe invoices on /connect (branch fix/stripe-invoices, Full tier)
+- PRD P1 "Invoices (Stripe)": test-key-only import (`POST /api/connect/stripe/import`, `GET /api/connect/stripe/status`), per-brand aggregates in app_state, `StripeConnect` section on /connect (hidden without a test key), `npm run stripe:testdata` for the user's own test account. Lumen path untouched (no evidence, tie or migration change).
+- fix/stripe-invoices gates: qa PASS@01d6049, security PASS@261fba9+e937e41, ui PASS@261fba9+e937e41, merge review REQUEST_CHANGES@e937e41 → fixed 33d1174 → APPROVE@8413b17 (merged main). .gitleaksignore lists the old commits' fake test keys.

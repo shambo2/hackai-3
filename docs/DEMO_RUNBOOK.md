@@ -211,6 +211,24 @@ Only after the main 4 minutes are done (the stall has already rerouted), or righ
 - `/connect` says "not set up" → `EMAIL_HASH_SALT` is missing from `.env.local`; skip the beat.
 - LinkedIn connections (optional, after the buyer beat): on `/connect`, tap **Use sample file** under "LinkedIn connections" to show "You know 3 people at brands in the network". It adds no tie, so the board does not change. To use your own: on LinkedIn go to Settings → Data privacy → Get a copy of your data → Connections, request the archive (it arrives by email, often within 10 minutes; request it the day before) and upload `Connections.csv` with **Upload LinkedIn connections**. Real exports won't match the invented brands; the card still shows your totals and top title words.
 
+### Optional Q&A: Stripe invoices on /connect (test mode)
+
+Only if a judge asks whether this works with real tools. Never during the 4 minutes; it does not touch the Lumen board.
+
+Setup once, before the event (you do this, not an agent):
+1. Create a Stripe account at stripe.com (no business details needed for test mode) and switch the dashboard to **Test mode**.
+2. Developers > API keys: copy the **test** secret key (`sk_test_...`). Paste it into `.env.local` yourself as `STRIPE_SECRET_KEY=sk_test_...`. Never a live key (`sk_live_`): the app hides the Stripe section and the script refuses to run.
+3. Run `npm run stripe:testdata` once. It makes 4 test customers (3 at seed brand domains such as billing@lumenskincare.example, 1 that matches no brand) with 7 invoices; each customer has a Stripe test clock so invoices are paid late. Takes about a minute. Running it again skips customers that exist. To remove: delete the test clocks in Developers > Test clocks.
+4. Restart the server so it reads the key.
+
+| Say | Do | Watch for |
+| --- | --- | --- |
+| "Invoices come from real tools too. This is my Stripe, in test mode." | On the laptop, `http://localhost:3000/connect`, tap **Connect Stripe (test mode)**. | Heading "3 brands found in your invoices", then "3 invoices to Lumen Skincare, paid 41 days late on average." with a "41 days late" chip, Kettle & Crumb ("1 of 2 paid late, by 3 days.") and Pixelpine Audio ("1 unpaid.", chip "1 past due"). |
+
+- No Stripe section on /connect → no test key in `.env.local`, a live key, or the session is locked (unlock in /admin).
+- "Stripe didn't answer" → the key was revoked or the laptop is offline; skip it.
+- If Stripe sets `paid_at` from the real clock instead of the test clock, the days-late number is 0; say "paid on time in this test data" and move on.
+
 ### If a judge asks about managers
 
 Managers are a mention in the close, not a live beat: the Lumen script already uses 3:50 (about 3:54 with the manager line), and a manager check has no judge-phone moment. If a judge asks, switch to the hidden tabs (5 and 6).
