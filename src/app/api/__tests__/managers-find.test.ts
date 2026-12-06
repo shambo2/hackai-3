@@ -63,8 +63,13 @@ describe("GET /api/managers/find", () => {
     expect(ref.strength).toBeCloseTo(0.7 * 0.8, 5);
     expect(ref.hops[0]).toMatchObject({ tie: "met", tieWeight: 0.7 });
     expect(ref.hops[2]).toMatchObject({ tie: null, tieWeight: null });
-    // Seam for llm-engineer's draftReferralIntro: not called yet.
-    expect(ref.intro).toBeNull();
+    // The pick carries the drafted referral intro (DEMO_MODE fixture / cache), citing Leah's answer.
+    expect(ref.intro).not.toBeNull();
+    expect(ref.intro!.subject.length).toBeGreaterThan(0);
+    expect(ref.intro!.body).toContain("Leah");
+    expect(ref.intro!.citations).toEqual(["ans_mgr_bright_1"]);
+    // Only the pick gets an intro (one AI call per request at most).
+    for (const m of r.managers.slice(1)) expect(m.referral?.intro ?? null).toBeNull();
 
     // Readiness: built by code from managerships, cited by contract evidence, "at signing".
     expect(top.readiness).toMatchObject({ text: "Clients like you signed at 3.9K-7.4K followers.", label: "3.9K-7.4K", minFollowers: 3900, maxFollowers: 7400 });
@@ -158,5 +163,26 @@ describe("splitRedFlagText", () => {
     expect(splitRedFlagText("Upfront fee of $1,000; exclusive")).toEqual(["Upfront fee of $1,000", "exclusive"]);
     expect(splitRedFlagText(null)).toEqual([]);
     expect(splitRedFlagText("  ")).toEqual([]);
+  });
+});
+
+describe("GET /api/managers/find when the AI step fails", () => {
+  let off: TestEnv;
+  beforeEach(() => {
+    // No DEMO_MODE, no API key, empty cache: draftReferralIntro throws.
+    off = setupApiTest({ DEMO_MODE: "false" });
+  });
+  afterEach(async () => {
+    await off.restore();
+  });
+
+  it("still returns the ranking and the path, with intro null", async () => {
+    const res = await findManagers(getReq("/api/managers/find"));
+    expect(res.status).toBe(200);
+    const r = FindManagersResponseSchema.parse(await body(res));
+    expect(r.pickManagerId).toBe(SEED_IDS.managerTop);
+    expect(r.managers[0].referral).not.toBeNull();
+    expect(r.managers[0].referral!.hops.map((h) => h.name)).toEqual(["Riley Moreau", "Tamsin Reid", "Leah Ferreira"]);
+    expect(r.managers[0].referral!.intro).toBeNull();
   });
 });
