@@ -329,7 +329,7 @@ describe("Gmail set up", () => {
   });
 
   it("scope not granted, token failure, Gmail failure or a Google error -> /connect?gmail=error, nothing stored", async () => {
-    const cases: { stub: Parameters<typeof stubGoogle>[0]; query?: string }[] = [
+    const cases: { stub: NonNullable<Parameters<typeof stubGoogle>[0]>; query?: string }[] = [
       { stub: { scope: "openid email" } },
       { stub: { tokenStatus: 400 } },
       { stub: { gmailStatus: 403, scope: GMAIL_SCOPE } },
