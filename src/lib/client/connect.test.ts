@@ -198,7 +198,8 @@ describe("getActiveCheck", () => {
   it("GETs connectActive and returns the check id", async () => {
     const fn = mockFetch(200, { checkId: "chk_1" });
     await expect(getActiveCheck()).resolves.toBe("chk_1");
-    const [path, init] = callOf(fn);
+    // The presenter check (GET /api/admin/session) may go first; the route call is the last one.
+    const [path, init] = fn.mock.calls.at(-1) as unknown as [string, RequestInit];
     expect(path).toBe(API_PATHS.connectActive);
     expect(init.method).toBe("GET");
   });

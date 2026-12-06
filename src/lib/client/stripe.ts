@@ -4,13 +4,15 @@
  */
 import { STRIPE_INVOICE_CAP, STRIPE_LIMIT_MESSAGE, STRIPE_PATHS, type StripeBrandInvoices, type StripeImportResponse, type StripeStatusResponse } from "@/lib/api/stripe";
 import { USE_FIXTURE, isApiError, plainError, requestJson } from "./api";
+import { requirePresenter } from "./presenter";
 
 /** Up to 3 Stripe pages, each with its own server-side timeout. */
 const STRIPE_TIMEOUT_MS = 35_000;
 
-export function getStripeStatus(signal?: AbortSignal): Promise<StripeStatusResponse> {
+export async function getStripeStatus(signal?: AbortSignal): Promise<StripeStatusResponse> {
   // The fixture build has no server: the section stays hidden.
-  if (USE_FIXTURE) return Promise.resolve({ configured: false, last: null });
+  if (USE_FIXTURE) return { configured: false, last: null };
+  await requirePresenter();
   return requestJson(STRIPE_PATHS.status, { signal });
 }
 

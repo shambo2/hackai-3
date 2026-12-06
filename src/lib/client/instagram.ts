@@ -1,6 +1,7 @@
 /** /connect "Instagram (demo)" card: fetch and wording. Seeded data, never a live account. */
 import { INSTAGRAM_PATH, type InstagramBrand, type InstagramDemoResponse } from "@/lib/api/instagram";
 import { USE_FIXTURE, requestJson } from "./api";
+import { requirePresenter } from "./presenter";
 
 const FIXTURE: InstagramDemoResponse = {
   demo: true,
@@ -14,8 +15,9 @@ const FIXTURE: InstagramDemoResponse = {
   ],
 };
 
-export function getInstagramDemo(signal?: AbortSignal): Promise<InstagramDemoResponse> {
-  if (USE_FIXTURE) return Promise.resolve(FIXTURE);
+export async function getInstagramDemo(signal?: AbortSignal): Promise<InstagramDemoResponse> {
+  if (USE_FIXTURE) return FIXTURE;
+  await requirePresenter();
   return requestJson(INSTAGRAM_PATH, { signal });
 }
 
