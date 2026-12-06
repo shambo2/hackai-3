@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
-import type { ConnectResponse } from "@/lib/api/contracts";
+import { MIN_LIST_FOR_MATCHES, type ConnectResponse } from "@/lib/api/contracts";
 import { Button, Card, Chip, ErrorState, Icon, LiveRegion, SectionHeader, buttonClasses } from "@/components/ui";
 import { StripeConnect } from "./StripeConnect";
 import {
@@ -187,7 +187,7 @@ export function ConnectView() {
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : result.uniqueEmails < MIN_LIST_FOR_MATCHES ? null : (
               <p className="text-lead text-ink-muted text-pretty">No creator shares enough of your buyers to connect yet.</p>
             )}
             {below ? <p className="-mt-3 text-caption text-ink-subtle">{below}</p> : null}

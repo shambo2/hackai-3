@@ -240,11 +240,11 @@ export function requireSalt(): string {
  */
 export function connectBuyers(db: Db, csvText: string, now: Date = new Date()): ConnectResponse {
   const salt = requireSalt();
-  takeUploadSlot();
-  ensureSeedCustomers(db, salt);
-
   const parsed = parseBuyerCsv(csvText, (email) => hashEmail(salt, email));
   if (!parsed) throw new ApiFailure("invalid_input", "No email column found. Add a header row with an Email column.", "csvText");
+  // The slot is taken only after a good parse, so unreadable files don't spend the cap (as Stan).
+  takeUploadSlot();
+  ensureSeedCustomers(db, salt);
 
   const you = SEED_IDS.requester;
   const ts = now.toISOString();
