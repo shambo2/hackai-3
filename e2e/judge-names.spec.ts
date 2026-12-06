@@ -186,7 +186,8 @@ test("name typed before hydration is kept: board shows Priya Shah, not Judge A",
 
   let release!: () => void;
   const jsGate = new Promise<void>((r) => (release = r));
-  await a.route("**/_next/static/chunks/**", async (route) => {
+  // Hold only the JS: React waits for stylesheets before it reveals the streamed form.
+  await a.route(/\/_next\/static\/chunks\/.*\.js(\?|$)/, async (route) => {
     await jsGate;
     await route.continue();
   });
@@ -207,6 +208,11 @@ test("name typed before hydration is kept: board shows Priya Shah, not Judge A",
 
   const presenter = await browser.newContext();
   watchErrors(presenter, "presenter", errors);
+  const admin = await presenter.newPage();
+  await admin.goto("/admin");
+  await admin.getByLabel("Admin secret").fill(E2E_ADMIN_SECRET);
+  await admin.getByRole("button", { name: "Unlock" }).click();
+  await expect(admin.getByLabel("Admin secret")).toHaveCount(0);
   const board = await presenter.newPage();
   await board.goto("/");
   await board.getByLabel("Which brand do you want to reach?").fill("Lumen Skincare");
