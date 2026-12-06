@@ -152,8 +152,47 @@ describe("boardReducer", () => {
     const s2 = boardReducer(s, { type: "event", event: removed });
     expect(s2.ties).toEqual({});
     expect(s2.snapshot!.graph.links.some((l) => l.id === "tie_sb_cr_18_cr_you")).toBe(false);
-    expect(s2.announcement).toBe(s.announcement); // quiet: no name, no count
+    // The live region no longer names the removed creator, and the removal itself says nothing.
+    expect(s2.announcement).toBeNull();
+    expect(s2.announcement ?? "").not.toMatch(/share \d+ buyers|connection removed/i);
     expect(boardReducer(s2, { type: "event", event: removed })).toBe(s2); // duplicate id: ignored
+  });
+
+  it("leaves a newer, unrelated announcement alone when a tie is removed (F14)", () => {
+    const full = fold(DEMO_EVENTS);
+    const last = full.snapshot!.lastEventId;
+    const tie: BoardEvent = {
+      id: last + 1,
+      checkId: DEMO_CHECK_ID,
+      ts: "2026-12-06T15:04:00.000Z",
+      type: "tie.added",
+      payload: {
+        link: { id: "tie_sb_cr_18_cr_you", source: "cr_18", target: "cr_you", kind: "tie", tieType: "shared_buyers", weight: 0.72 },
+        change: "added",
+        sharedCount: 15,
+        label: "You and Ravi Menon share 15 buyers",
+      },
+    };
+    const s = boardReducer(full, { type: "event", event: tie });
+    const status: BoardEvent = {
+      id: last + 2,
+      checkId: DEMO_CHECK_ID,
+      ts: "2026-12-06T15:05:00.000Z",
+      type: "check.status",
+      payload: { status: "running", stage: "writing_brief" },
+    };
+    const s2 = boardReducer(s, { type: "event", event: status });
+    expect(s2.announcement).toBe("Writing your brief.");
+    const removed: BoardEvent = {
+      id: last + 3,
+      checkId: DEMO_CHECK_ID,
+      ts: "2026-12-06T15:06:00.000Z",
+      type: "tie.removed",
+      payload: { linkId: "tie_sb_cr_18_cr_you" },
+    };
+    const s3 = boardReducer(s2, { type: "event", event: removed });
+    expect(s3.ties).toEqual({});
+    expect(s3.announcement).toBe("Writing your brief.");
   });
 
   it("tracks connection state and fatal errors", () => {
