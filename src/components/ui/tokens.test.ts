@@ -304,26 +304,95 @@ describe("design tokens", () => {
       expect(contrast(graph.label.color, graph.label.haloColor)).toBeGreaterThanOrEqual(7);
     });
 
-    it("primary button: AA text in every theme, quieter than the live ember, no outer glow on dark", () => {
+    it("primary button: clear glass with orange text and edge, AA text over everything it sits on, solid fallback, no glow on dark", () => {
+      // Light: clear white glass over the field's lights, light glass (the phone tray), white and mid grey.
       const lp = l.primary;
-      for (const fill of [lp.fill, lp.hover]) expect(contrast(lp.ink, fill), `light primary ${fill}`).toBeGreaterThanOrEqual(4.5);
-      expect(css).toContain(`--primary-fill: ${lp.fill}`);
+      expect(css).toContain(`--primary-fill: rgb(${lp.fill.rgb} / ${lp.fill.alpha})`);
+      expect(css).toContain(`--primary-fill-hover: rgb(${lp.fill.rgb} / ${lp.hoverAlpha})`);
       expect(css).toContain(`--primary-ink: ${lp.ink}`);
+      expect(css).toContain(`--primary-solid: ${lp.solid}`);
+      const lightUnders = [...lightPeaks, ...lightPeaks.map((f) => over(l.glass.hex, l.glass.alpha, f)), "#ffffff", over(l.glass.hex, l.glass.alpha, "#808080")];
+      for (const under of lightUnders)
+        for (const a of [lp.fill.alpha, lp.hoverAlpha]) {
+          const fill = over(lp.fill.hex, a, under);
+          expect(contrast(lp.ink, fill), `light primary on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        }
+      expect(contrast(lp.ink, lp.solid)).toBeGreaterThanOrEqual(4.5);
+      // Dark and board: over the page, the glass sheet (each light) and the phone's dark field, with the top sheen.
       const bp = b.primary;
       expect(css).toContain(`--primary-fill: rgb(${bp.fill.rgb} / ${bp.fill.alpha})`);
+      expect(css).toContain(`--primary-fill-hover: rgb(${bp.fill.rgb} / ${bp.hoverAlpha})`);
       expect(css).toContain(`--primary-ink: ${bp.ink}`);
-      // Dark and board: translucent ember over the page, the glass sheet (each light) and the phone's dark field.
+      expect(css).toContain(`--primary-solid: ${bp.solid}`);
       const unders = [board.bg, "#0e1014", ...boardGlass, ...boardPeaks];
       for (const under of unders)
-        for (const a of [bp.fill.alpha, bp.fill.alpha + 0.08]) {
+        for (const a of [bp.fill.alpha, bp.hoverAlpha]) {
           const fill = over(bp.fill.hex, a, under);
-          expect(contrast(bp.ink, fill), `dark primary on ${fill}`).toBeGreaterThanOrEqual(4.5);
+          for (const bg of [fill, over("#ffffff", bp.sheenAlpha, fill)])
+            expect(contrast(bp.ink, bg), `dark primary on ${bg}`).toBeGreaterThanOrEqual(4.5);
         }
-      // Not the neon live ember: a deep fill on light, a translucent tint on dark.
-      expect(contrast(lp.fill, light.accent)).toBeGreaterThan(1.3);
-      expect(bp.fill.alpha).toBeLessThan(0.35);
-      const darkEdge = css.slice(css.indexOf("--primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.16)")).split(";")[0];
+      expect(contrast(bp.ink, bp.solid)).toBeGreaterThanOrEqual(4.5);
+      // Clear glass in every theme (user, 2026-12-06): a white wash (smoked on dark), the orange lives in the text and the edge.
+      expect(lp.fill.hex).toBe("#ffffff");
+      expect(bp.fill.hex).toBe("#0e1014"); // smoked glass on dark
+      expect(lp.fill.alpha).toBeLessThanOrEqual(0.5);
+      expect(bp.fill.alpha).toBeLessThanOrEqual(0.5);
+      expect(css).toContain(`--primary-edge: inset 0 0 0 1.5px ${lp.ink}`);
+      expect(css).toContain(`--primary-edge: inset 0 0 0 1.5px ${bp.ink}`);
+      // Dark edge: inset only (hairline + lit top), no outer glow that would out-shout the live ember.
+      const darkEdge = css.slice(css.indexOf("--primary-edge: inset 0 0 0 1.5px #ffa86b")).split(";")[0];
+      expect(darkEdge.length).toBeGreaterThan(20);
       expect(darkEdge.split("),").every((part) => part.includes("inset"))).toBe(true);
+      // Reduced transparency swaps to the solid fill; more contrast drops the sheen for a 2px edge.
+      const btn = css.slice(css.indexOf("@utility btn-primary"), css.indexOf("@utility liquid"));
+      expect(btn).toContain("prefers-reduced-transparency: reduce");
+      expect(btn).toContain("var(--primary-solid)");
+      expect(btn).toContain("backdrop-filter: none");
+      expect(btn).toContain("prefers-contrast: more");
+      // No blur of its own (mostly on glass that already blurs; perf on the live board).
+      expect(btn).not.toMatch(/backdrop-filter:\s*blur/);
+      // Hover only on pointer devices (never sticks after a tap); more-contrast hover keeps the plain 2px edge.
+      expect(btn.match(/@media \(hover: hover\)/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+      expect(btn).not.toMatch(/^\s{2}&:hover/m);
+      const more = btn.slice(btn.indexOf("@media (prefers-contrast: more)"));
+      expect(more).toContain("box-shadow: inset 0 0 0 2px var(--primary-ink-hover)");
+      // The board's Share brief: a 2px edge through the extra-ring variables btn-primary reads.
+      expect(btn).toContain("@utility btn-primary-strong");
+      expect(btn).toContain("--primary-edge-extra: inset 0 0 0 2px var(--primary-ink)");
+      // Hover stays AA: brighter (dark) or deeper (light) ink over the hover fill plus the ember wash.
+      for (const [p, list] of [
+        [lp, lightUnders],
+        [bp, unders],
+      ] as const) {
+        expect(css).toContain(`--primary-ink-hover: ${p.inkHover}`);
+        expect(css).toContain(`--primary-hover-wash: rgb(${p.hoverWash.rgb} / ${p.hoverWash.alpha})`);
+        for (const under of list) {
+          const bg = over(p.hoverWash.hex, p.hoverWash.alpha, over(p.fill.hex, p.hoverAlpha, under));
+          expect(contrast(p.inkHover, bg), `primary hover on ${bg}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+
+    it("control edge (unpicked radio ring, input borders) holds 3:1 on a row over the dark field and on light", () => {
+      expect(css).toContain(`--line-strong: ${board.controlLine}`);
+      // Dark phone rows: plate-strong (white .08) over the page and over each field light's peak.
+      const darkRows = [board.bg, "#0e1014", ...boardPeaks].map((f) => over("#ffffff", 0.08, f));
+      for (const row of darkRows) expect(contrast(board.controlLine, row), `dark ring on ${row}`).toBeGreaterThanOrEqual(3);
+      const lightRows = lightPeaks.map((f) => over("#ffffff", 0.85, f));
+      // The light ring: the first --line-strong in globals.css (the light :root block).
+      const lightRing = css.match(/--line-strong:\s*(#[0-9a-f]{6})/)![1];
+      expect(lightRing).not.toBe(board.controlLine.toLowerCase());
+      for (const row of lightRows) expect(contrast(lightRing, row), `light ring on ${row}`).toBeGreaterThanOrEqual(3);
+    });
+
+    it("plates: light ones carry a top-lit sheen; dark ones none, so board text keeps 7:1", () => {
+      expect(css).toContain("--plate-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.55)");
+      expect(b.plateSheenAlpha).toBe(0);
+      expect(css).toContain("--plate-sheen: none");
+      for (const g of boardGlass) {
+        const lit = over("#ffffff", b.plateSheenAlpha, over("#ffffff", b.plateAlpha, g));
+        for (const [name, fg] of Object.entries(boardText)) expect(contrast(fg, lit), `${name} on lit plate ${lit}`).toBeGreaterThanOrEqual(7);
+      }
     });
 
     it("glass has a solid fallback for reduced transparency and a real edge for more contrast", () => {

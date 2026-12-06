@@ -74,7 +74,7 @@ export function RoutesPanelBody({ snapshot, now, variant = "full" }: { snapshot:
           <li
             key={r.id}
             data-status={r.status}
-            className={cn("relative flex min-w-0 flex-col gap-1.5 first:pt-0 last:pb-0", compact ? "py-1.5" : "py-3.5", r.replacesRouteId && "motion-stagger")}
+            className={cn("relative flex min-w-0 flex-col gap-1.5 border-divider first:pt-0 last:pb-0 not-first:border-t", compact ? "py-1.5" : "py-3.5", r.replacesRouteId && "motion-stagger")}
           >
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <StatusPill status={r.status} size="sm" live={r.status === "forwarded"} />

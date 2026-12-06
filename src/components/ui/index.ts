@@ -1,4 +1,5 @@
 export { cn } from "./cn";
+export { BrandMark, BrandLockup } from "./BrandMark";
 export * from "./tokens";
 export { Icon, iconNames, type IconName, type IconProps } from "./Icon";
 export { Theme, type ThemeName, type ThemeProps } from "./Theme";

@@ -198,7 +198,8 @@ describe("getActiveCheck", () => {
   it("GETs connectActive and returns the check id", async () => {
     const fn = mockFetch(200, { checkId: "chk_1" });
     await expect(getActiveCheck()).resolves.toBe("chk_1");
-    const [path, init] = callOf(fn);
+    // The presenter check (GET /api/admin/session) may go first; the route call is the last one.
+    const [path, init] = fn.mock.calls.at(-1) as unknown as [string, RequestInit];
     expect(path).toBe(API_PATHS.connectActive);
     expect(init.method).toBe("GET");
   });
@@ -265,7 +266,7 @@ describe("Gmail (F13) wording", () => {
     const fetchMock = vi.fn(async () => Response.json({ configured: false, lastImport: null, calendarImport: null }));
     vi.stubGlobal("fetch", fetchMock);
     await expect(getGmailStatus()).resolves.toEqual({ configured: false, lastImport: null, calendarImport: null });
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain(API_PATHS.connectGmail);
+    expect(String((fetchMock.mock.calls.at(-1) as unknown[])[0])).toContain(API_PATHS.connectGmail);
   });
 });
 

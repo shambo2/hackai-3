@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { BRAND } from "@/config/brand";
-import { Card, Icon, Skeleton, SkeletonText, Theme, cn, type IconName } from "@/components/ui";
+import { BrandLockup, Card, Icon, Skeleton, SkeletonText, Theme, cn, type IconName } from "@/components/ui";
 
 /**
  * Phone page frame (375 px first): brand eyebrow at the top, content, and an optional
@@ -11,15 +10,16 @@ export function PhoneShell({ children, action, eyebrow }: { children: ReactNode;
     <Theme theme="auto" root className="flex flex-col">
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-6 pt-6">
         <p className="flex items-center justify-between gap-3 text-caption font-semibold text-ink-subtle">
-          <span>{BRAND.name}</span>
+          <BrandLockup />
           {eyebrow ? <span className="min-w-0 truncate font-medium">{eyebrow}</span> : null}
         </p>
         {children}
       </main>
       {action ? (
         // The action floats in a glass tray over the content (thumb zone, safe-area aware); the tap target is unchanged.
+        // p-1 and radius 32 = the 56px pill's 28 + 4: the tray rim runs 4px outside the orange edge, concentric.
         <div className="sticky bottom-0 z-10 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
-          <div className="glass mx-auto w-full max-w-md rounded-[34px] p-2">{action}</div>
+          <div className="glass mx-auto w-full max-w-md rounded-[32px] p-1">{action}</div>
         </div>
       ) : null}
     </Theme>
@@ -42,30 +42,38 @@ export function PhoneMessage({
   title,
   children,
   busy,
+  pop = false,
 }: {
   icon: IconName;
   tone?: "success" | "neutral";
   title: ReactNode;
   children?: ReactNode;
   busy?: boolean;
+  /** Pop the success badge once: only right after the person taps (form to success), not when a done link reopens. */
+  pop?: boolean;
 }) {
   return (
     <Card
       tone="glass"
       padding="lg"
-      className="motion-arrive flex flex-col items-start gap-3"
+      className="motion-sheet flex flex-col items-center gap-3 text-center"
       role="status"
       aria-live="polite"
       aria-busy={busy || undefined}
     >
+      {/* Success pops in with one soft ring (motion-pop) right after the tap; reopened, waiting and closed stay still. */}
       <span
-        className={cn("tint-bg inline-flex size-12 items-center justify-center rounded-full", tone === "success" ? "text-success" : "text-ink-muted")}
+        className={cn(
+          "tint-bg mb-2 inline-flex size-16 items-center justify-center rounded-full",
+          tone === "success" ? "text-success" : "text-ink-muted",
+          tone === "success" && pop && "motion-pop",
+        )}
         aria-hidden
       >
-        <Icon name={icon} size={26} className={busy ? "motion-spin" : undefined} />
+        <Icon name={icon} size={32} strokeWidth={tone === "success" ? 2.5 : undefined} className={busy ? "motion-spin" : undefined} />
       </span>
       <h1 className="font-serif text-display leading-tight text-ink text-balance">{title}</h1>
-      {children ? <div className="text-body text-ink-muted text-pretty">{children}</div> : null}
+      {children ? <div className="max-w-[32ch] text-body text-ink-muted text-pretty">{children}</div> : null}
     </Card>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   EmptyState,
@@ -70,6 +70,10 @@ const MAP_COL =
   "relative flex h-80 min-h-0 min-w-0 shrink-0 flex-col lg:h-auto motion-safe:transition-[flex-basis,padding] motion-safe:duration-[var(--dur-slow)] motion-safe:ease-[var(--ease-standard)]";
 /** An offer the stream shows with no flags reads "Nothing to check" only after this long. */
 const OFFER_QUIET_MS = 30_000;
+/** How long the brief holds the news column's own glide while the close is framed (ms). */
+const FRAME_HOLD_MS = 1000;
+/** The news column's bottom edge fade (NEWS_COL --edge-fade), kept clear when framing the close. */
+const EDGE_FADE_PX = 32;
 /** The stall headline ("Noor didn't answer, trying another path") stays up at least this long. */
 const STALL_HOLD_MS = 4_500;
 /**
@@ -196,8 +200,9 @@ function BoardLoading({ message }: { message: string | null }) {
 
 function DoneIndicator() {
   return (
-    <span role="status" className="inline-flex items-center gap-2 px-2 text-caption font-semibold text-success">
-      <Icon name="check" className="shrink-0" />
+    // Quiet next to Share brief: muted text, only the check is green (the one strong thing is the button).
+    <span role="status" className="inline-flex items-center gap-2 px-2 text-caption font-medium text-ink-muted">
+      <Icon name="check" className="shrink-0 text-success" />
       Done
     </span>
   );
@@ -289,6 +294,41 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
   // scroll offset and glides back to the top (no layout shift; instant under reduced motion).
   const newsCol = useRef<HTMLDivElement>(null);
   useScrollGlide(newsCol);
+
+  // Framing the close: when the offer check's flags arrive in this visit, the column glides to the start
+  // of the brief (compact "Your brief" above the claims), wherever it was scrolled. The brief carries
+  // data-glide-hold for that commit and FRAME_HOLD_MS, so the column's own glide cannot pull elsewhere.
+  const [framed, setFramed] = useState(() => flags.length > 0);
+  const [frameHold, setFrameHold] = useState(false);
+  if (flags.length > 0 && !framed) {
+    setFramed(true);
+    setFrameHold(true);
+  }
+  useEffect(() => {
+    if (!frameHold) return;
+    const col = newsCol.current;
+    const brief = col?.querySelector<HTMLElement>("[data-close-frame]");
+    if (col && brief) {
+      const style = getComputedStyle(col);
+      if (style.overflowY === "auto" || style.overflowY === "scroll") {
+        // Content coordinates: the brief's start, and the bottom of the first claim (worst first).
+        const colTop = col.getBoundingClientRect().top - col.scrollTop;
+        let top = brief.getBoundingClientRect().top - colTop - (parseFloat(style.paddingTop) || 0);
+        const firstClaim = col.querySelector<HTMLElement>('[aria-label="Claims in the offer"] > li');
+        if (firstClaim) {
+          // If the brief and the first claim cannot both fit (a long brief on a 720 screen), the claim wins:
+          // scroll just far enough that it sits fully above the bottom edge fade.
+          const claimBottom = firstClaim.getBoundingClientRect().bottom - colTop;
+          const visible = col.clientHeight - (parseFloat(style.paddingBottom) || 0) - EDGE_FADE_PX;
+          if (claimBottom - top > visible) top = claimBottom - visible;
+        }
+        const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        col.scrollTo({ top: Math.max(0, Math.round(top)), behavior: reduce ? "auto" : "smooth" });
+      }
+    }
+    const t = setTimeout(() => setFrameHold(false), FRAME_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [frameHold]);
   // The paths list keeps its height when a caption gets shorter, so nothing under it jumps.
   const pathsCard = useRef<HTMLElement>(null);
   useGrowOnly(pathsCard, `${desktop}:${shortScreen}:${hasNews}`);
@@ -311,9 +351,15 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
         strip={showStrip ? <AiStrip steps={snapshot.aiSteps ?? []} /> : null}
         aside={
           brief.ready ? (
-            <span className="glass inline-flex h-14 items-center gap-2 rounded-full py-1.5 pr-1.5 pl-4">
+            // p-1 around a 48px button: the capsule rim sits 4px outside the button's orange edge (concentric, one line pair).
+            <span className="glass inline-flex h-14 items-center gap-2 rounded-full p-1 pl-4">
               <DoneIndicator />
-              <Link href={`/brief/${encodeURIComponent(checkId)}`} className={buttonClasses({ variant: "primary", size: "md" })} target="_blank" rel="noopener">
+              <Link
+                href={`/brief/${encodeURIComponent(checkId)}`}
+                className={buttonClasses({ variant: "primary", size: "lg", className: "btn-primary-strong" })}
+                target="_blank"
+                rel="noopener"
+              >
                 Share brief <Icon name="arrowRight" />
               </Link>
             </span>
@@ -381,7 +427,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
               Share brief lives only in the header, once.
             */}
             {briefStarted && closeCompact ? (
-              <section aria-labelledby="brief-compact-h" className="flex shrink-0 flex-col gap-1">
+              <section aria-labelledby="brief-compact-h" data-close-frame="" data-glide-hold={frameHold || undefined} className="flex shrink-0 flex-col gap-1">
                 <div className="flex items-center justify-between gap-3">
                   <h2 id="brief-compact-h" className="text-caption font-semibold text-ink-muted">
                     Your brief
@@ -405,6 +451,9 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
             {briefStarted ? (
               <Panel
                 id="brief-panel"
+                // The frame target when the brief is expanded (the compact section is not rendered then).
+                data-close-frame={closeCompact ? undefined : ""}
+                data-glide-hold={!closeCompact && frameHold ? true : undefined}
                 tone="plain"
                 title={brief.ready ? "Your brief" : "Writing your brief…"}
                 headingId="brief-h"

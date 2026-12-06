@@ -3,7 +3,7 @@
  * Colours and sizes come from `graph` in @/components/ui (docs/DESIGN.md, Graph view).
  */
 import type { BoardSnapshot, Route, RouteStatus } from "@/lib/api/contracts";
-import { routeStatusColor } from "@/components/ui/tokens";
+import { graph, mapStatusColor } from "@/components/ui/tokens";
 
 /** When two routes share a link, the livelier status wins. */
 const PRIORITY: Record<RouteStatus, number> = { forwarded: 5, answered: 4, pending: 3, stalled: 2, rerouted: 1 };
@@ -258,33 +258,37 @@ export function edgePath(a: { x: number; y: number }, b: { x: number; y: number 
 
 /** How a map line is drawn. Shared by the map and its legend so the key always matches the lines. */
 export interface Stroke {
+  /** Solid colour (also the legend sample); the map paints `gradient` instead when it is set. */
   color: string;
   width: number;
   alpha: number;
   dash: string | undefined;
   glow: boolean;
+  /** Answered hops: paint with the map's ember gradient (the logo's lit arc). */
+  gradient: boolean;
 }
 
 export function strokeFor(status: RouteStatus, kind: MapEdge["kind"], closed: boolean): Stroke {
   const open = status === "pending" || status === "forwarded";
   const s: RouteStatus | "idle" = closed && open ? "idle" : status;
-  const color = s === "idle" ? routeStatusColor.pending : routeStatusColor[s];
+  const color = mapStatusColor[s];
+  const e = graph.edge;
   if (kind === "brand") {
     // The insider's record with the brand: a thin dotted line in the route's colour.
-    return { color, width: 2, alpha: s === "rerouted" || s === "idle" ? 0.35 : 0.6, dash: "2 7", glow: false };
+    return { color, width: 2, alpha: s === "rerouted" || s === "idle" || s === "pending" ? 0.35 : 0.6, dash: "2 7", glow: false, gradient: false };
   }
   switch (s) {
     case "idle":
-      return { color, width: 2.5, alpha: 0.6, dash: "2 7", glow: false };
+      return { color, width: 2.5, alpha: 0.6, dash: "2 7", glow: false, gradient: false };
     case "pending":
-      return { color, width: 4, alpha: 0.9, dash: undefined, glow: false };
+      return { color, width: e.pending.width, alpha: e.pending.alpha, dash: undefined, glow: false, gradient: false };
     case "forwarded":
-      return { color, width: 6, alpha: 1, dash: undefined, glow: true };
+      return { color, width: e.path.width, alpha: 1, dash: undefined, glow: true, gradient: false };
     case "answered":
-      return { color, width: 6, alpha: 1, dash: undefined, glow: false };
+      return { color, width: e.answered.width, alpha: 1, dash: undefined, glow: false, gradient: true };
     case "stalled":
-      return { color, width: 4, alpha: 1, dash: "10 8", glow: false };
+      return { color, width: 4, alpha: 1, dash: "10 8", glow: false, gradient: false };
     case "rerouted":
-      return { color, width: 2.5, alpha: 0.6, dash: "2 8", glow: false };
+      return { color, width: 2.5, alpha: 0.6, dash: "2 8", glow: false, gradient: false };
   }
 }

@@ -22,7 +22,10 @@ export const board = {
   /** Popovers: one step above raised so they separate on a projector. */
   overlay: "#222834",
   line: "#232833",
+  /** Map strokes for nodes with no status (canvas). Quieter than the CSS control edge below, on purpose. */
   lineStrong: "#5a6475",
+  /** CSS `--line-strong` on dark and board: control borders and the unpicked radio ring (>= 3:1 on a row). */
+  controlLine: "#8590a2",
   ink: "#f2f4f7",
   inkMuted: "#b3bbc8",
   inkSubtle: "#b4bcc8",
@@ -97,8 +100,21 @@ export const materials = {
     fieldWarm: { rgb: "232 214 190", hex: "#e8d6be", alpha: 0.06 },
     glass: { rgb: "14 16 22", hex: "#0e1016", alpha: 0.68 },
     glassSolid: "#14161d",
-    /** Primary button: translucent ember fill and its text. */
-    primary: { fill: { rgb: "255 143 69", hex: "#ff8f45", alpha: 0.24 }, ink: "#ffd4b8" },
+    /**
+     * Primary button: clear glass (fill alpha, hover alpha), its orange text and edge, and the
+     * reduced-transparency fill. Hover (pointer devices): brighter ink and an ember wash over the fill.
+     */
+    primary: {
+      fill: { rgb: "14 16 20", hex: "#0e1014", alpha: 0.35 },
+      hoverAlpha: 0.5,
+      ink: "#ffa86b",
+      inkHover: "#ffc29a",
+      hoverWash: { rgb: "255 168 107", hex: "#ffa86b", alpha: 0.08 },
+      solid: "#1c1f26",
+      sheenAlpha: 0.06,
+    },
+    /** Dark plates get no sheen fill (text on plates holds 7:1 with no headroom); light comes from the 1px top edge. */
+    plateSheenAlpha: 0,
     /** White sheen at the glass's top-left corner (its brightest point). */
     sheenAlpha: 0.035,
     /** Plate on the glass (answer cards, chips): white at this alpha. */
@@ -116,18 +132,50 @@ export const materials = {
     ],
     glass: { rgb: "255 255 255", hex: "#ffffff", alpha: 0.78 },
     glassSolid: "#fbfbfc",
-    /** Primary button: a deep solid ember with white text. */
-    primary: { fill: "#b9501a", hover: "#a84716", ink: "#ffffff" },
+    /** Primary button: clear glass with orange text and edge; solid fill for reduced transparency. */
+    primary: {
+      fill: { rgb: "255 255 255", hex: "#ffffff", alpha: 0.4 },
+      hoverAlpha: 0.6,
+      ink: "#b83c0a",
+      inkHover: "#a8380a",
+      hoverWash: { rgb: "184 60 10", hex: "#b83c0a", alpha: 0.05 },
+      solid: "#ffffff",
+    },
     /** Plate (answer rows, options) on the field: white at this alpha. */
     plateAlpha: 0.62,
     fieldWarm: { rgb: "196 178 150", hex: "#c4b296", alpha: 0.16 },
   },
 } as const;
 
+/**
+ * The Bridge mark's ember (the logo's lit half of the arc): light at you, deep at the brand.
+ * The route map draws answered paths and the brand disc with it, so a lit route reads as the logo.
+ */
+export const ember = {
+  light: "#ffc08f",
+  mid: "#ff8f45",
+  deep: "#d8561c",
+  /** The brand's soft halo: mid ember at this alpha in the centre, fading to 0. */
+  haloAlpha: 0.55,
+} as const;
+
+/** Map only: a path that is asked but not passed on yet. A faint warm neutral, not ember. */
+export const mapWarmNeutral = "#c9b8a3";
+
+/** Route status colours on the map (SVG). The status pills keep routeStatusColor (icon + word). */
+export const mapStatusColor: Record<RouteStatus | "idle", string> = {
+  pending: mapWarmNeutral,
+  forwarded: ember.mid,
+  answered: ember.mid,
+  stalled: board.cat.stalled,
+  rerouted: board.cat.cyan,
+  idle: board.cat.neutral,
+};
+
 export const routeStatusColor: Record<RouteStatus, string> = {
   pending: board.cat.neutral,
   forwarded: board.accent,
-  answered: board.cat.jade,
+  answered: board.accent,
   stalled: board.cat.stalled,
   rerouted: board.cat.cyan,
 };
@@ -293,17 +341,19 @@ export const graph = {
   },
   edge: {
     context: { color: "#2a303b", width: 1 },
-    /** Pending: solid ember, 4 px, no glow. Reads as "a warm path" from the back row; not yet live. */
-    pending: { color: board.accent, width: 4, alpha: 0.9 },
-    /** Forwarded (in flight): the thickest line on screen and the only one that glows. */
-    path: { color: board.accent, width: 7, glow: 14 },
-    answered: { color: board.cat.jade, width: 6 },
+    /** Pending (asked, not passed on yet): a faint warm neutral, 4 px, no glow. Ember is kept for paths that move. */
+    pending: { color: mapWarmNeutral, width: 4, alpha: 0.6 },
+    /** Forwarded (in flight): ember, the only line that glows, with moving dots. */
+    path: { color: ember.mid, width: 6, glow: 14 },
+    /** Answered: the lit half of the bridge. Solid ember (light to deep, left to right), the thickest line, no dots. */
+    answered: { color: ember.mid, width: 8, gradient: [ember.light, ember.mid, ember.deep] as const },
     /** Stalled: full-strength grey, 4 px, long dashes, so it reads at 5 m. */
     stalled: { color: board.cat.stalled, width: 4, dash: [10, 8] as number[] },
     rerouted: { color: board.cat.cyan, width: 2, dash: [2, 8] as number[], alpha: 0.6 },
     /** A path still open when the brief is ready: no longer needed, so it goes quiet (thin, grey, dotted). */
     idle: { color: board.cat.neutral, width: 2, dash: [2, 6] as number[], alpha: 0.6 },
-    particle: { color: board.accent, width: 4, speed: 0.012, count: 2 },
+    /** Light ember dots on the ember line, so they read as moving, not as part of the stroke. */
+    particle: { color: ember.light, width: 4, speed: 0.012, count: 2 },
     /** Dark casing drawn under every lit path so it separates from crossing context edges. */
     casing: { color: board.bg, extra: 4 },
   },

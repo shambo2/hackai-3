@@ -52,11 +52,17 @@
   --shadow-3: 0 16px 40px -8px rgb(21 23 28 / 0.18), 0 4px 10px rgb(21 23 28 / 0.06);
   --edge-highlight: inset 0 0 0 1px transparent;
 
-  /* Primary button: a deep, quiet ember (not the neon live ember), white text, a lit top edge, no glow. */
-  --primary-fill: #b9501a;
-  --primary-fill-hover: #a84716;
-  --primary-ink: #ffffff;
-  --primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(120 45 8 / 0.25), 0 2px 6px -3px rgb(120 45 8 / 0.3);
+  /* Primary button: clear glass with a strong orange outline and orange text. A light white wash that
+     blurs what is under it, a lit top sheen, a 1.5px orange edge and a warm lift. Solid white fallback. */
+  --primary-fill: rgb(255 255 255 / 0.4);
+  --primary-fill-hover: rgb(255 255 255 / 0.6);
+  --primary-solid: #ffffff;
+  --primary-ink: #b83c0a;
+  --primary-ink-hover: #a8380a;
+  --primary-hover-wash: rgb(184 60 10 / 0.05);
+  --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 55%);
+  --primary-edge: inset 0 0 0 1.5px #b83c0a, inset 0 1px 0 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(120 45 8 / 0.08), 0 8px 18px -10px rgb(194 65 12 / 0.35);
+  --primary-edge-hover: inset 0 0 0 2px #a8380a, inset 0 1px 0 0 rgb(255 255 255 / 0.85), 0 1px 2px rgb(120 45 8 / 0.1), 0 10px 22px -10px rgb(194 65 12 / 0.45);
 
   /* Materials (see "Materials" below). Light: white glass over a pale field with three soft lights. */
   --field-1: rgb(255 140 70 / 0.22);
@@ -69,10 +75,13 @@
   --glass-blur: blur(28px) saturate(180%);
   --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 45%);
   --glass-rim: linear-gradient(135deg, rgb(255 255 255 / 1), rgb(255 255 255 / 0.5) 30%, rgb(20 24 32 / 0.07) 60%, rgb(255 255 255 / 0.8));
-  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 30px 70px -30px rgb(40 45 70 / 0.3), 0 8px 20px -10px rgb(40 45 70 / 0.14);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 30px 70px -30px rgb(40 45 70 / 0.3), 0 8px 20px -10px rgb(40 45 70 / 0.14), 0 0 0 1px rgb(20 24 32 / 0.05);
   --plate: rgb(255 255 255 / 0.62);
   --plate-strong: rgb(255 255 255 / 0.85);
   --plate-rim: linear-gradient(135deg, rgb(255 255 255 / 1), rgb(20 24 32 / 0.08) 45%, rgb(20 24 32 / 0.1));
+  /* Layered edge, lit from above: a white top highlight inside, a low-alpha hairline outside, a soft lift. */
+  --plate-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%);
+  --plate-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.9), 0 0 0 1px rgb(20 24 32 / 0.06), 0 1px 2px rgb(20 24 32 / 0.04), 0 10px 24px -14px rgb(40 45 70 / 0.2);
   --scrim: rgb(255 255 255 / 0.66);
   --well: rgb(20 24 32 / 0.05);
   --well-shadow: inset 0 1px 3px rgb(20 24 32 / 0.08), inset 0 0 0 1px rgb(20 24 32 / 0.04);
@@ -120,7 +129,7 @@
   --overlay: #282d37;
   --sunken: #0b0d10;
   --line: #262b34;
-  --line-strong: #5a6475;
+  --line-strong: #8590a2;
   --ink: #f2f4f7;
   --ink-muted: #b3bbc8;
   --ink-subtle: #9098a7;
@@ -149,12 +158,17 @@
   --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
   --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
 
-  /* Primary button: tinted glass. Translucent ember over whatever is under it, light-ember text,
-     an ember rim and a lit top edge. No outer glow, so it never out-shouts the live ember. */
-  --primary-fill: rgb(255 143 69 / 0.24);
-  --primary-fill-hover: rgb(255 143 69 / 0.32);
-  --primary-ink: #ffd4b8;
-  --primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 160 100 / 0.42);
+  /* Primary button: clear glass, bright orange text and a 1.5px bright orange edge, a lit top edge.
+     Inset only, no outer glow. */
+  --primary-fill: rgb(14 16 20 / 0.35);
+  --primary-fill-hover: rgb(14 16 20 / 0.5);
+  --primary-solid: #1c1f26;
+  --primary-ink: #ffa86b;
+  --primary-ink-hover: #ffc29a;
+  --primary-hover-wash: rgb(255 168 107 / 0.08);
+  --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 55%);
+  --primary-edge: inset 0 0 0 1.5px #ffa86b, inset 0 1px 0 0 rgb(255 255 255 / 0.18);
+  --primary-edge-hover: inset 0 0 0 2px #ffb27f, inset 0 1px 0 0 rgb(255 255 255 / 0.24);
 
   /* Materials: smoked glass over a night field with three soft lights (ember, violet, blue). */
   --field-1: rgb(255 122 48 / 0.25);
@@ -166,10 +180,12 @@
   --glass-blur: blur(28px) saturate(180%);
   --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 45%);
   --glass-rim: linear-gradient(135deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14) 28%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.3));
-  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 18px 24px -22px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.03), 0 40px 90px -30px rgb(0 0 0 / 0.85), 0 10px 30px -10px rgb(0 0 0 / 0.55);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 18px 24px -22px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.03), 0 40px 90px -30px rgb(0 0 0 / 0.85), 0 10px 30px -10px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(0 0 0 / 0.45);
   --plate: rgb(255 255 255 / 0.04);
   --plate-strong: rgb(255 255 255 / 0.08);
   --plate-rim: linear-gradient(135deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05) 40%, rgb(255 255 255 / 0.12));
+  --plate-sheen: none;
+  --plate-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.3), 0 1px 1px rgb(0 0 0 / 0.2);
   --scrim: rgb(9 11 15 / 0.72);
   --well: rgb(0 0 0 / 0.25);
   --well-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.04);
@@ -187,7 +203,7 @@
     --overlay: #282d37;
     --sunken: #0b0d10;
     --line: #262b34;
-    --line-strong: #5a6475;
+    --line-strong: #8590a2;
     --ink: #f2f4f7;
     --ink-muted: #b3bbc8;
     --ink-subtle: #9098a7;
@@ -211,12 +227,16 @@
     --shadow-2: 0 8px 24px -6px rgb(0 0 0 / 0.55);
     --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
     --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
-    /* Primary button: tinted glass. Translucent ember over whatever is under it, light-ember text,
-       an ember rim and a lit top edge. No outer glow, so it never out-shouts the live ember. */
-    --primary-fill: rgb(255 143 69 / 0.24);
-    --primary-fill-hover: rgb(255 143 69 / 0.32);
-    --primary-ink: #ffd4b8;
-    --primary-edge: inset 0 1px 0 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 160 100 / 0.42);
+    /* Primary button: clear glass, orange edge and text (see the dark block above). */
+    --primary-fill: rgb(14 16 20 / 0.35);
+    --primary-fill-hover: rgb(14 16 20 / 0.5);
+    --primary-solid: #1c1f26;
+    --primary-ink: #ffa86b;
+    --primary-ink-hover: #ffc29a;
+    --primary-hover-wash: rgb(255 168 107 / 0.08);
+    --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 55%);
+    --primary-edge: inset 0 0 0 1.5px #ffa86b, inset 0 1px 0 0 rgb(255 255 255 / 0.18);
+    --primary-edge-hover: inset 0 0 0 2px #ffb27f, inset 0 1px 0 0 rgb(255 255 255 / 0.24);
 
     /* Materials: smoked glass over a night field with three soft lights (ember, violet, blue). */
     --field-1: rgb(255 122 48 / 0.25);
@@ -228,10 +248,12 @@
     --glass-blur: blur(28px) saturate(180%);
     --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 45%);
     --glass-rim: linear-gradient(135deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14) 28%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.3));
-    --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 18px 24px -22px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.03), 0 40px 90px -30px rgb(0 0 0 / 0.85), 0 10px 30px -10px rgb(0 0 0 / 0.55);
+    --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 18px 24px -22px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.03), 0 40px 90px -30px rgb(0 0 0 / 0.85), 0 10px 30px -10px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(0 0 0 / 0.45);
     --plate: rgb(255 255 255 / 0.04);
     --plate-strong: rgb(255 255 255 / 0.08);
     --plate-rim: linear-gradient(135deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05) 40%, rgb(255 255 255 / 0.12));
+    --plate-sheen: none;
+    --plate-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.3), 0 1px 1px rgb(0 0 0 / 0.2);
     --scrim: rgb(9 11 15 / 0.72);
     --well: rgb(0 0 0 / 0.25);
     --well-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.04);
@@ -305,7 +327,9 @@
   --route-pending: var(--cat-neutral);
   /* Ember family: the forwarded route is the one focal state (pill, line, ring). */
   --route-forwarded: var(--accent-text);
-  --route-answered: var(--cat-jade);
+  /* Answered shares the ember family with the map's lit route (the bridge); the pill tells it
+     from Forwarded by its check icon and word. */
+  --route-answered: var(--accent-text);
   --route-stalled: var(--cat-stalled);
   --route-rerouted: var(--cat-cyan);
   /* Claim status: one alarm colour. Only Contradicted is red; the others are neutral grey and
@@ -325,6 +349,8 @@
   --tie-community: var(--cat-pink);
   --tie-contact: var(--cat-lilac);
   --tie-met: var(--cat-sand);
+  /* Hairline between rows and under card headers (grouped lists, source cards). */
+  --divider: color-mix(in oklab, var(--ink) 10%, transparent);
   /* Feedback */
   --danger: var(--cat-red);
   --success: var(--cat-jade);
@@ -370,6 +396,7 @@
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
   --color-focus: var(--focus);
+  --color-divider: var(--divider);
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-info: var(--info);
@@ -554,7 +581,8 @@
 @utility plate {
   position: relative;
   background-color: var(--plate);
-  box-shadow: var(--specular-soft);
+  background-image: var(--plate-sheen);
+  box-shadow: var(--plate-shadow);
   &::before {
     content: "";
     position: absolute;
@@ -578,7 +606,8 @@
 @utility plate-strong {
   position: relative;
   background-color: var(--plate-strong);
-  box-shadow: var(--specular-soft);
+  background-image: var(--plate-sheen);
+  box-shadow: var(--plate-shadow);
   &::before {
     content: "";
     position: absolute;
@@ -632,18 +661,54 @@
   }
 }
 
-/* The primary action (Find insiders, Share brief, Forward, Send). Theme tokens set the look:
-   a deep solid ember on light, tinted ember glass on dark and the board. */
+/* The primary action (Find insiders, Share brief, Forward, Send): clear glass in every theme.
+   A light wash with a top sheen, a 1.5px strong orange edge, a lit top edge, strong orange text.
+   No backdrop blur of its own: mostly it sits on glass that already blurs (the phone tray, the
+   board's header capsule, the home form), elsewhere (/connect) on the plain page, where a blur has
+   nothing to soften. A blur layer on every primary cost paint time on the live board. Hover (pointer devices only, so it never sticks
+   after a tap) brightens the text, adds a faint ember wash and thickens the edge; press squashes on
+   the spring (liquid). Reduced transparency: the same look as a solid fill. */
 @utility btn-primary {
   background-color: var(--primary-fill);
+  background-image: var(--primary-sheen);
   color: var(--primary-ink);
-  box-shadow: var(--primary-edge);
-  &:hover:not(:disabled) {
-    background-color: var(--primary-fill-hover);
+  box-shadow: var(--primary-edge-extra, inset 0 0 #0000), var(--primary-edge);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: var(--primary-fill-hover);
+      background-image: linear-gradient(var(--primary-hover-wash), var(--primary-hover-wash)), var(--primary-sheen);
+      color: var(--primary-ink-hover);
+      box-shadow: var(--primary-edge-extra-hover, inset 0 0 #0000), var(--primary-edge-hover);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--primary-solid);
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background-color: color-mix(in oklab, var(--primary-solid), var(--primary-ink) 8%);
+      }
+    }
   }
   @media (prefers-contrast: more) {
+    background-image: none;
     box-shadow: inset 0 0 0 2px var(--primary-ink);
+    /* Hover keeps the plain 2px edge: no sheen, no outer lift. */
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background-image: none;
+        box-shadow: inset 0 0 0 2px var(--primary-ink-hover);
+      }
+    }
   }
+}
+
+/* The board's one primary action (Share brief): a 2px edge (2.5px on hover). Sets the extra ring
+   btn-primary reads, so no rule-order fight between the two utilities. */
+@utility btn-primary-strong {
+  --primary-edge-extra: inset 0 0 0 2px var(--primary-ink);
+  --primary-edge-extra-hover: inset 0 0 0 2.5px var(--primary-ink-hover);
 }
 
 /* Liquid press: controls squash on a spring and catch light (scale + a brief highlight). */
@@ -775,6 +840,30 @@
   }
 }
 
+/* Success badge on the phone: pops in on the spring, then one soft ring goes out (once, ~0.9 s total). */
+@keyframes w-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes w-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 35%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 16px transparent;
+  }
+}
+
 @keyframes w-sheet-in {
   from {
     opacity: 0;
@@ -836,6 +925,12 @@
   .motion-toast {
     animation: w-toast-in var(--dur-spring) var(--ease-spring) both;
   }
+  /* The phone success badge: pop, then one ring (no loop). */
+  .motion-pop {
+    animation:
+      w-pop var(--dur-spring) var(--ease-spring) both,
+      w-ring 700ms var(--ease-standard) var(--dur-base) 1 both;
+  }
   /* A glass sheet settling in when the board changes phase (opacity + scale, never blur). */
   .motion-sheet {
     animation: w-sheet-in var(--dur-spring) var(--ease-spring) both;
@@ -870,7 +965,8 @@
   }
   .motion-stagger,
   .motion-toast,
-  .motion-sheet {
+  .motion-sheet,
+  .motion-pop {
     animation: none;
   }
   .motion-draw {
@@ -889,5 +985,51 @@
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 1ms !important;
+  }
+}
+
+/* ---------- Start, connect and phone pages: the bridge field ----------
+   One ember glow low behind the card, and the logo arc scaled up into four faint nested
+   arcs, one lit in ember. Replaces the three coloured lights on the auto/light/dark roots;
+   the board and the brief page (data-field) keep their own field. Unlayered, so it wins over
+   the field utility. The glow is at or below field-1 alpha, so the contrast tests still hold.
+   Fixed to the viewport, so a tall page (connect) does not stretch the arcs; phones get the
+   glow only, since the arcs would cross the answer cards at 375 px. /connect is glow only too. */
+:is([data-theme="light"], [data-theme="auto"], [data-theme="dark"])[data-theme-root].field:not([data-field])::before {
+  position: fixed;
+}
+/* Glow only (no arcs): below 1024 px, and on tall pages whose wide sections would sit over
+   the arcs (data-arcs="off", e.g. /connect). */
+[data-theme-root][data-arcs="off"].field::before {
+  background-size: 100% 100%, 0 0 !important;
+}
+@media (max-width: 1023px) {
+  :is([data-theme="light"], [data-theme="auto"], [data-theme="dark"])[data-theme-root].field:not([data-field])::before {
+    background-size: 100% 100%, 0 0 !important;
+  }
+}
+:is([data-theme="light"], [data-theme="auto"])[data-theme-root].field:not([data-field])::before {
+  inset: 0;
+  animation: none;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(52rem 34rem at 50% 92%, rgb(255 140 70 / 0.16), transparent 70%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'><path d='M-120 900C-120 240 1560 240 1560 900' stroke='%2315171c' stroke-opacity='.10' stroke-width='1.2' fill='none'/><path d='M-40 900C-40 340 1480 340 1480 900' stroke='%2315171c' stroke-opacity='.08' stroke-width='1.2' fill='none'/><path d='M40 900C40 440 1400 440 1400 900' stroke='%2315171c' stroke-opacity='.06' stroke-width='1.2' fill='none'/><path d='M120 900C120 540 1320 540 1320 900' stroke='%2315171c' stroke-opacity='.05' stroke-width='1.2' fill='none'/><path d='M-120 900C-120 669 86 519 353 450' stroke='%23ff8f45' stroke-opacity='.45' stroke-width='1.8' fill='none' stroke-linecap='round'/><circle cx='353' cy='450' r='4' fill='%23ff8f45' fill-opacity='.7'/><circle cx='1286' cy='560' r='3' fill='%2315171c' fill-opacity='.25'/><circle cx='186' cy='610' r='3' fill='%2315171c' fill-opacity='.25'/></svg>");
+}
+[data-theme="dark"][data-theme-root].field:not([data-field])::before {
+  inset: 0;
+  animation: none;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(52rem 34rem at 50% 92%, rgb(255 122 48 / 0.22), transparent 70%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'><path d='M-120 900C-120 240 1560 240 1560 900' stroke='%23ffffff' stroke-opacity='.09' stroke-width='1.2' fill='none'/><path d='M-40 900C-40 340 1480 340 1480 900' stroke='%23ffffff' stroke-opacity='.07' stroke-width='1.2' fill='none'/><path d='M40 900C40 440 1400 440 1400 900' stroke='%23ffffff' stroke-opacity='.05' stroke-width='1.2' fill='none'/><path d='M120 900C120 540 1320 540 1320 900' stroke='%23ffffff' stroke-opacity='.04' stroke-width='1.2' fill='none'/><path d='M-120 900C-120 669 86 519 353 450' stroke='%23ff8f45' stroke-opacity='.38' stroke-width='1.8' fill='none' stroke-linecap='round'/><circle cx='353' cy='450' r='4' fill='%23ff8f45' fill-opacity='.7'/><circle cx='1286' cy='560' r='3' fill='%23ffffff' fill-opacity='.25'/><circle cx='186' cy='610' r='3' fill='%23ffffff' fill-opacity='.25'/></svg>");
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"][data-theme-root].field:not([data-field])::before {
+    background-image:
+      radial-gradient(52rem 34rem at 50% 92%, rgb(255 122 48 / 0.22), transparent 70%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'><path d='M-120 900C-120 240 1560 240 1560 900' stroke='%23ffffff' stroke-opacity='.09' stroke-width='1.2' fill='none'/><path d='M-40 900C-40 340 1480 340 1480 900' stroke='%23ffffff' stroke-opacity='.07' stroke-width='1.2' fill='none'/><path d='M40 900C40 440 1400 440 1400 900' stroke='%23ffffff' stroke-opacity='.05' stroke-width='1.2' fill='none'/><path d='M120 900C120 540 1320 540 1320 900' stroke='%23ffffff' stroke-opacity='.04' stroke-width='1.2' fill='none'/><path d='M-120 900C-120 669 86 519 353 450' stroke='%23ff8f45' stroke-opacity='.38' stroke-width='1.8' fill='none' stroke-linecap='round'/><circle cx='353' cy='450' r='4' fill='%23ff8f45' fill-opacity='.7'/><circle cx='1286' cy='560' r='3' fill='%23ffffff' fill-opacity='.25'/><circle cx='186' cy='610' r='3' fill='%23ffffff' fill-opacity='.25'/></svg>");
   }
 }

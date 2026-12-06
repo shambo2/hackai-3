@@ -26,7 +26,7 @@ export function InsiderView({ token }: { token: string }) {
     const manager = isManagerPage(d);
     return (
       <PhoneShell eyebrow={d.brand.name}>
-        <PhoneMessage icon="answered" tone="success" title={`Sent. Thanks, ${d.you.name}!`}>
+        <PhoneMessage icon="answered" tone="success" pop title={`Sent. Thanks, ${d.you.name}!`}>
           {manager
             ? `Your answer helps ${d.requester.name} decide whether to sign with ${d.brand.name}. Nothing else to do.`
             : `Your answer helps ${d.requester.name} get a fair deal from ${d.brand.name}. Nothing else to do.`}

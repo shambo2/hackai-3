@@ -1042,6 +1042,10 @@ export const AdminSessionRequestSchema = z.object({}).strict();
 export type AdminSessionRequest = z.infer<typeof AdminSessionRequestSchema>;
 export const AdminSessionResponseSchema = z.object({ ok: z.literal(true), expiresAt: IsoTime });
 export type AdminSessionResponse = z.infer<typeof AdminSessionResponseSchema>;
+/** GET /api/admin/session: is this browser's presenter session unlocked? Always 200, so /connect
+ *  can skip its presenter-only calls (and their 401s in the console) before /admin is unlocked. */
+export const AdminSessionStatusSchema = z.object({ unlocked: z.boolean() });
+export type AdminSessionStatus = z.infer<typeof AdminSessionStatusSchema>;
 
 /** POST /api/admin/reset `{}`: drop, migrate, seed (LLM cache kept). -> AdminOkResponse. */
 export const AdminResetRequestSchema = z.object({}).strict();

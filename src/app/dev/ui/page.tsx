@@ -320,6 +320,9 @@ function MaterialsShowcase() {
             <p className="text-caption text-ink-muted">tone=focus. A warm rim. One per screen.</p>
           </Card>
         </div>
+        <Panel tone="plain" title="Titled panel" headingId="mat-titled-h">
+          <p className="text-caption text-ink-muted">A title with one hairline under it (--divider). The quiet xs label below has none.</p>
+        </Panel>
         <Panel tone="plain" titleSize="xs" title="Plain group" headingId="mat-plain-h">
           <p className="text-caption text-ink-muted">tone=plain. No box: space and one quiet label do the grouping.</p>
         </Panel>
@@ -335,6 +338,15 @@ function MaterialsShowcase() {
               <p className="text-caption font-semibold text-ink">More contrast</p>
               <p className="text-caption text-ink-muted">A real edge replaces the rim of light; the field lights go.</p>
             </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className="inline-flex h-11 items-center rounded-full px-5 text-caption font-semibold"
+                style={{ background: "var(--primary-solid)", color: "var(--primary-ink)", boxShadow: "var(--primary-edge)" }}
+              >
+                Primary, solid
+              </span>
+              <span className="text-caption text-ink-muted">The clear glass primary under reduced transparency.</span>
+            </div>
           </div>
         </Specimen>
         <Specimen title="Capsules" note="chrome floats over content">
@@ -347,6 +359,17 @@ function MaterialsShowcase() {
               Paste an offer
             </Button>
           </div>
+        </Specimen>
+        <Specimen title="Board close" note="the one primary: lg, 2px edge; Done stays quiet">
+          <span className="glass inline-flex h-14 items-center gap-2 rounded-full p-1 pl-4">
+            <span className="inline-flex items-center gap-2 px-2 text-caption font-medium text-ink-muted">
+              <Icon name="check" className="shrink-0 text-success" />
+              Done
+            </span>
+            <Button size="lg" iconEnd="arrowRight" className="btn-primary-strong">
+              Share brief
+            </Button>
+          </span>
         </Specimen>
       </div>
     </div>
@@ -548,6 +571,7 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
           <QuestionOption name={`rate-${ns}`} value="1-2k" label="$1,000 to $2,000" hint="Most creators your size" defaultChecked />
           <QuestionOption name={`rate-${ns}`} value="gt2k" label="Over $2,000" />
           <QuestionOption name={`rate-${ns}`} value="na" label="Prefer not to say" disabled />
+          <QuestionOption name={`rate-${ns}`} value="long" label="partnerships.longteamname@brightline-example.test" hint="A long unbroken label wraps" />
         </QuestionGroup>
         <QuestionGroup className="mt-6" legend="Any red flags?" description="Pick all that apply." error="Pick at least one, or None.">
           <QuestionOption multiple name={`flags-${ns}`} value="late" label="Paid late" />
