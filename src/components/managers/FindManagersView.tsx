@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BRAND } from "@/config/brand";
-import { Button, Card, ErrorState, Skeleton, SkeletonText, Theme } from "@/components/ui";
+import { BrandLockup, Button, Card, ErrorState, Skeleton, SkeletonText, Theme } from "@/components/ui";
 import type { FindManagersResponse } from "@/lib/api/contracts";
 import { findManagers } from "@/lib/client/api";
 import { useLoad } from "@/lib/client/hooks";
@@ -15,9 +14,9 @@ function Shell({ children, busy }: { children: ReactNode; busy?: boolean }) {
     <Theme theme="board" root data-field="neutral" className="px-4 py-8 sm:px-8 lg:py-12 xl:py-6">
       <main className="mx-auto flex w-full max-w-5xl xl:max-w-7xl flex-col gap-8 xl:gap-4" aria-busy={busy || undefined}>
         <header className="flex flex-col gap-3">
-          <p className="text-caption font-medium text-ink-subtle">
-            <Link href="/" className="inline-flex min-h-11 items-center underline-offset-2 hover:text-ink hover:underline">
-              {BRAND.name}
+          <p>
+            <Link href="/" className="inline-flex min-h-11 items-center rounded-md hover:opacity-80">
+              <BrandLockup />
             </Link>
           </p>
           <h1 className="font-serif text-title leading-tight text-ink text-balance">Find a manager through someone you know</h1>

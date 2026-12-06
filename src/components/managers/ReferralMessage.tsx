@@ -10,7 +10,7 @@ import { messageParagraphs } from "@/lib/client/managers";
  * sends, so it carries no source marks; the facts behind it are cited above on the page.
  * The whole message is always shown: never an inner scrollbar on the projector.
  */
-export function ReferralMessage({ intro }: { intro: NonNullable<ManagerReferral["intro"]> }) {
+export function ReferralMessage({ intro, hint }: { intro: NonNullable<ManagerReferral["intro"]>; hint?: string | null }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -47,6 +47,7 @@ export function ReferralMessage({ intro }: { intro: NonNullable<ManagerReferral[
         </div>
       </Card>
       <div className="xl:hidden">{copyButton()}</div>
+      {hint ? <p className="text-caption text-ink-subtle">{hint}</p> : null}
     </div>
   );
 }

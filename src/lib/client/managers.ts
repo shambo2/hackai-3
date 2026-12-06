@@ -157,3 +157,26 @@ export function splitLastWord(text: string): { head: string; last: string } {
   if (i <= 0) return { head: "", last: t };
   return { head: t.slice(0, i), last: t.slice(i) };
 }
+
+/**
+ * Where to send the drafted referral: the channel you already share with the first person on
+ * the path (hops[1]), from your tie to them (hops[0].tie). Null when the path has no tie.
+ */
+export function sendHint(hops: readonly ManagerPathHop[]): string | null {
+  const to = hops[1];
+  const tie = hops[0]?.tie;
+  if (!to || !tie) return null;
+  const first = to.name.split(" ")[0] || to.name;
+  switch (tie) {
+    case "met":
+      return `You met ${first} in person. Send it by text or DM.`;
+    case "email":
+      return `You and ${first} have emailed. Reply in that thread.`;
+    case "community":
+      return `You and ${first} share a community. Send it as a DM there.`;
+    case "contact":
+      return `${first} is in your phone contacts. Send it by text.`;
+    case "shared_buyers":
+      return `You and ${first} share buyers. Send it by DM.`;
+  }
+}
