@@ -128,7 +128,8 @@ describe("manager check reaches a brief and an offer check", () => {
       if (!f) throw new Error(`no flag for ${re}: ${flags.map((x) => x.claim).join(" | ")}`);
       return f;
     };
-    for (const f of [flag(/upfront fee/i), flag(/24-month exclusive/i), flag(/deals you find yourself/i)]) {
+    // checkManagerOffer@5: claims are the offer's own words ("$299 onboarding fee ...").
+    for (const f of [flag(/onboarding fee/i), flag(/24-month exclusive/i), flag(/deals you find yourself/i)]) {
       expect(f.status).toBe("contradicted");
       expect(f.citations.length).toBeGreaterThan(0);
       for (const c of f.citations) expect(offerCitable.has(c.id)).toBe(true);

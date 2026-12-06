@@ -8,6 +8,7 @@ import {
   checkManagerOffer,
   checkManagerOfferSpec,
   checkOffer,
+  draftManagerIntro,
   draftReferralIntro,
   draftReferralIntroSpec,
   LLM_CALL_SPECS,
@@ -16,7 +17,7 @@ import {
   synthesizeManagerBrief,
   synthesizeManagerBriefSpec,
 } from "./calls";
-import { demoCheckManagerOffer, demoDraftReferralIntro, demoSynthesizeManagerBrief } from "./demo-managers";
+import { demoCheckManagerOffer, demoDraftManagerIntro, demoDraftReferralIntro, demoSynthesizeManagerBrief } from "./demo-managers";
 import { DEMO_MANAGER_ENTITIES, DEMO_MANAGER_IDS, DEMO_MANAGER_OFFER_TEXT } from "./demo-ids";
 import { configureLlm, resetLlmRuntime } from "./engine";
 import { isLlmError } from "./errors";
@@ -29,8 +30,9 @@ import {
   wordCount,
   type BriefItem,
   type OfferClaim,
+  type ReferralIntroInput,
 } from "./schemas";
-import { mockTransport, setupRuntime } from "./test-helpers";
+import { dataBlocksOf, mockTransport, setupRuntime } from "./test-helpers";
 import { buildManagerRehearsedInputs, buildRehearsedInputs, rehearsedStarpathTaps, warmDemoCache } from "./warm";
 
 afterEach(() => resetLlmRuntime());
@@ -182,8 +184,11 @@ describe("DEMO_MODE manager fixtures", () => {
     const known = idsOf(M.riskyBrief.answers, M.riskyBrief.evidence);
     for (const i of items) for (const c of i.citations) expect(known.has(c), c).toBe(true);
     const text = (k: BriefItem["kind"]) => items.filter((i) => i.kind === k).map((i) => i.text).join(" | ");
-    // "Ask for" is what to ask the manager for, never "expect the same" as the red flags.
-    expect(items[0]).toMatchObject({ kind: "ask_for", text: "Ask for 20% or less, in writing. All 3 clients paid 25% or more." });
+    // No client would sign again: the brief opens with that red flag, never by negotiating,
+    // and the commission ask comes later, framed "If you still talk to them".
+    expect(items[0]).toMatchObject({ kind: "red_flag", text: "None of the 3 clients would sign again, and two said no paid deals came in." });
+    expect(items.findIndex((i) => i.kind === "ask_for")).toBeGreaterThan(items.findIndex((i) => i.kind === "avoid"));
+    expect(text("ask_for")).toBe("If you still talk to them, ask for 20% or less, in writing. All 3 clients paid 25% or more.");
     expect(text("ask_for")).not.toMatch(/expect the same/i);
     expect(text("avoid")).toContain(
       "Avoid a long lock-in. All 3 clients signed for 18-24 months. Two of the 3 clients had to pay to leave early, and one could not leave early.",
@@ -212,9 +217,14 @@ describe("DEMO_MODE manager fixtures", () => {
     const out = BriefOutputSchema.parse(demoSynthesizeManagerBrief({ ...M.riskyBrief, answers: [...M.riskyBrief.answers, live] }));
     const all = out.items.map((i) => i.text).join(" ");
     expect(all).not.toMatch(/\b4 clients|of the 4\b/);
-    expect(out.items[0].text).toBe("Ask for 20% or less, in writing. All 3 clients paid 25% or more.");
-    expect(out.items[0].citations).toContain(DEMO_MANAGER_IDS.answers.starpathLive);
-    expect(all).toContain("None of the 3 clients would sign again");
+    const ask = out.items.find((i) => i.kind === "ask_for");
+    expect(ask?.text).toBe("If you still talk to them, ask for 20% or less, in writing. All 3 clients paid 25% or more.");
+    expect(ask?.citations).toContain(DEMO_MANAGER_IDS.answers.starpathLive);
+    // Jules's latest answer skipped "would sign again": unknown, not yes, and his older "no" no longer counts.
+    expect(out.items[0].text).toBe("None of the 3 clients would sign again, and one said no paid deals came in.");
+    expect(out.items[0].citations).not.toContain("ans_mgr_star_1");
+    // His latest answer has no red flags either: two clients (Omar, Brynn) reported the fee.
+    expect(all).toContain("Two of the 3 clients paid an upfront fee");
   });
 
   it("commission labels in either option set read as one range", () => {
@@ -222,11 +232,13 @@ describe("DEMO_MODE manager fixtures", () => {
       BriefOutputSchema.parse(
         demoSynthesizeManagerBrief({ ...M.topBrief, answers: M.topBrief.answers.map((a, i) => ({ ...a, commissionRange: labels[i % labels.length] })) }),
       ).items[0].text;
-    expect(withLabels(["15-19%"])).toBe("Ask for 20% or less, in writing. All 3 clients paid 15-19%.");
-    expect(withLabels(["20-24%", "25-29%"])).toBe("Ask for 20% or less, in writing. All 3 clients paid 20-29%.");
-    expect(withLabels(["Under 15%"])).toBe("Ask for 15% or less, in writing. All 3 clients paid under 15%.");
+    // At or under 20%: ask for the band clients got (never more than every client paid).
+    expect(withLabels(["15-19%"])).toBe("Ask for 15-19% in writing, like all 3 clients got.");
+    expect(withLabels(["Under 15%"])).toBe("Ask for under 15% in writing, like all 3 clients got.");
     // "Under 15%" ranks below "15-19%" even though both start with 15.
-    expect(withLabels(["15-19%", "Under 15%"])).toBe("Ask for 20% or less, in writing. All 3 clients paid under 15% to 19%.");
+    expect(withLabels(["15-19%", "Under 15%"])).toBe("Ask for under 15% to 19% in writing, like all 3 clients got.");
+    // Over 20%: cap at 20%.
+    expect(withLabels(["20-24%", "25-29%"])).toBe("Ask for 20% or less, in writing. All 3 clients paid 20-29%.");
     expect(withLabels(["30% or more", "Under 15%"])).toBe("Ask for 20% or less, in writing. All 3 clients paid under 15% to 30% or more.");
   });
 
@@ -234,9 +246,15 @@ describe("DEMO_MODE manager fixtures", () => {
     const out = BriefOutputSchema.parse(demoSynthesizeManagerBrief(M.topBrief));
     expect(out.items.some((i) => i.kind === "red_flag" || i.kind === "avoid")).toBe(false);
     expect(out.items.map((i) => i.text).join(" ")).toContain("All 3 clients would sign again");
-    expect(out.items[0].text).toMatch(/^Ask for 20% or less, in writing. All 3 clients paid 15-(19|20)%.$/);
+    expect(out.items[0]).toMatchObject({ kind: "ask_for", text: "Ask for 15-19% in writing, like all 3 clients got." });
     expect(out.items.map((i) => i.text)).toContain("Ask for a contract of 6-12 months you can leave on 30 days notice, like all 3 clients got.");
-    expect(out.items.find((i) => i.kind === "contact")?.text).toBe("A client says to go to their talent lead, by email.");
+    // "Would sign again" is a fact about people: a contact line, not ask_for.
+    expect(out.items.find((i) => /would sign again/.test(i.text))).toMatchObject({
+      kind: "contact",
+      text: "All 3 clients would sign again and said paid deals came in. Talk to one of them before you sign.",
+    });
+    for (const i of out.items.filter((x) => x.kind === "ask_for")) expect(i.text).toMatch(/^Ask for /);
+    expect(out.items.map((i) => i.text)).toContain("A client says to go to their talent lead, by email.");
   });
 
   it("Starpath pitch: fee, 'standard' 24-month exclusive and self-found cut are contradicted with sources; the promise is contradicted by clients", async () => {
@@ -251,25 +269,27 @@ describe("DEMO_MODE manager fixtures", () => {
       expect(c, String(re)).toBeDefined();
       return c as OfferClaim;
     };
-    const fee = byClaim(/\$299 upfront fee/);
+    const fee = byClaim(/\$299 onboarding fee/);
     expect(fee.status).toBe("contradicted");
     expect(fee.citations[0]).toBe(DEMO_MANAGER_IDS.publicFacts.noFees);
     expect(fee.citations).toContain("ans_mgr_star_1");
     const excl = byClaim(/24-month exclusive/);
     expect(excl.status).toBe("contradicted");
     expect(excl.citations).toEqual(expect.arrayContaining([DEMO_MANAGER_IDS.publicFacts.terms, "ans_mgr_star_1", "ans_mgr_star_3"]));
-    const cut = byClaim(/^Self-found deals also cost 30%/);
+    const cut = byClaim(/deals you find yourself$/);
     expect(cut.reason).toContain("deals you find yourself");
     expect(cut.status).toBe("contradicted");
     expect(cut.citations).toEqual(expect.arrayContaining(["ans_mgr_star_1", "ans_mgr_star_2"]));
-    expect(byClaim(/^Paid deal in your first month$/).status).toBe("contradicted");
-    // The board tags a claim by its first words: they must name the claim's topic.
+    expect(byClaim(/first month$/).status).toBe("contradicted");
+    // The board shows claims in quote marks: each is the offer's own words, no paraphrase.
     expect(claims.map((c) => c.claim)).toEqual([
-      "$299 upfront fee to sign",
-      "24-month exclusive contract is standard",
-      "Self-found deals also cost 30% (deals you find yourself), called standard",
-      "Paid deal in your first month",
+      "$299 onboarding fee sets up your media kit",
+      "Our standard terms: a 24-month exclusive contract",
+      "30% of all your brand income, including deals you find yourself",
+      "Most of our creators land a paid deal in their first month",
     ]);
+    for (const c of claims) expect(M.riskyOffer.offerText).toContain(c.claim);
+    for (const c of claims) expect(c.claim).not.toMatch(/[()]/);
     expect(fee.reason).toMatch(/^Most managers don't charge an upfront fee/);
     for (const c of claims) expect(`${c.claim} ${c.reason}`).not.toMatch(ABSOLUTES);
     for (const c of claims) expect(`${c.claim} ${c.reason}`).not.toMatch(EM_DASH);
@@ -360,13 +380,86 @@ describe("draftReferralIntro", () => {
   });
 });
 
+describe("draftManagerIntro (the /f note on a manager route)", () => {
+  const starpathJules = () => {
+    const r = M.routeIntros.find((x) => x.name === "starpath:Jules Moreno");
+    expect(r, M.routeIntros.map((x) => x.name).join(", ")).toBeDefined();
+    return r!.input;
+  };
+
+  it("warms a note for the seeded Starpath and Brightline routes with a mutual", () => {
+    expect(M.routeIntros.some((r) => r.name.startsWith("starpath:"))).toBe(true);
+    expect(M.routeIntros.some((r) => r.name.startsWith("brightline:"))).toBe(true);
+    for (const r of M.routeIntros) expect(r.input.mutual.name).not.toBe(r.input.requester.name);
+  });
+
+  it("DEMO_MODE: first names, no self-introduction, signed on its own line, no network", async () => {
+    const { t } = demoRuntime();
+    const intro = await draftManagerIntro(starpathJules());
+    expect(t.requests).toHaveLength(0);
+    expect(intro).toEqual({
+      subject: "Could you pass this to Jules?",
+      body: "Hi Tamsin, could you pass this to Jules? I'm deciding whether to sign with Starpath Talent Group and would like to hear how it went for Jules. Thanks either way.\n\nRiley",
+    });
+    for (const r of M.routeIntros) {
+      const out = IntroSchema.parse(demoDraftManagerIntro(r.input));
+      expect(out.body).not.toMatch(/I'm Riley|Moreau|working on a|ten minutes/);
+      expect(out.body).toMatch(/\n\nRiley$/);
+      expect(out.body).toContain(r.input.manager.name);
+      expect(wordCount(out.body)).toBeLessThan(INTRO_MAX_WORDS);
+      expect(out.body).not.toMatch(EM_DASH);
+    }
+  });
+
+  it("has its own call name and version; the brand draftIntro spec is untouched", () => {
+    expect(MANAGER_CALL_SPECS.draftManagerIntro.name).toBe("draftManagerIntro");
+    expect(MANAGER_CALL_SPECS.draftManagerIntro.prompt.version).toBe("draftManagerIntro@1");
+    expect(LLM_CALL_SPECS.draftIntro.prompt.version).toBe("draftIntro@1");
+  });
+
+  it("a draft that leaves out the client or the manager is repaired once", async () => {
+    const t = mockTransport([
+      { subject: "Hi", body: "Hi Tamsin, could you pass this on? Thanks either way.\n\nRiley" },
+      { subject: "Could you pass this to Jules?", body: "Hi Tamsin, could you pass this to Jules? I'm deciding whether to sign with Starpath Talent Group. Thanks either way.\n\nRiley" },
+    ]);
+    setupRuntime({ primary: t });
+    await draftManagerIntro(starpathJules());
+    expect(t.requests).toHaveLength(2);
+    const repair = String(t.requests[1].messages.at(-1)?.content);
+    expect(repair).toContain("body must name the client");
+    expect(repair).toContain("body must name the manager");
+  });
+});
+
+describe("checkManagerOffer quotes the offer word for word (@5)", () => {
+  it("a paraphrased claim is sent back for repair once", async () => {
+    const quoted = demoCheckManagerOffer(M.riskyOffer);
+    const t = mockTransport([
+      { claims: [{ claim: "Self-found deals also cost 30% (deals you find yourself)", status: "unverified", citations: [], reason: "Ask first." }] },
+      quoted as object,
+    ]);
+    setupRuntime({ primary: t });
+    const claims = await checkManagerOffer(M.riskyOffer.offerText, M.riskyOffer.answers, M.riskyOffer.publicFacts);
+    expect(t.requests).toHaveLength(2);
+    expect(String(t.requests[1].messages.at(-1)?.content)).toContain("not copied word for word");
+    for (const c of claims) expect(M.riskyOffer.offerText).toContain(c.claim);
+  });
+
+  it("the no-match fallback claim is also the offer's own words", () => {
+    const out = CheckOfferOutputSchema.parse(demoCheckManagerOffer({ offerText: "Hello, let's chat. More soon.", answers: [], publicFacts: [] }));
+    expect(out.claims[0].claim).toBe("Hello, let's chat");
+  });
+});
+
 describe("warm (managers)", () => {
   it("warms every manager flow; a second run is all cache hits with no model call", async () => {
     const cache = new MemoryLlmCache();
     // DEMO_MODE never writes the cache, so the first run uses a mock "model" that replies with
     // the fixtures; the second run must then be served entirely from the cache.
     const first = mockTransport([
-      async (req) => ({ content: JSON.stringify(fixtureFor(req.schemaName)) }),
+      async (req) => ({
+        content: JSON.stringify(req.schemaName === "draftManagerIntro" ? demoDraftManagerIntro(dataBlocksOf(req) as unknown as ReferralIntroInput) : fixtureFor(req.schemaName)),
+      }),
     ]);
     setupRuntime({ primary: first });
     configureLlm({ cache });
@@ -377,6 +470,7 @@ describe("warm (managers)", () => {
       "checkManagerOffer:starpath",
       "synthesizeManagerBrief:brightline",
       "draftReferralIntro",
+      ...M.routeIntros.map(({ name }) => `draftManagerIntro:${name}`),
       ...rehearsedStarpathTaps().flatMap(({ name }) => [`synthesizeManagerBrief:starpath-live:${name}`, `checkManagerOffer:starpath-live:${name}`]),
     ]);
     expect(r1.filter((r) => !r.ok)).toEqual([]);

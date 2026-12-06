@@ -28,6 +28,7 @@ import {
   buildBrandRef,
   buildCheckOfferInput,
   buildDraftIntroInput,
+  buildManagerIntroInput,
   buildReferralIntroRequest,
   buildSynthesisInput,
 } from "@/lib/server/synthesis-input";
@@ -38,6 +39,7 @@ import {
   checkOffer,
   designQuestions,
   draftIntro,
+  draftManagerIntro,
   draftReferralIntro,
   matchEvidence,
   parseTarget,
@@ -58,6 +60,7 @@ import type {
   Person,
   PublicFact,
   Question,
+  ReferralIntroInput,
   ReferralIntroRequest,
   SynthesizeBriefInput,
 } from "./schemas";
@@ -187,6 +190,8 @@ export interface ManagerRehearsedInputs {
   topBrief: Required<SynthesizeBriefInput>;
   /** Phase 2: you -> Tamsin Reid -> Leah Ferreira (happy Brightline client) -> Brightline. */
   referral: ReferralIntroRequest;
+  /** The /f note (draftManagerIntro) for every Starpath and Brightline route with a mutual. */
+  routeIntros: Array<{ name: string; input: ReferralIntroInput }>;
 }
 
 /**
@@ -199,17 +204,25 @@ export function buildManagerRehearsedInputs(): ManagerRehearsedInputs {
   const db = openDb(":memory:");
   try {
     resetAndSeed(db);
-    const check = (brandId: string) =>
-      createCheckWithRoutes(db, {
+    const routeIntros: Array<{ name: string; input: ReferralIntroInput }> = [];
+    // A manager check, plus the /f note (draftManagerIntro) for each of its routes with a mutual.
+    const check = (brandId: string, label: string) => {
+      const { check: c, routes } = createCheckWithRoutes(db, {
         requesterId: SEED_IDS.requester,
         brandId,
         goal: DEMO_MANAGER_ENTITIES.goal,
         now: new Date(DEMO_NOW),
-      }).check;
-    const risky = check(SEED_IDS.managerRisky);
+      });
+      for (const r of routes) {
+        const input = buildManagerIntroInput(db, r.id);
+        if (input) routeIntros.push({ name: `${label}:${input.client.name}`, input });
+      }
+      return c;
+    };
+    const risky = check(SEED_IDS.managerRisky, "starpath");
     const riskyBrief = buildSynthesisInput(db, risky.id);
     const riskyOffer = buildCheckOfferInput(db, risky.id, { offerText: DEMO_MANAGER_OFFER_TEXT });
-    const top = check(SEED_IDS.managerTop);
+    const top = check(SEED_IDS.managerTop, "brightline");
     const topBrief = buildSynthesisInput(db, top.id);
     const referral = buildReferralIntroRequest(db, {
       requesterId: SEED_IDS.requester,
@@ -218,7 +231,7 @@ export function buildManagerRehearsedInputs(): ManagerRehearsedInputs {
       managerId: SEED_IDS.managerTop,
     });
     if (!riskyBrief || !riskyOffer || !topBrief || !referral) throw new Error("manager rehearsal: an input builder returned null");
-    return { riskyBrief, riskyOffer, topBrief, referral };
+    return { riskyBrief, riskyOffer, topBrief, referral, routeIntros };
   } finally {
     db.close();
   }
@@ -425,6 +438,7 @@ function managerJobs(): Array<[string, () => Promise<unknown>]> {
       () => synthesizeManagerBrief(m.topBrief.answers, m.topBrief.evidence, m.topBrief.context),
     ],
     ["draftReferralIntro", () => draftReferralIntro(m.referral)],
+    ...m.routeIntros.map(({ name, input }): [string, () => Promise<unknown>] => [`draftManagerIntro:${name}`, () => draftManagerIntro(input)]),
     ...rehearsedStarpathTaps().flatMap(({ name, tap }): Array<[string, () => Promise<unknown>]> => {
       const live = buildStarpathLiveInputs(tap);
       return [

@@ -13,6 +13,7 @@ export {
   synthesizeManagerBrief,
   checkManagerOffer,
   draftReferralIntro,
+  draftManagerIntro,
   LLM_CALL_SPECS,
   MANAGER_CALL_SPECS,
 } from "./calls";

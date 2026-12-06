@@ -12,12 +12,13 @@ import {
   demoParseTarget,
   demoSynthesizeBrief,
 } from "./demo";
-import { demoCheckManagerOffer, demoDraftReferralIntro, demoSynthesizeManagerBrief } from "./demo-managers";
+import { demoCheckManagerOffer, demoDraftManagerIntro, demoDraftReferralIntro, demoSynthesizeManagerBrief } from "./demo-managers";
 import { runStructured, type CallSpec } from "./engine";
 import {
   checkManagerOfferPrompt,
   checkOfferPrompt,
   designQuestionsPrompt,
+  draftManagerIntroPrompt,
   draftReferralIntroPrompt,
   draftIntroPrompt,
   matchEvidencePrompt,
@@ -179,9 +180,26 @@ export const checkManagerOfferSpec: CallSpec<CheckOfferInput, CheckOfferOutput> 
   prompt: checkManagerOfferPrompt,
   inputSchema: CheckOfferInputSchema,
   outputSchema: CheckOfferOutputSchema,
+  // The board shows claims in quote marks: each must be the offer's own words (@5).
+  validate: (out, input) => {
+    const offer = quoteNorm(input.offerText);
+    const bad = out.claims.filter((c) => !offer.includes(quoteNorm(c.claim))).map((c) => `"${c.claim.slice(0, 60)}"`);
+    return bad.length ? `claim(s) not copied word for word from the offer: ${bad.slice(0, 4).join(", ")}; copy the offer's exact words` : null;
+  },
   demo: demoCheckManagerOffer,
   names: {},
 };
+
+/** Lowercase, straight quotes, single spaces, no trailing punctuation: for "is this a quote?". */
+function quoteNorm(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[\s,;:.!?]+$/, "");
+}
 
 export const draftReferralIntroSpec: CallSpec<ReferralIntroInput, Intro> = {
   name: "draftReferralIntro",
@@ -202,10 +220,31 @@ export const draftReferralIntroSpec: CallSpec<ReferralIntroInput, Intro> = {
   names: { addressed: (input) => input.mutual.name },
 };
 
+/** The /f note on a manager check's route: pass a question to the manager's client (names only). */
+export const draftManagerIntroSpec: CallSpec<ReferralIntroInput, Intro> = {
+  name: "draftManagerIntro",
+  tier: "quality",
+  prompt: draftManagerIntroPrompt,
+  inputSchema: ReferralIntroInputSchema,
+  outputSchema: IntroSchema,
+  validate: (out, input) => {
+    const problems: string[] = [];
+    const words = wordCount(out.body);
+    if (words >= INTRO_MAX_WORDS) problems.push(`body has ${words} words; it must be under ${INTRO_MAX_WORDS}`);
+    if (!mentionsName(out.body, input.mutual.name)) problems.push("body must name the mutual");
+    if (!mentionsName(out.body, input.client.name)) problems.push("body must name the client");
+    if (!mentionsName(out.body, input.manager.name)) problems.push("body must name the manager");
+    return problems.length ? problems.join("; ") : null;
+  },
+  demo: demoDraftManagerIntro,
+  names: { addressed: (input) => input.mutual.name },
+};
+
 export const MANAGER_CALL_SPECS = {
   synthesizeManagerBrief: synthesizeManagerBriefSpec,
   checkManagerOffer: checkManagerOfferSpec,
   draftReferralIntro: draftReferralIntroSpec,
+  draftManagerIntro: draftManagerIntroSpec,
 } as const;
 
 /** Manager target? Explicit kind wins; otherwise any answer carrying a manager field. Brand
@@ -315,6 +354,15 @@ export async function draftReferralIntro(request: ReferralIntroRequest): Promise
     manager: { name: managerName },
   });
   return { ...out, citations: [...new Set(citations ?? [])] };
+}
+
+/**
+ * 6m'. The /f note on a manager check's route: "Hi Tamsin, could you pass this to Jules? I'm
+ * deciding whether to sign with <manager> and would like to hear how it went for Jules."
+ * Brand routes keep draftIntro (its prompt and keys are unchanged).
+ */
+export async function draftManagerIntro(input: ReferralIntroInput): Promise<Intro> {
+  return runStructured(draftManagerIntroSpec, input);
 }
 
 export const LLM_CALL_SPECS = {

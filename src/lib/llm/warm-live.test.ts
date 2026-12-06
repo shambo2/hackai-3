@@ -33,7 +33,9 @@ import { cacheKey, SqliteLlmCache } from "./cache";
 import { LLM_CALL_SPECS, checkOffer, designQuestions, draftIntro, synthesizeBrief } from "./calls";
 import { configureLlm, prepareInput, resetLlmRuntime, type CallSpec } from "./engine";
 import { DEMO_ENTITIES, DEMO_IDS, DEMO_OFFER_TEXT } from "./demo-ids";
-import { mockTransport, setupRuntime, TEST_CONFIG } from "./test-helpers";
+import { demoDraftManagerIntro } from "./demo-managers";
+import type { ReferralIntroInput } from "./schemas";
+import { dataBlocksOf, mockTransport, setupRuntime, TEST_CONFIG } from "./test-helpers";
 import {
   ANSWER_VARIANTS,
   REHEARSED_ANSWER_VARIANTS,
@@ -165,7 +167,12 @@ describe("warmed cache keys == live demo keys", () => {
 
   it("warm with default names, judges join as Priya Shah / Marcus Lee: every step is a cache hit with real names", async () => {
     // Warm (DEMO_MODE off) into a SQLite cache on the app DB, judges still "Judge A"/"Judge B".
-    const warmTransport = mockTransport([async (req) => ({ content: JSON.stringify(scriptedOutput(req.schemaName)) })]);
+    const warmTransport = mockTransport([
+      async (req) => ({
+        // The manager route note names that route's people, so it is written from the request's data.
+        content: JSON.stringify(req.schemaName === "draftManagerIntro" ? demoDraftManagerIntro(dataBlocksOf(req) as unknown as ReferralIntroInput) : scriptedOutput(req.schemaName)),
+      }),
+    ]);
     setupRuntime({ primary: warmTransport });
     const logs: Array<{ call: string; provider: string; cacheHit: boolean; outcome: string }> = [];
     configureLlm({ cache: new SqliteLlmCache(db), logger: (e) => logs.push(e) });
@@ -232,7 +239,8 @@ function scriptedOutput(call: string): unknown {
     case "synthesizeManagerBrief":
       return { items: [{ kind: "red_flag", text: "None of the 3 clients would sign again.", citations: ["ans_mgr_star_1"] }] };
     case "checkManagerOffer":
-      return { claims: [{ claim: "A $299 upfront fee is part of signing", status: "unverified", citations: [], reason: "Paying first is a scam pattern." }] };
+      // checkManagerOffer@5: a claim is the offer's own words.
+      return { claims: [{ claim: "A one-time $299 onboarding fee", status: "unverified", citations: [], reason: "Paying first is a scam pattern." }] };
     case "draftReferralIntro":
       return {
         subject: "Intro to Leah?",

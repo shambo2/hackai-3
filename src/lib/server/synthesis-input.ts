@@ -33,6 +33,7 @@ import type {
   DraftIntroInput,
   EvidenceForLlm,
   PublicFact,
+  ReferralIntroInput,
   ReferralIntroRequest,
   SynthesizeBriefInput,
 } from "@/lib/llm/schemas";
@@ -299,6 +300,30 @@ export function buildDraftIntroInput(db: Db, routeId: string): DraftIntroInput |
     mutual: { name: clipText(mutual.name, CAP.personName)! },
     insider: { name: clipText(insider.name, CAP.personName)! },
     goal: clipText(`${check.goal} with ${brand.name}`, CAP.goal)!,
+  };
+}
+
+/**
+ * Managers feature: input for draftManagerIntro (the /f note on a manager check's route),
+ * names only: requester, mutual, the client (route insider) and the manager. Null unless the
+ * check's target is a manager and the route has a mutual. Brand routes keep buildDraftIntroInput.
+ */
+export function buildManagerIntroInput(db: Db, routeId: string): ReferralIntroInput | null {
+  const route = getRoute(db, routeId);
+  if (!route) return null;
+  const check = getCheck(db, route.check_id);
+  const mutualId = mutualIdOf(route);
+  if (!check || !mutualId || !isManagerBrand(db, check.brand_id)) return null;
+  const requester = getCreator(db, check.requester_id);
+  const mutual = getCreator(db, mutualId);
+  const client = getCreator(db, route.insider_id);
+  const manager = getBrand(db, check.brand_id);
+  if (!requester || !mutual || !client || !manager) return null;
+  return {
+    requester: { name: clipText(requester.name, CAP.personName)! },
+    mutual: { name: clipText(mutual.name, CAP.personName)! },
+    client: { name: clipText(client.name, CAP.personName)! },
+    manager: { name: clipText(manager.name, CAP.brandName)! },
   };
 }
 

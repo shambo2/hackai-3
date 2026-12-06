@@ -151,6 +151,10 @@ describe("DEMO_MODE", () => {
       "checkManagerOffer:starpath",
       "synthesizeManagerBrief:brightline",
       "draftReferralIntro",
+      // The /f note for each seeded manager route with a mutual (draftManagerIntro).
+      "draftManagerIntro:starpath:Jules Moreno",
+      "draftManagerIntro:brightline:Leah Ferreira",
+      "draftManagerIntro:brightline:Nia Coleman",
       ...STARPATH_LIVE_CALLS,
     ]);
     expect(results.filter((r) => !r.ok)).toEqual([]);

@@ -88,14 +88,35 @@ function whoMid(k: number, total: number): string {
   return w.charAt(0).toLowerCase() + w.slice(1);
 }
 
-/** Each client's latest non-empty value of a field (answers arrive ordered oldest first). */
-function latestByClient<T>(rows: AnswerForLlm[], pick: (a: AnswerForLlm) => T | null | undefined): Map<string, { value: T; id: string }> {
-  const out = new Map<string, { value: T; id: string }>();
-  for (const a of rows) {
-    const v = pick(a);
-    if (v !== null && v !== undefined && v !== "") out.set(clientKey(a), { value: v, id: a.id });
-  }
-  return out;
+/**
+ * One vote per client: each client's whole latest answer (answers arrive ordered oldest first,
+ * by created_at then id, the same order the /managers card uses). A field the client skipped in
+ * that answer is unknown, never a carried-over older value and never a yes, so every count here
+ * equals the card's (graph latestAnswerPerClient). Kept in input order.
+ */
+export function latestPerClient(rows: readonly AnswerForLlm[]): AnswerForLlm[] {
+  const last = new Map<string, AnswerForLlm>();
+  for (const a of rows) last.set(clientKey(a), a);
+  const keep = new Set(last.values());
+  return rows.filter((a) => keep.has(a));
+}
+
+/** Per-stat client counts the brief states (one latest answer per client). */
+export function managerBriefCounts(rows: readonly AnswerForLlm[]): {
+  total: number;
+  againYes: number;
+  againNo: number;
+  dealsYes: number;
+  dealsNo: number;
+} {
+  const latest = latestPerClient(rows);
+  return {
+    total: latest.length,
+    againYes: latest.filter((a) => a.again === "yes").length,
+    againNo: latest.filter((a) => a.again === "no").length,
+    dealsYes: latest.filter((a) => a.dealsCameIn === "yes").length,
+    dealsNo: latest.filter((a) => a.dealsCameIn === "no").length,
+  };
 }
 
 // ------------------------------------------------------------------ parsing labels
@@ -138,7 +159,7 @@ function paidPhrase(bands: Band[]): string {
   return hi === null || hi === lo ? `${lo}%` : `${lo}-${hi}%`;
 }
 
-/** The cut to ask for: 20%, or less (to a whole 5) when every client here paid less. */
+/** Over this cut the brief asks for it or less; at or under it, for the band clients paid. */
 const FAIR_CUT = 20;
 // Bands never sort by label: commissionBand reads "Under 15%" as 0-15, below "15-19%" (15-19).
 
@@ -178,42 +199,33 @@ function exitSentence(rows: AnswerForLlm[], total: number): string {
 
 /** Deterministic manager brief (synthesizeManagerBrief). Undefined when there is nothing to cite. */
 export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown {
-  const answers = input.answers;
+  // Every count and stat uses each client's whole latest answer (latestPerClient), like the card.
+  const answers = latestPerClient(input.answers);
   const evidence = input.evidence;
-  const total = clientCount(answers);
+  const total = answers.length;
   const items: BriefItem[] = [];
   const push = (kind: BriefItem["kind"], text: string, citations: string[]) => {
     if (citations.length > 0) items.push({ kind, text: clip(text, 300), citations });
   };
 
-  // 1. the commission to ask for, from what clients paid
-  const comm = answers.filter((a) => has(a.commissionRange) && commissionBand(a.commissionRange as string));
-  if (comm.length) {
-    const bands = comm.map((a) => commissionBand(a.commissionRange as string) as Band);
-    const his = bands.map((b) => b.hi);
-    // Cap at FAIR_CUT; below it, the top of what clients paid rounded up to a whole 5 ("15-19%" -> 20%).
-    const ask = his.some((h) => h === null || h > FAIR_CUT) ? FAIR_CUT : Math.min(FAIR_CUT, Math.ceil(Math.max(...(his as number[])) / 5) * 5);
-    push("ask_for", `Ask for ${ask}% or less, in writing. ${who(clientCount(comm), total)} paid ${paidPhrase(bands)}.`, cites(comm));
+  // Would clients sign again. Decides the brief's order: when most clients would not, the
+  // brief opens with that red flag and never by negotiating. A skipped field is unknown.
+  const votes = answers.filter((a) => has(a.again));
+  const yes = answers.filter((a) => a.again === "yes");
+  const no = answers.filter((a) => a.again === "no");
+  const unsure = answers.filter((a) => a.again === "unsure");
+  const dealsYes = answers.filter((a) => a.dealsCameIn === "yes");
+  const dealsNo = answers.filter((a) => a.dealsCameIn === "no");
+  const walkAway = no.length > 0 && no.length * 2 > total;
+
+  // 1. the strongest red flag first: most clients would not sign again
+  if (walkAway) {
+    const lead = yes.length === 0 ? (total <= 1 ? "The client would not sign again" : `None of the ${total} clients would sign again`) : `${who(no.length, total)} would not sign again`;
+    const dealsText = dealsNo.length ? `, and ${numberWord(dealsNo.length)} said no paid deals came in` : "";
+    push("red_flag", `${lead}${dealsText}.`, cites(no, dealsNo));
   }
 
-  // 2. contract length and exit terms
-  const long = answers.filter((a) => (contractMonths(a.contractLength) ?? 0) > LONG_MONTHS || LOCKED_EXIT_RE.test(a.exitTerms ?? ""));
-  const fair = answers.filter((a) => !long.includes(a) && contractMonths(a.contractLength) !== null);
-  if (long.length) {
-    const longEv = evidence.filter((e) => e.type === "contract" && (contractMonths(e.detail) ?? 0) > LONG_MONTHS);
-    const range = monthRange(long);
-    const signed = range ? ` ${who(clientCount(long), total)} signed for ${range} months.` : "";
-    push("avoid", `Avoid a long lock-in.${signed}${exitSentence(long, total)}`, cites(long, longEv));
-  }
-  if (fair.length) {
-    const days = uniq(fair.map((a) => NOTICE_RE.exec(a.exitTerms ?? "")?.[1]).filter(has));
-    const noticed = fair.some((a) => NOTICE_RE.test(a.exitTerms ?? ""));
-    const leave = days.length === 1 ? `you can leave on ${days[0]} days notice` : noticed ? "you can leave with notice" : "with a clear way to leave";
-    const range = monthRange(fair);
-    push("ask_for", `Ask for a contract of ${range} months ${leave}, like ${whoMid(clientCount(fair), total)} got.`, cites(fair));
-  }
-
-  // 3. red flags from what clients flagged and what contracts say (never from notes)
+  // 2. red flags from what clients flagged and what contracts say (never from notes)
   const feeA = answers.filter((a) => FEE_RE.test(a.redFlags ?? ""));
   const feeE = evidence.filter((e) => FEE_RE.test(e.detail));
   if (feeA.length || feeE.length) {
@@ -221,41 +233,67 @@ export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown
     const lead = feeA.length ? `${who(clientCount(feeA), total)} paid` : "Contracts show";
     push("red_flag", `${lead} an upfront fee${amt.length ? ` (${list(amt)})` : ""} before any deal. Do not pay a manager to sign.`, cites(feeA, feeE));
   }
+
+  // 3. the commission, from what clients paid. At or under FAIR_CUT: ask for the band they got.
+  // Over it: ask for FAIR_CUT or less ("If you still talk to them, ..." when clients would walk away).
+  const comm = answers.filter((a) => has(a.commissionRange) && commissionBand(a.commissionRange as string));
+  const commissionLine = (): void => {
+    if (!comm.length) return;
+    const bands = comm.map((a) => commissionBand(a.commissionRange as string) as Band);
+    const paid = paidPhrase(bands);
+    const k = clientCount(comm);
+    const fair = bands.every((b) => b.hi !== null && b.hi <= FAIR_CUT);
+    if (fair) {
+      push("ask_for", `Ask for ${paid} in writing, like ${whoMid(k, total)} got.`, cites(comm));
+    } else {
+      const ask = walkAway ? `If you still talk to them, ask for ${FAIR_CUT}% or less, in writing.` : `Ask for ${FAIR_CUT}% or less, in writing.`;
+      push("ask_for", `${ask} ${who(k, total)} paid ${paid}.`, cites(comm));
+    }
+  };
+  if (!walkAway) commissionLine();
+
+  // 4. contract length and exit terms
+  const long = answers.filter((a) => (contractMonths(a.contractLength) ?? 0) > LONG_MONTHS || LOCKED_EXIT_RE.test(a.exitTerms ?? ""));
+  const fairTerms = answers.filter((a) => !long.includes(a) && contractMonths(a.contractLength) !== null);
+  if (long.length) {
+    const longEv = evidence.filter((e) => e.type === "contract" && (contractMonths(e.detail) ?? 0) > LONG_MONTHS);
+    const range = monthRange(long);
+    const signed = range ? ` ${who(clientCount(long), total)} signed for ${range} months.` : "";
+    push("avoid", `Avoid a long lock-in.${signed}${exitSentence(long, total)}`, cites(long, longEv));
+  }
   const cutA = answers.filter((a) => CUT_RE.test(a.redFlags ?? ""));
   const cutE = evidence.filter((e) => CUT_RE.test(e.detail));
   if (cutA.length || cutE.length) {
     const lead = cutA.length ? `${who(clientCount(cutA), total)} reported` : "Contracts show";
     push("avoid", `${lead} a cut of deals they found themselves. Ask that commission apply only to deals the manager brings in.`, cites(cutA, cutE));
   }
+  if (walkAway) commissionLine();
+  if (fairTerms.length) {
+    const days = uniq(fairTerms.map((a) => NOTICE_RE.exec(a.exitTerms ?? "")?.[1]).filter(has));
+    const noticed = fairTerms.some((a) => NOTICE_RE.test(a.exitTerms ?? ""));
+    const leave = days.length === 1 ? `you can leave on ${days[0]} days notice` : noticed ? "you can leave with notice" : "with a clear way to leave";
+    const range = monthRange(fairTerms);
+    push("ask_for", `Ask for a contract of ${range} months ${leave}, like ${whoMid(clientCount(fairTerms), total)} got.`, cites(fairTerms));
+  }
 
-  // 4. would clients sign again, did deals come in (each client's latest answer)
-  const votes = latestByClient(answers, (a) => a.again);
-  if (votes.size) {
-    const all = [...votes.values()];
-    const yes = all.filter((v) => v.value === "yes");
-    const no = all.filter((v) => v.value === "no");
-    const unsure = all.filter((v) => v.value === "unsure");
-    const deals = [...latestByClient(answers, (a) => a.dealsCameIn).values()];
-    const dealsYes = deals.filter((v) => v.value === "yes");
-    const dealsNo = deals.filter((v) => v.value === "no");
-    if (yes.length * 2 > all.length) {
+  // 5. who to talk to before signing (a "contact" line: it is about people, not terms)
+  if (votes.length && !walkAway) {
+    if (yes.length * 2 > total) {
       const dealsText = dealsYes.length ? ` and ${dealsYes.length === yes.length ? "said" : `${numberWord(dealsYes.length)} said`} paid deals came in` : "";
-      push("ask_for", `${who(yes.length, total)} would sign again${dealsText}. Ask to talk to one of them before you sign.`, cites(yes, dealsYes));
+      push("contact", `${who(yes.length, total)} would sign again${dealsText}. Talk to one of them before you sign.`, cites(yes, dealsYes));
     } else if (no.length === 0) {
       push(
-        "ask_for",
-        `Clients are split: ${numberWord(yes.length)} would sign again and ${numberWord(unsure.length)} ${unsure.length === 1 ? "is" : "are"} unsure. Ask to talk to one of them before you sign.`,
-        cites(all),
+        "contact",
+        `Clients are split: ${numberWord(yes.length)} would sign again and ${numberWord(unsure.length)} ${unsure.length === 1 ? "is" : "are"} unsure. Talk to one of them before you sign.`,
+        cites(votes),
       );
     } else {
-      const lead = yes.length === 0 ? (total <= 1 ? "The client would not sign again" : `None of the ${total} clients would sign again`) : `${who(no.length, total)} would not sign again`;
-      const dealsText = dealsNo.length ? `, and ${numberWord(dealsNo.length)} said no paid deals came in` : "";
-      push("red_flag", `${lead}${dealsText}.`, cites(no, dealsNo));
+      push("red_flag", `Clients disagree: ${numberWord(yes.length)} would sign again and ${numberWord(no.length)} would not.`, cites(yes, no));
     }
   }
 
-  // 5. contact
-  const withContact = answers.find((a) => has(a.contact));
+  // 6. contact (any answer: a name to ask for is not a vote)
+  const withContact = input.answers.find((a) => has(a.contact));
   if (withContact) {
     push("contact", `A client says to go to ${lcFirst((withContact.contact as string).trim())}.`, [withContact.id]);
   } else {
@@ -275,6 +313,8 @@ export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown
 // ------------------------------------------------------------------ offer check
 
 const STANDARD_RE = /standard|normal|usual|every (agency|manager)|industry|flexib/i;
+/** Where a "this is standard" claim starts quoting ("Our standard terms: ..."). */
+const STANDARD_FROM_RE = /\b(our |the |these )?(standard|normal|usual)\b/i;
 
 function sentences(text: string): string[] {
   return text.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
@@ -284,17 +324,43 @@ function factMatching(facts: PublicFact[], re: RegExp): PublicFact | undefined {
   return facts.find((f) => re.test(f.fact));
 }
 
+const CLAIM_MAX_WORDS = 12;
+
+/**
+ * The offer's own words for a claim (the board shows claims in quote marks, so they must be
+ * word for word): from `from` (or the clause start) to the end of the clause holding `to`,
+ * trailing punctuation dropped, at most CLAIM_MAX_WORDS words. Null when `to` is not found.
+ */
+export function quoteOffer(sentence: string, to: RegExp, from?: RegExp): string | null {
+  const hit = to.exec(sentence);
+  if (!hit) return null;
+  const after = hit.index + hit[0].length;
+  const rest = sentence.slice(after);
+  const stop = rest.search(/[,;:.!?](\s|$)/);
+  const end = after + (stop < 0 ? rest.length : stop);
+  let start = 0;
+  const f = from ? from.exec(sentence.slice(0, after)) : null;
+  if (f) start = f.index;
+  else {
+    const before = sentence.slice(0, hit.index);
+    const cut = Math.max(before.lastIndexOf(", "), before.lastIndexOf("; "));
+    if (cut >= 0) start = cut + 2;
+  }
+  const words = sentence.slice(start, end).trim().replace(/[,;:.!?]+$/, "").split(/\s+/);
+  return words.slice(0, CLAIM_MAX_WORDS).join(" ");
+}
+
 /**
  * Deterministic manager offer check (checkManagerOffer). Always returns at least one claim.
- * Each claim opens with its topic ("$299 upfront fee", "24-month exclusive contract",
- * "Self-found deals", "Paid deal"): the board shows a claim's first words as its tag.
+ * Each claim is the offer's own words ("$299 onboarding fee sets up your media kit", "Our
+ * standard terms: a 24-month exclusive contract"): the board shows claims in quote marks.
  */
 export function demoCheckManagerOffer(input: CheckOfferInput): unknown {
   const text = input.offerText;
   const parts = sentences(text);
   const find = (re: RegExp) => parts.find((s) => re.test(s));
-  const answers = input.answers;
-  const total = clientCount(answers);
+  const answers = latestPerClient(input.answers); // one latest answer per client, like the card
+  const total = answers.length;
   const claims: OfferClaim[] = [];
   const add = (claim: string, status: OfferClaim["status"], citations: string[], reason: string) =>
     claims.push({ claim: clip(claim, 200), status, citations: citations.slice(0, MAX_CITES), reason: clip(reason, 240) });
@@ -305,8 +371,7 @@ export function demoCheckManagerOffer(input: CheckOfferInput): unknown {
   // 1. upfront fee
   const feeS = find(/\bfee\b|deposit|pay (us|to join)/i);
   if (feeS) {
-    const amt = feeS.match(MONEY_RE)?.[0]?.replace(/\s/g, "");
-    const claim = amt ? `${amt} upfront fee to sign` : "Upfront fee to sign";
+    const claim = quoteOffer(feeS, /\bfee\b|deposit|pay (us|to join)/i, /\$\s?\d/) ?? feeS;
     const feeA = answers.filter((a) => FEE_RE.test(a.redFlags ?? ""));
     if (noFeeFact) {
       const regret = feeA.filter((a) => a.again === "no");
@@ -325,10 +390,9 @@ export function demoCheckManagerOffer(input: CheckOfferInput): unknown {
   const lenS = find(/\d+\s*-?\s*(month|year)/i);
   const months = contractMonths(lenS);
   if (lenS && months !== null) {
-    const exclusive = /exclusive|lock/i.test(lenS);
     const standard = STANDARD_RE.test(lenS);
     const lockedA = answers.filter((a) => (contractMonths(a.contractLength) ?? 0) > LONG_MONTHS || LOCKED_EXIT_RE.test(a.exitTerms ?? ""));
-    const claim = `${months}-month${exclusive ? " exclusive" : ""} contract${standard ? " is standard" : ""}`;
+    const claim = quoteOffer(lenS, /\d+\s*-?\s*(month|year)s?(\s+exclusive)?(\s+(contract|term|deal)s?)?/i, standard ? STANDARD_FROM_RE : undefined) ?? lenS;
     const lockedWhy = lockedA.length ? `${whoMid(clientCount(lockedA), total)} signed for longer than ${LONG_MONTHS} months or had to pay or wait to leave` : "";
     if (standard && termsFact && months > LONG_MONTHS) {
       add(claim, "contradicted", cites([termsFact], lockedA), `Common contracts run 6 to 12 months${lockedWhy ? `, and ${lockedWhy}` : ""}.`);
@@ -342,9 +406,9 @@ export function demoCheckManagerOffer(input: CheckOfferInput): unknown {
   // 3. a cut of deals the creator finds
   const cutS = find(CUT_RE) ?? find(/deals you find|your own deals/i);
   if (cutS) {
-    const pct = cutS.match(/\d+(\.\d+)?\s*%/)?.[0]?.replace(/\s/g, "");
     const standard = STANDARD_RE.test(cutS);
-    const claim = `Self-found deals also cost ${pct ?? "a cut"} (deals you find yourself)${standard ? ", called standard" : ""}`;
+    const selfFound = /self\s*-?\s*found|deals (i|you|they) f(ou|i)nd|your own deals|own deals/i;
+    const claim = quoteOffer(cutS, selfFound.test(cutS) ? selfFound : CUT_RE, /\d+(\.\d+)?\s*%/) ?? cutS;
     const cutA = answers.filter((a) => CUT_RE.test(a.redFlags ?? ""));
     const flagged = cutA.length ? `${whoMid(clientCount(cutA), total)} flagged this cut` : "";
     if (standard && termsFact && /no cut/i.test(termsFact.fact)) {
@@ -362,16 +426,18 @@ export function demoCheckManagerOffer(input: CheckOfferInput): unknown {
   // 4. promises about results
   const promiseS = find(/first month|month one|within \d+\s*(days|weeks)|guarantee/i);
   if (promiseS) {
-    const noDeals = [...latestByClient(answers, (a) => a.dealsCameIn).values()].filter((v) => v.value === "no");
+    const claim = quoteOffer(promiseS, /first month|month one|within \d+\s*(days|weeks)|guarantee\w*/i) ?? promiseS;
+    const noDeals = answers.filter((a) => a.dealsCameIn === "no");
     if (noDeals.length) {
-      add("Paid deal in your first month", "contradicted", cites(noDeals), `${who(noDeals.length, total)} said no paid deals came in.`);
+      add(claim, "contradicted", cites(noDeals), `${who(noDeals.length, total)} said no paid deals came in.`);
     } else {
-      add("Paid deal in your first month", "unverified", [], "Nothing confirms it. Ask to talk to two clients first.");
+      add(claim, "unverified", [], "Nothing confirms it. Ask to talk to two clients first.");
     }
   }
 
   if (claims.length === 0) {
-    add("Offer terms not checked", "unverified", [], "Nothing in clients' answers settles this. Get every term in writing.");
+    const first = (parts[0] ?? text).trim().replace(/[,;:.!?]+$/, "").split(/\s+/).slice(0, CLAIM_MAX_WORDS).join(" ");
+    add(first, "unverified", [], "Nothing in clients' answers settles this. Get every term in writing.");
   }
   return { claims: claims.slice(0, 10) };
 }
@@ -403,4 +469,26 @@ export function demoDraftReferralIntro(input: ReferralIntroInput): unknown {
       ? `Hi ${client}, could you introduce me to your manager at ${manager}? Thanks either way.\n\n${requester}`
       : `Hi ${mutual}, could you ask ${client} for an intro to ${manager}? Thanks either way.\n\n${requester}`,
   };
+}
+
+// ------------------------------------------------------------------ manager route intro
+
+/**
+ * Deterministic /f note for a manager check's route (draftManagerIntro): first names only, no
+ * self-introduction to a friend, the requester's first name on its own line.
+ */
+export function demoDraftManagerIntro(input: ReferralIntroInput): unknown {
+  return managerIntroTemplate(input);
+}
+
+/** The draftManagerIntro template (also the server's fallback when the call fails). */
+export function managerIntroTemplate(input: ReferralIntroInput): { subject: string; body: string } {
+  const [requester, mutual, client] = distinctShortNames([input.requester.name, input.mutual.name, input.client.name]).map((n) => clip(n, 60));
+  const manager = clip(input.manager.name, 100);
+  const direct = input.mutual.name.trim().toLowerCase() === input.client.name.trim().toLowerCase();
+  const subject = direct ? "How did it go with your manager?" : clip(`Could you pass this to ${client}?`, 100);
+  const body = direct
+    ? `Hi ${client}, I'm deciding whether to sign with ${manager} and would like to hear how it went for you. Thanks either way.\n\n${requester}`
+    : `Hi ${mutual}, could you pass this to ${client}? I'm deciding whether to sign with ${manager} and would like to hear how it went for ${client}. Thanks either way.\n\n${requester}`;
+  return { subject, body };
 }

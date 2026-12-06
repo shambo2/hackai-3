@@ -37,7 +37,8 @@ export type CallName =
   // Managers feature: own call names, so manager keys never collide with brand keys.
   | "synthesizeManagerBrief"
   | "checkManagerOffer"
-  | "draftReferralIntro";
+  | "draftReferralIntro"
+  | "draftManagerIntro";
 
 export interface CallSpec<I, O> {
   name: CallName;

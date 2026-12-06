@@ -8,3 +8,4 @@ export { synthesizeManagerBriefPrompt } from "./synthesizeManagerBrief";
 export { checkManagerOfferPrompt } from "./checkManagerOffer";
 export { draftReferralIntroPrompt } from "./draftReferralIntro";
 export { dataBlock, escapeForDataBlock, type PromptDef } from "./shared";
+export { draftManagerIntroPrompt } from "./draftManagerIntro";
