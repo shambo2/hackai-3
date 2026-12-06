@@ -1,7 +1,10 @@
 /**
  * Managers feature e2e: the presenter flips the start page to Manager, checks Starpath Talent
  * Group, the client insider answers on a 375px phone with commission as the one tap, and the
- * board shows the commission and contract. Then the find page leads with Brightline and the
+ * board shows the commission and contract. The one route never stalls (the answer is sent after
+ * the e2e stall timer), the brief is written from the answers with citations, and the sample
+ * Starpath pitch comes back with the fee, the long exclusive contract and the cut of self-found
+ * deals Contradicted. Then the find page leads with Brightline and the
  * referral path (You, Tamsin Reid, Leah Ferreira), with Starpath's red flags as a warning.
  *
  * The insider's /a link reaches a person by message in real life; here it is read from the
@@ -10,7 +13,7 @@
 import path from "node:path";
 import Database from "better-sqlite3";
 import { expect, type BrowserContext, type Page, test } from "@playwright/test";
-import { E2E_ADMIN_SECRET } from "./env";
+import { E2E_ADMIN_SECRET, E2E_TIMERS } from "./env";
 
 const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } as const;
 const DB_FILE = path.resolve(__dirname, ".data", "e2e.db");
@@ -45,7 +48,7 @@ async function noHorizontalScroll(page: Page) {
   expect(sw, `${page.url()} overflows horizontally`).toBeLessThanOrEqual(cw);
 }
 
-test("manager check: switch, Starpath, insider answers with commission, board shows it", async ({ browser }) => {
+test("manager check: switch, Starpath, insider answers, brief with citations, offer flags", async ({ browser }) => {
   const errors: string[] = [];
   const presenter = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   watchErrors(presenter, "presenter", errors);
@@ -76,12 +79,14 @@ test("manager check: switch, Starpath, insider answers with commission, board sh
   await field.fill("Starpath Talent Group");
   await board.getByRole("button", { name: "Ask their clients" }).click();
   await board.waitForURL(/\/check\/[^/]+$/, { timeout: 30_000 });
+  const createdAt = Date.now();
   const checkId = decodeURIComponent(new URL(board.url()).pathname.split("/").pop()!);
   await expect(board.getByText(/Starpath Talent Group · /)).toBeVisible();
   // Contract evidence chips use the contract label.
   await expect(board.locator('[data-evidence="contract"]').first()).toBeVisible({ timeout: 20_000 });
 
-  // The client insider answers on a phone. Be quick: the e2e stall timer is short.
+  // The client insider answers on a phone, after the e2e stall timer: a manager check's one
+  // route waits for the client instead of stalling.
   const phone = await browser.newContext(PHONE);
   watchErrors(phone, "insider", errors);
   const a = await phone.newPage();
@@ -94,6 +99,9 @@ test("manager check: switch, Starpath, insider answers with commission, board sh
   await a.getByText("Add details (optional)").click();
   await pick("24 months or more");
   await pick("Had to pay to leave");
+  const wait = createdAt + E2E_TIMERS.DEMO_STALL_AFTER_MS + 1_000 - Date.now();
+  if (wait > 0) await a.waitForTimeout(wait);
+  await expect(board.getByText("didn't answer in time")).toHaveCount(0);
   await a.getByRole("button", { name: "Send" }).click();
   await expect(a.getByText(/^Sent\. Thanks, .+!$/)).toBeVisible();
   await expect(a.getByText(/decide whether to sign with Starpath Talent Group/)).toBeVisible();
@@ -104,6 +112,32 @@ test("manager check: switch, Starpath, insider answers with commission, board sh
   await expect(feed.getByText("30%+")).toBeVisible({ timeout: 15_000 });
   await expect(feed.getByText("24 months or more")).toBeVisible();
   await expect(feed.getByText("Had to pay to leave")).toBeVisible();
+
+  // The brief follows the answer (DEMO_BRIEF_SETTLE_MS), with a source on every line.
+  await expect(board.getByRole("heading", { name: "Your brief", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(board.getByRole("status").filter({ hasText: /^Done$/ })).toBeVisible();
+  const points = board.getByRole("list", { name: "Talking points" });
+  const lines = points.getByRole("listitem");
+  await expect(lines.first()).toBeVisible();
+  expect(await lines.count()).toBeGreaterThanOrEqual(2);
+  expect(await points.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(await lines.count());
+  await expect(points).toContainText(/commission/i);
+  await expect(points).toContainText(/upfront fee/i);
+  await expect(board.getByText("didn't answer in time")).toHaveCount(0);
+
+  // Offer check with the sample Starpath pitch.
+  await board.getByRole("button", { name: "Paste an offer" }).click();
+  await board.getByRole("button", { name: "Use the sample pitch" }).click();
+  await expect(board.getByLabel("Paste the offer you got")).toHaveValue(/Starpath Talent Group/);
+  await board.getByRole("button", { name: "Check this offer" }).click();
+  const claims = board.getByRole("list", { name: "Claims in the offer" });
+  await expect(claims.getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
+  const contradicted = claims.getByRole("listitem").filter({ hasText: "Contradicted" });
+  for (const claim of [/upfront fee/i, /24-month exclusive/i, /deals you find yourself/i]) {
+    const row = contradicted.filter({ hasText: claim });
+    await expect(row, `${claim} is not Contradicted`).toHaveCount(1);
+    await expect(row.getByRole("button", { name: /^Source / }).first()).toBeVisible();
+  }
 
   expect(errors, errors.join("\n")).toEqual([]);
   await presenter.close();
