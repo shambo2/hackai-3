@@ -51,7 +51,7 @@ export function validateStart(brand: string, goal: string, kind: CheckTargetKind
 /** The line under the start card. Brand keeps the product description; manager says what a manager check does. */
 export const START_ABOUT: Record<CheckTargetKind, string> = {
   brand: BRAND.description,
-  manager: "Find creators who've worked with a manager, hear how it went, and get cited points before you sign.",
+  manager: "Find creators who've worked with a manager and see what they said, with sources, before you sign.",
 };
 
 export function StartForm({ onKindChange, initialKind = "brand" }: { onKindChange?: (kind: CheckTargetKind) => void; initialKind?: CheckTargetKind } = {}) {

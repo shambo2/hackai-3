@@ -82,10 +82,14 @@ function who(k: number, total: number): string {
   return `${ucFirst(numberWord(k))} of the ${total} clients`;
 }
 
+/** A who()/whoOf() phrase mid-sentence ("all 3 clients", "both clients who answered", "the client"). */
+function lcWho(w: string): string {
+  return w.charAt(0).toLowerCase() + w.slice(1);
+}
+
 /** who() mid-sentence ("all 3 clients", "two of the 3 clients", "the client"). */
 function whoMid(k: number, total: number): string {
-  const w = who(k, total);
-  return w.charAt(0).toLowerCase() + w.slice(1);
+  return lcWho(who(k, total));
 }
 
 /**
@@ -101,22 +105,76 @@ export function latestPerClient(rows: readonly AnswerForLlm[]): AnswerForLlm[] {
   return rows.filter((a) => keep.has(a));
 }
 
+/**
+ * "Of the clients who answered this question" (yes, no or unsure; a skipped field is left out),
+ * the card's denominator (ManagerShare.answered). Sentence start. When everyone answered it is
+ * who(); otherwise the phrase says "who answered" so no line reads "of 3" for a question only
+ * 2 answered. `about` names the question ("about paid deals") when the sentence needs it.
+ */
+function whoOf(k: number, answered: number, total: number, about = ""): string {
+  if (answered >= total) return who(k, total);
+  if (answered <= 1) return `The one client who answered${about}`;
+  if (k >= answered) return answered === 2 ? `Both clients who answered${about}` : `All ${answered} clients who answered${about}`;
+  return `${ucFirst(numberWord(k))} of the ${answered} clients who answered${about}`;
+}
+
+const VOTES = new Set(["yes", "no", "unsure"]);
+
+/** The client answered this yes/no/unsure question (skipped = not answered), as the card counts it. */
+function voted(v: string | null | undefined): boolean {
+  return typeof v === "string" && VOTES.has(v.trim().toLowerCase());
+}
+
 /** Per-stat client counts the brief states (one latest answer per client). */
 export function managerBriefCounts(rows: readonly AnswerForLlm[]): {
   total: number;
+  againAnswered: number;
   againYes: number;
   againNo: number;
+  dealsAnswered: number;
   dealsYes: number;
   dealsNo: number;
+  dealsUnsure: number;
 } {
   const latest = latestPerClient(rows);
   return {
     total: latest.length,
+    againAnswered: latest.filter((a) => voted(a.again)).length,
     againYes: latest.filter((a) => a.again === "yes").length,
     againNo: latest.filter((a) => a.again === "no").length,
+    dealsAnswered: latest.filter((a) => voted(a.dealsCameIn)).length,
     dealsYes: latest.filter((a) => a.dealsCameIn === "yes").length,
     dealsNo: latest.filter((a) => a.dealsCameIn === "no").length,
+    dealsUnsure: latest.filter((a) => a.dealsCameIn === "unsure").length,
   };
+}
+
+/**
+ * What clients said about paid deals, counted out of those who answered it (one sentence, or ""
+ * when nobody did): "Two said no paid deals came in and one was unsure.", "Both clients who
+ * answered about paid deals said they came in."
+ */
+function dealsSentence(yes: number, no: number, unsure: number, total: number): string {
+  const answered = yes + no + unsure;
+  if (answered === 0) return "";
+  const kinds = [yes, no, unsure].filter((k) => k > 0).length;
+  if (kinds === 1) {
+    const k = yes || no || unsure;
+    const be = k === 1 ? "was" : "were";
+    if (answered >= total) {
+      const verb = yes ? "said paid deals came in" : no ? "said no paid deals came in" : `${be} unsure about paid deals`;
+      return `${who(k, total)} ${verb}.`;
+    }
+    const verb = yes ? "said they came in" : no ? "said none came in" : `${be} unsure`;
+    return `${whoOf(k, answered, total, " about paid deals")} ${verb}.`;
+  }
+  const parts = [
+    yes ? `${numberWord(yes)} said paid deals came in` : "",
+    no ? `${numberWord(no)} said ${answered >= total ? "no paid deals came in" : "none came in"}` : "",
+    unsure ? `${numberWord(unsure)} ${unsure === 1 ? "was" : "were"} unsure` : "",
+  ].filter(has);
+  if (answered >= total) return `${ucFirst(list(parts))}.`;
+  return `Of the ${answered} who answered about paid deals, ${list(parts)}.`;
 }
 
 // ------------------------------------------------------------------ parsing labels
@@ -173,7 +231,7 @@ const NOTICE_RE = /(\d+)\s*days?(?:'|’)?\s*notice/i;
 const MONEY_RE = /\$\s?\d[\d,]*/g;
 
 function amounts(texts: string[]): string[] {
-  return uniq(texts.flatMap((t) => t.match(MONEY_RE) ?? []).map((m) => m.replace(/\s/g, "")));
+  return uniq(texts.flatMap((t) => t.match(MONEY_RE) ?? []).map((m) => m.replace(/\s/g, "").replace(/,+$/, "")));
 }
 
 /** Months as "6-12" or "24". */
@@ -185,14 +243,33 @@ function monthRange(rows: AnswerForLlm[]): string {
   return lo === hi ? `${hi}` : `${lo}-${hi}`;
 }
 
-/** How clients could leave, as one plain sentence ("Two of the 3 clients had to pay to leave early, and one could not leave early."). */
-function exitSentence(rows: AnswerForLlm[], total: number): string {
+/**
+ * How clients could leave, as one plain sentence ("Two of the 3 clients had to pay to leave
+ * early, and one could not leave early."), counted out of the clients who gave exit terms.
+ */
+function exitSentence(rows: AnswerForLlm[], answered: number, total: number): string {
   const paid = clientCount(rows.filter((a) => PAID_EXIT_RE.test(a.exitTerms ?? "")));
   const stuck = clientCount(rows.filter((a) => NO_EXIT_RE.test(a.exitTerms ?? "") && !PAID_EXIT_RE.test(a.exitTerms ?? "")));
-  if (paid && stuck) return ` ${who(paid, total)} had to pay to leave early, and ${numberWord(stuck)} could not leave early.`;
-  if (paid) return ` ${who(paid, total)} had to pay to leave early.`;
-  if (stuck) return ` ${who(stuck, total)} could not leave early.`;
+  if (paid && stuck) return ` ${whoOf(paid, answered, total, " about leaving")} had to pay to leave early, and ${numberWord(stuck)} could not leave early.`;
+  if (paid) return ` ${whoOf(paid, answered, total, " about leaving")} had to pay to leave early.`;
+  if (stuck) return ` ${whoOf(stuck, answered, total, " about leaving")} could not leave early.`;
   return "";
+}
+
+/**
+ * Clients with a red flag in their own sources: their latest answer flags it, or a contract they
+ * hold says it (evidence.creatorName = the client's insiderName). Returns the clients' answers
+ * and contracts that show it, so a line's count, amounts and citations all come from the same
+ * clients. Records from creators who are not among the clients are returned apart.
+ */
+function flaggedClients(answers: AnswerForLlm[], evidence: SynthesizeBriefInput["evidence"], re: RegExp) {
+  const keyOf = (name: string | null | undefined) => name?.trim().toLowerCase() || "";
+  const clientKeys = new Set(answers.map(clientKey));
+  const ans = answers.filter((a) => re.test(a.redFlags ?? ""));
+  const ev = evidence.filter((e) => re.test(e.detail) && clientKeys.has(keyOf(e.creatorName)));
+  const others = evidence.filter((e) => re.test(e.detail) && !clientKeys.has(keyOf(e.creatorName)));
+  const count = new Set([...ans.map(clientKey), ...ev.map((e) => keyOf(e.creatorName))]).size;
+  return { ans, ev, others, count };
 }
 
 // ------------------------------------------------------------------ brief
@@ -215,30 +292,43 @@ export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown
 
   // Would clients sign again. Decides the brief's order: when most clients would not, the
   // brief opens with that red flag and never by negotiating. A skipped field is unknown.
-  const votes = answers.filter((a) => has(a.again));
+  // Every yes/no/unsure count is out of the clients who ANSWERED that question (skipped left
+  // out), like the card's "yes of answered": a line never says "of 3" when 2 answered.
+  const votes = answers.filter((a) => voted(a.again));
+  const againN = votes.length;
   const yes = answers.filter((a) => a.again === "yes");
   const no = answers.filter((a) => a.again === "no");
   const unsure = answers.filter((a) => a.again === "unsure");
   const dealsYes = answers.filter((a) => a.dealsCameIn === "yes");
   const dealsNo = answers.filter((a) => a.dealsCameIn === "no");
-  const walkAway = no.length > 0 && no.length * 2 > total;
+  const dealsUnsure = answers.filter((a) => a.dealsCameIn === "unsure");
+  const deals = dealsSentence(dealsYes.length, dealsNo.length, dealsUnsure.length, total);
+  const walkAway = no.length > 0 && no.length * 2 > againN;
 
-  // 1. the strongest red flag first: most clients would not sign again
+  // 1. the strongest red flag first: most clients who answered would not sign again
   if (walkAway) {
-    const lead = yes.length === 0 ? (total <= 1 ? "The client would not sign again" : `None of the ${total} clients would sign again`) : `${who(no.length, total)} would not sign again`;
-    const dealsText = dealsNo.length ? `, and ${numberWord(dealsNo.length)} said no paid deals came in` : "";
-    push("red_flag", `${lead}${dealsText}.`, cites(no, dealsNo));
+    const lead =
+      yes.length === 0
+        ? againN >= total
+          ? total <= 1
+            ? "The client would not sign again"
+            : `None of the ${total} clients would sign again`
+          : againN <= 1
+            ? "The one client who answered would not sign again"
+            : `None of the ${againN} clients who answered would sign again`
+        : `${whoOf(no.length, againN, total)} would not sign again`;
+    push("red_flag", `${lead}.${deals ? ` ${deals}` : ""}`, cites(no, dealsNo, dealsUnsure, dealsYes));
   }
 
-  // 2. red flags from what clients flagged and what contracts say (never from notes)
-  const feeA = answers.filter((a) => FEE_RE.test(a.redFlags ?? ""));
-  const feeE = evidence.filter((e) => FEE_RE.test(e.detail));
-  if (feeA.length || feeE.length) {
-    const amt = amounts([...feeA.map((a) => a.redFlags ?? ""), ...feeE.map((e) => e.detail)]);
-    // "reported", not "paid": the count is clients whose latest answer flags the fee (the card's
-    // red-flag count), while a cited contract may show a fee for a client who did not flag it.
-    const lead = feeA.length ? `${who(clientCount(feeA), total)} reported` : "Contracts show";
-    push("red_flag", `${lead} an upfront fee${amt.length ? ` (${list(amt)})` : ""} before any deal. Do not pay a manager to sign.`, cites(feeA, feeE));
+  // 2. red flags from what clients flagged and what their contracts say (never from notes). The
+  // count is clients whose own answer or contract shows the flag; amounts and citations come
+  // from those same clients' records only, so no amount belongs to a client outside the count.
+  const fee = flaggedClients(answers, evidence, FEE_RE);
+  if (fee.count || fee.others.length) {
+    const ev = fee.count ? fee.ev : fee.others;
+    const amt = amounts([...fee.ans.map((a) => a.redFlags ?? ""), ...ev.map((e) => e.detail)]);
+    const lead = fee.count ? `${who(fee.count, total)} had to pay` : "Contracts show";
+    push("red_flag", `${lead} an upfront fee${amt.length ? ` (${list(amt)})` : ""} before any deal. Do not pay a manager to sign.`, cites(fee.ans, ev));
   }
 
   // 3. the commission, from what clients paid. At or under FAIR_CUT: ask for the band they got.
@@ -251,10 +341,10 @@ export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown
     const k = clientCount(comm);
     const fair = bands.every((b) => b.hi !== null && b.hi <= FAIR_CUT);
     if (fair) {
-      push("ask_for", `Ask for ${paid} in writing, like ${whoMid(k, total)} got.`, cites(comm));
+      push("ask_for", `Ask for ${paid} in writing, like ${lcWho(whoOf(k, k, total))} got.`, cites(comm));
     } else {
       const ask = walkAway ? `If you still talk to them, ask for ${FAIR_CUT}% or less, in writing.` : `Ask for ${FAIR_CUT}% or less, in writing.`;
-      push("ask_for", `${ask} ${who(k, total)} paid ${paid}.`, cites(comm));
+      push("ask_for", `${ask} ${whoOf(k, k, total)} paid ${paid}.`, cites(comm));
     }
   };
   if (!walkAway) commissionLine();
@@ -262,17 +352,19 @@ export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown
   // 4. contract length and exit terms
   const long = answers.filter((a) => (contractMonths(a.contractLength) ?? 0) > LONG_MONTHS || LOCKED_EXIT_RE.test(a.exitTerms ?? ""));
   const fairTerms = answers.filter((a) => !long.includes(a) && contractMonths(a.contractLength) !== null);
+  const lengthN = clientCount(answers.filter((a) => contractMonths(a.contractLength) !== null));
+  const exitN = clientCount(answers.filter((a) => has(a.exitTerms)));
   if (long.length) {
     const longEv = evidence.filter((e) => e.type === "contract" && (contractMonths(e.detail) ?? 0) > LONG_MONTHS);
     const range = monthRange(long);
-    const signed = range ? ` ${who(clientCount(long), total)} signed for ${range} months.` : "";
-    push("avoid", `Avoid a long lock-in.${signed}${exitSentence(long, total)}`, cites(long, longEv));
+    const withLength = long.filter((a) => contractMonths(a.contractLength) !== null);
+    const signed = range ? ` ${whoOf(clientCount(withLength), lengthN, total, " about length")} signed for ${range} months.` : "";
+    push("avoid", `Avoid a long lock-in.${signed}${exitSentence(long, exitN, total)}`, cites(long, longEv));
   }
-  const cutA = answers.filter((a) => CUT_RE.test(a.redFlags ?? ""));
-  const cutE = evidence.filter((e) => CUT_RE.test(e.detail));
-  if (cutA.length || cutE.length) {
-    const lead = cutA.length ? `${who(clientCount(cutA), total)} reported` : "Contracts show";
-    push("avoid", `${lead} a cut of deals they found themselves. Ask that commission apply only to deals the manager brings in.`, cites(cutA, cutE));
+  const cut = flaggedClients(answers, evidence, CUT_RE);
+  if (cut.count || cut.others.length) {
+    const lead = cut.count ? `${who(cut.count, total)} had to give` : "Contracts show";
+    push("avoid", `${lead} a cut of deals they found themselves. Ask that commission apply only to deals the manager brings in.`, cites(cut.ans, cut.count ? cut.ev : cut.others));
   }
   if (walkAway) commissionLine();
   if (fairTerms.length) {
@@ -280,14 +372,17 @@ export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown
     const noticed = fairTerms.some((a) => NOTICE_RE.test(a.exitTerms ?? ""));
     const leave = days.length === 1 ? `you can leave on ${days[0]} days notice` : noticed ? "you can leave with notice" : "with a clear way to leave";
     const range = monthRange(fairTerms);
-    push("ask_for", `Ask for a contract of ${range} months ${leave}, like ${whoMid(clientCount(fairTerms), total)} got.`, cites(fairTerms));
+    push("ask_for", `Ask for a contract of ${range} months ${leave}, like ${lcWho(whoOf(clientCount(fairTerms), lengthN, total, " about length"))} got.`, cites(fairTerms));
   }
 
   // 5. who to talk to before signing (a "contact" line: it is about people, not terms)
   if (votes.length && !walkAway) {
-    if (yes.length * 2 > total) {
-      const dealsText = dealsYes.length ? ` and ${dealsYes.length === yes.length ? "said" : `${numberWord(dealsYes.length)} said`} paid deals came in` : "";
-      push("contact", `${talkFirst(total)} ${who(yes.length, total)} would sign again${dealsText}.`, cites(yes, dealsYes));
+    if (yes.length * 2 > againN) {
+      const lead = `${talkFirst(total)} ${whoOf(yes.length, againN, total)} would sign again`;
+      // Everyone answered both and said yes to both: one sentence, as before.
+      const allYes = yes.length === total && dealsYes.length === total;
+      const text = allYes ? `${lead} and said paid deals came in.` : `${lead}.${deals ? ` ${deals}` : ""}`;
+      push("contact", text, cites(yes, dealsYes, dealsNo, dealsUnsure));
     } else if (no.length === 0) {
       push(
         "contact",
@@ -436,7 +531,10 @@ export function demoCheckManagerOffer(input: CheckOfferInput): unknown {
     const claim = quoteOffer(promiseS, /first month|month one|within \d+\s*(days|weeks)|guarantee\w*/i) ?? promiseS;
     const noDeals = answers.filter((a) => a.dealsCameIn === "no");
     if (noDeals.length) {
-      add(claim, "contradicted", cites(noDeals), `${who(noDeals.length, total)} said no paid deals came in.`);
+      // Out of the clients who answered about paid deals, like the brief and the card.
+      const dealsN = answers.filter((a) => voted(a.dealsCameIn)).length;
+      const reason = dealsN >= total ? `${who(noDeals.length, total)} said no paid deals came in.` : `${whoOf(noDeals.length, dealsN, total, " about paid deals")} said none came in.`;
+      add(claim, "contradicted", cites(noDeals), reason);
     } else {
       add(claim, "unverified", [], "Nothing confirms it. Ask to talk to two clients first.");
     }

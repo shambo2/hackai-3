@@ -20,8 +20,8 @@ export const FIND_MANAGERS_FIXTURE: FindManagersResponse = {
       answerCount: 3,
       commissionPct: 17,
       commissionAnswerIds: bright,
-      signAgain: { yes: 3, total: 3, share: 1, answerIds: bright },
-      dealsCameIn: { yes: 3, total: 3, share: 1, answerIds: bright },
+      signAgain: { yes: 3, total: 3, share: 1, answered: 3, answerIds: bright },
+      dealsCameIn: { yes: 3, total: 3, share: 1, answered: 3, answerIds: bright },
       redFlags: [],
       readiness: {
         text: "Clients like you signed at 3.9K-7.4K followers.",
@@ -56,8 +56,8 @@ export const FIND_MANAGERS_FIXTURE: FindManagersResponse = {
       answerCount: 1,
       commissionPct: 22,
       commissionAnswerIds: ["ans_mgr_harbor_1"],
-      signAgain: { yes: 0, total: 1, share: 0, answerIds: ["ans_mgr_harbor_1"] },
-      dealsCameIn: { yes: 0, total: 0, share: null, answerIds: [] },
+      signAgain: { yes: 0, total: 1, share: 0, answered: 1, answerIds: ["ans_mgr_harbor_1"] },
+      dealsCameIn: { yes: 0, total: 0, share: null, answered: 0, answerIds: [] },
       redFlags: [],
       readiness: {
         text: "One client like you signed at 8.2K followers.",
@@ -78,8 +78,8 @@ export const FIND_MANAGERS_FIXTURE: FindManagersResponse = {
       answerCount: 2,
       commissionPct: 30,
       commissionAnswerIds: star,
-      signAgain: { yes: 0, total: 2, share: 0, answerIds: star },
-      dealsCameIn: { yes: 0, total: 1, share: 0, answerIds: ["ans_mgr_star_1"] },
+      signAgain: { yes: 0, total: 2, share: 0, answered: 2, answerIds: star },
+      dealsCameIn: { yes: 0, total: 1, share: 0, answered: 2, answerIds: star },
       redFlags: [
         {
           kind: "upfront_fee",

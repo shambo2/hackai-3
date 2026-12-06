@@ -38,7 +38,7 @@ describe("schema", () => {
     expect(columns(db, "events")).toEqual(["id", "check_id", "ts", "type", "payload_json"]);
     // F14 (migration 6): hashes only, never a raw email column.
     expect(columns(db, "customers")).toEqual(["creator_id", "email_hash", "first_seen"]);
-    // Offer check domain registration cache (migration 8; survives reset like llm_cache).
+    // Offer check domain registration cache (migration 9; survives reset like llm_cache).
     expect(columns(db, "domain_lookups")).toEqual(["domain", "status", "registered_at", "checked_at"]);
   });
 

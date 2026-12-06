@@ -285,12 +285,26 @@ END;
 `,
   },
   {
+    // Migration 7's trigger only guards INSERT; an UPDATE could repoint a managership at a
+    // brand or agency. Same rule, same message, on UPDATE OF manager_id.
+    version: 8,
+    name: "managerships_kind_on_update",
+    sql: `
+CREATE TRIGGER IF NOT EXISTS trg_managerships_kind_update
+BEFORE UPDATE OF manager_id ON managerships
+WHEN (SELECT kind FROM brands WHERE id = NEW.manager_id) IS NOT 'manager'
+BEGIN
+  SELECT RAISE(ABORT, 'managerships.manager_id must be a brands row with kind manager');
+END;
+`,
+  },
+  {
     // Offer check: public domain registration dates (RDAP), cached 24 h per domain so a
     // rehearsal and the demo don't query again. Like llm_cache it is NOT in TABLES_DROP_ORDER,
     // so reset and `npm run seed` keep it; IF NOT EXISTS makes re-running after a reset a no-op.
     // status: found (registered_at set), none (no record / no registration date), error
     // (timeout or network; short retry window, see src/lib/server/domain-age.ts).
-    version: 8,
+    version: 9,
     name: "domain_lookups",
     sql: `
 CREATE TABLE IF NOT EXISTS domain_lookups (

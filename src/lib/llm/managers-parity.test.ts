@@ -49,6 +49,10 @@ async function expectParity() {
     expect(counts.total, m.name).toBe(m.signAgain.total);
     expect(counts.againYes, m.name).toBe(m.signAgain.yes);
     expect(counts.dealsYes, m.name).toBe(m.dealsCameIn.yes);
+    // The answered denominator: clients who answered the question (yes, no or unsure), skipped left out.
+    expect(counts.againAnswered, m.name).toBe(m.signAgain.answered);
+    expect(counts.dealsAnswered, m.name).toBe(m.dealsCameIn.answered);
+    expect(counts.dealsYes + counts.dealsNo + counts.dealsUnsure, m.name).toBe(counts.dealsAnswered);
   }
   return ms;
 }
@@ -65,15 +69,22 @@ describe("manager brief counts == /managers card counts", () => {
     await expectParity();
     const brief = BriefOutputSchema.parse(demoSynthesizeManagerBrief(briefCounts(SEED_IDS.managerTop).input));
     expect(brief.items.map((i) => i.text)).toContain("Talk to a client before you sign. All 3 clients would sign again and said paid deals came in.");
+    // Starpath seed: every client answered both questions (deals: no, no, unsure).
+    expect(briefCounts(SEED_IDS.managerRisky).counts).toMatchObject({ total: 3, againAnswered: 3, againNo: 3, dealsAnswered: 3, dealsNo: 2, dealsUnsure: 1 });
+    const star = BriefOutputSchema.parse(demoSynthesizeManagerBrief(briefCounts(SEED_IDS.managerRisky).input));
+    expect(star.items[0].text).toBe("None of the 3 clients would sign again. Two said no paid deals came in and one was unsure.");
   });
 
   it("Leah answers again and skips 'paid deals': card 3 of 3 and 2 of 3, and the brief says the same", async () => {
     answerLive(SEED_IDS.managerTop, SEED_IDS.managerHappyClient, { commissionRange: "15-19%", again: "yes" });
     const ms = await expectParity();
     const top = ms.find((m) => m.managerId === SEED_IDS.managerTop)!;
-    expect(top.dealsCameIn).toMatchObject({ yes: 2, total: 3 });
+    expect(top.dealsCameIn).toMatchObject({ yes: 2, total: 3, answered: 2 });
     const brief = BriefOutputSchema.parse(demoSynthesizeManagerBrief(briefCounts(SEED_IDS.managerTop).input));
-    expect(brief.items.map((i) => i.text)).toContain("Talk to a client before you sign. All 3 clients would sign again and two said paid deals came in.");
+    // Card: "2 of 2 got paid deals". The brief never says "of 3" for a question 2 answered.
+    expect(brief.items.map((i) => i.text)).toContain(
+      "Talk to a client before you sign. All 3 clients would sign again. Both clients who answered about paid deals said they came in.",
+    );
   });
 
   it("the manager brief input holds only each client's latest answer, so an older one is never a source", () => {
@@ -101,9 +112,12 @@ describe("manager brief counts == /managers card counts", () => {
     answerLive(SEED_IDS.managerRisky, SEED_IDS.managerRiskyClient, { commissionRange: "30% or more" });
     await expectParity();
     const { input, counts } = briefCounts(SEED_IDS.managerRisky);
-    expect(counts).toMatchObject({ total: 3, againYes: 0, againNo: 2, dealsYes: 0, dealsNo: 1 });
+    expect(counts).toMatchObject({ total: 3, againAnswered: 2, againYes: 0, againNo: 2, dealsAnswered: 2, dealsYes: 0, dealsNo: 1, dealsUnsure: 1 });
     const brief = BriefOutputSchema.parse(demoSynthesizeManagerBrief(input));
-    expect(brief.items[0]).toMatchObject({ kind: "red_flag", text: "None of the 3 clients would sign again, and one said no paid deals came in." });
+    expect(brief.items[0]).toMatchObject({
+      kind: "red_flag",
+      text: "None of the 2 clients who answered would sign again. Of the 2 who answered about paid deals, one said none came in and one was unsure.",
+    });
   });
 
   it("no fixture line hard-codes Starpath's average cut", () => {

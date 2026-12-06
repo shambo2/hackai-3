@@ -12,7 +12,7 @@
 // domain. Redirects (rdap.org -> the registry's RDAP server) are followed by hand, https only,
 // never to an IP literal or localhost, at most 2 hops.
 //
-// Results are cached per domain in SQLite (domain_lookups, migration 8): found / none for
+// Results are cached per domain in SQLite (domain_lookups, migration 9): found / none for
 // 24 h, error for 10 min, so a rehearsal and the demo don't query again.
 import { createHash } from "node:crypto";
 import { domainToASCII } from "node:url";
