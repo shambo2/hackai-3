@@ -25,6 +25,19 @@ param(
 . "$PSScriptRoot\_common.ps1"
 Set-Location $script:RepoRoot
 
+# Count ok calls and the total. Uses warm-cli's summary line "[llm:warm] N/M ok, ..." and
+# falls back to counting the per-call lines if the summary is missing.
+function Get-WarmCount {
+  param([object[]]$Lines)
+  $summary = @($Lines | Where-Object { "$_" -match '^\[llm:warm\] \d+/\d+ ok' } | Select-Object -Last 1)
+  if ($summary.Count -eq 1 -and "$($summary[0])" -match '^\[llm:warm\] (\d+)/(\d+) ok') {
+    return @{ Ok = [int]$Matches[1]; Total = [int]$Matches[2] }
+  }
+  $ok = @($Lines | Where-Object { "$_" -match '^\[llm:warm\] .+: ok' }).Count
+  $all = @($Lines | Where-Object { "$_" -match '^\[llm:warm\] .+: (ok|error)' }).Count
+  return @{ Ok = $ok; Total = $all }
+}
+
 if ($FromServer) {
   $secret = Get-AdminSecret
   if (-not $secret) { Write-Status FAIL 'ADMIN_SECRET not found (.env.local)'; exit 1 }
@@ -62,9 +75,11 @@ $sw = [Diagnostics.Stopwatch]::StartNew()
 # stdout only (warm-cli prints its per-call results there); errors still show on the console.
 & npm @npmArgs | Tee-Object -Variable warmLines | Out-Host
 $code = $LASTEXITCODE
-$okCount = @($warmLines | Where-Object { "$_" -match '^\[llm:warm\] .+: ok' }).Count
-$total = @($warmLines | Where-Object { "$_" -match '^\[llm:warm\] .+: (ok|error)' }).Count
-Write-Host ("{0} ok of {1} calls (expect 12 ok)" -f $okCount, $total)
+$counts = Get-WarmCount -Lines $warmLines
+$okCount = $counts.Ok
+$total = $counts.Total
+Write-Host ("{0} ok of {1} calls (demo DB today: 31 = 12 Lumen + 19 managers)" -f $okCount, $total)
 if ($code -ne 0) { Write-Status FAIL ("llm:warm failed (exit $code) after {0:N0} s; see the lines above" -f $sw.Elapsed.TotalSeconds); exit $code }
-if ($okCount -lt 12) { Write-Status WARN "only $okCount ok (expected 12): some steps will fall back to (demo)" }
+if ($total -eq 0) { Write-Status WARN 'llm:warm reported no calls: check the lines above' }
+elseif ($okCount -lt $total) { Write-Status WARN "only $okCount of $total ok: some steps will fall back to (demo)" }
 Write-Status PASS ("cache warmed in {0:N0} s" -f $sw.Elapsed.TotalSeconds)
