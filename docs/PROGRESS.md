@@ -130,3 +130,11 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 ## Process: gate tiers + worktree setup (branch fix/worktree-setup, small fix)
 - User chose lighter gates for small fixes. Rules in CLAUDE.md "Gate tiers"; merge review round 1 REQUEST_CHANGES (loopholes for seed/demo scripts/build config/graph, "before every merge" wording, script could reinstall node_modules in the main checkout): fixed in this commit.
 - 25d4b25 (per-port e2e via next.config distDir) reverted in 722ff70: no build-config change before the demo; one e2e runner per worktree stays the rule.
+
+## Citation fix (branch fix/brief-cites-live-answers, Full tier: visible Lumen brief change)
+- User chose "option 1": code adds an answer id when the line states the same figure (`src/lib/llm/cite-support.ts`). No re-warm, cache keys unchanged.
+- qa PASS@9c3727e (676 tests, build; e2e 9/9, 8/9, 9/9, the failure was the judge-names flake) and final PASS@b5ab09a (e2e x3 27/27 after #11).
+- ui PASS@9c3727e (minor: on /brief at 375, marks can wrap to their own line; backlog).
+- merge-reviewer round 1 REQUEST_CHANGES (tier: needed ui + overseer); overseer GREEN@b5ab09a (60cf415).
+- Merged to main tonight: #10 gate tiers + worktree setup script, #11 join test flake (test waited for the hidden streamed field; product kept typed text in 25/25 throttled runs).
+- After merge: demo-ops re-saves golden so /admin Replay shows Judge B as source 1.
