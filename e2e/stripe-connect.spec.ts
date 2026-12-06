@@ -124,7 +124,7 @@ test("Stripe section: hidden without a test key; mocked result and error read pl
   await expect(button).toBeVisible();
   await button.click();
   await expect(page.getByText("3 invoices to Lumen Skincare, paid 41 days late on average.")).toBeVisible();
-  await expect(page.getByText("2 invoices to Kettle & Crumb, 1 of 2 paid late, 3 days late.")).toBeVisible();
+  await expect(page.getByText("2 invoices to Kettle & Crumb, 1 of 2 paid late, by 3 days.")).toBeVisible();
   await expect(page.getByText("1 invoice to Pixelpine Audio, 1 unpaid.")).toBeVisible();
   await expect(page.getByText("41 days late", { exact: true })).toBeVisible();
   await expect(page.getByText("1 past due")).toBeVisible();

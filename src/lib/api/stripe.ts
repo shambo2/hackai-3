@@ -16,6 +16,12 @@ export const STRIPE_PATHS = {
   status: "/api/connect/stripe/status",
 } as const;
 
+/** Imports one server process accepts (defence in depth behind the presenter gate). Resets only on restart. */
+export const STRIPE_IMPORTS_PER_PROCESS = 30;
+
+/** Shown when the per-process import limit is reached. The counter only resets on a restart. */
+export const STRIPE_LIMIT_MESSAGE = `Import limit reached for this server run (${STRIPE_IMPORTS_PER_PROCESS}). Restart the server to read again.`;
+
 /** Most invoices one import reads (3 pages of 100). */
 export const STRIPE_INVOICE_CAP = 300;
 

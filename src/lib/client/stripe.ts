@@ -2,7 +2,7 @@
  * Stripe invoices on /connect: client helpers and wording. The key never reaches the browser;
  * these calls only see per-brand counts and an average number of days late.
  */
-import { STRIPE_INVOICE_CAP, STRIPE_PATHS, type StripeBrandInvoices, type StripeImportResponse, type StripeStatusResponse } from "@/lib/api/stripe";
+import { STRIPE_INVOICE_CAP, STRIPE_LIMIT_MESSAGE, STRIPE_PATHS, type StripeBrandInvoices, type StripeImportResponse, type StripeStatusResponse } from "@/lib/api/stripe";
 import { USE_FIXTURE, isApiError, plainError, requestJson } from "./api";
 
 /** Up to 3 Stripe pages, each with its own server-side timeout. */
@@ -29,7 +29,7 @@ export function stripeErrorMessage(e: unknown): string {
     case "conflict":
       return "An import is already running. Wait a moment.";
     case "rate_limited":
-      return "Too many imports. Try again later.";
+      return STRIPE_LIMIT_MESSAGE;
     default:
       return plainError(e);
   }
@@ -48,7 +48,7 @@ export function brandLine(b: Row): string {
   else {
     if (b.paidLate === 0) parts.push(b.paid === b.invoices ? "paid on time" : `${b.paid} paid on time`);
     else if (b.paidLate === b.paid) parts.push(b.paidLate === 1 ? `paid ${days} late` : `paid ${days} late on average`);
-    else parts.push(`${b.paidLate} of ${b.paid} paid late, ${days} late${b.paidLate === 1 ? "" : " on average"}`);
+    else parts.push(`${b.paidLate} of ${b.paid} paid late, by ${days}${b.paidLate === 1 ? "" : " on average"}`);
     if (b.unpaid > 0) parts.push(`${b.unpaid} unpaid`);
   }
   return `${head}, ${parts.join(", ")}.`;
@@ -71,12 +71,12 @@ export function stripeHeadline(r: Pick<StripeImportResponse, "brands" | "scanned
   return `${count(r.brands.length, "brand")} found in your invoices`;
 }
 
-/** "Read 12 invoices · 3 to other customers · 1 draft or void skipped · stopped at 300"; null when nothing was read. */
+/** "Read 12 invoices · 3 to other customers · 1 draft or void skipped · stopped at 300" (or "stopped early to save time" when the time/request budget ended the read); null when nothing was read. */
 export function stripeSummary(r: Pick<StripeImportResponse, "scanned" | "skipped" | "unmatchedInvoices" | "capped">): string | null {
   if (r.scanned === 0) return null;
   const parts = [`Read ${count(r.scanned, "invoice")}`];
   if (r.unmatchedInvoices) parts.push(`${r.unmatchedInvoices} to other customers`);
   if (r.skipped) parts.push(`${r.skipped} draft or void skipped`);
-  if (r.capped) parts.push(`stopped at ${STRIPE_INVOICE_CAP}`);
+  if (r.capped) parts.push(r.scanned >= STRIPE_INVOICE_CAP ? `stopped at ${STRIPE_INVOICE_CAP}` : "stopped early to save time");
   return parts.join(" · ");
 }

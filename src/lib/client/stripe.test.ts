@@ -11,9 +11,9 @@ describe("Stripe wording on /connect", () => {
     );
     expect(brandLine(row({ invoices: 1, paid: 1, paidLate: 1, lateAvgDays: 3 }))).toBe("1 invoice to X, paid 3 days late.");
     expect(brandLine(row({ invoices: 1, paid: 1 }))).toBe("1 invoice to X, paid on time.");
-    expect(brandLine(row({ paid: 2, paidLate: 1, lateAvgDays: 3 }))).toBe("2 invoices to X, 1 of 2 paid late, 3 days late.");
+    expect(brandLine(row({ paid: 2, paidLate: 1, lateAvgDays: 3 }))).toBe("2 invoices to X, 1 of 2 paid late, by 3 days.");
     expect(brandLine(row({ invoices: 4, paid: 3, paidLate: 2, lateAvgDays: 10, unpaid: 1 }))).toBe(
-      "4 invoices to X, 2 of 3 paid late, 10 days late on average, 1 unpaid.",
+      "4 invoices to X, 2 of 3 paid late, by 10 days on average, 1 unpaid.",
     );
     expect(brandLine(row({ invoices: 3, paid: 2, unpaid: 1 }))).toBe("3 invoices to X, 2 paid on time, 1 unpaid.");
     expect(brandLine(row({ invoices: 1, paid: 0, unpaid: 1 }))).toBe("1 invoice to X, 1 unpaid.");
@@ -36,12 +36,15 @@ describe("Stripe wording on /connect", () => {
     expect(stripeSummary({ scanned: 12, skipped: 1, unmatchedInvoices: 3, capped: false })).toBe("Read 12 invoices · 3 to other customers · 1 draft or void skipped");
     expect(stripeSummary({ scanned: 300, skipped: 0, unmatchedInvoices: 0, capped: true })).toBe("Read 300 invoices · stopped at 300");
     expect(stripeSummary({ scanned: 0, skipped: 0, unmatchedInvoices: 0, capped: false })).toBeNull();
+    // Budget (time or requests) ended the read below the cap: not "stopped at 300".
+    expect(stripeSummary({ scanned: 120, skipped: 0, unmatchedInvoices: 0, capped: true })).toBe("Read 120 invoices · stopped early to save time");
+    expect(stripeSummary({ scanned: 299, skipped: 0, unmatchedInvoices: 0, capped: true })).not.toContain("stopped at");
   });
 
   it("errors in plain words, no em dashes", () => {
     expect(stripeErrorMessage(new ApiRequestError("unauthorized", "x", 401))).toBe("Unlock in /admin first.");
     expect(stripeErrorMessage(new ApiRequestError("unavailable", "x", 503))).toBe("Stripe didn't answer. Check the test key and try again.");
-    expect(stripeErrorMessage(new ApiRequestError("rate_limited", "x", 429))).toBe("Too many imports. Try again later.");
+    expect(stripeErrorMessage(new ApiRequestError("rate_limited", "x", 429))).toBe("Import limit reached for this server run (30). Restart the server to read again.");
     for (const code of ["conflict", "rate_limited"] as const) expect(stripeErrorMessage(new ApiRequestError(code, "x", 409))).not.toMatch(/—/);
   });
 });

@@ -6,7 +6,7 @@ import { StripeImportResponseSchema, StripeStatusResponseSchema, type StripeImpo
 import { DEMO_NOW, SEED_IDS } from "@/lib/db/seed-data";
 import { createCheck } from "@/lib/server/create-check";
 import { listRoutesForCheck } from "@/lib/db";
-import { resetStripeImportLimitsForTests, STRIPE_STATE_KEY } from "@/lib/server/stripe-import";
+import { lastStripeImport, resetStripeImportLimitsForTests, STRIPE_STATE_KEY } from "@/lib/server/stripe-import";
 import { insiderContext } from "@/lib/server/views";
 import { POST as stripeImport } from "../connect/stripe/import/route";
 import { GET as stripeStatus } from "../connect/stripe/status/route";
@@ -182,6 +182,28 @@ describe("import", () => {
     expect((await adminReset(postReq("/api/admin/reset", {}, adminHeaders))).status).toBe(200);
     s = StripeStatusResponseSchema.parse(await body(await stripeStatus(getReq("/api/connect/stripe/status", presenter))));
     expect(s.last).toBeNull();
+  });
+
+  it("a stored row in the old shape (no lateAvgDays) reads as no import", async () => {
+    mockStripe();
+    await stripeImport(postReq("/api/connect/stripe/import", {}, presenter));
+    const current = JSON.parse(storedRow()!.value) as StripeImportResponse;
+    expect(lastStripeImport(env.db)).not.toBeNull();
+    const oldShape = {
+      ...current,
+      brands: current.brands.map((b) => {
+        const rest: Partial<typeof b> = { ...b };
+        delete rest.lateAvgDays;
+        return rest;
+      }),
+    };
+    env.db.prepare("UPDATE app_state SET value = ? WHERE key = ?").run(JSON.stringify(oldShape), STRIPE_STATE_KEY);
+    expect(lastStripeImport(env.db)).toBeNull();
+    const s = StripeStatusResponseSchema.parse(await body(await stripeStatus(getReq("/api/connect/stripe/status", presenter))));
+    expect(s).toEqual({ configured: true, last: null });
+    // Unreadable JSON is also no import, not a crash.
+    env.db.prepare("UPDATE app_state SET value = ? WHERE key = ?").run("{not json", STRIPE_STATE_KEY);
+    expect(lastStripeImport(env.db)).toBeNull();
   });
 
   it("follows pages and stops at 300 invoices", async () => {

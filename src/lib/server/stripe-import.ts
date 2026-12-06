@@ -3,7 +3,7 @@
 // per-brand aggregates in app_state (key STRIPE_STATE_KEY). Nothing here touches evidence,
 // ties, checks or the LLM inputs, so insider scoring and the Lumen board cannot change.
 // app_state is wiped by `npm run seed` and /admin reset, so a reset clears the import too.
-import { StripeImportResponseSchema, type StripeImportResponse } from "@/lib/api/stripe";
+import { STRIPE_IMPORTS_PER_PROCESS, STRIPE_LIMIT_MESSAGE, StripeImportResponseSchema, type StripeImportResponse } from "@/lib/api/stripe";
 import type { Db } from "@/lib/db/open";
 import { getAppState, listBrands, setAppState } from "@/lib/db/queries";
 import { fetchStripeInvoices, StripeFetchError, summarizeInvoices, type FetchLike } from "@/lib/sources/stripe/invoices";
@@ -12,8 +12,7 @@ import { ApiFailure } from "./errors";
 
 export const STRIPE_STATE_KEY = "stripe_invoices";
 
-/** Imports one server process accepts (defence in depth behind the presenter gate). */
-export const STRIPE_IMPORTS_PER_PROCESS = 30;
+export { STRIPE_IMPORTS_PER_PROCESS };
 
 const g = globalThis as unknown as { __stripeImport?: { busy: boolean; count: number } };
 const state = () => (g.__stripeImport ??= { busy: false, count: 0 });
@@ -34,7 +33,7 @@ export async function importStripeInvoices(db: Db, opts: { fetch?: FetchLike; no
   if (!key) throw new ApiFailure("unavailable", STRIPE_NOT_SET_UP);
   const s = state();
   if (s.busy) throw new ApiFailure("conflict", "A Stripe import is already running.");
-  if (s.count >= STRIPE_IMPORTS_PER_PROCESS) throw new ApiFailure("rate_limited", "Too many Stripe imports. Try again later.");
+  if (s.count >= STRIPE_IMPORTS_PER_PROCESS) throw new ApiFailure("rate_limited", STRIPE_LIMIT_MESSAGE);
   s.busy = true;
   s.count += 1;
   try {
