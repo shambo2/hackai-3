@@ -71,7 +71,8 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
 
   if (!open) {
     return (
-      <Button variant="secondary" iconStart="shield" onClick={() => setOpen(true)}>
+      // A quiet secondary step: the board's one primary action is Share brief.
+      <Button variant="ghost" iconStart="shield" onClick={() => setOpen(true)}>
         Paste an offer
       </Button>
     );

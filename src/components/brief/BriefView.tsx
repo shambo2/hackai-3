@@ -116,11 +116,11 @@ export function BriefView({ checkId }: { checkId: string }) {
       </header>
 
       {/* One glass sheet holds the whole brief; its parts are set apart by space, not by boxes. */}
-      <Card tone="glass" padding="lg" className="flex flex-col gap-12">
+      <Card tone="glass" padding="lg" className="flex flex-col gap-12 max-sm:px-4">
       <section aria-labelledby="points-h" className="flex flex-col gap-3">
         <SectionHeader id="points-h" title="Talking points" description={d.brief.ready ? "Every line cites an answer or a record. Tap a number to see it." : "Still being written. This page updates by itself."} />
         <div aria-live="polite">
-          <BriefList brief={d.brief} anchors={anchors} animate={false} sources={index ?? undefined} />
+          <BriefList brief={d.brief} anchors={anchors} animate={false} sources={index ?? undefined} removed="fold" />
         </div>
       </section>
 

@@ -29,6 +29,16 @@ describe("AiStrip", () => {
     expect(out).toContain("Read brand");
   });
 
+  it("gives the dropped step one colour class: red, never muted grey too", () => {
+    const buttons = [...out.matchAll(/<button[^>]*class="([^"]*)"[^>]*>/g)].map((m) => m[1]);
+    const dropped = buttons.find((c) => c.includes("text-danger"))!;
+    expect(dropped).toBeDefined();
+    expect(dropped).not.toContain("text-ink-muted");
+    expect(dropped).not.toContain("text-ink ");
+    // The other steps stay muted.
+    expect(buttons.filter((c) => c.includes("text-ink-muted")).length).toBe(2);
+  });
+
   it("says Starting… before any step", () => {
     expect(renderToStaticMarkup(h(AiStrip, { steps: [] }))).toContain("Starting…");
   });

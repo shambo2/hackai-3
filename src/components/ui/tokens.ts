@@ -1,6 +1,6 @@
 /**
  * Design tokens for code that cannot read CSS variables cheaply
- * (react-force-graph-2d canvas, Web Animations API). Mirrors
+ * (the SVG route map, Web Animations API). Mirrors
  * src/app/globals.css; tokens.test.ts keeps the hex values in sync.
  * Spec: docs/DESIGN.md.
  */
@@ -248,9 +248,9 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * Graph styling for react-force-graph-2d on the board. Sizes are in
- * screen pixels at zoom 1; divide by globalScale inside nodeCanvasObject
- * to keep labels a constant on-screen size.
+ * Graph styling for the board's SVG route map (src/components/board/GraphMap.tsx).
+ * Sizes are screen pixels. Some fields (fit, node radius, leader lines) date from
+ * the earlier force-layout canvas and are no longer read by the map.
  */
 export const graph = {
   background: board.bg,

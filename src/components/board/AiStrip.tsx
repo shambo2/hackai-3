@@ -19,12 +19,15 @@ import {
 } from "@floating-ui/react";
 import { Icon, cn } from "@/components/ui";
 import type { AiStep } from "@/lib/api/contracts";
+import { RemovedLines } from "@/components/brief/BriefList";
 import { AI_SOURCE_DETAIL, aiStepLabel, isDemoOnly, orderedSteps, showsStepDemoTag } from "@/lib/client/ai-steps";
 
 /**
- * "What the AI did": one compact row under the board header, in pipeline order. Each step is a
- * few plain words ("Matched 3 invoices"); its card holds the model's reasons and, honestly, where
- * the output came from (live, cached, demo or plain code).
+ * "What the AI did": one line of plain small text under the board's title, in pipeline order.
+ * Each step is a few plain words ("Matched 3 invoices"); its card holds the model's reasons and,
+ * honestly, where the output came from (live, cached, demo or plain code). The grounding step
+ * ("Dropped 1 line with no source") is the one red item: its card shows the struck-through lines,
+ * labelled "removed: no source", so the brief itself stays clean and the check stays in view.
  *
  * The card is a real popover (Floating UI, same model as CitationMark): tap or click toggles it,
  * keyboard focus opens it, mouse hover previews it, Escape or a tap outside closes it. It is
@@ -41,7 +44,7 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
     // Never wraps from 640 px up: below 1400 px the labels shorten; anything still too long is clipped
     // on the board (lg+) and swipes sideways on a tablet. On a phone (< 640 px) whole steps wrap onto
     // more lines, so no label is cut ("Matched 6 r…").
-    <section aria-labelledby="ai-h" className="glass relative flex min-h-11 w-fit max-w-full shrink-0 flex-nowrap items-center gap-2 rounded-full pr-2 pl-4 max-[1399px]:gap-1.5 max-[1399px]:pl-3 max-sm:flex-wrap max-sm:rounded-lg max-sm:py-1">
+    <section aria-labelledby="ai-h" className="relative flex min-h-9 w-fit max-w-full shrink-0 flex-nowrap items-center gap-2 max-[1399px]:gap-1.5 max-sm:flex-wrap">
       {/* Honesty: when every step is a demo template, the label itself says so ("AI (demo):"). Cached and live stay in the cards. */}
       <h2 id="ai-h" className="shrink-0 whitespace-nowrap text-caption font-semibold text-ink-subtle">
         AI{demoOnly ? " (demo)" : ""}<span aria-hidden>:</span>
@@ -51,7 +54,11 @@ export function AiStrip({ steps }: { steps: readonly AiStep[] }) {
         <ol className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden text-caption max-[1399px]:gap-0.5 max-lg:overflow-x-auto max-lg:[scrollbar-width:none] max-sm:flex-wrap max-sm:overflow-visible" aria-live="polite">
           {ordered.map((s, i) => (
             <li key={s.step} className="flex shrink-0 items-center gap-1 whitespace-nowrap max-[1399px]:gap-0.5">
-              {i > 0 ? <Icon name="arrowRight" className="shrink-0 text-ink-subtle" aria-hidden /> : null}
+              {i > 0 ? (
+                <span className="px-0.5 text-ink-subtle" aria-hidden>
+                  ·
+                </span>
+              ) : null}
               <AiStepButton step={s} open={openId === s.id} onOpenChange={(next) => setOpenId((id) => (next ? s.id : id === s.id ? null : id))} />
               {showsStepDemoTag(s, ordered) ? <span className="text-caption text-ink-subtle">(demo)</span> : null}
             </li>
@@ -128,6 +135,7 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
   const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, click, dismiss, role]);
 
   const full = aiStepLabel(step);
+  const dropped = step.step === "grounding" && step.details.length > 0;
   // 1280 x 720 keeps a short form for long labels, but "Drafted 4 lines" fits (about 40 px spare), so it stays whole.
   const short = step.step === "synthesizeBrief" ? full : aiStepLabel(step, true);
 
@@ -138,11 +146,16 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
         type="button"
         data-state={open ? "open" : "closed"}
         className={cn(
-          "inline-flex min-h-8 items-center rounded-full px-1.5 font-semibold text-ink underline decoration-[color-mix(in_oklab,var(--ink)_30%,transparent)] decoration-dotted underline-offset-4 transition-colors hover:bg-[color-mix(in_oklab,var(--ink)_8%,transparent)] hover:decoration-current max-[1399px]:px-1",
-          "data-[state=open]:bg-[color-mix(in_oklab,var(--ink)_10%,transparent)] data-[state=open]:decoration-current",
+          // Plain small text, not a link row: underline only on hover and while open.
+          "relative inline-flex min-h-8 items-center gap-1.5 rounded-full px-1.5 decoration-current underline-offset-4 transition-colors hover:underline max-[1399px]:px-1 data-[state=open]:underline",
+          // One colour class only (both would let the cascade pick): the dropped step stays red in every state.
+          dropped ? "font-semibold text-danger" : "font-medium text-ink-muted hover:text-ink data-[state=open]:text-ink",
+          // Hit area: at least 44 px tall on touch.
+          "after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']",
         )}
         {...getReferenceProps()}
       >
+        {dropped ? <Icon name="shield" className="shrink-0" /> : null}
         {short === full ? (
           full
         ) : (
@@ -181,11 +194,15 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
                   </button>
                 </div>
                 <p className="mt-1 text-micro text-ink-subtle">{AI_SOURCE_DETAIL[step.source]}</p>
-                {step.details.length ? (
+                {dropped ? (
+                  <div className="mt-3">
+                    <RemovedLines lines={step.details} />
+                  </div>
+                ) : step.details.length ? (
                   <ul className="mt-2 flex flex-col gap-2">
                     {step.details.map((d, i) => (
                       <li key={i} className="text-caption text-pretty">
-                        <span className={cn("text-ink", step.step === "grounding" && "line-through decoration-danger")}>{d.text}</span>
+                        <span className="text-ink">{d.text}</span>
                         {d.reason ? <span className="block text-ink-muted">{d.reason}</span> : null}
                       </li>
                     ))}

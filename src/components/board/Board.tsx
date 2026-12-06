@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import {
   Button,
-  Disclosure,
   EmptyState,
   ErrorState,
   Icon,
@@ -14,7 +13,6 @@ import {
   Skeleton,
   SkeletonText,
   SHORT_BOARD_QUERY,
-  StatusPill,
   Theme,
   buttonClasses,
   cn,
@@ -32,6 +30,7 @@ import { boardNewsEntries } from "@/lib/client/news";
 import { BriefList, FlagList } from "@/components/brief/BriefList";
 import { NewsFeed } from "./FeedPanel";
 import { GraphMapLazy } from "./GraphMapLazy";
+import { MapLegend } from "./MapLegend";
 import { AiStrip } from "./AiStrip";
 import { OfferBox } from "./OfferBox";
 import { noAnswersYet, offerCheckingLine } from "@/lib/client/kind-copy";
@@ -54,30 +53,34 @@ const liveLabel: Record<ConnState, string> = {
 
 /**
  * Board layout (lg+): the page never scrolls and no panel shows a scrollbar.
- * Content first: the map sits straight on the ambient field (no box), and ONE frosted glass sheet
- * on the right holds everything you read. Inside the sheet, groups are set apart by space and a
- * quiet label, never by boxes inside boxes.
- * - Before any news: map 7/12 on the left, the sheet (warm paths and why) on the right.
- * - Once news arrives: the map shrinks to 5/12 with the paths listed under it; the sheet (7/12)
- *   is one news column, newest first (brief, offer check, then answers and reroutes).
- * - When the brief is ready the paths step aside and the map takes the left column.
- * The news column is newest-first, so anything that runs past the bottom is old news; it
- * dissolves under the sheet's bottom edge instead of being cut.
+ * Two parts side by side: the route map straight on the ambient field (no box), and ONE frosted
+ * glass sheet holding everything you read. Space follows the moment:
+ * - Until the brief is ready the map is the story: it takes about 60 % of the width, and the
+ *   sheet beside it lists the warm paths, then the news (brief being written, offer check,
+ *   answers and reroutes), newest first.
+ * - Once the brief is ready the brief is the story: the sheet takes about 60 %, the map steps
+ *   back to a calmer side view with more room around it. The widths glide (instant under
+ *   reduced motion).
+ * Inside the sheet, groups are set apart by space and a quiet label, never boxes inside boxes.
+ * Anything that runs past the bottom is old news; it dissolves under the sheet's bottom edge.
  */
-const GRID = "grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] min-[1680px]:gap-8";
+const STAGE = "flex min-h-0 flex-1 flex-col gap-6 lg:flex-row min-[1680px]:gap-10";
+/** The map column: its flex-basis is what changes between the moments (see LiveBoard). */
+const MAP_COL =
+  "relative flex h-80 min-h-0 min-w-0 shrink-0 flex-col lg:h-auto motion-safe:transition-[flex-basis,padding] motion-safe:duration-[var(--dur-slow)] motion-safe:ease-[var(--ease-standard)]";
 /** An offer the stream shows with no flags reads "Nothing to check" only after this long. */
 const OFFER_QUIET_MS = 30_000;
 /** The stall headline ("Noor didn't answer, trying another path") stays up at least this long. */
 const STALL_HOLD_MS = 4_500;
 /**
- * The glass sheet: the one large blurred surface (plus the header capsules), never over the map canvas.
+ * The glass sheet: the one large blurred surface, never over the map.
  * It hugs its content (lg:self-start) up to the full row, so a quiet moment is a small slab, not a big empty one.
  * [--tint:7%]: pills and chips on the glass use a lighter tint so their labels keep 6.2:1 over the field's lights.
  */
-const SHEET = "glass motion-sheet relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl [--tint:7%] lg:max-h-full lg:self-start";
+const SHEET = "glass motion-sheet relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl [--tint:7%] lg:max-h-full lg:self-start";
 /** Hidden-scrollbar column inside the sheet: wheel and focus still reach old items, nothing looks scrollable. */
 const NEWS_COL =
-  "flex min-h-0 min-w-0 flex-1 flex-col gap-7 p-5 [--edge-fade:32px] lg:overflow-y-auto lg:scroll-edge lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden min-[1680px]:gap-8 min-[1680px]:p-7";
+  "flex min-h-0 min-w-0 flex-1 flex-col gap-8 p-6 [--edge-fade:32px] lg:overflow-y-auto lg:scroll-edge lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden min-[1680px]:gap-10 min-[1680px]:p-8";
 
 export function Board({ checkId }: { checkId: string }) {
   const state = useBoardStream(checkId);
@@ -132,18 +135,27 @@ function BoardShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Fixed height: context line, one-line headline, one-line subline. The map below never moves. */
-/** `tight`: below 800 px tall at the close, a smaller headline and the subline only for screen readers. */
-function Header({ context, headline, subline, aside, tight = false, quiet = false }: { context: React.ReactNode; headline: React.ReactNode; subline: React.ReactNode; aside: React.ReactNode; tight?: boolean; quiet?: boolean }) {
+/**
+ * Title, one plain subtitle (who and what, then what happens next), and the AI strip as small
+ * text. Fixed height, so the map below never moves.
+ */
+function Header({ context, headline, subline, strip, aside }: { context: React.ReactNode; headline: React.ReactNode; subline: React.ReactNode; strip: React.ReactNode; aside: React.ReactNode }) {
   return (
-    <header className="flex shrink-0 flex-col-reverse items-start justify-between gap-x-6 gap-y-3 lg:flex-row">
-      <div className="min-w-0 flex-1">
-        <p className="text-caption font-medium text-ink-subtle lg:truncate">{context}</p>
-        <h1 className={cn("mt-0.5 text-display font-semibold leading-tight tracking-[-0.03em] text-ink text-balance lg:line-clamp-1", tight && "[@media(max-height:799px)]:text-title")}>{headline}</h1>
-        <p className={cn("mt-1 text-body text-ink-muted text-pretty lg:line-clamp-1", (tight || quiet) && "lg:sr-only")}>{subline}</p>
+    <header className="flex shrink-0 flex-col gap-2">
+      <div className="flex flex-col-reverse items-start justify-between gap-x-8 gap-y-3 lg:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <h1 className="text-title font-semibold leading-tight tracking-[-0.02em] text-ink text-balance lg:line-clamp-1">{headline}</h1>
+          <p className="text-body text-ink-muted text-pretty lg:line-clamp-1">
+            <span className="font-medium text-ink">{context}</span>
+            <span aria-hidden> · </span>
+            {subline}
+          </p>
+        </div>
+        {/* min-h-11: the Done + Share brief pair is as tall as the live capsule, so the title never shifts at the close. */}
+        <div className="flex min-h-11 shrink-0 items-center gap-3">{aside}</div>
       </div>
-      {/* min-h-11: the Done + Share brief pair is as tall as the live capsule, so the headline never shifts at the close. */}
-      <div className="flex min-h-11 shrink-0 items-center gap-3">{aside}</div>
+      {/* The strip gets the full width, so every step fits on its one line. */}
+      {strip}
     </header>
   );
 }
@@ -166,11 +178,11 @@ function BoardLoading({ message }: { message: string | null }) {
         </Capsule>
       </div>
       {message ? <ErrorState layout="inline" title="Still trying to reach the board" description={message} /> : null}
-      <div className={GRID}>
-        <div className="relative h-80 overflow-hidden rounded-xl lg:col-span-7 lg:h-auto">
+      <div className={STAGE}>
+        <div className={cn(MAP_COL, "overflow-hidden rounded-xl lg:basis-[58%]")}>
           <Skeleton className="absolute inset-0 rounded-xl" />
         </div>
-        <div className={cn(SHEET, "lg:col-span-5")}>
+        <div className={SHEET}>
           <div className={NEWS_COL}>
             <Panel tone="plain" titleSize="xs" title="Warm paths" headingId="routes-loading">
               <RoutesSkeleton />
@@ -262,46 +274,27 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
   if (stallBeat && heldStall?.text !== rawHeadline) setHeldStall({ text: rawHeadline, at: now });
   const headline = !stallBeat && heldStall && now - heldStall.at < STALL_HOLD_MS ? heldStall.text : rawHeadline;
   const live = activeRoutes(snapshot);
-  // Once the brief is being written nobody is waiting on a path, so "Pending" leaves the legend.
-  const waiting = check.stage === "finding_insiders" || check.stage === "waiting_for_answers";
-  const statuses = ([...new Set(snapshot.routes.map((r) => r.status))] as RouteStatus[]).filter((s) => waiting || s !== "pending");
+  const statuses = [...new Set(snapshot.routes.map((r) => r.status))] as RouteStatus[];
 
   const hasNews = news.length > 0 || briefStarted || hasOffer;
-  // Paths stay on screen until the brief is ready.
-  const showPaths = !brief.ready;
   const intro = snapshot.routes.find((r) => r.intro && r.status !== "rerouted");
+  // The AI strip carries the removed lines (its "Dropped 1 line with no source" step). Without that
+  // step (an older recorded run) the brief keeps showing them, struck through: never silently gone.
+  const showStrip = !(target.kind === "manager" && !snapshot.aiSteps?.length);
+  const stripShowsDrops = showStrip && (snapshot.aiSteps ?? []).some((st) => st.step === "grounding" && st.details.length > 0);
+  // People on the map (everyone on a route) plus the brand, for the screen-reader summary.
+  const mapPeople = new Set(snapshot.routes.flatMap((r) => r.hops.slice(1).map((h) => h.id))).size + 1;
 
   // Newest on top, always in view. When news lands or grows above, the column absorbs the jump in its
   // scroll offset and glides back to the top (no layout shift; instant under reduced motion).
   const newsCol = useRef<HTMLDivElement>(null);
   useScrollGlide(newsCol);
-  // The paths list under the map keeps its height when a caption gets shorter, so neither it nor the map jumps.
+  // The paths list keeps its height when a caption gets shorter, so nothing under it jumps.
   const pathsCard = useRef<HTMLElement>(null);
-  useGrowOnly(pathsCard, `${desktop}:${shortScreen}`);
+  useGrowOnly(pathsCard, `${desktop}:${shortScreen}:${hasNews}`);
 
-  // The map has no box: the canvas is see-through and sits straight on the field.
-  const map = (
-    <section aria-labelledby="map-h" className="relative h-80 shrink-0 lg:h-auto lg:min-h-80 lg:flex-1">
-      <h2 id="map-h" className="sr-only">
-        Network map
-      </h2>
-      <p className="sr-only">
-        {mapSummary(
-          snapshot.graph.nodes.length - 1,
-          live.map((r) => r.hops.map((h) => h.name)),
-        )}
-      </p>
-      <GraphMapLazy snapshot={snapshot} />
-      {/* The legend only when the paths list is not right under the map (it would repeat the same pills). */}
-      {statuses.length && !(hasNews && showPaths) ? (
-        <div className="pointer-events-none absolute bottom-2 left-0 flex flex-wrap gap-2" aria-hidden>
-          {statuses.map((s) => (
-            <StatusPill key={s} status={s} size="sm" />
-          ))}
-        </div>
-      ) : null}
-    </section>
-  );
+  // Space follows the moment: the map leads until the brief is ready, then the brief leads.
+  const mapBasis = brief.ready ? (closeWide ? "lg:basis-[36%] lg:py-6" : "lg:basis-[38%] lg:py-10 lg:pl-2") : "lg:basis-[58%]";
 
   return (
     <BoardShell>
@@ -314,9 +307,8 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
         }
         headline={headline}
         subline={stageSubline(snapshot)}
-        // 1280 x 720 close: the 100 px this frees lets the brief and all the claims wrap to two lines and still fit.
-        tight={closeWide}
-        quiet={closeCompact}
+        // Manager checks run no AI step yet: no strip, rather than "Starting…" forever.
+        strip={showStrip ? <AiStrip steps={snapshot.aiSteps ?? []} /> : null}
         aside={
           brief.ready ? (
             <span className="glass inline-flex h-14 items-center gap-2 rounded-full py-1.5 pr-1.5 pl-4">
@@ -332,8 +324,6 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
           )
         }
       />
-      {/* Manager checks run no AI step yet: no strip, rather than "Starting…" forever. */}
-      {target.kind === "manager" && !snapshot.aiSteps?.length ? null : <AiStrip steps={snapshot.aiSteps ?? []} />}
       {check.stage === "failed" ? (
         <ErrorState
           layout="inline"
@@ -347,37 +337,41 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
         />
       ) : null}
 
-      <div className={GRID}>
-        {/* Left: the network. Big until there is news, then a narrower map with the paths listed under it. */}
-        <div className={cn("flex min-h-0 min-w-0 flex-col gap-3", hasNews ? (closeWide ? "lg:col-span-4" : "lg:col-span-5") : "lg:col-span-7")}>
-          {map}
-          {hasNews && showPaths ? (
-            <section ref={pathsCard} aria-labelledby="routes-h" className="relative flex shrink-0 flex-col px-1">
-              {/* No visible label: each row's pill already says the path's state. */}
-              <h2 id="routes-h" className="sr-only">
-                Warm paths, {live.length} live
-              </h2>
-              <RoutesPanelBody snapshot={snapshot} now={now} variant="compact" />
-            </section>
-          ) : null}
-        </div>
+      <div className={STAGE}>
+        {/* The map has no box: it sits straight on the field. Wide while the paths are the story, a calm side view once the brief is. */}
+        <section aria-labelledby="map-h" className={cn(MAP_COL, mapBasis)}>
+          <h2 id="map-h" className="sr-only">
+            Network map
+          </h2>
+          <p className="sr-only">
+            {mapSummary(
+              mapPeople,
+              live.map((r) => r.hops.map((h) => h.name)),
+            )}
+          </p>
+          <div className="relative min-h-0 flex-1">
+            <GraphMapLazy snapshot={snapshot} />
+          </div>
+          {/* The legend once the paths list has stepped aside (before that, each row's pill says the same). */}
+          {brief.ready ? <MapLegend statuses={statuses} /> : null}
+        </section>
 
-        {/* Right: the glass sheet. Before news, the paths and why; after, one news column, newest on top. */}
-        {/* Keyed by phase: when news opens, the sheet is a new sheet (it settles in), not the old one jumping 2/12 left. */}
-        <div key={hasNews ? "news" : "paths"} className={cn(SHEET, hasNews ? (closeWide ? "lg:col-span-8" : "lg:col-span-7") : "lg:col-span-5")}>
+        {/* The glass sheet: the warm paths until the brief is ready, then one news column, newest on top. */}
+        <div className={SHEET}>
           <div ref={newsCol} className={cn(NEWS_COL, closeCompact && "gap-5", closeWide && "[@media(max-height:799px)]:gap-3 [@media(max-height:799px)]:p-4")}>
-            {!hasNews ? (
-              <Panel tone="plain" titleSize="xs" title="Warm paths" headingId="routes-h" className="shrink-0">
-                <div className="flex flex-col gap-4">
-                  <RoutesPanelBody snapshot={snapshot} now={now} variant="detailed" />
-                  {snapshot.routes.length ? (
-                    <p className="flex items-center gap-2 text-caption text-ink-subtle">
-                      <Icon name="inbox" className="shrink-0" />
-                      Answers show up here the moment someone taps Send.
-                    </p>
-                  ) : null}
-                </div>
-              </Panel>
+            {!brief.ready ? (
+              <section ref={pathsCard} aria-labelledby="routes-h" className="flex shrink-0 flex-col gap-3">
+                <h2 id="routes-h" className="text-caption font-semibold text-ink-muted">
+                  Warm paths<span className="sr-only">, {live.length} live</span>
+                </h2>
+                <RoutesPanelBody snapshot={snapshot} now={now} variant={hasNews ? "compact" : "detailed"} />
+                {!hasNews && snapshot.routes.length ? (
+                  <p className="flex items-center gap-2 text-caption text-ink-subtle">
+                    <Icon name="inbox" className="shrink-0" />
+                    Answers show up here the moment someone taps Send.
+                  </p>
+                ) : null}
+              </section>
             ) : null}
 
             {/*
@@ -405,8 +399,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
                     Expand
                   </Button>
                 </div>
-                {/* 1920 x 1080 has room for one more line: the struck-through removed line, proof the code checked the AI. */}
-                <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} density="compact" animate={false} showRemoved={!shortScreen} />
+                <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} density="compact" animate={false} />
               </section>
             ) : null}
             {briefStarted ? (
@@ -424,10 +417,11 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
                   ) : null
                 }
               >
-                <div className="flex flex-col gap-4" aria-live="polite">
-                  <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} />
+                <div className="flex flex-col gap-5" aria-live="polite">
+                  <BriefList brief={brief} anchors={anchors} sources={sources} pendingLines={3} removed={stripShowsDrops ? "hidden" : "list"} />
+                  {/* Quiet next steps under the brief; the one primary action (Share brief) is in the header. */}
                   {brief.ready && (intro?.intro || showOfferBox) ? (
-                    <div className="flex flex-wrap items-start gap-3">
+                    <div className="flex flex-wrap items-start gap-x-2 gap-y-3 border-t border-[color-mix(in_oklab,var(--ink)_10%,transparent)] pt-4">
                       {showOfferBox ? (
                         <OfferBox
                           checkId={checkId}
@@ -438,10 +432,17 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
                         />
                       ) : null}
                       {intro?.intro ? (
-                        <Disclosure className="min-w-0 flex-1" summary={`Intro request${intro.mutualName ? ` through ${intro.mutualName}` : ""}`}>
-                          <p className="text-body font-semibold text-ink">{intro.intro.subject}</p>
-                          <p className="mt-1 whitespace-pre-line text-caption text-ink-muted text-pretty">{intro.intro.body}</p>
-                        </Disclosure>
+                        <details className="group min-w-0 open:basis-full">
+                          <summary className={cn(buttonClasses({ variant: "ghost" }), "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
+                            <Icon name="mail" className="shrink-0" />
+                            {`Intro request${intro.mutualName ? ` through ${intro.mutualName}` : ""}`}
+                            <Icon name="chevronRight" className="shrink-0 group-open:rotate-90 motion-safe:transition-transform" />
+                          </summary>
+                          <div className="plate mt-2 rounded-lg p-4">
+                            <p className="text-body font-semibold text-ink">{intro.intro.subject}</p>
+                            <p className="mt-1 whitespace-pre-line text-caption text-ink-muted text-pretty">{intro.intro.body}</p>
+                          </div>
+                        </details>
                       ) : null}
                     </div>
                   ) : null}
