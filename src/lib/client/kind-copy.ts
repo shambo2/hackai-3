@@ -53,13 +53,11 @@ export function noAnswersYet(kind: CopyKind): string {
 export const SAMPLE_OFFER_LABEL = "Use the sample offer";
 
 /**
- * The mutual's phone page has no check kind in its payload (contract: brand { name } only).
- * Read it when the server sends it; otherwise a manager check shows in its words: the goal is
- * about signing, or the insider's best record is a contract ("X signed with Y.").
+ * Whether a phone page (/f or /a) is about a manager. Read only from the kind the server sends
+ * (the check's target kind); a missing kind reads as a brand check. Never guessed from the goal.
  */
-export function isManagerMutual(page: { brand: { name: string; kind?: string }; goal: string; why: string }): boolean {
-  if (page.brand.kind) return isManagerKind(page.brand.kind);
-  return /\bsign(ing)?\b/i.test(page.goal) || /\bsigned with\b/i.test(page.why);
+export function isManagerPage(page: { brand: { name: string; kind?: string | null } }): boolean {
+  return isManagerKind(page.brand.kind);
 }
 
 /** The line under "Can you pass this to X?" on the mutual's page. */

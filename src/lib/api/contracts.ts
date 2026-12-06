@@ -802,6 +802,13 @@ export type BriefPage = z.infer<typeof BriefPageSchema>;
 
 // ================================================================ phone pages: shared
 
+/**
+ * The check kind on the phone pages, from the target's brands.kind: "manager" for a manager
+ * check, "brand" for anything else (brand, agency). Optional so an older payload reads as brand.
+ */
+export const PhoneKindSchema = z.enum(["brand", "manager"]);
+export type PhoneKind = z.infer<typeof PhoneKindSchema>;
+
 export const PersonCardSchema = z.object({
   name: Name,
   handle: z.string().max(80).nullable(),
@@ -831,7 +838,7 @@ export const MutualPageReadySchema = z.object({
   requester: PersonCardSchema,
   /** Whom to forward to. */
   insider: PersonCardSchema,
-  brand: z.object({ name: BrandName }),
+  brand: z.object({ name: BrandName, kind: PhoneKindSchema.optional() }),
   goal: z.string().max(FIELD_CAPS.goal),
   /** One plain sentence: why this insider, type + recency only, never an amount: "Judge B sent Lumen Skincare an invoice 40 days ago." */
   why: z.string().min(1).max(300),
@@ -862,7 +869,7 @@ export const InsiderPageReadySchema = z.object({
   requester: PersonCardSchema,
   /** The person it came through; null for a direct tie. */
   mutual: z.object({ name: Name }).nullable(),
-  brand: z.object({ name: BrandName }),
+  brand: z.object({ name: BrandName, kind: PhoneKindSchema.optional() }),
   goal: z.string().max(FIELD_CAPS.goal),
   /**
    * 4-5 questions, already in ANSWER_QUESTION_ORDER (rate first, contact second); each `field`

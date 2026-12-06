@@ -5,7 +5,7 @@ import type { BoardSnapshot, MutualPageReady } from "@/lib/api/contracts";
 import { stageHeadline } from "./format";
 import {
   briefTitle,
-  isManagerMutual,
+  isManagerPage,
   kindFromParam,
   lastHopRole,
   mutualAskLine,
@@ -46,23 +46,34 @@ describe("copy per check kind", () => {
 
   it("mutual page: brand wording unchanged, manager wording names the client", () => {
     const brand = DEMO_MUTUAL_PAGE as MutualPageReady;
-    expect(isManagerMutual(brand)).toBe(false);
+    expect(brand.brand.kind).toBe("brand");
+    expect(isManagerPage(brand)).toBe(false);
     expect(lastHopRole("brand")).toBe("Insider");
     expect(mutualAskLine({ requester: "Riley Moreau", brand: "Lumen Skincare", goal: "paid reel deal", manager: false })).toBe(
       "Riley Moreau is weighing a paid reel deal with Lumen Skincare and wants to know what they pay.",
     );
 
-    const manager = { ...brand, brand: { name: "Starpath Talent Group" }, goal: "deciding whether to sign", why: "Judge B signed with Starpath Talent Group." };
-    expect(isManagerMutual(manager)).toBe(true);
-    // A contract record alone is enough, whatever the goal says.
-    expect(isManagerMutual({ ...manager, goal: "next steps" })).toBe(true);
-    // When the server sends the kind, it wins.
-    expect(isManagerMutual({ ...manager, brand: { name: "X", kind: "brand" } })).toBe(false);
-    expect(isManagerMutual({ ...brand, brand: { name: "X", kind: "manager" } })).toBe(true);
+    // The server kind decides; the goal and the why sentence never do.
+    const manager = { ...brand, brand: { name: "Starpath Talent Group", kind: "manager" as const }, goal: "next steps", why: "Judge B posted about Starpath." };
+    expect(isManagerPage(manager)).toBe(true);
+    // A missing kind reads as a brand check, whatever the text says.
+    const noKind: MutualPageReady = { ...brand, brand: { name: "Starpath Talent Group" }, goal: "deciding whether to sign", why: "Judge B signed with Starpath Talent Group." };
+    expect(isManagerPage(noKind)).toBe(false);
     expect(lastHopRole("manager")).toBe("Client");
     expect(mutualAskLine({ requester: "Riley Moreau", brand: "Starpath Talent Group", goal: "deciding whether to sign", manager: true })).toBe(
       "Riley Moreau is deciding whether to sign with Starpath Talent Group and wants to hear from a client.",
     );
+  });
+
+  it("a brand check with sign in its goal still shows brand wording on /f and /a", () => {
+    const page = { ...(DEMO_MUTUAL_PAGE as MutualPageReady), goal: "deal I am signing next week", why: "Judge B signed with Lumen Skincare." };
+    const manager = isManagerPage(page);
+    expect(manager).toBe(false);
+    expect(lastHopRole(manager ? "manager" : "brand")).toBe("Insider");
+    expect(mutualAskLine({ requester: "Riley Moreau", brand: "Lumen Skincare", goal: page.goal, manager })).toBe(
+      "Riley Moreau is weighing a deal I am signing next week with Lumen Skincare and wants to know what they pay.",
+    );
+    expect(isManagerPage({ brand: { name: "Lumen Skincare", kind: "brand" } })).toBe(false);
   });
 
   it("start page kind from the query", () => {

@@ -2,7 +2,7 @@
 // MutualPage / InsiderPage bodies. A token is a route token (token_mutual for /f and
 // forward, token_insider for /a and answer) or a judge's creator token from /api/join,
 // which resolves to that judge's newest route in the matching role (A = mutual, B = insider).
-import { ANSWER_QUESTION_ORDER, MANAGER_ANSWER_QUESTION_ORDER, MANAGER_COMMISSION_OPTIONS, type InsiderPage, type JudgeSlot, type MutualPage } from "@/lib/api/contracts";
+import { ANSWER_QUESTION_ORDER, MANAGER_ANSWER_QUESTION_ORDER, MANAGER_COMMISSION_OPTIONS, type InsiderPage, type JudgeSlot, type MutualPage, type PhoneKind } from "@/lib/api/contracts";
 import type { Question } from "@/lib/llm/schemas";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import type { Db } from "@/lib/db/open";
@@ -58,6 +58,11 @@ export function resolvePhoneToken(db: Db, token: string, role: PhoneRole): Resol
   return own ? { kind: "route", route: own } : { kind: "waiting", judge };
 }
 
+/** The phone pages' check kind, from the target row (never from the goal text). */
+export function phoneKind(brand: { kind: string } | undefined): PhoneKind {
+  return brand?.kind === "manager" ? "manager" : "brand";
+}
+
 // ---------------------------------------------------------------- /api/f/[token]
 
 export async function mutualPage(db: Db, token: string): Promise<MutualPage> {
@@ -68,6 +73,7 @@ export async function mutualPage(db: Db, token: string): Promise<MutualPage> {
   const mutualId = mutualIdOf(route);
   if (!check || !mutualId) throw notFound("Link");
   const state = route.status === "pending" ? "open" : route.status === "forwarded" || route.status === "answered" ? "forwarded" : "closed";
+  const target = getBrand(db, check.brand_id);
   const input = buildDraftIntroInput(db, route.id);
   const intro = (await introForRoute(db, route.id)) ?? (input ? fallbackIntro(input) : { subject: "Quick intro", body: "Could you introduce us?" });
   return {
@@ -75,7 +81,7 @@ export async function mutualPage(db: Db, token: string): Promise<MutualPage> {
     you: { name: creatorName(db, mutualId) },
     requester: personCard(getCreator(db, check.requester_id)),
     insider: personCard(getCreator(db, route.insider_id)),
-    brand: { name: (getBrand(db, check.brand_id)?.name ?? "the brand").slice(0, FIELD_CAPS.brandName) },
+    brand: { name: (target?.name ?? "the brand").slice(0, FIELD_CAPS.brandName), kind: phoneKind(target) },
     goal: check.goal.slice(0, FIELD_CAPS.goal),
     why: whySentence(db, route.insider_id, check.brand_id),
     intro,
@@ -152,10 +158,12 @@ export async function insiderPage(db: Db, token: string): Promise<InsiderPage> {
   const route = r.route;
   const check = getCheck(db, route.check_id);
   if (!check) throw notFound("Link");
-  const brandName = getBrand(db, check.brand_id)?.name ?? "the brand";
+  const target = getBrand(db, check.brand_id);
+  const brandName = target?.name ?? "the brand";
   const requester = getCreator(db, check.requester_id);
   const state = route.status === "pending" || route.status === "forwarded" ? "open" : route.status === "answered" ? "answered" : "closed";
-  const isManager = getBrand(db, check.brand_id)?.kind === "manager";
+  const kind = phoneKind(target);
+  const isManager = kind === "manager";
   const questions = isManager
     ? defaultManagerQuestions(brandName)
     : await questionsFor(db, check.id, check.brand_id, check.goal, creatorName(db, route.insider_id), () =>
@@ -167,7 +175,7 @@ export async function insiderPage(db: Db, token: string): Promise<InsiderPage> {
     you: { name: creatorName(db, route.insider_id) },
     requester: personCard(requester),
     mutual: mutualId ? { name: creatorName(db, mutualId) } : null,
-    brand: { name: brandName.slice(0, FIELD_CAPS.brandName) },
+    brand: { name: brandName.slice(0, FIELD_CAPS.brandName), kind },
     goal: check.goal.slice(0, FIELD_CAPS.goal),
     questions,
     noteMax: FIELD_CAPS.note,

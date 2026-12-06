@@ -2,13 +2,14 @@
 // kind "manager", its insiders are scored by the existing scorer from contract evidence, its
 // board shows only the manager world, and the insider answers with commission as the one tap.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BoardSnapshotSchema, InsiderPageSchema, type ApiError } from "@/lib/api/contracts";
+import { BoardSnapshotSchema, InsiderPageSchema, MutualPageSchema, type ApiError } from "@/lib/api/contracts";
 import { getAnswerForRoute, listRoutesForCheck } from "@/lib/db";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import type { CreatorRow } from "@/lib/db/types";
 import { POST as createCheck } from "../checks/route";
 import { GET as getCheck } from "../checks/[id]/route";
 import { GET as insiderPage } from "../a/[token]/route";
+import { GET as mutualPage } from "../f/[token]/route";
 import { POST as answer } from "../routes/[token]/answer/route";
 import { body, ctx, getReq, postReq, presenter, setupApiTest, type TestEnv } from "./helpers";
 
@@ -78,6 +79,13 @@ describe("manager checks", () => {
     const route = routes.find((r) => r.insider_id === SEED_IDS.managerRiskyClient)!;
     const page = InsiderPageSchema.parse(await body(await insiderPage(getReq(`/api/a/${route.token_insider}`), ctx({ token: route.token_insider }))));
     if (page.state === "waiting") throw new Error("expected a ready page");
+    // The kind comes from the target row, not the goal text ("they sent me a DM").
+    expect(page.brand.kind).toBe("manager");
+    if (route.token_mutual) {
+      const f = MutualPageSchema.parse(await body(await mutualPage(getReq(""), ctx({ token: route.token_mutual }))));
+      if (f.state === "waiting") throw new Error("expected a ready page");
+      expect(f.brand.kind).toBe("manager");
+    }
     expect(page.questions[0].field).toBe("commission_range");
     expect(page.questions.map((q) => q.field)).toEqual(["commission_range", "contract_length", "exit_terms", "deals_came_in", "again"]);
 

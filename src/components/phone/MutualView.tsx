@@ -7,7 +7,7 @@ import { forwardRoute, getMutualPage, isApiError, plainError } from "@/lib/clien
 import { useLoad } from "@/lib/client/hooks";
 import { PhoneHeadline, PhoneMessage, PhoneShell, PhoneSkeleton } from "./PhoneShell";
 import { BadLink, LoadFailed, Waiting } from "./common";
-import { isManagerMutual, lastHopRole, mutualAskLine } from "@/lib/client/kind-copy";
+import { isManagerPage, lastHopRole, mutualAskLine } from "@/lib/client/kind-copy";
 
 export function MutualView({ token }: { token: string }) {
   const page = useLoad<MutualPage>(() => getMutualPage(token), { pollWhile: (d) => d.state === "waiting" });
@@ -53,7 +53,7 @@ export function MutualView({ token }: { token: string }) {
     }
   }
 
-  const manager = isManagerMutual(d);
+  const manager = isManagerPage(d);
   return (
     <PhoneShell
       eyebrow={d.brand.name}

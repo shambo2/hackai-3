@@ -9,6 +9,7 @@ import { optionLabel } from "@/lib/client/format";
 import { useLoad } from "@/lib/client/hooks";
 import { PhoneHeadline, PhoneMessage, PhoneShell, PhoneSkeleton } from "./PhoneShell";
 import { BadLink, LoadFailed, Waiting } from "./common";
+import { isManagerPage } from "@/lib/client/kind-copy";
 
 export function InsiderView({ token }: { token: string }) {
   const page = useLoad<InsiderPage>(() => getInsiderPage(token), { pollWhile: (d) => d.state === "waiting" });
@@ -21,8 +22,8 @@ export function InsiderView({ token }: { token: string }) {
   const d = page.data!;
   if (d.state === "waiting") return <PhoneShell><Waiting name={d.you.name} what="the question" /></PhoneShell>;
   if (done === "sent") {
-    // A manager page asks commission; its thank-you talks about signing, not a deal.
-    const manager = d.questions.some((q) => q.field === "commission_range");
+    // A manager check's thank-you talks about signing, not a deal (kind from the server).
+    const manager = isManagerPage(d);
     return (
       <PhoneShell eyebrow={d.brand.name}>
         <PhoneMessage icon="answered" tone="success" title={`Sent. Thanks, ${d.you.name}!`}>
