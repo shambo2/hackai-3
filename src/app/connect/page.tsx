@@ -10,7 +10,7 @@ export default function ConnectPage() {
       {/* Wide enough for two "More sources" columns at 1280+; the top stays a 576px column. */}
       <main className="w-full max-w-5xl">
         <p className="mx-auto mb-5 max-w-xl px-1">
-          <BrandLockup className="text-lead" />
+          <BrandLockup size="lead" />
         </p>
         <ConnectView />
       </main>

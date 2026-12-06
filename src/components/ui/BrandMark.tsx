@@ -34,10 +34,10 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-/** Mark + wordmark, for page eyebrows. `suffix` adds muted text after it ("Brief"). */
-export function BrandLockup({ suffix, className }: { suffix?: ReactNode; className?: string }) {
+/** Mark + wordmark, for page eyebrows. `suffix` adds muted text after it ("Brief"). `size="lead"` on the start and connect pages. */
+export function BrandLockup({ suffix, size = "body", className }: { suffix?: ReactNode; size?: "body" | "lead"; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2 text-body font-semibold tracking-tight text-ink", className)}>
+    <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight text-ink", size === "lead" ? "text-lead" : "text-body", className)}>
       <BrandMark />
       <span className="lowercase">{BRAND.name}</span>
       {suffix ? <span className="font-medium text-caption text-ink-subtle">· {suffix}</span> : null}
