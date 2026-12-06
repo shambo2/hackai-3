@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { BRAND } from "@/config/brand";
-import { Card, Icon, Skeleton, SkeletonText, Theme, cn, type IconName } from "@/components/ui";
+import { BrandLockup, Card, Icon, Skeleton, SkeletonText, Theme, cn, type IconName } from "@/components/ui";
 
 /**
  * Phone page frame (375 px first): brand eyebrow at the top, content, and an optional
@@ -11,7 +10,7 @@ export function PhoneShell({ children, action, eyebrow }: { children: ReactNode;
     <Theme theme="auto" root className="flex flex-col">
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-6 pt-6">
         <p className="flex items-center justify-between gap-3 text-caption font-semibold text-ink-subtle">
-          <span>{BRAND.name}</span>
+          <BrandLockup />
           {eyebrow ? <span className="min-w-0 truncate font-medium">{eyebrow}</span> : null}
         </p>
         {children}
