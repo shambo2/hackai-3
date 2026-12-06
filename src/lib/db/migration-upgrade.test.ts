@@ -269,12 +269,13 @@ describe("migration 8 (managerships kind on UPDATE) on a copy of a seeded v7 dat
     return { copy, before };
   }
 
-  it("upgrades the copy to 8, keeps every row, and rejects repointing a managership at a non-manager", () => {
+  it("upgrades the copy to 9 (8: trigger, 9: domain_lookups), keeps every row, and rejects repointing a managership at a non-manager", () => {
     const { copy, before } = buildV7Copy();
     const db = openDb(copy);
     try {
-      expect(currentVersion(db)).toBe(8);
+      expect(currentVersion(db)).toBe(9);
       expect(snapshot(db)).toEqual(before);
+      expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'domain_lookups'").pluck().get()).toBe("domain_lookups");
       expect(triggers(db)).toContain("trg_managerships_kind_update");
       const ms = db.prepare("SELECT id, manager_id FROM managerships ORDER BY rowid LIMIT 1").get() as { id: string; manager_id: string };
       expect(() => db.prepare("UPDATE managerships SET manager_id = 'br_lumen' WHERE id = ?").run(ms.id)).toThrow(/kind manager/);
@@ -290,7 +291,7 @@ describe("migration 8 (managerships kind on UPDATE) on a copy of a seeded v7 dat
       // Reopening is a no-op; the original v7 file was not touched.
       db.close();
       const again = openDb(copy);
-      expect(currentVersion(again)).toBe(8);
+      expect(currentVersion(again)).toBe(9);
       again.close();
       const orig = new Database(file, { readonly: true });
       expect(currentVersion(orig)).toBe(7);
