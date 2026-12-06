@@ -104,3 +104,10 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - sec PASS@655e3af (UI-only diff, no findings)
 - Backlog (qa minors): extract + test stall headline hold (Board.tsx:162); export edgeStyle for test (GraphMap.tsx:54); "Why this path"/"Show answer" summaries <44px (board only); open "Show answer" summary needs sr-only label when gist empty; compact close hides pasted offer text at all sizes (confirm at 1920). Copy: labels repeat line verbs ("Ask for / Ask for…"), needs prompt change, post-demo.
 - 1440×900: red flag 3rd line pushes last Unverified offer claim below the panel fold (accepted; 1920 shows all).
+
+## fix/join-name-race gate results
+- Fix: /join first-name input uncontrolled, read via FormData at submit; "I'm in" shows "Loading…" (aria-busy) until hydration; name clash shown under the field. Plus F14 board fix: tie.removed clears that tie's screen-reader line (pre-existing flake in connect.spec:219, also a small privacy leak).
+- ui PASS@327b548 (findings fixed in c777bd6, as the reviewer specified)
+- qa PASS@fb28d39 (637 tests; e2e 9/9 ×3; join-form.spec.ts added 4265f64)
+- sec: not required (client-only + reducer; no API/data/env change)
+- Backlog (qa minors): joinNameError maps any 400 on name to "taken"; error under field persists while editing; spacing nit in JoinView noopSubscribe.
