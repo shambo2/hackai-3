@@ -57,7 +57,9 @@ $current = $false
 if ((Test-Path $stamp) -and (Test-Path (Join-Path $root 'node_modules\.package-lock.json'))) {
   $current = ((Get-Content $stamp -Raw).Trim() -eq $lockHash)
 }
-if ($current -and -not $Force) {
+if ($isMain -and -not $Force) {
+  Write-Step 'main checkout: not touching node_modules here (use -Force to reinstall).'
+} elseif ($current -and -not $Force) {
   Write-Step 'node_modules matches package-lock.json, skipping npm ci (use -Force to reinstall).'
 } else {
   Write-Step 'npm ci --ignore-scripts ...'

@@ -46,7 +46,7 @@ limitations). The board's live updates use SSE. So:
 All output (logs, pids, QR codes, golden run, rehearsal log) goes to `data\demo\`, which is gitignored with the rest of `data\`.
 
 Dev notes:
-- New git worktree: run `powershell -ExecutionPolicy Bypass -File scripts\dev\worktree-setup.ps1` once. It runs `npm ci --ignore-scripts` (skipped if `node_modules` already matches `package-lock.json`; `-Force` reinstalls), copies the better-sqlite3 build from the main checkout if it has one, installs Playwright Chromium only if missing, and checks that better-sqlite3 loads. It does not copy `.env.local` or `data\app.db`; DEMO_MODE works without them.
+- New git worktree: run `powershell -ExecutionPolicy Bypass -File scripts\dev\worktree-setup.ps1` once. It runs `npm ci --ignore-scripts` (skipped if `node_modules` already matches `package-lock.json`; `-Force` reinstalls), copies the better-sqlite3 build from the main checkout if it has one, installs Playwright Chromium only if missing, and checks that better-sqlite3 loads (relies on the win32 prebuild that better-sqlite3 13.x ships). In the main checkout it leaves `node_modules` alone unless you pass `-Force`. It does not copy `.env.local` or `data\app.db`; DEMO_MODE works without them.
 
 ### First-time setup (once)
 
