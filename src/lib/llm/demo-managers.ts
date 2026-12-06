@@ -274,6 +274,20 @@ function flaggedClients(answers: AnswerForLlm[], evidence: SynthesizeBriefInput[
 
 // ------------------------------------------------------------------ brief
 
+const EMAIL_RE = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
+
+/**
+ * True when the board shows this evidence row's full detail: its creator has a live answer on
+ * this check (the same rule as views.ts hasAnsweredOnCheck; creatorName = that answer's
+ * insiderName). Before that, the row's citation excerpt is only "Email thread with <manager>".
+ */
+function shownInFull(e: SynthesizeBriefInput["evidence"][number], input: SynthesizeBriefInput): boolean {
+  const owner = e.creatorName?.trim().toLowerCase();
+  if (!owner) return false;
+  const liveIds = new Set(input.context?.liveAnswerIds ?? []);
+  return input.answers.some((a) => (a.live === true || liveIds.has(a.id)) && a.insiderName?.trim().toLowerCase() === owner);
+}
+
 /** The contact line leads with who to talk to, so the "Contact" tag fits it. */
 function talkFirst(total: number): string {
   return total <= 1 ? "Talk to the client before you sign." : "Talk to a client before you sign.";
@@ -399,9 +413,19 @@ export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown
   if (withContact) {
     push("contact", `A client says to go to ${lcFirst((withContact.contact as string).trim())}.`, [withContact.id]);
   } else {
-    const email = evidence.find((e) => /[\w.+-]+@[\w-]+(\.[\w-]+)+/.test(e.detail));
-    const addr = email?.detail.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)?.[0];
-    if (email && addr) push("contact", `Clients dealt with ${addr}. Use that address, not a DM, to check anything they send you.`, [email.id]);
+    // F9: the board shows an email thread's address only once its owner has answered on this
+    // check (views.ts evidenceExcerpt; until then the excerpt is "Email thread with <manager>").
+    // So the line prints the address only when that row is shown in full; otherwise it says
+    // only what the redacted excerpt shows.
+    const email = evidence.find((e) => EMAIL_RE.test(e.detail));
+    const addr = email?.detail.match(EMAIL_RE)?.[0];
+    if (email && addr) {
+      const manager = email.brandName?.trim() || input.context?.brand?.trim() || "this manager";
+      const text = shownInFull(email, input)
+        ? `A client dealt with ${addr}. Use that address, not a DM, to check anything they send you.`
+        : `A client dealt with ${manager} by email. Get any offer from them by email, not a DM.`;
+      push("contact", text, [email.id]);
+    }
   }
 
   if (items.length === 0) {

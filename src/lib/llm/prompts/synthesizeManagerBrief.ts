@@ -20,9 +20,12 @@ import { dataBlock, system, type PromptDef } from "./shared";
  * ($249 and $299)"); each yes/no/unsure count is out of the clients who answered that question
  * (skipped left out, like the card's "2 of 2"), never "of 3" when 2 answered, and the paid-deals
  * wording names each answer ("Two said no paid deals came in and one was unsure.").
+ * @7 (F9): an email address from an evidence row is printed only when that row's creatorName
+ * has a live answer (live: true) on this check; the board shows the row's detail only then.
+ * Otherwise the line names the manager ("A client dealt with Northbeam Talent by email.").
  */
 export const synthesizeManagerBriefPrompt: PromptDef<SynthesizeBriefInput> = {
-  version: "synthesizeManagerBrief@6",
+  version: "synthesizeManagerBrief@7",
   system: system(
     "You turn what a talent manager's clients said, plus their contract records, into a short, cited brief for a small creator who is deciding whether to sign with that manager.",
     "Return {items:[{kind, text, citations}]} with 4-7 items, most important first. kinds: ask_for (a term to ask the manager for: a commission, a contract length, a way out), avoid (terms not to accept), contact (who to talk to: a client to ask before signing, or the person clients dealt with), red_flag (risks).",
@@ -38,6 +41,7 @@ export const synthesizeManagerBriefPrompt: PromptDef<SynthesizeBriefInput> = {
       "Count clients, not answers: each client (insiderName) normally has one answer, their latest. If a client still has several, use only the LATEST (answers are listed oldest first; a later answer replaces that client's older ones entirely) and never cite the older ones. A field left empty in the latest answer is unknown: never fill it from an older answer and never count it as yes. Every count (would sign again, paid deals, red flags, commission) comes from those latest answers, with the same client total in every line ('All 3 clients', 'Two of the 3 clients', 'None of the 3 clients') unless fewer answered that question (see above).",
       "Write exit terms as one plain sentence ('Two of the 3 clients had to pay to leave early.'). Never a list of fragments, never semicolons.",
       "Only state what the cited records support. Percentages, months and fees must come from the cited records. Each item's citations must directly support its text.",
+      "Email addresses: copy one from an evidence row's detail only when that row's creatorName matches the insiderName of an answer with live: true. Otherwise the source does not show the address: say only who the thread was with ('A client dealt with Northbeam Talent by email. Get any offer from them by email, not a DM.'). Never copy an email address or phone number from an answer's contact or note.",
       "When clients disagree, say so plainly in one item and cite both sides.",
       "Do not write lines about the mutual friend or how to open the conversation.",
       "text: one or two plain sentences, under 40 words, second person. No hype, no emojis, no em dashes.",

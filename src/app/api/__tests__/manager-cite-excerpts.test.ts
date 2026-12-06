@@ -20,7 +20,8 @@ import { POST as createCheck } from "../checks/route";
 import { GET as getCheck } from "../checks/[id]/route";
 import { POST as offer } from "../checks/[id]/offer/route";
 import { POST as answer } from "../routes/[token]/answer/route";
-import { body, ctx, getReq, postReq, presenter, setupApiTest, type TestEnv } from "./helpers";
+import { POST as adminBuildBrief } from "../admin/build-brief/route";
+import { adminHeaders, body, ctx, getReq, postReq, presenter, REHEARSED_TAPS, setupApiTest, type TestEnv } from "./helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 
@@ -256,5 +257,94 @@ describe("brief fee amounts match the excerpt amounts", () => {
     const fee = out.items.find((i) => /upfront fee/.test(i.text))!;
     expect(fee.text).toContain("($299)");
     expect(managerFlagsExcerpt("Upfront fee of $299, then 18 months exclusive")).toBe("upfront fee $299, long lock-in");
+  });
+});
+
+// F9 (ui-reviewer, fix/starpath-contact): the Starpath brief printed "scouts@starpathtalent.example"
+// citing an email thread whose excerpt, before its owner answered on that check, is only "Email
+// thread with Starpath Talent Group". Every email address and dollar amount a DEMO_MODE brief line
+// prints must show in one of the excerpts it cites, through the real API, Starpath and Lumen.
+describe("F9: every email and $amount in a demo brief line shows in a cited excerpt", () => {
+  const EMAILS = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+  const AMOUNTS = /\$\s?\d[\d,]*\d|\$\d/g;
+  const MANAGER_TAPS = { commissionRange: "30% or more", contractLength: "24 months or more", exitTerms: "Had to pay to leave", dealsCameIn: "no", again: "no" };
+
+  async function newCheckId(brand: string, goal: string, kind?: "manager"): Promise<string> {
+    const res = await createCheck(postReq("/api/checks", { brand, goal, ...(kind ? { kind } : {}) }, presenter));
+    expect(res.status).toBe(201);
+    return (await body<{ checkId: string }>(res)).checkId;
+  }
+
+  /** `insider` answers `taps` on the check (null = nobody answers live), then the brief is built. */
+  async function briefOf(checkId: string, insider: string | null, taps: Record<string, unknown>) {
+    if (insider) {
+      const route = listRoutesForCheck(env.db, checkId).find((r) => r.insider_id === insider);
+      expect(route, `no route to ${insider}`).toBeDefined();
+      expect((await answer(postReq("", taps), ctx({ token: route!.token_insider }))).status).toBe(200);
+    }
+    expect((await adminBuildBrief(postReq("", { checkId }, adminHeaders))).status).toBe(200);
+    const snap = BoardSnapshotSchema.parse(await body(await getCheck(getReq(`/api/checks/${checkId}`), ctx({ id: checkId }))));
+    expect(snap.brief.items.length).toBeGreaterThan(0);
+    return snap.brief.items;
+  }
+
+  /** Each email and amount in a line is in one of its cited excerpts. Returns how many were checked. */
+  function expectGrounded(items: Awaited<ReturnType<typeof briefOf>>): number {
+    let checked = 0;
+    for (const i of items) {
+      for (const tok of [...(i.text.match(EMAILS) ?? []), ...(i.text.match(AMOUNTS) ?? [])]) {
+        expect(
+          i.citations.some((c) => (c.excerpt ?? "").includes(tok)),
+          `"${i.text}" prints ${tok} but no cited excerpt shows it: ${i.citations.map((c) => `${c.id}=${c.excerpt}`).join(" | ")}`,
+        ).toBe(true);
+        checked++;
+      }
+    }
+    return checked;
+  }
+
+  const starpathContact = (items: Awaited<ReturnType<typeof briefOf>>) => items.find((i) => i.citations.some((c) => c.id === "ev_mgr_star_4"));
+  const NO_ADDRESS = "A client dealt with Starpath Talent Group by email. Get any offer from them by email, not a DM.";
+
+  it("Starpath, brief before any live answer: the contact line names the manager, not the address", async () => {
+    const checkId = await newCheckId(DEMO_MANAGER_ENTITIES.risky.name, DEMO_MANAGER_ENTITIES.goal, "manager");
+    const items = await briefOf(checkId, null, {});
+    const contact = starpathContact(items);
+    expect(contact?.text).toBe(NO_ADDRESS);
+    expect(contact?.citations.find((c) => c.id === "ev_mgr_star_4")?.excerpt).toBe("Email thread with Starpath Talent Group");
+    for (const i of items) expect(i.text).not.toMatch(EMAILS);
+    expect(expectGrounded(items)).toBeGreaterThan(0); // the fee amounts
+  });
+
+  it("Starpath, another client answers live (not the thread's owner): still no address", async () => {
+    const checkId = await newCheckId(DEMO_MANAGER_ENTITIES.risky.name, DEMO_MANAGER_ENTITIES.goal, "manager");
+    insertRoute(env.db, { checkId, insiderId: "cr_m06", path: [SEED_IDS.requester, SEED_IDS.managerMutual, "cr_m06"], score: 0.4 });
+    const items = await briefOf(checkId, "cr_m06", MANAGER_TAPS);
+    expect(starpathContact(items)?.text).toBe(NO_ADDRESS);
+    for (const i of items) expect(i.text).not.toMatch(EMAILS);
+    expect(expectGrounded(items)).toBeGreaterThan(0);
+  });
+
+  it("Starpath, the thread's owner answers live: the address shows in the line and in its cited excerpt", async () => {
+    const checkId = await newCheckId(DEMO_MANAGER_ENTITIES.risky.name, DEMO_MANAGER_ENTITIES.goal, "manager");
+    const items = await briefOf(checkId, SEED_IDS.managerRiskyClient, MANAGER_TAPS);
+    const contact = starpathContact(items);
+    expect(contact?.text).toBe("A client dealt with scouts@starpathtalent.example. Use that address, not a DM, to check anything they send you.");
+    expect(contact?.citations.find((c) => c.id === "ev_mgr_star_4")?.excerpt).toContain("scouts@starpathtalent.example");
+    expect(expectGrounded(items)).toBeGreaterThan(1);
+  });
+
+  const { contact: _skipped, ...NO_CONTACT } = REHEARSED_TAPS;
+  void _skipped;
+  it.each([
+    ["rehearsed taps", REHEARSED_TAPS, false],
+    ["contact skipped", NO_CONTACT, true],
+    ["contact not sure", { ...REHEARSED_TAPS, contact: "Not sure" }, true],
+  ] as const)("Lumen (%s): every email and amount shows in a cited excerpt", async (_name, taps, namesAddress) => {
+    const checkId = await newCheckId("Lumen Skincare", "paid reel deal");
+    const items = await briefOf(checkId, SEED_IDS.judgeB, taps);
+    expect(expectGrounded(items)).toBeGreaterThan(0);
+    // The skipped / unsure contact lines print dana@ from ev_lumen_email_1, shown in full once Judge B answered.
+    expect(items.some((i) => i.text.includes("dana@lumenskincare.example"))).toBe(namesAddress);
   });
 });
