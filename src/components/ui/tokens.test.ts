@@ -379,7 +379,10 @@ describe("design tokens", () => {
       const darkRows = [board.bg, "#0e1014", ...boardPeaks].map((f) => over("#ffffff", 0.08, f));
       for (const row of darkRows) expect(contrast(board.controlLine, row), `dark ring on ${row}`).toBeGreaterThanOrEqual(3);
       const lightRows = lightPeaks.map((f) => over("#ffffff", 0.85, f));
-      for (const row of lightRows) expect(contrast("#80868f", row), `light ring on ${row}`).toBeGreaterThanOrEqual(3);
+      // The light ring: the first --line-strong in globals.css (the light :root block).
+      const lightRing = css.match(/--line-strong:\s*(#[0-9a-f]{6})/)![1];
+      expect(lightRing).not.toBe(board.controlLine.toLowerCase());
+      for (const row of lightRows) expect(contrast(lightRing, row), `light ring on ${row}`).toBeGreaterThanOrEqual(3);
     });
 
     it("plates: light ones carry a top-lit sheen; dark ones none, so board text keeps 7:1", () => {
