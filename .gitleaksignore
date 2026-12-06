@@ -1,0 +1,29 @@
+# Fake positives from gitleaks default rules (type names, not secrets). Fingerprint: commit:file:rule:line
+1003a7d827c74458f6b1b7aff96bb81d5b173fed:src/lib/client/linkedin.ts:linkedin-client-id:77
+# Stripe test files, older branch commits: fake sk_/rk_ keys (now built at runtime)
+01d6049b2bd554be5fec7e7d8ec6db96e4ad9817:src/app/api/__tests__/stripe-connect.qa.test.ts:stripe-access-token:28
+1851a154708f4700188ba811ca3fb6c9f508b3d7:scripts/dev/stripe-test-data.test.ts:stripe-access-token:19
+1851a154708f4700188ba811ca3fb6c9f508b3d7:scripts/dev/stripe-test-data.test.ts:stripe-access-token:20
+1851a154708f4700188ba811ca3fb6c9f508b3d7:scripts/dev/stripe-test-data.test.ts:stripe-access-token:24
+1851a154708f4700188ba811ca3fb6c9f508b3d7:scripts/dev/stripe-test-data.test.ts:stripe-access-token:25
+1851a154708f4700188ba811ca3fb6c9f508b3d7:scripts/dev/stripe-test-data.test.ts:stripe-access-token:47
+1851a154708f4700188ba811ca3fb6c9f508b3d7:scripts/dev/stripe-test-data.test.ts:stripe-access-token:53
+1851a154708f4700188ba811ca3fb6c9f508b3d7:scripts/dev/stripe-test-data.test.ts:stripe-access-token:71
+1851a154708f4700188ba811ca3fb6c9f508b3d7:scripts/dev/stripe-test-data.test.ts:stripe-access-token:9
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/app/api/__tests__/stripe-connect.test.ts:generic-api-key:101
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/app/api/__tests__/stripe-connect.test.ts:stripe-access-token:101
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/app/api/__tests__/stripe-connect.test.ts:stripe-access-token:18
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/app/api/__tests__/stripe-connect.test.ts:stripe-access-token:89
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:145
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:149
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:162
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:174
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:181
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:187
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:193
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:31
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:32
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:33
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:34
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:42
+eea9315dd5f9226ee44006378066f6a98f344d5a:src/lib/sources/stripe/invoices.test.ts:stripe-access-token:44

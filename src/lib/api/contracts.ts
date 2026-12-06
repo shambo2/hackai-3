@@ -179,6 +179,10 @@ export const API_PATHS = {
   connectCsv: "/api/connect/csv",
   connectSample: "/api/connect/sample",
   connectActive: "/api/connect/active",
+  /** F13 Gmail metadata: status (GET), OAuth start and callback (browser navigations, not fetch). */
+  connectGmail: "/api/connect/gmail",
+  connectGmailStart: "/api/connect/gmail/start",
+  connectGmailCallback: "/api/connect/gmail/callback",
   findManagers: (creatorId?: string) =>
     `/api/managers/find${creatorId ? `?creatorId=${encodeURIComponent(creatorId)}` : ""}`,
 } as const;
@@ -660,7 +664,9 @@ export const ManagerShareSchema = z.object({
   yes: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
   share: Score01.nullable(),
-  /** Every answer counted in `total`. */
+  /** Clients who answered this question (yes, no or unsure); skipped ones left out. Card: "yes of answered". */
+  answered: z.number().int().nonnegative(),
+  /** The answers counted in `answered` (skipped ones left out). */
   answerIds: z.array(Id),
 });
 export type ManagerShare = z.infer<typeof ManagerShareSchema>;
@@ -951,6 +957,12 @@ export const MANAGER_ANSWER_QUESTION_ORDER = [
  * "20-24%"). Midpoints by parseCommissionMidpoint: 15, 17, 22, 27, 30 (strictly increasing).
  */
 export const MANAGER_COMMISSION_OPTIONS = ["Under 15%", "15-19%", "20-24%", "25-29%", "30% or more"] as const;
+/** Manager /a contract-length options. The server stores only these (400 otherwise). */
+export const MANAGER_CONTRACT_LENGTH_OPTIONS = ["6 months or less", "12 months", "18 months", "24 months or more"] as const;
+/** Manager /a exit-terms options. The server stores only these (400 otherwise); they show in excerpts. */
+export const MANAGER_EXIT_TERMS_OPTIONS = ["30 days notice, no fee", "60 days notice", "Had to pay to leave", "Could not leave early"] as const;
+/** AnswerRequest keys only a manager check asks for; a brand-check answer that sends one is a 400. */
+export const MANAGER_ONLY_ANSWER_KEYS = ["commissionRange", "contractLength", "exitTerms", "dealsCameIn"] as const satisfies readonly (keyof AnswerRequest)[];
 
 /** Question.field -> AnswerRequest key. */
 export const ANSWER_FIELD_KEYS = {
@@ -1216,6 +1228,82 @@ export type ConnectResponse = z.infer<typeof ConnectResponseSchema>;
  */
 export const ConnectActiveResponseSchema = z.object({ checkId: Id.nullable() });
 export type ConnectActiveResponse = z.infer<typeof ConnectActiveResponseSchema>;
+
+// ================================================================ GET /api/connect/gmail (F13)
+
+/**
+ * One network brand the presenter's Gmail has messages with (From, To or Cc). Domains of
+ * brands only: an address, a name, a subject or a body never leaves the import.
+ */
+export const GmailBrandMatchSchema = z.object({
+  brandId: Id,
+  name: z.string().max(200),
+  domain: z.string().max(253),
+  messages: z.number().int().nonnegative(),
+  /** YYYY-MM-DD of the newest matching message. */
+  lastDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type GmailBrandMatch = z.infer<typeof GmailBrandMatchSchema>;
+
+export const GmailImportSchema = z.object({
+  /** Messages read (newest first, at most GMAIL_MAX_MESSAGES). */
+  scanned: z.number().int().nonnegative(),
+  /** Distinct email domains seen, a count only: unmatched domains are never stored or shown. */
+  distinctDomains: z.number().int().nonnegative(),
+  /** True only when GMAIL_IMPORT_BUDGET_MS ran out before every listed message was read. */
+  timedOut: z.boolean(),
+  importedAt: IsoTime,
+  brands: z.array(GmailBrandMatchSchema).max(200),
+});
+export type GmailImport = z.infer<typeof GmailImportSchema>;
+
+/** One network brand with meetings in the presenter's Google Calendar (attendee domains). */
+export const CalendarBrandMatchSchema = z.object({
+  brandId: Id,
+  name: z.string().max(200),
+  domain: z.string().max(253),
+  meetings: z.number().int().nonnegative(),
+  /** YYYY-MM-DD of the latest matching meeting. */
+  lastDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type CalendarBrandMatch = z.infer<typeof CalendarBrandMatchSchema>;
+
+export const CalendarImportSchema = z.object({
+  /** Events read from the primary calendar, last CALENDAR_LOOKBACK_DAYS days. */
+  scanned: z.number().int().nonnegative(),
+  /** Distinct attendee email domains, a count only. */
+  distinctDomains: z.number().int().nonnegative(),
+  /** True only when CALENDAR_IMPORT_BUDGET_MS ran out. */
+  timedOut: z.boolean(),
+  /** True when the window held more than CALENDAR_MAX_EVENTS events (the oldest were read). */
+  capped: z.boolean(),
+  importedAt: IsoTime,
+  brands: z.array(CalendarBrandMatchSchema).max(200),
+});
+export type CalendarImport = z.infer<typeof CalendarImportSchema>;
+
+/**
+ * GET /api/connect/gmail (presenter session or admin header; 401 otherwise). One Google
+ * sign-in covers Gmail and Calendar. `configured` is false when GOOGLE_CLIENT_ID /
+ * GOOGLE_CLIENT_SECRET are unset: /connect then hides the button and /start + /callback answer
+ * 404. `lastImport` (Gmail) and `calendarImport` are null until that import ran (and after a
+ * reset). No token is ever stored, so there is nothing to disconnect.
+ */
+export const GmailStatusResponseSchema = z.object({
+  configured: z.boolean(),
+  lastImport: GmailImportSchema.nullable(),
+  calendarImport: CalendarImportSchema.nullable(),
+});
+export type GmailStatusResponse = z.infer<typeof GmailStatusResponseSchema>;
+
+/** Gmail import caps: newest messages read, parallel metadata requests, overall time. */
+export const GMAIL_MAX_MESSAGES = 500;
+export const GMAIL_CONCURRENCY = 10;
+export const GMAIL_IMPORT_BUDGET_MS = 20_000;
+/** Calendar import: past window, event cap (singleEvents expands repeats), time cap. */
+export const CALENDAR_LOOKBACK_DAYS = 365;
+export const CALENDAR_MAX_EVENTS = 2500;
+export const CALENDAR_IMPORT_BUDGET_MS = 15_000;
 
 // ================================================================ live events
 

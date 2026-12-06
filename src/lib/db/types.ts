@@ -71,7 +71,12 @@ export interface EvidenceRow {
   amount_usd: number | null;
   days_to_pay: number | null;
   weight: number;
+  /** Where the row came from (migration 8). Absent in seed specs; the DB default is 'seed'. */
+  source?: EvidenceSource;
 }
+
+/** 'gmail' / 'calendar' rows come from the presenter's Google import and stay off scoring and the board. */
+export type EvidenceSource = "seed" | "gmail" | "calendar";
 
 export interface TieRow {
   id: string;

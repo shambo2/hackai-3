@@ -45,6 +45,8 @@ describe("start page line under the card", () => {
     expect(START_ABOUT.brand).toBe(BRAND.description);
     expect(START_ABOUT.manager).toMatch(/manager/);
     expect(START_ABOUT.manager).not.toMatch(/—/);
+    expect(START_ABOUT.manager).toBe("Find creators who've worked with a manager and see what they said, with sources, before you sign.");
+    expect(START_ABOUT.manager).not.toMatch(/cited/i);
   });
 
   it("the picked side has a line-strong ring, never ember", () => {

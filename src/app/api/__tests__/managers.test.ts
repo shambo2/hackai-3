@@ -106,7 +106,6 @@ describe("manager checks", () => {
         exitTerms: "Had to pay to leave",
         dealsCameIn: "no",
         again: "no",
-        redFlags: "Upfront fee",
       }),
       ctx({ token: route.token_insider }),
     );

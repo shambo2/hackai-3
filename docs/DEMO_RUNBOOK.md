@@ -209,6 +209,39 @@ Only after the main 4 minutes are done (the stall has already rerouted), or righ
 - Each upload replaces the previous list.
 - There's a cap of 10 uploads; `/admin` reset clears it.
 - `/connect` says "not set up" → `EMAIL_HASH_SALT` is missing from `.env.local`; skip the beat.
+- LinkedIn connections (optional, after the buyer beat): on `/connect`, tap **Use sample file** under "LinkedIn connections" to show "You know 3 people at brands in the network". It adds no tie, so the board does not change. To use your own: on LinkedIn go to Settings → Data privacy → Get a copy of your data → Connections, request the archive (it arrives by email, often within 10 minutes; request it the day before) and upload `Connections.csv` with **Upload LinkedIn connections**. Real exports won't match the invented brands; the card still shows your totals and top title words.
+
+### Optional Q&A: "Can it use real data?" (Connect Gmail and Calendar)
+
+Only if a judge asks, and only after the main 4 minutes. Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local` (an OAuth web client in Google Cloud with `http://localhost:3000/api/connect/gmail/callback` as its redirect URI, and the test Gmail account added as a test user; Gmail API and Google Calendar API enabled). Without them there is no button; skip the beat.
+
+Setup, once: from the test Gmail account, send one email to an address at a seed brand that is not Lumen, for example `hello@pixelpine.example`. It bounces, but the Sent copy's To header still matches Pixelpine Audio. For Calendar, add a past event (within the last 12 months) in the test account's calendar with a guest like `team@saltbloom.example` (say No to sending invites).
+
+| Say | Do | Watch for |
+| --- | --- | --- |
+| "It can read your real inbox and calendar too. Only who you emailed or met, never the messages or the events." | On the laptop, open `http://localhost:3000/connect` (never the tunnel URL), press **Connect Gmail and Calendar**, pick the test account, allow both. | Back on /connect: "From your Gmail: you've emailed with 1 brand in the network." with a Pixelpine Audio row, and "From your Calendar: 1 meeting with Saltbloom Pantry, last on ..." |
+
+- Only network brands are shown. Other domains are only counted, never listed, so the projector shows nothing private.
+- Nothing from Gmail changes the board: the Lumen check looks the same before and after.
+- "Couldn't read your Google account" → sign-in was cancelled, or neither box was ticked on Google's page. Try once more, then move on. If only one card shows, the other box was unticked.
+
+### Optional Q&A: Stripe invoices on /connect (test mode)
+
+Only if a judge asks whether this works with real tools. Never during the 4 minutes; it does not touch the Lumen board.
+
+Setup once, before the event (you do this, not an agent):
+1. Create a Stripe account at stripe.com (no business details needed for test mode) and switch the dashboard to **Test mode**.
+2. Developers > API keys: copy the **test** secret key (`sk_test_...`). Paste it into `.env.local` yourself as `STRIPE_SECRET_KEY=sk_test_...`. Never a live key (`sk_live_`): the app hides the Stripe section and the script refuses to run.
+3. Run `npm run stripe:testdata` once. It makes 4 test customers (3 at seed brand domains such as billing@lumenskincare.example, 1 that matches no brand) with 7 invoices; each customer has a Stripe test clock so invoices are paid late. Takes about a minute. Running it again skips customers that exist. To remove: delete the test clocks in Developers > Test clocks.
+4. Restart the server so it reads the key.
+
+| Say | Do | Watch for |
+| --- | --- | --- |
+| "Invoices come from real tools too. This is my Stripe, in test mode." | On the laptop, `http://localhost:3000/connect`, tap **Connect Stripe (test mode)**. | Heading "3 brands found in your invoices", then "3 invoices to Lumen Skincare, paid 41 days late on average." with a "41 days late" chip, Kettle & Crumb ("1 of 2 paid late, by 3 days.") and Pixelpine Audio ("1 unpaid.", chip "1 past due"). |
+
+- No Stripe section on /connect → no test key in `.env.local`, a live key, or the session is locked (unlock in /admin).
+- "Stripe didn't answer" → the key was revoked or the laptop is offline; skip it.
+- If Stripe sets `paid_at` from the real clock instead of the test clock, the days-late number is 0; say "paid on time in this test data" and move on.
 
 ### If a judge asks about managers
 
@@ -256,7 +289,7 @@ After a good rehearsal: `golden.ps1 -Save`. Fallback: `golden.ps1 -Restore`, or 
 ## Judge objections (one-liners)
 
 - **"Will insiders answer?"** The ask arrives through someone they know and takes one tap; you just watched a judge answer live.
-- **"Where does the network come from?"** "Today it's seeded: invoices, email threads and paid posts, plus contacts. Let me show you how a creator adds their own." Then run the 10-second `/connect` beat ("Optional 10-second beat"). The buyer-list upload is the only source a creator can add today; don't mention other sources.
+- **"Where does the network come from?"** "Today it's seeded: invoices, email threads and paid posts, plus contacts. Let me show you how a creator adds their own." Then run the 10-second `/connect` beat ("Optional 10-second beat"). The buyer-list upload is the only source that adds a tie today; the LinkedIn upload only lists who you know at brands in the network.
 - **"Isn't this Clara for Creators?"** Clara rates known brands. This gives you a path to a person and cited talking points, and it works for agencies nobody has reviewed.
 - **"Is the AI making things up?"** Every talking point cites an answer or a record. Code removes any line without one, and the board shows it struck through. (Under DEMO_MODE, follow "Grounding line at 3:00": the struck-through line is planted by the demo template.)
 - **"Isn't this a connector app?"** The intro is a side effect; the product is the insider brief.

@@ -37,6 +37,10 @@ const ENV_KEYS = [
   "LLM_RETRIES",
   "LLM_TIMEOUT_MS",
   "EMAIL_HASH_SALT",
+  "DOMAIN_LOOKUP",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "GOOGLE_REDIRECT_URI",
 ] as const;
 
 export interface TestEnv {
