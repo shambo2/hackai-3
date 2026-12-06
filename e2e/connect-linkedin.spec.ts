@@ -1,6 +1,6 @@
 /**
  * /connect LinkedIn connections + Instagram (demo data) card. Presenter unlocks /admin, opens
- * /connect: the Instagram card shows the seeded post counts with its demo label; "Try a sample
+ * /connect: the Instagram card shows the seeded post counts with its demo label; "Use sample
  * file" lists the 3 people at network brands with first name + last initial only. No URL,
  * email or full last name appears. Saves screenshots to docs/screenshots/ (gitignored).
  */
@@ -33,7 +33,7 @@ for (const vp of [
 
     const ig = page.getByTestId("instagram-demo");
     await expect(ig.getByText("demo data")).toBeVisible();
-    await expect(ig.getByText("Live Instagram connect is coming next.")).toBeVisible();
+    await expect(ig.getByText("Shows seeded posts, not a live account.")).toBeVisible();
     await expect(ig.getByText("6 posts in the network tag a brand. 2 marked as paid, 2 gifted.")).toBeVisible();
 
     const li = page.getByTestId("linkedin-connect");
@@ -41,16 +41,29 @@ for (const vp of [
     await li.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(SHOTS, `connect-linkedin-empty-${vp.name}.png`), fullPage: true });
 
-    await li.getByRole("button", { name: "Try a sample file" }).click();
+    await li.getByRole("button", { name: "Use sample file" }).click();
     const result = page.getByTestId("linkedin-result");
     await expect(result.getByText("You know 3 people at brands in the network")).toBeVisible();
-    await expect(result.getByText("From LinkedIn: 24 connections at 17 companies.")).toBeVisible();
+    await expect(result.getByText("From the sample file: 24 connections at 17 companies.")).toBeVisible();
     await expect(result.getByText("Dana K., Brand Manager")).toBeVisible();
     await expect(result.getByText("Most common title words: Manager (9), Marketing (3), Partnerships (3)")).toBeVisible();
     const text = await page.locator("body").innerText();
     expect(text).not.toMatch(/linkedin\.example|mail\.example|Kowalczyk|Ramsay|Okafor/);
     await result.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(SHOTS, `connect-linkedin-sample-${vp.name}.png`), fullPage: true });
+
+    // A real-looking upload with a very long position (one 60-char word plus a long title).
+    const long =
+      "First Name,Last Name,URL,Email Address,Company,Position,Connected On\n" +
+      `Pat,Quell,,,Lumen Skincare Inc.,"${"Partnerships".repeat(5)} and Senior Manager of Creator Programs for North America EMEA",01 Oct 2026\n`;
+    await page.locator("#linkedin-file").setInputFiles({ name: "Connections.csv", mimeType: "text/csv", buffer: Buffer.from(long) });
+    await expect(result.getByText("From LinkedIn: 1 connection at 1 company.")).toBeVisible();
+    await expect(result.getByText("sample file")).toHaveCount(0);
+    await result.scrollIntoViewIfNeeded();
+    const card = await result.boundingBox();
+    const line = await result.getByText(/^Pat Q\./).boundingBox();
+    expect(card && line && line.x + line.width <= card.x + card.width).toBe(true);
+    await page.screenshot({ path: path.join(SHOTS, `connect-linkedin-long-${vp.name}.png`), fullPage: true });
 
     // No horizontal overflow on the phone.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

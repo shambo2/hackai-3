@@ -68,9 +68,13 @@ export function linkedInErrorMessage(e: unknown): string {
 const n = (x: number) => x.toLocaleString("en-US");
 const plural = (x: number, one: string, many = `${one}s`) => `${n(x)} ${x === 1 ? one : many}`;
 
-/** "From LinkedIn: 412 connections at 230 companies." */
-export function linkedInSummary(r: Pick<LinkedInResponse, "connections" | "companies">): string {
-  return `From LinkedIn: ${plural(r.connections, "connection")} at ${plural(r.companies, "company", "companies")}.`;
+/** Where a result came from: the committed sample or the presenter's own export. */
+export type LinkedInSource = "sample" | "upload";
+
+/** "From LinkedIn: 412 connections at 230 companies." ("From the sample file: ..." for the sample). */
+export function linkedInSummary(r: Pick<LinkedInResponse, "connections" | "companies">, source: LinkedInSource = "upload"): string {
+  const from = source === "sample" ? "From the sample file" : "From LinkedIn";
+  return `${from}: ${plural(r.connections, "connection")} at ${plural(r.companies, "company", "companies")}.`;
 }
 
 /** "You know 2 people at brands in the network" or the empty line. */

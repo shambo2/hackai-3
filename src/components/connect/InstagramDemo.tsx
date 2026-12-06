@@ -36,17 +36,31 @@ export function InstagramDemo() {
           <h2 id="instagram-heading" className="text-title font-semibold text-ink">
             Instagram
           </h2>
-          <Chip fit color="var(--ink-muted)" icon="info">
+          <Chip fit color="var(--cat-sand)" icon="info">
             demo data
           </Chip>
         </div>
         <p className="text-body text-ink-muted text-pretty">
-          Brand tags from posts already in the network. Live Instagram connect is coming next.
+          Brand tags from posts already in the network. Shows seeded posts, not a live account.
         </p>
       </div>
 
       {state.kind === "loading" ? (
-        <Skeleton className="block h-24 w-full rounded-lg" />
+        // Same padding and line heights as the loaded card, so nothing jumps when it arrives.
+        <Card as="div" tone="default" padding="lg" className="flex flex-col gap-4" aria-busy="true" aria-label="Loading post counts">
+          <div>
+            <p className="flex h-[1lh] items-center text-lead"><Skeleton shape="text" className="w-full" /></p>
+            <p className="flex h-[1lh] items-center text-lead"><Skeleton shape="text" className="w-1/3" /></p>
+          </div>
+          <div className="flex flex-col gap-2">
+            {[0, 1, 2].map((i) => (
+              <p key={i} className="flex h-[1lh] items-center justify-between gap-4 text-body">
+                <Skeleton shape="text" className="w-2/5" />
+                <Skeleton shape="text" className="w-1/4" />
+              </p>
+            ))}
+          </div>
+        </Card>
       ) : state.kind === "locked" ? (
         <p className="text-caption text-ink-subtle">
           <Link href="/admin" className="underline underline-offset-2 hover:text-ink">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchLinkedIn, normalizeCompany, parseConnectedOn, parseLinkedInCsv, shortName } from "./linkedin";
+import { clipText, matchLinkedIn, normalizeCompany, parseConnectedOn, parseLinkedInCsv, shortName } from "./linkedin";
 import { linkedInHeadline, linkedInSummary, peopleLine, titleWordsLine, connectedLine } from "@/lib/client/linkedin";
 
 const HEADER = "First Name,Last Name,URL,Email Address,Company,Position,Connected On";
@@ -32,6 +32,19 @@ describe("parseConnectedOn / shortName", () => {
     expect(shortName(" Mary  Ann ", "o'brien")).toBe("Mary Ann O.");
     expect(shortName("Dana", "")).toBe("Dana");
     expect(shortName("", "")).toBe("");
+    expect(shortName("", "Kowalczyk")).toBe("");
+    expect(shortName("Dana", "(Kowalczyk)")).toBe("Dana");
+    expect(shortName("Dana", "123")).toBe("Dana");
+    expect(shortName("Zoë", "Ørsted")).toBe("Zoë Ø.");
+  });
+  it("cuts long text on a word boundary with an ellipsis", () => {
+    expect(clipText("Brand Manager", 80)).toBe("Brand Manager");
+    const t = clipText("Senior Manager, Creator Partnerships and Brand Programs for North America and Europe", 40);
+    expect(t).toBe("Senior Manager, Creator Partnerships…");
+    expect(Array.from(t).length).toBeLessThanOrEqual(40);
+    const word = clipText("x".repeat(100), 80);
+    expect(Array.from(word)).toHaveLength(80);
+    expect(word.endsWith("…")).toBe(true);
   });
 });
 
@@ -82,10 +95,32 @@ describe("matchLinkedIn", () => {
   });
 });
 
+describe("title words keep all-caps words", () => {
+  it("EMEA stays EMEA, a shouted MANAGER in one row does not win", () => {
+    const csv = [HEADER, "A,B,,,X,Head of EMEA Sales,", "C,D,,,Y,EMEA Manager,", "E,F,,,Z,Sales Manager,", "G,H,,,W,MANAGER,"].join("\n");
+    const r = matchLinkedIn(parseLinkedInCsv(csv)!, []);
+    expect(r.topTitleWords).toEqual([
+      { word: "Manager", count: 3 },
+      { word: "EMEA", count: 2 },
+      { word: "Sales", count: 2 },
+    ]);
+  });
+});
+
+describe("long title words are cut", () => {
+  it("caps a title word at 24 characters with an ellipsis", () => {
+    const r = matchLinkedIn(parseLinkedInCsv(`${HEADER}
+A,B,,,X,${"Partnerships".repeat(5)},`)!, []);
+    expect(Array.from(r.topTitleWords[0].word)).toHaveLength(24);
+    expect(r.topTitleWords[0].word.endsWith("…")).toBe(true);
+  });
+});
+
 describe("client wording", () => {
   it("formats the summary lines", () => {
     expect(linkedInSummary({ connections: 412, companies: 230 })).toBe("From LinkedIn: 412 connections at 230 companies.");
     expect(linkedInSummary({ connections: 1, companies: 1 })).toBe("From LinkedIn: 1 connection at 1 company.");
+    expect(linkedInSummary({ connections: 24, companies: 17 }, "sample")).toBe("From the sample file: 24 connections at 17 companies.");
     expect(linkedInHeadline({ peopleAtBrands: 2 })).toBe("You know 2 people at brands in the network");
     expect(linkedInHeadline({ peopleAtBrands: 1 })).toBe("You know 1 person at brands in the network");
     expect(linkedInHeadline({ peopleAtBrands: 0 })).toBe("No one you know works at a brand in the network yet");

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONNECT_CSV_MAX_BYTES, type ApiError } from "@/lib/api/contracts";
 import { LinkedInResponseSchema, LinkedInStoredSchema, type LinkedInResponse } from "@/lib/api/linkedin";
 import { SEED_IDS, DEMO_NOW } from "@/lib/db/seed-data";
-import { getLinkedInConnections, LINKEDIN_STATE_KEY, LINKEDIN_UPLOADS_PER_PROCESS, linkedInReferralLine, resetLinkedInLimitForTests } from "@/lib/server/linkedin";
+import { getLinkedInConnections, LINKEDIN_STATE_KEY, LINKEDIN_UPLOADS_PER_PROCESS, resetLinkedInLimitForTests } from "@/lib/server/linkedin";
 import { insiderContext } from "@/lib/server/views";
 import { POST as connectLinkedIn } from "../connect/linkedin/route";
 import { body, postReq, presenter, setupApiTest, type TestEnv } from "./helpers";
@@ -70,7 +70,6 @@ describe("POST /api/connect/linkedin", () => {
     expect(r.matches.find((m) => m.brandId === "br_kettle")?.positions).toEqual(["Marketing Coordinator, Social"]);
     // Nothing that identifies a person beyond first name + initial leaves the server.
     expect(text).not.toMatch(/linkedin\.example|@|Kowalczyk|Ramsay|Okafor|Bertrand|Harbourline/);
-    expect(linkedInReferralLine(env.db, SEED_IDS.lumen)).toBe("You know Dana K. at Lumen Skincare");
   });
 
   it("stores only matched people: first name, last initial, position, date; no URL, email, last name or unmatched row", async () => {

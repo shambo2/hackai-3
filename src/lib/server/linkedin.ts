@@ -28,6 +28,8 @@ export const LINKEDIN_STATE_KEY = "linkedin_connections";
 const MAX_PREAMBLE_RECORDS = 25;
 const MAX_NAME = 32;
 const MAX_POSITION = 80;
+/** A title "word" longer than this is shown cut (a 60-letter run is not a word anyone reads). */
+const MAX_TITLE_WORD = 24;
 
 // ---------------------------------------------------------------- normalizing
 
@@ -70,27 +72,52 @@ export function parseConnectedOn(raw: string): string | null {
   return `${m[3]}-${month}-${String(day).padStart(2, "0")}`;
 }
 
-/** "Dana", "Kowalski" -> "Dana K."; the full last name never leaves this function. */
+/**
+ * "Dana", "Kowalski" -> "Dana K."; the full last name never leaves this function. No first
+ * name -> "" (the row is listed without a name); a last name that does not start with a letter
+ * gives no initial.
+ */
 export function shortName(first: string, last: string): string {
   const f = Array.from(first.trim().replace(/\s+/g, " ")).slice(0, MAX_NAME).join("");
-  const initial = Array.from(last.trim())[0]?.toUpperCase() ?? "";
-  if (!f) return initial ? `${initial}.` : "";
+  if (!f) return "";
+  const c = Array.from(last.trim())[0] ?? "";
+  const initial = /^\p{L}$/u.test(c) ? c.toUpperCase() : "";
   return initial ? `${f} ${initial}.` : f;
 }
 
-const clean = (s: string, max: number) => Array.from(s.trim().replace(/\s+/g, " ")).slice(0, max).join("");
+/**
+ * Trim, collapse spaces, and cut to `max` characters on a word boundary with an ellipsis
+ * ("Senior Manager, Creator…"). A single word longer than the limit is cut mid-word.
+ */
+export function clipText(s: string, max: number): string {
+  const chars = Array.from(s.trim().replace(/\s+/g, " "));
+  if (chars.length <= max) return chars.join("");
+  const head = chars.slice(0, max - 1).join("");
+  const space = head.lastIndexOf(" ");
+  const cut = space >= Math.floor(max / 2) ? head.slice(0, space) : head;
+  return `${cut.replace(/[\s,;:.\-–]+$/u, "")}…`;
+}
+
+const clean = clipText;
 
 // Common words that say nothing about a role.
 const TITLE_STOPWORDS = new Set(["and", "of", "the", "at", "for", "in", "to", "a", "an", "de", "la", "with", "on", "or"]);
 
+/** Words of a title as written (case kept), minus stopwords and numbers. */
 function titleWords(position: string): string[] {
   return position
-    .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length >= 2 && !TITLE_STOPWORDS.has(w) && !/^\d+$/.test(w));
+    .filter((w) => w.length >= 2 && !TITLE_STOPWORDS.has(w.toLowerCase()) && !/^\d+$/.test(w));
 }
 
-const display = (w: string) => (w.length <= 3 && /^(ceo|cto|cfo|coo|cmo|vp|svp|evp|hr|pr|ux|ui|it|qa)$/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1));
+const ACRONYMS = /^(ceo|cto|cfo|coo|cmo|vp|svp|evp|hr|pr|ux|ui|it|qa)$/;
+const isAllCaps = (w: string) => /\p{Lu}/u.test(w) && w === w.toUpperCase();
+
+/** Display form: a word mostly written in all caps ("EMEA") or a known acronym stays upper; else "Manager". */
+function display(lower: string, mostlyCaps: boolean): string {
+  if (mostlyCaps || ACRONYMS.test(lower)) return lower.toUpperCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
 
 // ---------------------------------------------------------------- parsing
 
@@ -179,11 +206,20 @@ export function matchLinkedIn(parsed: ParsedLinkedIn, brands: readonly BrandName
 
   const companies = new Set<string>();
   const words = new Map<string, number>();
+  /** Rows that wrote the word in all caps; shown upper when that is most of them. */
+  const capsRows = new Map<string, number>();
   const found = new Map<string, LinkedInBrandMatch>();
   let peopleAtBrands = 0;
 
   for (const row of parsed.rows) {
-    for (const w of new Set(titleWords(row.position))) words.set(w, (words.get(w) ?? 0) + 1);
+    const seen = new Set<string>();
+    for (const raw of titleWords(row.position)) {
+      const w = raw.toLowerCase();
+      if (seen.has(w)) continue;
+      seen.add(w);
+      words.set(w, (words.get(w) ?? 0) + 1);
+      if (isAllCaps(raw)) capsRows.set(w, (capsRows.get(w) ?? 0) + 1);
+    }
     const key = normalizeCompany(row.company);
     if (!key) continue;
     companies.add(key);
@@ -204,7 +240,7 @@ export function matchLinkedIn(parsed: ParsedLinkedIn, brands: readonly BrandName
   const topTitleWords = [...words.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 3)
-    .map(([w, count]) => ({ word: display(w), count }));
+    .map(([w, count]) => ({ word: clipText(display(w, (capsRows.get(w) ?? 0) * 2 > count), MAX_TITLE_WORD), count }));
   const matches = [...found.values()].sort((a, b) => b.count - a.count || a.brandName.localeCompare(b.brandName)).slice(0, LINKEDIN_MAX_MATCHES);
 
   return { connections: parsed.rows.length, companies: companies.size, topTitleWords, peopleAtBrands, matches, truncated: parsed.truncated };
@@ -257,11 +293,4 @@ export function getLinkedInConnections(db: Db): LinkedInStored | null {
   } catch {
     return null;
   }
-}
-
-/** "You know Dana K. at Lumen Skincare" for a referral path, or null when nobody is known there. */
-export function linkedInReferralLine(db: Db, brandId: string): string | null {
-  const m = getLinkedInConnections(db)?.matches.find((x) => x.brandId === brandId);
-  const p = m?.people[0];
-  return m && p ? `You know ${p.name} at ${m.brandName}` : null;
 }

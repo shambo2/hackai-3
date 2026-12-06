@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, type ChangeEvent } from "react";
 import type { LinkedInResponse } from "@/lib/api/linkedin";
-import { Button, Card, ErrorState, LiveRegion } from "@/components/ui";
+import { Button, Card, Chip, ErrorState, LiveRegion } from "@/components/ui";
 import { CSV_ACCEPT, readCsvFile } from "@/lib/client/connect";
 import { isApiError } from "@/lib/client/api";
 import {
@@ -15,6 +15,7 @@ import {
   titleWordsLine,
   uploadLinkedIn,
   uploadLinkedInSample,
+  type LinkedInSource,
 } from "@/lib/client/linkedin";
 
 type Busy = "file" | "sample" | null;
@@ -23,15 +24,17 @@ type Busy = "file" | "sample" | null;
 export function LinkedInConnect() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  const [result, setResult] = useState<LinkedInResponse | null>(null);
+  const [result, setResult] = useState<{ data: LinkedInResponse; source: LinkedInSource } | null>(null);
   const [error, setError] = useState<{ message: string; unlock: boolean } | null>(null);
 
   async function run(kind: Exclude<Busy, null>, work: () => Promise<LinkedInResponse>) {
     setBusy(kind);
     setError(null);
     try {
-      setResult(await work());
+      setResult({ data: await work(), source: kind === "sample" ? "sample" : "upload" });
     } catch (e) {
+      // No old result under a new error.
+      setResult(null);
       setError({ message: linkedInErrorMessage(e), unlock: isApiError(e, "unauthorized") });
     } finally {
       setBusy(null);
@@ -45,7 +48,9 @@ export function LinkedInConnect() {
     void run("file", async () => uploadLinkedIn(await readCsvFile(file)));
   }
 
-  const words = result ? titleWordsLine(result) : null;
+  const data = result?.data ?? null;
+  const summary = result ? linkedInSummary(result.data, result.source) : "";
+  const words = data ? titleWordsLine(data) : null;
 
   return (
     <section aria-labelledby="linkedin-heading" className="flex flex-col gap-4" data-testid="linkedin-connect">
@@ -91,7 +96,7 @@ export function LinkedInConnect() {
           disabled={busy !== null}
           onClick={() => void run("sample", uploadLinkedInSample)}
         >
-          Try a sample file
+          Use sample file
         </Button>
       </div>
 
@@ -112,25 +117,32 @@ export function LinkedInConnect() {
         />
       ) : null}
 
-      <LiveRegion message={result ? `${linkedInSummary(result)} ${linkedInHeadline(result)}.` : ""} />
+      <LiveRegion message={data ? `${summary} ${linkedInHeadline(data)}.` : ""} />
 
-      {result ? (
+      {result && data ? (
         <Card as="div" tone="glass" padding="lg" className="flex flex-col gap-5" data-testid="linkedin-result">
           <div className="flex flex-col gap-1">
-            <h3 className="text-title font-semibold text-ink">{linkedInHeadline(result)}</h3>
-            <p className="tabular text-caption text-ink-muted">{linkedInSummary(result)}</p>
-            {words ? <p className="text-caption text-ink-subtle">{words}</p> : null}
-            {result.truncated ? <p className="text-caption text-ink-subtle">Only the first 10,000 rows were read.</p> : null}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h3 className="min-w-0 text-title font-semibold text-ink">{linkedInHeadline(data)}</h3>
+              {result.source === "sample" ? (
+                <Chip fit color="var(--cat-sand)" icon="info">
+                  sample file
+                </Chip>
+              ) : null}
+            </div>
+            <p className="tabular text-caption text-ink-muted">{summary}</p>
+            {words ? <p className="min-w-0 text-caption text-ink-subtle [overflow-wrap:anywhere]">{words}</p> : null}
+            {data.truncated ? <p className="text-caption text-ink-subtle">Only the first 10,000 rows were read.</p> : null}
           </div>
 
-          {result.matches.length ? (
+          {data.matches.length ? (
             <ul className="flex flex-col gap-3" aria-label="Brands where you know someone">
-              {result.matches.map((m) => {
+              {data.matches.map((m) => {
                 const when = connectedLine(m.latestConnectedOn);
                 return (
-                  <li key={m.brandId} className="flex flex-col gap-0.5">
-                    <p className="text-lead font-semibold text-ink">{m.brandName}</p>
-                    <p className="text-body text-ink-muted text-pretty">{peopleLine(m)}</p>
+                  <li key={m.brandId} className="flex min-w-0 flex-col gap-0.5">
+                    <p className="min-w-0 text-lead font-semibold text-ink [overflow-wrap:anywhere]">{m.brandName}</p>
+                    <p className="min-w-0 text-body text-ink-muted text-pretty [overflow-wrap:anywhere]">{peopleLine(m)}</p>
                     {when ? <p className="tabular text-caption text-ink-subtle">{when}</p> : null}
                   </li>
                 );
