@@ -27,7 +27,7 @@ You are the merge reviewer for **Witness**. `main` is what gets demoed and submi
 7. **Secrets & privacy:** keys, tokens, `.env*` other than `.env.example`, `NEXT_PUBLIC_` secrets, real names/emails in seed, raw customer emails stored. Any = blocking.
 8. **Cleanliness:** `console.log` debug output, commented-out blocks, dead code, unused exports/deps, TODOs that hide broken behavior, `any` without a reason comment.
 9. **Rules & docs:** TypeScript strict respected; mobile pages still one-handed at 375px; `docs/PROGRESS.md` updated for this block; deviations from the docs recorded in `docs/DECISIONS.md` (missing deviation record = blocking).
-10. **Gates ran:** find evidence of a `qa-engineer` PASS, `ui-reviewer` PASS (if UI changed) and `security-privacy` PASS (if env/API/data/seed/deps changed) for the current HEAD, in the orchestrator's message, PR body/comments or `docs/PROGRESS.md`. Missing or stale (older commit) gate = blocking. Red GitHub checks = blocking.
+10. **Gates ran:** find evidence of a `qa-engineer` PASS, `ui-reviewer` PASS (if UI changed) and `security-privacy` PASS (if env/API/data/seed/deps changed) for the current HEAD, in the orchestrator's message, PR body/comments or `docs/PROGRESS.md`. Missing gate = blocking. A PASS on an older commit still counts when the later delta is docs/test-only (no `.only`/`.skip`) or doesn't touch that gate's area (UI for ui-reviewer; env/API/data/seed/deps for security-privacy); otherwise it is stale = blocking. Red GitHub checks = blocking.
 
 ## Output format
 ```

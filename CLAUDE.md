@@ -40,12 +40,12 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 
 | Agent | When |
 | --- | --- |
-| `overseer` | At every milestone: after each batch of builder hand-offs, before every Full-tier `/merge-main` (see Gate tiers), at the end of each block, and whenever something feels off. Reviews the whole process: gates actually followed, layers integrating, demo simplicity, schedule, unowned risks. Appends to `docs/OVERSIGHT.md`. A RED health stops feature work until fixed or escalated to the user. |
+| `overseer` | At the end of each block, once before the final demo prep (warm + golden save), and whenever something feels off. Not before each merge (user, 2026-12-06: "chomp down on reviews"). Reviews the whole process: gates actually followed, layers integrating, demo simplicity, schedule, unowned risks. Appends to `docs/OVERSIGHT.md`. A RED health stops feature work until fixed or escalated to the user. |
 
 ### Gates (non-negotiable)
 
-1. Builder finishes → `qa-engineer` passes → (UI touched) `ui-reviewer` passes → (sensitive area) `security-privacy` passes.
-2. A failing gate goes back to the same builder with the exact findings. Max 3 loops, then escalate to the user.
+1. Builder finishes → `qa-engineer`, (UI touched) `ui-reviewer`, (sensitive area) `security-privacy` and `merge-reviewer` all run **in parallel on the same sha**. All must pass before `/merge-main`.
+2. A failing gate goes back to the same builder with the exact findings, all gates' findings in one fix round. After the fix, re-run on the delta: the gates that failed, `merge-reviewer`, and any gate whose area (UI; env/API/data/seed/deps) the delta touches. Gates that passed and whose area the delta doesn't touch stay valid. Max 3 loops, then escalate to the user.
 3. Work happens on branches `block/<n>-<slug>` or `fix/<slug>`. Never commit directly to `main`.
 4. Merge to `main` only via `/merge-main`: local `merge-reviewer` verdict + green GitHub checks (`ci`, `secret-scan`, optional `claude-review`).
 5. End of each build block: `product-judge` scores it; its top 3 gaps feed the next block's plan.
@@ -57,8 +57,10 @@ Pick the tier when you plan the task; say it in the builder brief and in the PR 
 - **Small fix**: one area (one owning agent's files), roughly 50 changed lines of code or less (tests and docs don't count), and none of: DB schema/migration, API contract, LLM prompt/schema/cache key, seed data (`scripts/seed.ts`, `src/lib/db/seed-data.ts`), env/deps, build/CI config (`next.config.ts`, `tsconfig.json`, `playwright.config.ts`, `.github/**`), demo scripts (`scripts/demo/**`), scoring/path-finding/ranking/rerouting/grounding (`src/lib/graph/**`), the SSE/event bus, or a visible change to the Lumen demo path. Docs-only changes, and dev scripts outside that list, are small fixes too.
   - Gates: `qa-engineer` (typecheck, lint, unit, build, e2e **once**, affected specs plus core-flow; no e2e when the diff has no app code, only docs or dev scripts) → `merge-reviewer`. Add `ui-reviewer` only for visible copy/layout changes, scoped to the screens touched. Add `security-privacy` only if an API route or data handling changed. No `overseer` run.
 - **Full**: everything else (blocks, features, anything in the list above).
-  - Gates: the full chain above; e2e ×3 only on the final QA pass before `/merge-main` (intermediate passes run e2e once); `overseer` before `/merge-main` and at block end.
+  - Gates: the full chain above, run in parallel. e2e runs **once** (whole suite). Run it ×3 only when the diff touches SSE/the event bus, the phone pages (`/f`, `/a`, `/join`), the reroute timer, or an e2e spec itself (the flake-prone areas). No overseer per merge.
 - If a small fix grows past the line, it becomes Full. When unsure, Full.
+- **No re-review for docs/test-only deltas** (that add no `.only`/`.skip`) after a gate passed: CI (typecheck, lint, tests, build) covers them. Say so in the PR body.
+- **ui-reviewer scope**: only the screens the diff touches, at 1920 and 375; add 1440 only when board layout changed.
 - **Builder self-check before hand-off** (all tiers): UI builders screenshot what they changed at 1920 and 375 and run unslop on every new string; LLM builders read back real outputs. This catches review findings in the first loop instead of the third.
 
 ### Unslop all user-facing text (user directive)
