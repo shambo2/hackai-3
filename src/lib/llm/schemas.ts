@@ -19,6 +19,9 @@ import {
 
 export const TargetKindSchema = z.enum(["brand", "agency", "manager"]);
 export type TargetKind = z.infer<typeof TargetKindSchema>;
+/** What parseTarget may return. Managers are resolved by exact name (no model call), and the
+ *  brand-path response schema must stay byte-identical to origin/main (cache guard rail). */
+export const ParsedTargetKindSchema = z.enum(["brand", "agency"]);
 
 const id = z.string().trim().min(1).max(80);
 const shortText = (max: number) => z.string().trim().min(1).max(max);
@@ -100,7 +103,7 @@ export type ParseTargetInput = z.infer<typeof ParseTargetInputSchema>;
 export const TargetSchema = z.object({
   brand: shortText(120),
   domain: z.string().trim().max(200).nullable(),
-  kind: TargetKindSchema,
+  kind: ParsedTargetKindSchema,
   category: shortText(80),
   goal: shortText(200),
 });
@@ -134,10 +137,15 @@ export const QuestionSchema = z.object({
 });
 export type Question = z.infer<typeof QuestionSchema>;
 
+/** Fields the brand designQuestions call may write. Manager one-tap sets are fixed server-side
+ *  (no model call), and this keeps the brand response schema byte-identical to origin/main. */
+export const BrandQuestionFieldSchema = QuestionFieldSchema.extract(["rate_range", "days_to_pay", "contact", "again", "red_flags"]);
+const BrandQuestionSchema = QuestionSchema.extend({ field: BrandQuestionFieldSchema });
+
 export const QuestionsOutputSchema = z
-  .object({ questions: z.array(QuestionSchema).min(4).max(5) })
+  .object({ questions: z.array(BrandQuestionSchema).min(4).max(5) })
   .superRefine((v, ctx) => {
-    const fields = v.questions.map((q) => q.field);
+    const fields: QuestionField[] = v.questions.map((q) => q.field);
     const ids = v.questions.map((q) => q.id);
     if (new Set(fields).size !== fields.length) {
       ctx.addIssue({ code: "custom", path: ["questions"], message: "each field may appear only once" });
