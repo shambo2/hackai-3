@@ -149,7 +149,7 @@ describe("QA: manager brief cites only each client's latest answer (DEMO_MODE, t
     const texts = snap.brief.items.map((i) => i.text).join("\n");
     expect(texts).not.toMatch(/talent lead/i); // only in Leah's older answer
     expect(texts).toContain("Talk to a client before you sign. All 3 clients would sign again and said paid deals came in.");
-    for (const i of snap.brief.items.filter((x) => x.kind === "contact")) expect(i.text).toMatch(/^(Talk to|A client says|Clients dealt with)/);
+    for (const i of snap.brief.items.filter((x) => x.kind === "contact")) expect(i.text).toMatch(/^(Talk to|A client says|A client dealt with)/);
 
     const card = (await findManagers(env.db, SEED_IDS.requester))!.managers.find((m) => m.managerId === SEED_IDS.managerTop)!;
     const input = buildSynthesisInput(env.db, checkId)!;

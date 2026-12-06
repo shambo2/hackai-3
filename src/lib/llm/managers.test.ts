@@ -198,7 +198,10 @@ describe("DEMO_MODE manager fixtures", () => {
     expect(text("red_flag")).toContain("All 3 clients had to pay an upfront fee ($299 and $249) before any deal.");
     expect(text("avoid")).toContain("Two of the 3 clients had to give a cut of deals they found themselves.");
     expect(text("red_flag")).toContain("None of the 3 clients would sign again");
-    expect(text("contact")).toContain("scouts@starpathtalent.example");
+    // F9: before the thread's owner answers on this check its excerpt is only "Email thread with
+    // Starpath Talent Group", so the line names the manager, never the address.
+    expect(text("contact")).toContain("A client dealt with Starpath Talent Group by email. Get any offer from them by email, not a DM.");
+    expect(text("contact")).not.toContain("@");
     for (const i of items) expect(i.text).not.toMatch(EM_DASH);
     for (const i of items) expect(i.text).not.toContain(";");
   });
@@ -280,7 +283,7 @@ describe("DEMO_MODE manager fixtures", () => {
       kind: "contact",
       text: "Talk to a client before you sign. All 3 clients would sign again and said paid deals came in.",
     });
-    for (const i of out.items.filter((x) => x.kind === "contact")) expect(i.text).toMatch(/^(Talk to|A client says|Clients dealt with)/);
+    for (const i of out.items.filter((x) => x.kind === "contact")) expect(i.text).toMatch(/^(Talk to|A client says|A client dealt with)/);
     for (const i of out.items.filter((x) => x.kind === "ask_for")) expect(i.text).toMatch(/^Ask for /);
     expect(out.items.map((i) => i.text)).toContain("A client says to go to their talent lead, by email.");
   });
