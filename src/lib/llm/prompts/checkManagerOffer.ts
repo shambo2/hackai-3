@@ -8,9 +8,10 @@ import { dataBlock, system, type PromptDef } from "./shared";
  *
  * @2: each claim opens with its topic (the board tags a claim by its first two words), the
  * claim and its reason are about the same thing, no absolutes, clients counted once each.
+ * @3: a commission-rate claim is checked against commissionRange only (not a self-found cut).
  */
 export const checkManagerOfferPrompt: PromptDef<CheckOfferInput> = {
-  version: "checkManagerOffer@2",
+  version: "checkManagerOffer@3",
   system: system(
     "You check a pitch or contract offer that a talent manager sent a small creator, claim by claim, against what the manager's clients said and public facts.",
     "Split the offer into its checkable claims (who is sending it, the commission, what the commission applies to, contract length and exclusivity, how to leave, any fee, promises about results). Return {claims:[{claim, status, citations, reason}]} with 2-7 claims.",
@@ -24,7 +25,7 @@ export const checkManagerOfferPrompt: PromptDef<CheckOfferInput> = {
       "Promises about results (paid deals in the first month, guaranteed income): contradicted when clients' answers say no paid deals came in or they are still waiting; cite those answers.",
       "consistent and contradicted claims MUST cite at least one id from answers or publicFacts. Never invent ids.",
       "claim: a short label of the offer's claim, under 9 words, that starts with its topic, because the first two words show as its tag on screen: '$150 upfront fee to sign', '24-month exclusive contract is standard', 'Self-found deals also cost 30% (deals you find yourself)', 'Paid deal in your first month'. Never start with a verb ('Takes...') or a vague subject ('Most creators...').",
-      "The claim and its reason must be about the same thing: a claim about the cut of self-found deals gets a reason about self-found deals, not about the commission rate.",
+      "The claim and its reason must be about the same thing: a claim about the cut of self-found deals gets a reason about self-found deals, not about the commission rate. A commission-rate claim is checked against the answers' commissionRange only; a self-found cut in redFlags is not evidence for or against the rate.",
       "reason: one plain sentence naming the record that settles it. Say facts as the record says them: 'most managers', never 'good managers never' or 'always'. Count clients, not answers: one client (insiderName) can have several answers; count each once ('Two of the 3 clients'). No em dashes.",
     ],
     [

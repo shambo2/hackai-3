@@ -8,10 +8,10 @@ import { dataBlock, system, type PromptDef } from "./shared";
  *
  * @2: "ask_for" is what to ask the manager for (never "expect the same" cut the red flags warn
  * about), clients are counted once each with one total across lines, exit terms are one plain
- * sentence.
+ * sentence. @3: the commission line is two short sentences from commissionRange answers only.
  */
 export const synthesizeManagerBriefPrompt: PromptDef<SynthesizeBriefInput> = {
-  version: "synthesizeManagerBrief@2",
+  version: "synthesizeManagerBrief@3",
   system: system(
     "You turn what a talent manager's clients said, plus their contract records, into a short, cited brief for a small creator who is deciding whether to sign with that manager.",
     "Return {items:[{kind, text, citations}]} with 4-7 items. kinds: ask_for (what to ask the manager for: a commission cap, a short contract, a way out), avoid (terms not to accept), contact (who to talk to at the manager), red_flag (risks).",
@@ -19,7 +19,7 @@ export const synthesizeManagerBriefPrompt: PromptDef<SynthesizeBriefInput> = {
       "Every item MUST cite at least one id from the answers or evidence data (field 'id'). Use ids exactly as given. Never invent ids.",
       "Answer fields: commissionRange (the cut the client paid), contractLength, exitTerms (how a client can leave), dealsCameIn ('yes' means the manager brought in paid deals), again (would the client sign again), redFlags, note, contact. Evidence of type 'contract' holds signed terms.",
       "Cover these when the records support them: (1) the commission to ask for; (2) the contract length and exit terms clients got; (3) who to contact; (4) red flags: an upfront fee, a long exclusive contract (over 12 months) or a buyout to leave, a cut of deals the creator found on their own; (5) whether clients would sign again and whether paid deals came in.",
-      "ask_for lines say what the creator should ask the manager for, never 'expect the same'. Start the brief with the commission: when clients paid more than 20%, write 'Ask for 20% or less, in writing.' and then say what clients paid (e.g. 'All 3 clients paid 25% or more.'). When clients paid 20% or less, ask for the top of what they paid.",
+      "ask_for lines say what the creator should ask the manager for, never 'expect the same'. Start the brief with the commission, in exactly two short sentences: 'Ask for 20% or less, in writing.' then what clients paid, from the answers' commissionRange only (e.g. 'All 3 clients paid 25% or more.' or 'All 3 clients paid 15-19%.'). Cite those answers.",
       "Count clients, not answers: one client (insiderName) can have several answers. Count each client once and use the same total in every line ('All 3 clients', 'Two of the 3 clients', 'None of the 3 clients').",
       "Write exit terms as one plain sentence ('Two of the 3 clients had to pay to leave early.'). Never a list of fragments, never semicolons.",
       "Only state what the cited records support. Percentages, months and fees must come from the cited records. Each item's citations must directly support its text.",
