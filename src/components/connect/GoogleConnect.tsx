@@ -18,8 +18,10 @@ import {
   type GmailBrandLine,
   type GmailOutcome,
 } from "@/lib/client/connect";
+import { SourceCard } from "./SourceCard";
 
-export function GoogleConnect() {
+/** onResult: Google sent the presenter back with a finished import in this visit. */
+export function GoogleConnect({ onResult }: { onResult?: () => void } = {}) {
   const [status, setStatus] = useState<GmailStatusResponse | null>(null);
   const [failed, setFailed] = useState(false);
   // undefined = not read yet. A ref survives StrictMode's dev re-run of the effect below.
@@ -35,6 +37,7 @@ export function GoogleConnect() {
         if (!live) return;
         setStatus(s);
         setFailed(outcome === "error");
+        if (outcome === "done" && (s.lastImport || s.calendarImport)) onResult?.();
       })
       .catch(() => {
         // Locked or offline: no Google section.
@@ -42,6 +45,8 @@ export function GoogleConnect() {
     return () => {
       live = false;
     };
+    // Runs once per visit: the outcome is read from the URL a single time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!status?.configured) return null;
@@ -50,22 +55,22 @@ export function GoogleConnect() {
   const ran = mail !== null || cal !== null;
 
   return (
-    <section aria-labelledby="google-heading" className="flex flex-col gap-6">
-      <h2 id="google-heading" className="sr-only">
-        Gmail and Calendar
-      </h2>
+    <SourceCard id="google-heading" title="Gmail and Calendar" description="See which network brands you emailed or met.">
       <div className="flex flex-col gap-3">
-        <a href={GMAIL_START_HREF} className={buttonClasses({
-            variant: ran ? "ghost" : "secondary",
-            size: "tap",
+        <a
+          href={GMAIL_START_HREF}
+          className={buttonClasses({
+            variant: "secondary",
+            size: "lg",
+            fullWidth: true,
             // The label wraps at 375 instead of overflowing (the base button is nowrap).
-            className: "whitespace-normal! py-3 text-center",
+            className: "h-auto! min-h-12 whitespace-normal! py-3 text-center",
           })}
         >
           <Icon name="mail" className="shrink-0" />
           {ran ? "Check Gmail and Calendar again" : "Connect Gmail and Calendar"}
         </a>
-        <p className="text-center text-caption text-ink-muted">Reads only who you emailed and met. It never reads messages or event details.</p>
+        <p className="text-caption text-ink-subtle text-pretty">Reads only who you emailed and met. It never reads messages or event details.</p>
       </div>
       {failed ? (
         <ErrorState layout="inline" icon="alert" title="Couldn't read your Google account" description="Try again, or carry on without it." />
@@ -93,7 +98,7 @@ export function GoogleConnect() {
           empty={cal.brands.length ? null : "None of your meetings in the last 12 months were with a brand in the network."}
         />
       ) : null}
-    </section>
+    </SourceCard>
   );
 }
 
@@ -108,18 +113,18 @@ function ResultCard(props: {
   empty: string | null;
 }) {
   return (
-    <Card as="section" tone="glass" padding="lg" aria-labelledby={props.id} className="flex flex-col gap-6">
+    <Card as="section" tone="raised" padding="md" aria-labelledby={props.id} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h3 id={props.id} className="break-words text-title font-semibold text-ink text-pretty">
+        <h4 id={props.id} className="break-words text-body font-semibold text-ink text-pretty">
           {props.headline}
-        </h3>
+        </h4>
         <p className="tabular text-caption text-ink-muted">{props.summary}</p>
       </div>
       {props.lines.length ? (
         <ul className="flex flex-col gap-1" aria-label={props.listLabel}>
           {props.lines.map((b) => (
             <li key={b.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-              <p className="min-w-0 break-words text-lead text-ink text-pretty">{b.name}</p>
+              <p className="min-w-0 break-words text-body text-ink text-pretty">{b.name}</p>
               <Chip fit color="var(--ink-muted)" icon={props.icon}>
                 {b.detail}
               </Chip>
@@ -127,7 +132,7 @@ function ResultCard(props: {
           ))}
         </ul>
       ) : props.empty ? (
-        <p className="text-lead text-ink-muted text-pretty">{props.empty}</p>
+        <p className="text-body text-ink-muted text-pretty">{props.empty}</p>
       ) : null}
     </Card>
   );

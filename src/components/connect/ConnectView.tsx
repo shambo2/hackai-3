@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import type { ConnectResponse } from "@/lib/api/contracts";
-import { Button, Card, Chip, ErrorState, Icon, LiveRegion, buttonClasses } from "@/components/ui";
+import { Button, Card, Chip, ErrorState, Icon, LiveRegion, SectionHeader, buttonClasses } from "@/components/ui";
 import { StripeConnect } from "./StripeConnect";
 import {
   CSV_ACCEPT,
@@ -24,6 +24,7 @@ import { isApiError } from "@/lib/client/api";
 import { GoogleConnect } from "./GoogleConnect";
 import { LinkedInConnect } from "./LinkedInConnect";
 import { InstagramDemo } from "./InstagramDemo";
+import { SampleButton } from "./SampleButton";
 
 type Busy = "file" | "sample" | null;
 
@@ -40,6 +41,9 @@ export function ConnectView() {
   const [error, setError] = useState<{ message: string; unlock: boolean } | null>(null);
   // undefined = not known (loading, or locked before /admin); null = no active check.
   const [checkId, setCheckId] = useState<string | null | undefined>(undefined);
+  // Another source (LinkedIn, Stripe, Google) finished in this visit.
+  const [sourceDone, setSourceDone] = useState(false);
+  const onSourceResult = useCallback(() => setSourceDone(true), []);
 
   const loadActiveCheck = useCallback(async () => {
     try {
@@ -82,137 +86,146 @@ export function ConnectView() {
   const skipped = result ? skippedLine(result) : null;
   const below = result ? belowThresholdLine(result) : null;
   const removed = result ? removedLine(result) : null;
-  // Once there is something to see, the board link is the next step and the upload steps back.
+  // Once there is something to see, the board link (or picking a brand) is the next step and the
+  // upload steps back. Only one primary on screen at a time.
   const boardNext = result !== null && typeof checkId === "string";
+  const anyResult = result !== null || sourceDone;
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
-        <h1 className="font-serif text-display font-normal leading-tight text-balance">Where your network comes from</h1>
-        <p className="text-lead text-ink-muted text-pretty">
-          Add your customer list. Emails are hashed as they arrive. Only the counts are shown.
-        </p>
-      </header>
+    <div className="flex flex-col gap-12">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-8">
+        <header className="flex flex-col gap-3">
+          <h1 className="font-serif text-display font-normal leading-tight text-balance">Where your network comes from</h1>
+          <p className="text-lead text-ink-muted text-pretty">Add your buyers to find creators who share them.</p>
+        </header>
 
-      <div className="flex flex-col gap-3">
-        <input
-          ref={fileRef}
-          id="buyers-file"
-          type="file"
-          accept={CSV_ACCEPT}
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={onFile}
-        />
-        <Button
-          type="button"
-          variant={boardNext ? "secondary" : "primary"}
-          size="tap"
-          iconStart="users"
-          loading={busy === "file"}
-          loadingLabel="Comparing…"
-          disabled={busy !== null}
-          onClick={() => fileRef.current?.click()}
+        <section aria-labelledby="buyers-heading" className="flex flex-col gap-4">
+          <SectionHeader
+            id="buyers-heading"
+            title="Your buyers"
+            description="Emails are hashed as they arrive. Only the counts are shown."
+          />
+          <input
+            ref={fileRef}
+            id="buyers-file"
+            type="file"
+            accept={CSV_ACCEPT}
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={onFile}
+          />
+          <Button
+            type="button"
+            variant={anyResult ? "secondary" : "primary"}
+            size="tap"
+            iconStart="users"
+            loading={busy === "file"}
+            loadingLabel="Comparing…"
+            disabled={busy !== null}
+            onClick={() => fileRef.current?.click()}
+          >
+            Add your buyers (CSV)
+          </Button>
+          <SampleButton
+            loading={busy === "sample"}
+            loadingLabel="Comparing…"
+            disabled={busy !== null}
+            onClick={() => void run("sample", uploadSampleBuyers)}
+          >
+            Use sample list
+          </SampleButton>
+          <p className="-mt-2 text-center text-caption text-ink-subtle">A new list replaces the last one.</p>
+        </section>
+
+        {error ? (
+          <ErrorState
+            layout="inline"
+            icon={error.unlock ? "shield" : "alert"}
+            title={
+              error.unlock ? (
+                <Link href="/admin" className="underline">
+                  {error.message}
+                </Link>
+              ) : (
+                "Couldn't compare buyers"
+              )
+            }
+            description={error.unlock ? undefined : error.message}
+          />
+        ) : null}
+
+        <LiveRegion message={result ? `${summaryLine(result)}. ${resultHeadline(result)}.` : ""} />
+
+        {result ? (
+          <Card as="section" tone="glass" padding="lg" aria-labelledby="connect-result" className="flex flex-col gap-6">
+            <div className="flex flex-col gap-1">
+              <h2 id="connect-result" className="text-title font-semibold text-ink">
+                {resultHeadline(result)}
+              </h2>
+              <p className="tabular text-caption text-ink-muted">{summaryLine(result)}</p>
+              {skipped ? <p className="text-caption text-ink-subtle">{skipped}</p> : null}
+            </div>
+
+            {matches.length ? (
+              <ul className="flex flex-col gap-1" aria-label="Creators you share buyers with">
+                {matches.map((m) => (
+                  <li key={m.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+                    <p className="min-w-0 text-lead text-ink text-pretty">
+                      {m.sentence}
+                    </p>
+                    <Chip fit color={TONE_COLOR[m.tone]} icon={TONE_ICON[m.tone]}>
+                      {m.status}
+                    </Chip>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-lead text-ink-muted text-pretty">No creator shares enough of your buyers to connect yet.</p>
+            )}
+            {below ? <p className="-mt-3 text-caption text-ink-subtle">{below}</p> : null}
+            {removed ? <p className="-mt-3 text-caption text-ink-subtle">{removed}</p> : null}
+
+            {checkId ? (
+              <Link
+                href={`/check/${encodeURIComponent(checkId)}`}
+                className={buttonClasses({ variant: "primary", size: "tap" })}
+              >
+                See it on the board
+                <Icon name="arrowRight" />
+              </Link>
+            ) : checkId === null ? (
+              <p className="text-caption text-ink-subtle">Pick a brand next to see the new connection on the board.</p>
+            ) : null}
+          </Card>
+        ) : null}
+
+        <Link
+          href="/"
+          className={buttonClasses({
+            variant: !anyResult ? "ghost" : boardNext ? "secondary" : "primary",
+            size: anyResult ? "tap" : "lg",
+            fullWidth: true,
+          })}
         >
-          Add your buyers (CSV)
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="lg"
-          fullWidth
-          loading={busy === "sample"}
-          loadingLabel="Comparing…"
-          disabled={busy !== null}
-          onClick={() => void run("sample", uploadSampleBuyers)}
-        >
-          Use sample list
-        </Button>
-        <p className="text-center text-caption text-ink-subtle">A new list replaces the last one.</p>
+          Next: pick a brand
+          <Icon name="arrowRight" />
+        </Link>
       </div>
 
-      {error ? (
-        <ErrorState
-          layout="inline"
-          icon={error.unlock ? "shield" : "alert"}
-          title={
-            error.unlock ? (
-              <Link href="/admin" className="underline">
-                {error.message}
-              </Link>
-            ) : (
-              "Couldn't compare buyers"
-            )
-          }
-          description={error.unlock ? undefined : error.message}
+      <section aria-labelledby="sources-heading" className="mx-auto flex w-full max-w-xl flex-col gap-5 xl:max-w-5xl">
+        <SectionHeader
+          id="sources-heading"
+          title="More sources"
+          description="Optional. Skip any you don't use."
         />
-      ) : null}
-
-      <LiveRegion message={result ? `${summaryLine(result)}. ${resultHeadline(result)}.` : ""} />
-
-      {result ? (
-        <Card as="section" tone="glass" padding="lg" aria-labelledby="connect-result" className="flex flex-col gap-6">
-          <div className="flex flex-col gap-1">
-            <h2 id="connect-result" className="text-title font-semibold text-ink">
-              {resultHeadline(result)}
-            </h2>
-            <p className="tabular text-caption text-ink-muted">{summaryLine(result)}</p>
-            {skipped ? <p className="text-caption text-ink-subtle">{skipped}</p> : null}
-          </div>
-
-
-          {matches.length ? (
-            <ul className="flex flex-col gap-1" aria-label="Creators you share buyers with">
-              {matches.map((m) => (
-                <li key={m.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-                  <p className="min-w-0 text-lead text-ink text-pretty">
-                    {m.sentence}
-                  </p>
-                  <Chip fit color={TONE_COLOR[m.tone]} icon={TONE_ICON[m.tone]}>
-                    {m.status}
-                  </Chip>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-lead text-ink-muted text-pretty">No creator shares enough of your buyers to connect yet.</p>
-          )}
-          {below ? <p className="-mt-3 text-caption text-ink-subtle">{below}</p> : null}
-          {removed ? <p className="-mt-3 text-caption text-ink-subtle">{removed}</p> : null}
-
-          {checkId ? (
-            <Link
-              href={`/check/${encodeURIComponent(checkId)}`}
-              className={buttonClasses({ variant: "primary", size: "tap" })}
-            >
-              See it on the board
-              <Icon name="arrowRight" />
-            </Link>
-          ) : checkId === null ? (
-            <p className="text-caption text-ink-subtle">
-              <Link href="/" className="underline underline-offset-2 hover:text-ink">
-                Start a check first
-              </Link>{" "}
-              to see the new connection on the board.
-            </p>
-          ) : null}
-        </Card>
-      ) : null}
-
-      <GoogleConnect />
-
-      <StripeConnect />
-
-      <LinkedInConnect />
-
-      <InstagramDemo />
-
-      <p className="text-caption text-ink-subtle">
-        <Link href="/" className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-ink">
-          Back to start
-        </Link>
-      </p>
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          <GoogleConnect onResult={onSourceResult} />
+          <StripeConnect onResult={onSourceResult} />
+          <LinkedInConnect onResult={onSourceResult} />
+          <InstagramDemo />
+        </div>
+      </section>
     </div>
   );
 }

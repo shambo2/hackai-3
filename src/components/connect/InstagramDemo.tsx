@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { InstagramDemoResponse } from "@/lib/api/instagram";
-import { Card, Chip, Skeleton } from "@/components/ui";
+import { Card, Skeleton } from "@/components/ui";
+import { SourceCard } from "./SourceCard";
 import { isApiError, plainError } from "@/lib/client/api";
 import { getInstagramDemo, instagramBrandLine, instagramHeadline } from "@/lib/client/instagram";
 
@@ -30,27 +31,19 @@ export function InstagramDemo() {
   }, []);
 
   return (
-    <section aria-labelledby="instagram-heading" className="flex flex-col gap-4" data-testid="instagram-demo">
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="instagram-heading" className="text-title font-semibold text-ink">
-            Instagram
-          </h2>
-          <Chip fit color="var(--cat-sand)" icon="info">
-            demo data
-          </Chip>
-        </div>
-        <p className="text-body text-ink-muted text-pretty">
-          Brand tags from posts already in the network. Shows seeded posts, not a live account.
-        </p>
-      </div>
-
+    <SourceCard
+      id="instagram-heading"
+      title="Instagram"
+      chip="demo data"
+      description="Brand tags from posts already in the network. Shows sample posts, not a live account."
+      data-testid="instagram-demo"
+    >
       {state.kind === "loading" ? (
         // Same padding and line heights as the loaded card, so nothing jumps when it arrives.
-        <Card as="div" tone="default" padding="lg" className="flex flex-col gap-4" aria-busy="true" aria-label="Loading post counts">
+        <Card as="div" tone="raised" padding="md" className="flex flex-col gap-4" aria-busy="true" aria-label="Loading post counts">
           <div>
-            <p className="flex h-[1lh] items-center text-lead"><Skeleton shape="text" className="w-full" /></p>
-            <p className="flex h-[1lh] items-center text-lead"><Skeleton shape="text" className="w-1/3" /></p>
+            <p className="flex h-[1lh] items-center text-body"><Skeleton shape="text" className="w-full" /></p>
+            <p className="flex h-[1lh] items-center text-body"><Skeleton shape="text" className="w-1/3" /></p>
           </div>
           <div className="flex flex-col gap-2">
             {[0, 1, 2].map((i) => (
@@ -71,8 +64,8 @@ export function InstagramDemo() {
       ) : state.kind === "error" ? (
         <p className="text-caption text-ink-subtle">Couldn&apos;t load the post counts. {state.message}</p>
       ) : (
-        <Card as="div" tone="default" padding="lg" className="flex flex-col gap-4" data-testid="instagram-result">
-          <p className="text-lead text-ink text-pretty">{instagramHeadline(state.data)}</p>
+        <Card as="div" tone="raised" padding="md" className="flex flex-col gap-4" data-testid="instagram-result">
+          <p className="text-body text-ink text-pretty">{instagramHeadline(state.data)}</p>
           {state.data.brands.length ? (
             <ul className="flex flex-col gap-2" aria-label="Brands tagged most often">
               {state.data.brands.map((b) => (
@@ -85,6 +78,6 @@ export function InstagramDemo() {
           ) : null}
         </Card>
       )}
-    </section>
+    </SourceCard>
   );
 }

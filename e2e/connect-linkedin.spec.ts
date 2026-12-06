@@ -33,7 +33,7 @@ for (const vp of [
 
     const ig = page.getByTestId("instagram-demo");
     await expect(ig.getByText("demo data")).toBeVisible();
-    await expect(ig.getByText("Shows seeded posts, not a live account.")).toBeVisible();
+    await expect(ig.getByText("Shows sample posts, not a live account.")).toBeVisible();
     await expect(ig.getByText("6 posts in the network tag a brand. 2 marked as paid, 2 gifted.")).toBeVisible();
 
     const li = page.getByTestId("linkedin-connect");
