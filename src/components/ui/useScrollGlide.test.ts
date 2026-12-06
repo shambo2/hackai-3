@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GLIDE_SETTLE_MS, jumpDelta, startGlide } from "./useScrollGlide";
+import { GLIDE_SETTLE_MS, cancelForHold, jumpDelta, startGlide } from "./useScrollGlide";
 
 /** Just enough of an HTMLElement for startGlide: events, scrollTop, scrollTo. */
 class FakeBox extends EventTarget {
@@ -114,5 +114,25 @@ describe("jumpDelta (which moves count as a jump)", () => {
   it("skips new anchors and moves under 2px", () => {
     expect(jumpDelta([{ before: undefined, now: PAD }, { before: PAD, now: PAD + 1 }], PAD)).toBe(0);
     expect(jumpDelta([], 0)).toBe(0);
+  });
+});
+
+describe("cancelForHold (data-glide-hold in the column)", () => {
+  it("cancels the queued frame, stops a running glide and drops the spacer", () => {
+    const cancelFrame = vi.fn();
+    const stop = vi.fn();
+    const remove = vi.fn();
+    const refs = { frame: { current: 7 }, stopGlide: { current: stop as (() => void) | null }, spacer: { current: { remove } as { remove(): void } | null } };
+    cancelForHold(refs, cancelFrame);
+    expect(cancelFrame).toHaveBeenCalledWith(7);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(refs.stopGlide.current).toBeNull();
+    expect(refs.spacer.current).toBeNull();
+  });
+
+  it("is safe with nothing queued, running or added", () => {
+    const refs = { frame: { current: 0 }, stopGlide: { current: null }, spacer: { current: null } };
+    expect(() => cancelForHold(refs, () => {})).not.toThrow();
   });
 });

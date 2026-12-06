@@ -8,6 +8,15 @@ import { UnlockHint } from "@/components/forms/UnlockHint";
 import { needsPresenterUnlock, plainError, submitOffer } from "@/lib/client/api";
 import { SAMPLE_OFFER_LABEL } from "@/lib/client/kind-copy";
 
+/** The nearest scrolling ancestor (the board's news column at lg+), or null. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const y = getComputedStyle(p).overflowY;
+    if (y === "auto" || y === "scroll") return p;
+  }
+  return null;
+}
+
 /** How long the form holds the news column's glide after a failed check (ms). */
 const GLIDE_HOLD_MS = 1000;
 
@@ -47,9 +56,17 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
   // the top that would carry the error off screen. The hold lifts after GLIDE_HOLD_MS; news landing
   // later glides in as usual.
   const [hold, setHold] = useState(false);
+  // The column's scroll offset when Check was pressed: after a failure the layout is the same as then,
+  // so going back to it first means the form moves only by the error's height, not across the column.
+  const savedTop = useRef<number | null>(null);
   useEffect(() => {
     if (!open || (!error && !locked)) return;
-    formRef.current?.scrollIntoView({ block: "nearest", behavior: "auto" });
+    const form = formRef.current;
+    if (!form) return;
+    const col = scrollParent(form);
+    if (col && savedTop.current !== null) col.scrollTop = savedTop.current;
+    savedTop.current = null;
+    form.scrollIntoView({ block: "nearest", behavior: "auto" });
     const t = setTimeout(() => setHold(false), GLIDE_HOLD_MS);
     return () => clearTimeout(t);
   }, [open, error, locked]);
@@ -71,6 +88,7 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
     }
     setBusy(true);
     setError(null);
+    savedTop.current = formRef.current ? (scrollParent(formRef.current)?.scrollTop ?? null) : null;
     onChecking(t);
     try {
       const res = await submitOffer(checkId, t);

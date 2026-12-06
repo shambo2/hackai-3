@@ -11,6 +11,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { expect, request, type Locator, type Page, test } from "@playwright/test";
 import { E2E_ADMIN_SECRET, E2E_BASE_URL } from "./env";
+import { DEMO_OFFER_TEXT } from "../src/lib/llm/demo-ids";
 
 const DB_FILE = path.resolve(__dirname, ".data", "e2e.db");
 const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } as const;
@@ -163,3 +164,74 @@ for (const viewport of [
     await admin("/api/admin/reset", {});
   });
 }
+
+/** The board's news column (the scroller around the offer form or the brief). */
+const colTop = (page: Page) =>
+  page.evaluate(() => {
+    const ta = document.querySelector("#offer-text") ?? document.querySelector("#brief-panel") ?? document.querySelector("[data-close-frame]");
+    let col: HTMLElement | null = ta?.parentElement ?? null;
+    while (col && !/(auto|scroll)/.test(getComputedStyle(col).overflowY)) col = col.parentElement;
+    return col ? col.scrollTop : -1;
+  });
+
+const NON_FIXTURE = "Hi! We would love to work with you. We pay $150 per reel, net-90, and keep usage rights forever. Reply to join.";
+
+for (const kind of ["manager", "brand"] as const)
+  for (const viewport of [
+    { width: 1920, height: 1080 },
+    { width: 1280, height: 720 },
+  ]) {
+    test(`${kind} board ${viewport.width}x${viewport.height}: a failed check moves the column by the error only; the flags frame the close`, async ({ browser }) => {
+      const { presenter, board } = kind === "brand" ? await brandBoardWithBrief(browser, viewport) : await boardWithBrief(browser, viewport);
+      if (kind === "manager")
+        await board.route("**/api/checks/*/offer", (route) =>
+          route.request().method() === "POST"
+            ? route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "The checker is busy. Try again in a minute." } } })
+            : route.continue(),
+        );
+      await board.getByRole("button", { name: "Paste an offer" }).click();
+      await board.getByLabel("Paste the offer you got").fill(NON_FIXTURE);
+      const check = board.getByRole("button", { name: "Check this offer" });
+      await board.waitForTimeout(500);
+      const before = await colTop(board);
+
+      // 1) A failed check: the column ends where it was, give or take the error's height.
+      await check.click();
+      const err = board.getByText("Couldn't check the offer");
+      await expect(err).toBeVisible({ timeout: 15_000 });
+      await board.waitForTimeout(1_500);
+      const after = await colTop(board);
+      expect(Math.abs(after - before), `column moved ${before} -> ${after} on a failed check`).toBeLessThanOrEqual(150);
+      await fullyInColumn(board, err, "the offer error");
+      await fullyInColumn(board, check, "Check this offer after the error");
+
+      // 2) The real offer: when the flags arrive, the compact brief and the first Contradicted row are both in view.
+      if (kind === "manager") {
+        await board.unroute("**/api/checks/*/offer");
+        await board.getByLabel("Paste the offer you got").fill("");
+        await board.getByRole("button", { name: "Use the sample offer" }).click();
+      } else {
+        await board.getByLabel("Paste the offer you got").fill(DEMO_OFFER_TEXT);
+      }
+      await check.click();
+      const claims = board.getByRole("list", { name: "Claims in the offer" });
+      await expect(claims.getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
+      await board.waitForTimeout(1_500);
+      const firstRow = claims.getByRole("listitem").filter({ hasText: "Contradicted" }).first();
+      await fullyInColumn(board, firstRow, "the first Contradicted row");
+      // The compact brief leads the frame whenever it fits with the first claim; on a long brief at 720
+      // (manager, 6 lines) the claim wins and the column scrolls only as far as it needs.
+      const fits = await firstRow.evaluate((row) => {
+        let col: HTMLElement | null = row.parentElement;
+        while (col && !/(auto|scroll)/.test(getComputedStyle(col).overflowY)) col = col.parentElement;
+        const brief = col!.querySelector("[data-close-frame]")!;
+        const cs = getComputedStyle(col!);
+        const span = row.getBoundingClientRect().bottom - brief.getBoundingClientRect().top;
+        return span <= col!.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 32;
+      });
+      if (fits) await fullyInColumn(board, board.getByRole("heading", { name: "Your brief", exact: true }), "the compact Your brief heading");
+      else expect(viewport.height, "brief and first claim only fail to fit together at 720").toBe(720);
+      await presenter.close();
+      if (kind === "brand") await admin("/api/admin/reset", {});
+    });
+  }

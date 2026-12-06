@@ -48,9 +48,7 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
     // A part of the column is bringing itself into view (the offer form after a failed check): no jump,
     // and no glide already queued or running may pull the column back to the top under it.
     if (box.querySelector("[data-glide-hold]")) {
-      cancelAnimationFrame(frame.current);
-      stopGlide.current?.();
-      stopGlide.current = null;
+      cancelForHold({ frame, stopGlide, spacer }, cancelAnimationFrame);
       return;
     }
     if (!prev) return;
@@ -126,6 +124,22 @@ export function jumpDelta(anchors: ReadonlyArray<{ before: number | undefined; n
     if (Math.abs(now - before) >= MIN_MOVE) return now - before;
   }
   return 0;
+}
+
+/**
+ * The hold branch: cancel the queued frame, stop a running glide and drop the temporary spacer (the
+ * glide that would have removed it will not run). Exported for tests; refs and the frame canceller
+ * are passed in so it runs without a DOM.
+ */
+export function cancelForHold(
+  refs: { frame: { current: number }; stopGlide: { current: (() => void) | null }; spacer: { current: { remove(): void } | null } },
+  cancelFrame: (id: number) => void,
+): void {
+  cancelFrame(refs.frame.current);
+  refs.stopGlide.current?.();
+  refs.stopGlide.current = null;
+  refs.spacer.current?.remove();
+  refs.spacer.current = null;
 }
 
 /** Longest a smooth glide may take before the spacer goes anyway (ms). Longer where scrollend
