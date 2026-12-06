@@ -59,7 +59,7 @@ function PickCard({ d, pick, numbers }: { d: FindManagersResponse; pick: Manager
   const sign = shareValue(pick.signAgain);
   const deals = shareValue(pick.dealsCameIn);
   return (
-    <Card tone="glass" padding="lg" as="section" aria-labelledby="pick-h" className="flex flex-col gap-8">
+    <Card tone="glass" padding="lg" as="section" aria-labelledby="pick-h" className="flex flex-col gap-8 xl:gap-6">
       <header className="flex flex-col gap-2">
         <p className="text-caption font-medium text-ink-subtle">
           Best fit for creators like you ({formatFollowers(d.requester.followers)} followers)

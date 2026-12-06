@@ -12,8 +12,8 @@ import { ManagersResult } from "./ManagersResult";
 function Shell({ children, busy }: { children: ReactNode; busy?: boolean }) {
   return (
     // The projector theme (the brief page's neutral field): big type, read from the back row.
-    <Theme theme="board" root data-field="neutral" className="px-4 py-8 sm:px-8 lg:py-12">
-      <main className="mx-auto flex w-full max-w-5xl xl:max-w-7xl flex-col gap-8" aria-busy={busy || undefined}>
+    <Theme theme="board" root data-field="neutral" className="px-4 py-8 sm:px-8 lg:py-12 xl:py-8">
+      <main className="mx-auto flex w-full max-w-5xl xl:max-w-7xl flex-col gap-8 xl:gap-6" aria-busy={busy || undefined}>
         <header className="flex flex-col gap-3">
           <p className="text-caption font-medium text-ink-subtle">
             <Link href="/" className="inline-flex min-h-11 items-center underline-offset-2 hover:text-ink hover:underline">
