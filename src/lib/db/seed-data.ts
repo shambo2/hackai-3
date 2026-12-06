@@ -516,7 +516,7 @@ const MANAGER_BRAND_SPECS: BrandSpec[] = [
 
 const MANAGER_EVIDENCE_SPECS: EvidenceSpec[] = [
   { id: "ev_mgr_bright_1", creator: "cr_m01", brand: "br_mgr_brightline", type: "contract", weight: 1.0, detail: "Management agreement with Brightline Creator Management: 15% commission, 6-month term, 30 days notice to leave", firstDaysAgo: 430, lastDaysAgo: 60 },
-  { id: "ev_mgr_bright_2", creator: "cr_m02", brand: "br_mgr_brightline", type: "contract", weight: 1.0, detail: "Management agreement with Brightline Creator Management: 20% of deals they bring in, 12-month term, 30 days notice", firstDaysAgo: 300, lastDaysAgo: 120 },
+  { id: "ev_mgr_bright_2", creator: "cr_m02", brand: "br_mgr_brightline", type: "contract", weight: 1.0, detail: "Management agreement with Brightline Creator Management: 18% of deals they bring in, 12-month term, 30 days notice", firstDaysAgo: 300, lastDaysAgo: 120 },
   { id: "ev_mgr_bright_3", creator: "cr_m03", brand: "br_mgr_brightline", type: "contract", weight: 1.0, detail: "Management agreement with Brightline Creator Management: 15% commission, 6-month term, no exit fee", firstDaysAgo: 200, lastDaysAgo: 30 },
   { id: "ev_mgr_bright_4", creator: "cr_m04", brand: "br_mgr_brightline", type: "email", weight: 0.7, detail: "Email thread with team@brightlinemgmt.example (14 messages)", firstDaysAgo: 250, lastDaysAgo: 10 },
   { id: "ev_mgr_star_1", creator: "cr_m05", brand: "br_mgr_starpath", type: "contract", weight: 1.0, detail: "Agreement with Starpath Talent Group: $299 upfront fee, 30% of all deals including self-found, 24 months exclusive", firstDaysAgo: 210, lastDaysAgo: 210 },
