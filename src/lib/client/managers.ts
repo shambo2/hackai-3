@@ -58,13 +58,9 @@ export function nextStepLine(m: ManagerPick): string | null {
   return `Ask ${first.name} to pass your note on to ${client.name}.`;
 }
 
-/**
- * Sources behind the drafted referral message. The contract adds `citations` to the intro
- * (backend-data, in progress); until then the intro carries none and this returns [].
- */
-export function introCitations(intro: NonNullable<ManagerReferral["intro"]>): CitationSource[] {
-  const c = (intro as { citations?: unknown }).citations;
-  return Array.isArray(c) ? (c as CitationSource[]) : [];
+/** Sources behind the drafted referral message: the happy client's answer ids, as answer citations. */
+export function introCitations(intro: NonNullable<ManagerReferral["intro"]>, managerName: string): CitationSource[] {
+  return answerSources(intro.citations, managerName);
 }
 
 /** The manager to lead with, or null. */
@@ -92,7 +88,7 @@ export function numberSources(d: FindManagersResponse): PageSources {
     add(pick.dealsCameIn.answerIds);
     add(pick.readiness?.citations.map((c) => c.id) ?? []);
     if (pick.referral) add(pick.happyClient?.answerIds ?? []);
-    if (pick.referral?.intro) add(introCitations(pick.referral.intro).map((c) => c.id));
+    if (pick.referral?.intro) add(introCitations(pick.referral.intro, pick.name).map((c) => c.id));
   }
   for (const m of d.managers) if (m !== pick) for (const f of m.redFlags) add(f.answerIds);
   return { numberOf: seen };

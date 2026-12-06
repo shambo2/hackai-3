@@ -6,9 +6,17 @@ import type { ManagerReferral } from "@/lib/api/contracts";
 import { introCitations, type PageSources } from "@/lib/client/managers";
 
 /** The drafted referral message (subject + body) with its sources and a copy button. */
-export function ReferralMessage({ intro, numbers }: { intro: NonNullable<ManagerReferral["intro"]>; numbers: PageSources }) {
+export function ReferralMessage({
+  intro,
+  managerName,
+  numbers,
+}: {
+  intro: NonNullable<ManagerReferral["intro"]>;
+  managerName: string;
+  numbers: PageSources;
+}) {
   const [copied, setCopied] = useState(false);
-  const cites = introCitations(intro);
+  const cites = introCitations(intro, managerName);
 
   async function copy() {
     try {

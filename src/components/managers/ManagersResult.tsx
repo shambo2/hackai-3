@@ -115,7 +115,7 @@ function PickCard({ d, pick, numbers }: { d: FindManagersResponse; pick: Manager
             </p>
           ) : null}
           {/* The drafted message; nothing at all while the intro is null. */}
-          {pick.referral.intro ? <ReferralMessage intro={pick.referral.intro} numbers={numbers} /> : null}
+          {pick.referral.intro ? <ReferralMessage intro={pick.referral.intro} managerName={pick.name} numbers={numbers} /> : null}
         </section>
       ) : null}
     </Card>
