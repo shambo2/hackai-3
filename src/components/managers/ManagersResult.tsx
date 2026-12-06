@@ -1,9 +1,8 @@
+import Link from "next/link";
 import { Fragment } from "react";
-import { Avatar, Card, CitationMark, EmptyState, Icon, SectionHeader, Stat, StatGroup, cn, type CitationSource } from "@/components/ui";
+import { Avatar, Card, CitationMark, EmptyState, Icon, SectionHeader, Stat, buttonClasses, cn, type CitationSource } from "@/components/ui";
 import type { FindManagersResponse, ManagerPick } from "@/lib/api/contracts";
 import {
-  answerSource,
-  answerSources,
   formatFollowers,
   formatPct,
   managerGist,
@@ -12,6 +11,9 @@ import {
   pickOf,
   referralRole,
   shareValue,
+  sharedSourcesLabel,
+  sharedStatSources,
+  splitLastWord,
   type PageSources,
 } from "@/lib/client/managers";
 import { ReferralMessage } from "./ReferralMessage";
@@ -24,6 +26,24 @@ function Marks({ sources, numbers, className }: { sources: readonly CitationSour
         <CitationMark key={s.id} source={s} index={numbers.numberOf.get(s.id)} />
       ))}
     </span>
+  );
+}
+
+/** The start page, opened on Manager. */
+export const MANAGER_START_HREF = "/?kind=manager";
+
+/** A sentence whose last word stays on one line with its citation marks, so a mark never wraps alone. */
+export function TextWithMarks({ text, sources, numbers }: { text: string; sources: readonly CitationSource[]; numbers: PageSources }) {
+  if (!sources.length) return <>{text}</>;
+  const { head, last } = splitLastWord(text);
+  return (
+    <>
+      {head}
+      <span className="whitespace-nowrap">
+        {last}
+        <Marks sources={sources} numbers={numbers} />
+      </span>
+    </>
   );
 }
 
@@ -58,6 +78,8 @@ function PickCard({ d, pick, numbers }: { d: FindManagersResponse; pick: Manager
   const step = nextStepLine(pick);
   const sign = shareValue(pick.signAgain);
   const deals = shareValue(pick.dealsCameIn);
+  const shared = sharedStatSources(pick);
+  const statMarks = (ids: readonly string[]) => <Marks sources={ids.map((id) => numbers.resolve(id, pick.name))} numbers={numbers} className="-ml-[7px]" />;
   return (
     <Card tone="glass" padding="lg" as="section" aria-labelledby="pick-h" className="flex flex-col gap-8 xl:gap-6">
       <header className="flex flex-col gap-2">
@@ -69,33 +91,46 @@ function PickCard({ d, pick, numbers }: { d: FindManagersResponse; pick: Manager
         </h2>
       </header>
 
-      <StatGroup>
-        <Stat
-          label="Average cut"
-          value={pick.commissionPct !== null ? formatPct(pick.commissionPct) : undefined}
-          emptyText="No answer yet"
-          hint={<Marks sources={answerSources(pick.commissionAnswerIds, pick.name)} numbers={numbers} className="-ml-[7px]" />}
-        />
-        <Stat
-          label="Would sign again"
-          value={sign ?? undefined}
-          unit={sign ? "clients" : undefined}
-          emptyText="No answer yet"
-          hint={<Marks sources={answerSources(pick.signAgain.answerIds, pick.name)} numbers={numbers} className="-ml-[7px]" />}
-        />
-        <Stat
-          label="Got paid deals"
-          value={deals ?? undefined}
-          unit={deals ? "clients" : undefined}
-          emptyText="No answer yet"
-          hint={<Marks sources={answerSources(pick.dealsCameIn.answerIds, pick.name)} numbers={numbers} className="-ml-[7px]" />}
-        />
-      </StatGroup>
+      <div className="flex flex-col gap-3">
+        {/* One column on a phone so "clients" never orphans; three across from sm up. */}
+        <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
+          <Stat
+            label="Average cut"
+            value={pick.commissionPct !== null ? formatPct(pick.commissionPct) : undefined}
+            emptyText="No answer yet"
+            hint={shared ? undefined : statMarks(pick.commissionAnswerIds)}
+          />
+          <Stat
+            label="Would sign again"
+            value={sign ?? undefined}
+            unit={sign ? "clients" : undefined}
+            emptyText="No answer yet"
+            hint={shared ? undefined : statMarks(pick.signAgain.answerIds)}
+          />
+          <Stat
+            label="Got paid deals"
+            value={deals ?? undefined}
+            unit={deals ? "clients" : undefined}
+            emptyText="No answer yet"
+            hint={shared ? undefined : statMarks(pick.dealsCameIn.answerIds)}
+          />
+        </div>
+        {/* The three stats cite the same answers: say so once instead of repeating the chips. */}
+        {shared ? (
+          <p className="flex flex-wrap items-center gap-x-1 text-caption text-ink-muted" data-shared-sources>
+            {sharedSourcesLabel(shared.length)}
+            <Marks sources={shared.map((id) => numbers.resolve(id, pick.name))} numbers={numbers} />
+          </p>
+        ) : null}
+      </div>
 
       {pick.readiness ? (
         <p className="text-body text-ink text-pretty">
-          {pick.readiness.text} You have {formatFollowers(d.requester.followers)}.
-          <Marks sources={pick.readiness.citations} numbers={numbers} />
+          <TextWithMarks
+            text={`${pick.readiness.text} You have ${formatFollowers(d.requester.followers)}.`}
+            sources={pick.readiness.citations.map((c) => numbers.resolve(c.id, c))}
+            numbers={numbers}
+          />
         </p>
       ) : null}
 
@@ -108,8 +143,11 @@ function PickCard({ d, pick, numbers }: { d: FindManagersResponse; pick: Manager
               {step}
               {pick.happyClient ? (
                 <span className="block text-body font-normal text-ink-muted">
-                  {pick.happyClient.name} would sign with {pick.name} again.
-                  <Marks sources={answerSources(pick.happyClient.answerIds, pick.name)} numbers={numbers} />
+                  <TextWithMarks
+                    text={`${pick.happyClient.name} would sign with ${pick.name} again.`}
+                    sources={pick.happyClient.answerIds.map((id) => numbers.resolve(id, pick.name))}
+                    numbers={numbers}
+                  />
                 </span>
               ) : null}
             </p>
@@ -140,7 +178,7 @@ function OtherManager({ m, numbers }: { m: ManagerPick; numbers: PageSources }) 
                 <span className="min-w-0">
                   <span className="text-danger">{f.label}</span>
                   {f.answerIds.map((id) => (
-                    <CitationMark key={id} source={answerSource(id, m.name)} index={numbers.numberOf.get(id)} />
+                    <CitationMark key={id} source={numbers.resolve(id, m.name)} index={numbers.numberOf.get(id)} />
                   ))}
                 </span>
               </li>
@@ -166,6 +204,11 @@ export function ManagersResult({ data }: { data: FindManagersResponse }) {
           icon="users"
           title="No managers to suggest yet"
           description="None of the creators like you have told us about a manager."
+          action={
+            <Link href={MANAGER_START_HREF} className={buttonClasses({ variant: "secondary", size: "md" })}>
+              Check a manager
+            </Link>
+          }
         />
       </Card>
     );

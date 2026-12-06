@@ -71,6 +71,21 @@ export function pickOf(d: FindManagersResponse): ManagerPick | null {
 export interface PageSources {
   /** Source id -> 1-based number, in the order the page shows them. */
   numberOf: ReadonlyMap<string, number>;
+  /**
+   * The citation for an id: the server-resolved source from `response.sources` (label, author,
+   * excerpt, age) when it sent one, else the generic "Answer from a client of X" (or the given
+   * fallback source, e.g. a readiness citation that already carries its own label).
+   */
+  resolve: (id: string, fallback: string | CitationSource) => CitationSource;
+}
+
+/** `sources` is an optional, additive field on the find response (backend-data 8d4af9a). */
+type WithSources = FindManagersResponse & { sources?: readonly CitationSource[] };
+
+/** Id -> server-resolved source, falling back to answerSource(). */
+export function sourceResolver(d: FindManagersResponse): PageSources["resolve"] {
+  const byId = new Map(((d as WithSources).sources ?? []).map((s) => [s.id, s] as const));
+  return (id, fallback) => byId.get(id) ?? (typeof fallback === "string" ? answerSource(id, fallback) : fallback);
 }
 
 /**
@@ -91,5 +106,34 @@ export function numberSources(d: FindManagersResponse): PageSources {
     if (pick.referral?.intro) add(introCitations(pick.referral.intro, pick.name).map((c) => c.id));
   }
   for (const m of d.managers) if (m !== pick) for (const f of m.redFlags) add(f.answerIds);
-  return { numberOf: seen };
+  return { numberOf: seen, resolve: sourceResolver(d) };
+}
+
+/**
+ * When the three stats on the pick cite the very same answers, the page shows one source row
+ * under them instead of the same chips three times. Returns those ids (in the commission
+ * order), or null when any stat cites a different set or none.
+ */
+export function sharedStatSources(m: ManagerPick): string[] | null {
+  const sets = [m.commissionAnswerIds, m.signAgain.answerIds, m.dealsCameIn.answerIds];
+  const key = (ids: readonly string[]) => [...new Set(ids)].sort().join("|");
+  const first = key(sets[0]);
+  if (!first || !sets.every((ids) => key(ids) === first)) return null;
+  return [...new Set(sets[0])];
+}
+
+/** "From 3 client answers" (the label on the shared source row). */
+export function sharedSourcesLabel(n: number): string {
+  return `From ${n} client ${n === 1 ? "answer" : "answers"}`;
+}
+
+/**
+ * Split a sentence before its last word, so the last word and the citation marks after it can
+ * be kept on one line ("[7]" never wraps alone). "" head for a one-word text.
+ */
+export function splitLastWord(text: string): { head: string; last: string } {
+  const t = text.replace(/\s+$/, "");
+  const i = t.search(/\S+$/);
+  if (i <= 0) return { head: "", last: t };
+  return { head: t.slice(0, i), last: t.slice(i) };
 }

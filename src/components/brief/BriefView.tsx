@@ -8,6 +8,7 @@ import type { BriefPage, CitationSource } from "@/lib/api/contracts";
 import { getBrief } from "@/lib/client/api";
 import { indexSources } from "@/lib/client/citations";
 import { formatDate } from "@/lib/client/format";
+import { briefTitle, offerCheckIntro } from "@/lib/client/kind-copy";
 import { useLoad } from "@/lib/client/hooks";
 import { BriefList, FlagList } from "./BriefList";
 
@@ -99,7 +100,7 @@ export function BriefView({ checkId }: { checkId: string }) {
       <header className="flex flex-col gap-3">
         <p className="text-caption font-medium text-ink-subtle">{BRAND.name} · Brief</p>
         <h1 className="font-serif text-display leading-tight text-ink text-balance">
-          What to know before you pitch {d.brand.name}
+          {briefTitle(d.brand.name, d.brand.kind)}
         </h1>
         <p className="text-body text-ink-muted">
           For {d.requesterName} · {d.goal} · {formatDate(d.createdAt)}
@@ -135,7 +136,7 @@ export function BriefView({ checkId }: { checkId: string }) {
 
       {d.offerFlags.length ? (
         <section aria-labelledby="offer-h" className="flex flex-col gap-3">
-          <SectionHeader id="offer-h" title="Offer check" description="Claims from the offer you pasted, checked against what insiders said." />
+          <SectionHeader id="offer-h" title="Offer check" description={offerCheckIntro(d.brand.kind)} />
           <FlagList flags={d.offerFlags} anchors={anchors} animate={false} sources={index ?? undefined} />
         </section>
       ) : null}

@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { CreateCheckRequestSchema } from "@/lib/api/contracts";
 import { DEMO_MANAGER_ENTITIES } from "@/lib/llm/demo-ids";
 import { KindSwitch } from "./KindSwitch";
-import { START_COPY, validateStart } from "./StartForm";
+import { BRAND } from "@/config/brand";
+import { START_ABOUT, START_COPY, validateStart } from "./StartForm";
 
 describe("Brand · Manager switch", () => {
   it("is a labelled radio group with Brand checked by default", () => {
@@ -36,5 +37,19 @@ describe("Brand · Manager switch", () => {
     expect(validateStart("", "x", "manager")).toEqual({ brand: "Type the manager's name." });
     expect(validateStart("", "x")).toEqual({ brand: "Type a brand or agency name." });
     expect(CreateCheckRequestSchema.safeParse({ brand: "Starpath Talent Group", goal: START_COPY.manager.goal, kind: "manager" }).success).toBe(true);
+  });
+});
+
+describe("start page line under the card", () => {
+  it("brand keeps the product description; manager says what a manager check does", () => {
+    expect(START_ABOUT.brand).toBe(BRAND.description);
+    expect(START_ABOUT.manager).toMatch(/manager/);
+    expect(START_ABOUT.manager).not.toMatch(/—/);
+  });
+
+  it("the picked side has a line-strong ring, never ember", () => {
+    const html = renderToStaticMarkup(h(KindSwitch, { value: "manager", onChange: () => {} }));
+    expect(html).toContain("has-[:checked]:ring-line-strong");
+    expect(html).not.toMatch(/accent|ember/);
   });
 });

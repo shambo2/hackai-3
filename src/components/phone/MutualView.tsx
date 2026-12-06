@@ -7,6 +7,7 @@ import { forwardRoute, getMutualPage, isApiError, plainError } from "@/lib/clien
 import { useLoad } from "@/lib/client/hooks";
 import { PhoneHeadline, PhoneMessage, PhoneShell, PhoneSkeleton } from "./PhoneShell";
 import { BadLink, LoadFailed, Waiting } from "./common";
+import { isManagerMutual, lastHopRole, mutualAskLine } from "@/lib/client/kind-copy";
 
 export function MutualView({ token }: { token: string }) {
   const page = useLoad<MutualPage>(() => getMutualPage(token), { pollWhile: (d) => d.state === "waiting" });
@@ -52,6 +53,7 @@ export function MutualView({ token }: { token: string }) {
     }
   }
 
+  const manager = isManagerMutual(d);
   return (
     <PhoneShell
       eyebrow={d.brand.name}
@@ -64,7 +66,7 @@ export function MutualView({ token }: { token: string }) {
         </div>
       }
     >
-      <PhoneHeadline sub={`${d.requester.name} is weighing a ${d.goal} with ${d.brand.name} and wants to know what they pay.`}>
+      <PhoneHeadline sub={mutualAskLine({ requester: d.requester.name, brand: d.brand.name, goal: d.goal, manager })}>
         Can you pass this to {d.insider.name}?
       </PhoneHeadline>
       <Card tone="sunken" className="flex flex-col gap-3">
@@ -79,7 +81,7 @@ export function MutualView({ token }: { token: string }) {
         hops={[
           { id: "requester", name: d.requester.name, role: "Asking" },
           { id: "you", name: d.you.name, role: "You" },
-          { id: "insider", name: d.insider.name, role: "Insider" },
+          { id: "insider", name: d.insider.name, role: lastHopRole(manager ? "manager" : "brand") },
         ]}
       />
       <Disclosure summary="See the message they get">
