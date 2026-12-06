@@ -35,6 +35,8 @@ for (const vp of [
     await expect(ig.getByText("demo data")).toBeVisible();
     await expect(ig.getByText("Shows sample posts, not a live account.")).toBeVisible();
     await expect(ig.getByText("6 posts in the network tag a brand. 2 marked as paid, 2 gifted.")).toBeVisible();
+    // The demo's brand leads the list.
+    await expect(ig.getByRole("listitem")).toHaveText([/^Lumen Skincare/, /^Kettle & Crumb/, /^Ironleaf Athletics/]);
 
     const li = page.getByTestId("linkedin-connect");
     await expect(li.getByRole("button", { name: "Upload LinkedIn connections" })).toBeVisible();
@@ -46,6 +48,8 @@ for (const vp of [
     await expect(result.getByText("You know 3 people at brands in the network")).toBeVisible();
     await expect(result.getByText("From the sample file: 24 connections at 17 companies.")).toBeVisible();
     await expect(result.getByText("Dana K., Brand Manager")).toBeVisible();
+    // Lumen (the demo's brand) first, then its agency, then the rest.
+    await expect(result.getByRole("listitem")).toHaveText([/^Lumen Skincare/, /^Glow Agency/, /^Kettle & Crumb/]);
     await expect(result.getByText("Most common title words: Manager (9), Marketing (3), Partnerships (3)")).toBeVisible();
     const head = await result.getByRole("heading", { name: "You know 3 people at brands in the network" }).boundingBox();
     const chip = await result.getByText("sample file", { exact: true }).boundingBox();
@@ -60,7 +64,7 @@ for (const vp of [
     await expect(result.getByTestId("source-next")).toBeVisible();
     await expect(page.getByTestId("next-step")).toBeVisible();
     const text = await page.locator("body").innerText();
-    expect(text).not.toMatch(/linkedin\.example|mail\.example|Kowalczyk|Ramsay|Okafor/);
+    expect(text).not.toMatch(/linkedin\.example|mail\.example|Kowalczyk|Ramsay|Solberg/);
     await result.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(SHOTS, `connect-linkedin-sample-${vp.name}.png`), fullPage: true });
 

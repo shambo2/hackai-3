@@ -19,9 +19,9 @@ const FIXTURE: LinkedInResponse = {
   ],
   peopleAtBrands: 3,
   matches: [
-    { brandId: "br_glow", brandName: "Glow Agency", count: 1, positions: ["Talent Partnerships Lead"], latestConnectedOn: "2026-06-03", people: [{ name: "Theo R.", position: "Talent Partnerships Lead" }] },
-    { brandId: "br_kettle", brandName: "Kettle & Crumb", count: 1, positions: ["Marketing Coordinator, Social"], latestConnectedOn: "2025-02-21", people: [{ name: "Mina O.", position: "Marketing Coordinator, Social" }] },
     { brandId: "br_lumen", brandName: "Lumen Skincare", count: 1, positions: ["Brand Manager"], latestConnectedOn: "2026-09-12", people: [{ name: "Dana K.", position: "Brand Manager" }] },
+    { brandId: "br_glow", brandName: "Glow Agency", count: 1, positions: ["Talent Partnerships Lead"], latestConnectedOn: "2026-06-03", people: [{ name: "Theo R.", position: "Talent Partnerships Lead" }] },
+    { brandId: "br_kettle", brandName: "Kettle & Crumb", count: 1, positions: ["Marketing Coordinator, Social"], latestConnectedOn: "2025-02-21", people: [{ name: "Greta S.", position: "Marketing Coordinator, Social" }] },
   ],
   truncated: false,
 };

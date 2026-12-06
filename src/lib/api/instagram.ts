@@ -24,7 +24,7 @@ export const InstagramDemoResponseSchema = z.object({
   paid: z.number().int().nonnegative(),
   /** Posts whose detail says gifted. */
   gifted: z.number().int().nonnegative(),
-  /** Brands tagged, most posts first (max INSTAGRAM_TOP_BRANDS). */
+  /** Brands tagged, most posts first, then most paid or gifted (max INSTAGRAM_TOP_BRANDS). */
   brands: z.array(InstagramBrandSchema).max(INSTAGRAM_TOP_BRANDS),
 });
 export type InstagramDemoResponse = z.infer<typeof InstagramDemoResponseSchema>;

@@ -241,7 +241,11 @@ export function matchLinkedIn(parsed: ParsedLinkedIn, brands: readonly BrandName
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 3)
     .map(([w, count]) => ({ word: clipText(display(w, (capsRows.get(w) ?? 0) * 2 > count), MAX_TITLE_WORD), count }));
-  const matches = [...found.values()].sort((a, b) => b.count - a.count || a.brandName.localeCompare(b.brandName)).slice(0, LINKEDIN_MAX_MATCHES);
+  // Most people first; on a tie the most recent connection, then the name. In the sample file
+  // this lists Lumen Skincare (Sep 2026) before Glow Agency (Jun 2026), so the demo's brand leads.
+  const matches = [...found.values()]
+    .sort((a, b) => b.count - a.count || (b.latestConnectedOn ?? "").localeCompare(a.latestConnectedOn ?? "") || a.brandName.localeCompare(b.brandName))
+    .slice(0, LINKEDIN_MAX_MATCHES);
 
   return { connections: parsed.rows.length, companies: companies.size, topTitleWords, peopleAtBrands, matches, truncated: parsed.truncated };
 }

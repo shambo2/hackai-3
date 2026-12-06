@@ -30,6 +30,11 @@ export function instagramDemoSummary(db: Db): InstagramDemoResponse {
     }
     byBrand.set(r.brandId, b);
   }
-  const brands = [...byBrand.values()].sort((a, b) => b.posts - a.posts || a.name.localeCompare(b.name)).slice(0, INSTAGRAM_TOP_BRANDS);
+  // Most posts first; on a tie the brand with more paid or gifted posts, then the name. In the
+  // seed this lists Lumen Skincare (a paid reel and a gifted post) before Kettle & Crumb.
+  const marked = (b: InstagramBrand) => b.paid + b.gifted;
+  const brands = [...byBrand.values()]
+    .sort((a, b) => b.posts - a.posts || marked(b) - marked(a) || a.name.localeCompare(b.name))
+    .slice(0, INSTAGRAM_TOP_BRANDS);
   return { demo: true, posts: rows.length, paid, gifted, brands };
 }
