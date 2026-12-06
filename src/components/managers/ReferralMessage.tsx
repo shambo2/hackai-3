@@ -28,11 +28,26 @@ export function ReferralMessage({
     }
   }
 
+  const copyButton = () => (
+    <Button variant="secondary" iconStart="link" onClick={copy} aria-live="polite">
+      {copied ? "Message copied" : "Copy the message"}
+    </Button>
+  );
+
   return (
+    // Projector (xl): the copy button moves up beside the subject and a long message scrolls
+    // inside its box, so the page fits one 1920x1080 screen. The phone layout is unchanged.
     <div className="flex flex-col gap-3">
       <Card tone="sunken" className="flex flex-col gap-2" aria-label="Referral message">
-        <p className="text-body font-semibold text-ink">{intro.subject}</p>
-        <p className="whitespace-pre-line text-body text-ink-muted text-pretty">
+        <div className="flex items-center justify-between gap-4">
+          <p className="min-w-0 text-body font-semibold text-ink">{intro.subject}</p>
+          <div className="hidden shrink-0 xl:block">{copyButton()}</div>
+        </div>
+        <p
+          className="whitespace-pre-line text-body text-ink-muted text-pretty xl:max-h-36 xl:overflow-y-auto"
+          // Keyboard users can scroll the box when a long message overflows on the projector.
+          tabIndex={0}
+        >
           {/* The last word and the marks stay on one line, so a mark never wraps alone. */}
           {cites.length ? splitLastWord(intro.body).head : intro.body}
           {cites.length ? (
@@ -45,9 +60,7 @@ export function ReferralMessage({
           ) : null}
         </p>
       </Card>
-      <Button variant="secondary" iconStart="link" onClick={copy} aria-live="polite" className="self-start">
-        {copied ? "Message copied" : "Copy the message"}
-      </Button>
+      <div className="xl:hidden">{copyButton()}</div>
     </div>
   );
 }
