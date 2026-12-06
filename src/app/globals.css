@@ -992,11 +992,16 @@
    the board and the brief page (data-field) keep their own field. Unlayered, so it wins over
    the field utility. The glow is at or below field-1 alpha, so the contrast tests still hold.
    Fixed to the viewport, so a tall page (connect) does not stretch the arcs; phones get the
-   glow only, since the arcs would cross the answer cards at 375 px. */
+   glow only, since the arcs would cross the answer cards at 375 px. /connect is glow only too. */
 :is([data-theme="light"], [data-theme="auto"], [data-theme="dark"])[data-theme-root].field:not([data-field])::before {
   position: fixed;
 }
-@media (max-width: 640px) {
+/* Glow only (no arcs): below 1024 px, and on tall pages whose wide sections would sit over
+   the arcs (data-arcs="off", e.g. /connect). */
+[data-theme-root][data-arcs="off"].field::before {
+  background-size: 100% 100%, 0 0 !important;
+}
+@media (max-width: 1023px) {
   :is([data-theme="light"], [data-theme="auto"], [data-theme="dark"])[data-theme-root].field:not([data-field])::before {
     background-size: 100% 100%, 0 0 !important;
   }

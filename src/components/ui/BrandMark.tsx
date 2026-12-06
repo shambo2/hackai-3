@@ -24,7 +24,7 @@ export function BrandMark({ className }: { className?: string }) {
           <stop offset="1" stopColor="#ff8f45" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <path d="M20 76C20 34 100 34 100 76" fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="9" strokeLinecap="round" />
+      <path d="M20 76C20 34 100 34 100 76" fill="none" stroke="currentColor" strokeOpacity=".5" strokeWidth="9" strokeLinecap="round" />
       <path d="M20 76C20 55 40 44.5 60 44.5" fill="none" stroke={`url(#${ember})`} strokeWidth="9" strokeLinecap="round" />
       <circle cx="20" cy="76" r="10" fill="currentColor" />
       <circle cx="60" cy="44.5" r="7.5" fill={`url(#${ember})`} />
