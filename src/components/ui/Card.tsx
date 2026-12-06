@@ -2,7 +2,7 @@ import type { HTMLAttributes, ReactNode, Ref } from "react";
 import { cn } from "./cn";
 
 /**
- * Surfaces (docs/DESIGN.md "Materials"). No borders: edges are a specular highlight.
+ * Surfaces (docs/DESIGN.md "Materials"). Edges are layered light: an inner rim and top highlight plus a low-alpha outer hairline.
  * - glass:   the one frosted sheet a screen reads from (backdrop blur over the field). Few, large, static.
  * - default: a plate: translucent fill and a specular edge, no blur. Sits on glass or on the field.
  * - raised:  a brighter plate, for something that sits on another plate.
@@ -85,6 +85,8 @@ export interface PanelProps extends Omit<CardProps, "title"> {
   headingId?: string;
   /** Heading size; "xs" is the quiet in-sheet label. */
   titleSize?: SectionHeaderProps["size"];
+  /** A hairline under the header (Linear/Vercel panel style). Default: on for titles, off for the quiet "xs" label. */
+  divided?: boolean;
   children?: ReactNode;
 }
 
@@ -92,17 +94,30 @@ export interface PanelProps extends Omit<CardProps, "title"> {
  * A titled group. On a plate by default; `tone="plain"` drops the box so a group inside a glass
  * sheet is set apart by space and its heading alone (no box inside a box).
  */
-export function Panel({ title, eyebrow, aside, headingId, titleSize = "sm", tone, padding, children, className, ...rest }: PanelProps) {
+export function Panel({ title, eyebrow, aside, headingId, titleSize = "sm", divided, tone, padding, children, className, ...rest }: PanelProps) {
+  const pad = padding ?? (tone === "plain" ? "none" : "md");
+  const rule = divided ?? titleSize !== "xs";
   return (
     <Card
       as="section"
       aria-labelledby={headingId}
       tone={tone}
-      padding={padding ?? (tone === "plain" ? "none" : "md")}
+      padding={pad}
       className={cn("flex min-h-0 min-w-0 flex-col", titleSize === "xs" ? "gap-2" : "gap-4", className)}
       {...rest}
     >
-      <SectionHeader title={title} eyebrow={eyebrow} aside={aside} id={headingId} size={titleSize} />
+      <SectionHeader
+        title={title}
+        eyebrow={eyebrow}
+        aside={aside}
+        id={headingId}
+        size={titleSize}
+        className={cn(
+          rule && "border-b border-divider pb-3",
+          // On a boxed panel the hairline runs edge to edge.
+          rule && pad === "md" && "-mx-4 px-4 sm:-mx-5 sm:px-5",
+        )}
+      />
       <div className="min-h-0 flex-1">{children}</div>
     </Card>
   );

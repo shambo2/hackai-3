@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Disclosure, ErrorState, PathTrail } from "@/components/ui";
+import { Button, Card, Disclosure, ErrorState, Icon, PathTrail } from "@/components/ui";
 import type { MutualPage, MutualPageReady } from "@/lib/api/contracts";
 import { forwardRoute, getMutualPage, isApiError, plainError } from "@/lib/client/api";
 import { useLoad } from "@/lib/client/hooks";
@@ -13,6 +13,8 @@ export function MutualView({ token }: { token: string }) {
   const page = useLoad<MutualPage>(() => getMutualPage(token), { pollWhile: (d) => d.state === "waiting" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // True only after a Forward tap in this visit: the success badge pops then, not when a done link reopens.
+  const [justSent, setJustSent] = useState(false);
 
   if (page.loading && !page.data) return <PhoneShell><PhoneSkeleton /></PhoneShell>;
   if (page.error && !page.data) {
@@ -23,7 +25,7 @@ export function MutualView({ token }: { token: string }) {
   if (d.state === "forwarded") {
     return (
       <PhoneShell eyebrow={d.brand.name}>
-        <PhoneMessage icon="answered" tone="success" title={`Sent to ${d.insider.name}. Thanks!`}>
+        <PhoneMessage icon="answered" tone="success" pop={justSent} title={`Sent to ${d.insider.name}. Thanks!`}>
           Nothing else to do. {d.requester.name} will see it on the board.
         </PhoneMessage>
       </PhoneShell>
@@ -44,6 +46,7 @@ export function MutualView({ token }: { token: string }) {
     setError(null);
     try {
       await forwardRoute(token);
+      setJustSent(true);
       page.setData({ ...ready, state: "forwarded" });
     } catch (e) {
       if (isApiError(e, "conflict")) page.setData({ ...ready, state: "closed" });
@@ -69,8 +72,11 @@ export function MutualView({ token }: { token: string }) {
       <PhoneHeadline sub={mutualAskLine({ requester: d.requester.name, brand: d.brand.name, goal: d.goal, manager })}>
         Can you pass this to {d.insider.name}?
       </PhoneHeadline>
-      <Card tone="sunken" className="flex flex-col gap-3">
-        <p className="text-caption font-semibold text-ink">Why {d.insider.name}</p>
+      <Card tone="raised" className="flex flex-col gap-2 rounded-xl">
+        <p className="flex items-center gap-2 text-caption font-semibold text-ink-muted">
+          <Icon name="users" size={18} className="shrink-0" />
+          Why {d.insider.name}
+        </p>
         <p className="text-body text-ink text-pretty">{d.why}</p>
       </Card>
       <PathTrail
