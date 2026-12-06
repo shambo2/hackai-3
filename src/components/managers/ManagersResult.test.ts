@@ -125,6 +125,12 @@ describe("manager helpers", () => {
   it("next step per path length", () => {
     const m = clone().managers[0];
     expect(nextStepLine(m)).toBe("Ask Tamsin Reid to introduce you to Leah Ferreira.");
+    // 4-node path: You -> Riley -> Tamsin -> Leah names every hop, like the note does.
+    const [you, tamsin, leah] = m.referral!.hops;
+    const riley = { ...tamsin, name: "Riley Okafor" };
+    m.referral!.hops = [you, riley, tamsin, leah];
+    expect(nextStepLine(m)).toBe("Ask Riley Okafor to pass your note to Tamsin Reid, who knows Leah Ferreira.");
+    m.referral!.hops = [you, tamsin, leah];
     m.referral!.hops = [m.referral!.hops[0], m.referral!.hops[2]];
     expect(nextStepLine(m)).toBe("Ask Leah Ferreira what it is like to work with Brightline Creator Management.");
     m.referral = null;
