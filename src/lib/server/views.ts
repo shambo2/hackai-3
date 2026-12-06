@@ -305,17 +305,27 @@ export function splitRedFlagText(text: string | null): string[] {
 
 const EMAIL_RE = /[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[a-z]{2,}/gi;
 // A digit run with optional separators; it is a phone number only with 7+ digits (hasPhoneDigits).
-const PHONE_RE = /\+?\d[\d\s().-]{5,}\d/g;
+// It may open with "+" or "(" ("(416) 555-0199"), never starts inside a number or right after a
+// hyphen, and never at an ISO date ("2026-03-15") or a year range ("2024 - 2025").
+const PHONE_RE = /(?<![\d+(-])[+(]?(?!\d{4}-\d{2}-\d{2}\b)(?!\d{4}\s*-\s*\d{4}\b)\d[\d\s().-]{5,}\d/g;
 const hasPhoneDigits = (m: string) => (m.match(/\d/g)?.length ?? 0) >= 7;
+const EMAIL_HIDDEN = "(email hidden)";
+const PHONE_HIDDEN = "(phone hidden)";
 
-/** Strip email addresses and phone numbers (7+ digits), then tidy what is left. */
-function withoutContactDetails(s: string): string {
+/**
+ * Replace email addresses and phone numbers (7+ digits) with a visible placeholder ("(email
+ * hidden)", "(phone hidden)"), or with nothing when `placeholders` is false, then tidy spacing.
+ */
+function withoutContactDetails(s: string, placeholders = true): string {
+  const email = placeholders ? ` ${EMAIL_HIDDEN} ` : " ";
+  const phone = placeholders ? ` ${PHONE_HIDDEN} ` : " ";
   return s
-    .replace(EMAIL_RE, " ")
-    .replace(PHONE_RE, (m) => (hasPhoneDigits(m) ? " " : m))
-    .replace(/\s+([,.;:])/g, "$1")
+    .replace(EMAIL_RE, email)
+    .replace(PHONE_RE, (m) => (hasPhoneDigits(m) ? phone : m))
     .replace(/\s{2,}/g, " ")
-    .replace(/^[\s,.;:-]+|[\s,;:-]+$/g, "")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/\(\s+/g, "(")
+    .replace(/\s+\)/g, ")")
     .trim();
 }
 
@@ -326,15 +336,28 @@ function hasContactDetails(s: string): boolean {
 }
 
 /**
- * Board text (answer note, contact, red flags) with any email address or phone number removed, so
- * the projector never shows one. Text without either comes back byte-identical (seeded Lumen notes
- * stay unchanged). Null when nothing is left.
+ * Board text (answer note, contact, red flags) with each email address or phone number replaced by
+ * "(email hidden)" / "(phone hidden)", so the projector never shows one and the sentence still
+ * reads. Text without either comes back byte-identical (seeded Lumen notes stay unchanged).
  */
 export function boardSafeText(s: string | null | undefined): string | null {
   if (s == null) return null;
   if (!hasContactDetails(s)) return s;
-  const out = withoutContactDetails(s);
-  return /[a-z0-9]/i.test(out) ? out : null;
+  return withoutContactDetails(s);
+}
+
+// The brief's amount regex (MONEY_RE in src/lib/llm/demo-managers.ts, not exported there): a
+// "Flagged: upfront fee $299" excerpt shows the same amounts the brief's fee line prints.
+const MONEY_RE = /\$\s?\d[\d,]*/g;
+
+/** Dollar amounts in a text, "$" plus digits and commas only (no free text), in order, deduped. */
+function dollarAmounts(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.match(MONEY_RE) ?? []) {
+    const a = m.replace(/\s/g, "").replace(/,+$/, "");
+    if (/^\$\d[\d,]*$/.test(a) && !out.includes(a)) out.push(a);
+  }
+  return out;
 }
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -348,8 +371,11 @@ const FLAG_EXCERPT_LABEL: Partial<Record<NonNullable<ReturnType<typeof classifyR
 
 /**
  * The red flags on a (seeded) manager answer, as fixed labels only: each flag classifyRedFlag
- * counts, deduped, in order, e.g. "upfront fee, cut of own deals, long lock-in". Free text and
- * "other" never show. Null when there is none.
+ * counts, deduped, in order, e.g. "upfront fee $299, cut of own deals, long lock-in". Free text and
+ * "other" never show. The one thing taken from the text is a dollar amount ("$" and digits only),
+ * added to the upfront-fee label: every amount in the client's flags, as the brief's fee line
+ * reads them all (demo-managers amounts()), so each amount that line prints shows in a cited
+ * excerpt. Null when there is no counted flag.
  */
 export function managerFlagsExcerpt(redFlags: string | null | undefined): string | null {
   const kept: string[] = [];
@@ -358,7 +384,11 @@ export function managerFlagsExcerpt(redFlags: string | null | undefined): string
     const label = kind ? FLAG_EXCERPT_LABEL[kind] : undefined;
     if (label && !kept.includes(label)) kept.push(label);
   }
-  return kept.length ? kept.join(", ") : null;
+  if (!kept.length) return null;
+  const fee = kept.indexOf(FLAG_EXCERPT_LABEL.upfront_fee as string);
+  const amounts = dollarAmounts(withoutContactDetails(redFlags ?? "", false));
+  if (fee >= 0 && amounts.length) kept[fee] = `${kept[fee]} ${amounts.join(" and ")}`;
+  return kept.join(", ");
 }
 
 /** Roles a contact may name, longest first; only these words ever reach an excerpt. */
@@ -390,7 +420,8 @@ const CONTACT_CHANNELS: readonly [RegExp, string][] = [
 export function managerContactExcerpt(contact: string | null | undefined): string | null {
   const raw = contact?.trim();
   if (!raw) return null;
-  const text = withoutContactDetails(raw).toLowerCase();
+  // Addresses and numbers dropped outright: a placeholder's word ("email") must not read as a channel.
+  const text = withoutContactDetails(raw, false).toLowerCase();
   // Whole words only: " talent lead " in " their talent lead by email ".
   const words = ` ${text.replace(/[^a-z]+/g, " ").trim()} `;
   const role = CONTACT_ROLES.find((r) => words.includes(` ${r} `));

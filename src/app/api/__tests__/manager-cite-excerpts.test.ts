@@ -81,11 +81,11 @@ describe("/managers red-flag stats cite answers that show the flag", () => {
     expect(fee.label).toBe("Charged an upfront fee");
     const sources = new Map((r.sources ?? []).map((s) => [s.id, s]));
     expect(sources.get("ans_mgr_star_1")?.excerpt).toBe(
-      "Cut: 30% or more · Contract: 24 months · Leaving: buyout fee to leave early · Would sign again: no · Got paid deals: no · Flagged: upfront fee, cut of own deals, long lock-in",
+      "Cut: 30% or more · Contract: 24 months · Leaving: buyout fee to leave early · Would sign again: no · Got paid deals: no · Flagged: upfront fee $299, cut of own deals, long lock-in",
     );
     // Seed nit: the exit tap reads "Leaving: paid a buyout", not "paid a buyout to leave".
     expect(sources.get("ans_mgr_star_2")?.excerpt).toBe(
-      "Cut: 25-29% · Contract: 18 months · Leaving: paid a buyout · Would sign again: no · Got paid deals: no · Flagged: upfront fee, cut of own deals, long lock-in",
+      "Cut: 25-29% · Contract: 18 months · Leaving: paid a buyout · Would sign again: no · Got paid deals: no · Flagged: upfront fee $249, cut of own deals, long lock-in",
     );
     for (const id of fee.answerIds) expect(sources.get(id)?.excerpt).toMatch(/upfront fee/i);
   });
@@ -127,6 +127,18 @@ describe("manager brief and offer lines cite answers that show the flag", () => 
     const feeLines = [...snap.brief.items.map((i) => i.text), ...snap.offerFlags.map((f) => `${f.claim} ${f.reason ?? ""}`)].filter((t) => TOPICS[0].line.test(t));
     expect(feeLines.length).toBeGreaterThan(0);
     for (const i of snap.brief.items) expectFlagShown(i.text, i.citations);
+    // F9 for the numbers: every dollar amount a brief line prints shows in one of its cited excerpts.
+    const feeLine = snap.brief.items.find((i) => /upfront fee/i.test(i.text) && /\$\d/.test(i.text));
+    expect(feeLine?.text).toMatch(/\$299/);
+    expect(feeLine?.text).toMatch(/\$249/);
+    for (const i of snap.brief.items) {
+      for (const amt of i.text.match(/\$\s?\d[\d,]*\d|\$\d/g) ?? []) {
+        expect(
+          i.citations.some((c) => (c.excerpt ?? "").includes(amt)),
+          `"${i.text}" prints ${amt} but no cited excerpt shows it: ${i.citations.map((c) => `${c.id}=${c.excerpt}`).join(" | ")}`,
+        ).toBe(true);
+      }
+    }
     for (const f of snap.offerFlags) expectFlagShown(`${f.claim} ${f.reason ?? ""}`, f.citations);
   });
 });
@@ -145,7 +157,12 @@ describe("no email or phone number in a manager excerpt", () => {
     expect(managerFlagsExcerpt("None")).toBeNull();
     expect(managerFlagsExcerpt("Upfront fee, write to pay@starpath.example")).toBe("upfront fee");
     expect(managerFlagsExcerpt("Rude on calls; ghosted me for weeks")).toBeNull();
-    expect(managerFlagsExcerpt("Charged a $299 upfront fee. Signing fee again. 24 months exclusive")).toBe("upfront fee, long lock-in");
+    // A dollar amount is the one thing taken from the text: "$" and digits only, on the fee label.
+    expect(managerFlagsExcerpt("Charged a $299 upfront fee. Signing fee again. 24 months exclusive")).toBe("upfront fee $299, long lock-in");
+    expect(managerFlagsExcerpt("Upfront fee of $249. Cut of self-found deals.")).toBe("upfront fee $249, cut of own deals");
+    expect(managerFlagsExcerpt("Charged a $1,299 upfront fee, then $ 50 more")).toBe("upfront fee $1,299 and $50");
+    // No fee flag: an amount never shows on its own.
+    expect(managerFlagsExcerpt("Took 30% of a $5,000 deal; 24 months exclusive")).toBe("long lock-in");
     expect(managerFlagsExcerpt(null)).toBeNull();
   });
 

@@ -91,11 +91,18 @@ describe("manager answers: redFlags and contact are rejected", () => {
 
 describe("board answer feed never shows an email or phone number", () => {
   it("boardSafeText strips contact details and leaves other text byte-identical", () => {
-    expect(boardSafeText("Agency paid late. Ask for Dana, dana.k@starpath.example")).toBe("Agency paid late. Ask for Dana");
-    expect(boardSafeText("Call me on +1 416 555 0199 if you sign.")).toBe("Call me on if you sign.");
-    expect(boardSafeText("dana.k@starpath.example")).toBeNull();
+    // Each match becomes a visible placeholder, so the sentence still reads on the projector.
+    expect(boardSafeText("Agency paid late. Ask for Dana, dana.k@starpath.example")).toBe("Agency paid late. Ask for Dana, (email hidden)");
+    expect(boardSafeText("Call me on +1 416 555 0199 if you sign.")).toBe("Call me on (phone hidden) if you sign.");
+    expect(boardSafeText("Email me at dana@studio.example or call 416-555-0199 for the details.")).toBe(
+      "Email me at (email hidden) or call (phone hidden) for the details.",
+    );
+    expect(boardSafeText("Call (416) 555-0199.")).toBe("Call (phone hidden).");
+    expect(boardSafeText("dana.k@starpath.example")).toBe("(email hidden)");
+    // ISO dates and year ranges are not phone numbers; mixed with a real one, only the phone goes.
+    expect(boardSafeText("Paid on 2026-03-15, call 416 555 0199.")).toBe("Paid on 2026-03-15, call (phone hidden).");
     // 30 60 90 and dates under 7 digits are not phone numbers; untouched text is the same string.
-    for (const s of ["Paid in 30 60 90 day rounds.", "Booked direct with Lumen. Clear brief, paid in 42 days (net-45).", "  spaced  ", "$1,800 for 1 reel"]) {
+    for (const s of ["Paid on 2026-03-15", "Contract ran 2024 - 2025", "Contract ran 2024-2025 (2026-01-02).", "Paid in 30 60 90 day rounds.", "Booked direct with Lumen. Clear brief, paid in 42 days (net-45).", "  spaced  ", "$1,800 for 1 reel"]) {
       expect(boardSafeText(s)).toBe(s);
     }
     expect(boardSafeText(null)).toBeNull();
@@ -108,7 +115,7 @@ describe("board answer feed never shows an email or phone number", () => {
     // Stored as typed (the brief's synthesis input may read it); only the board payload is stripped.
     expect(getAnswerForRoute(env.db, route.id)?.note).toContain("dana.k@starpath.example");
     const fromEvent = lastAnsweredPayload(route.check_id).answer;
-    expect(fromEvent.note).toBe("Ask them about the fee. Reach the owner at or.");
+    expect(fromEvent.note).toBe("Ask them about the fee. Reach the owner at (email hidden) or (phone hidden).");
     const snap = await snapshot(route.check_id);
     const a = snap.answers.find((x) => x.routeId === route.id)!;
     expect(a.note).toBe(fromEvent.note);
@@ -122,14 +129,14 @@ describe("board answer feed never shows an email or phone number", () => {
     const ok = await send(route, { rateRange: "$500-$1,500", contact: "Dana, dana.k@lumenskincare.example", note: "Paid on time. Text 647 555 0123 for the brief." });
     expect(ok.status).toBe(200);
     const fromEvent = lastAnsweredPayload(route.check_id).answer;
-    expect(fromEvent.contact).toBe("Dana");
-    expect(fromEvent.note).toBe("Paid on time. Text for the brief.");
+    expect(fromEvent.contact).toBe("Dana, (email hidden)");
+    expect(fromEvent.note).toBe("Paid on time. Text (phone hidden) for the brief.");
     const snap = await snapshot(route.check_id);
     const json = JSON.stringify(snap.answers);
     expect(json).not.toMatch(EMAIL);
     expect(json).not.toMatch(/647 555 0123/);
     const id = getAnswerForRoute(env.db, route.id)!.id;
-    expect(citationSource(env.db, route.check_id, id, NOW)?.excerpt).toBe("Paid on time. Text for the brief.");
+    expect(citationSource(env.db, route.check_id, id, NOW)?.excerpt).toBe("Paid on time. Text (phone hidden) for the brief.");
   });
 
   it("seeded Lumen answers render byte-identical in the feed", () => {
