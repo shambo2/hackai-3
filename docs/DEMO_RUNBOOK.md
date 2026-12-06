@@ -47,7 +47,6 @@ All output (logs, pids, QR codes, golden run, rehearsal log) goes to `data\demo\
 
 Dev notes:
 - New git worktree: run `powershell -ExecutionPolicy Bypass -File scripts\dev\worktree-setup.ps1` once. It runs `npm ci --ignore-scripts` (skipped if `node_modules` already matches `package-lock.json`; `-Force` reinstalls), copies the better-sqlite3 build from the main checkout if it has one, installs Playwright Chromium only if missing, and checks that better-sqlite3 loads. It does not copy `.env.local` or `data\app.db`; DEMO_MODE works without them.
-- Two e2e runs in one worktree: give each its own port, e.g. `$env:E2E_PORT='3170'; npx playwright test` in one terminal and `3171` in another. A non-default port gets its own DB (`e2e\.data\e2e-<port>.db`), build folder (`.next-e2e-<port>`), tsconfig copy and `test-results-e2e-<port>`. With no `E2E_PORT` the run is as before (port 3107, `.next`), only the DB file is now `e2e-3107.db`.
 
 ### First-time setup (once)
 

@@ -1,6 +1,5 @@
 /** Shared e2e settings (QA). Imported by playwright.config.ts and the specs. */
-export const E2E_DEFAULT_PORT = 3107;
-export const E2E_PORT = Number(process.env.E2E_PORT ?? E2E_DEFAULT_PORT);
+export const E2E_PORT = Number(process.env.E2E_PORT ?? 3107);
 export const E2E_BASE_URL = `http://localhost:${E2E_PORT}`;
 /** Test-only value; never a real secret. Override with E2E_ADMIN_SECRET. */
 export const E2E_ADMIN_SECRET = process.env.E2E_ADMIN_SECRET ?? "e2e-only-admin-secret-0123456789";

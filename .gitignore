@@ -25,10 +25,6 @@ data/demo/
 # test artifacts
 playwright-report/
 test-results/
-# per-port e2e runs (E2E_PORT other than the default)
-test-results-e2e-*/
-.next-e2e-*/
-tsconfig.e2e-*.json
 
 # local claude / os
 .claude/settings.local.json
