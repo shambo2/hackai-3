@@ -1,7 +1,5 @@
 <div align="center">
-  <!-- TODO(screenshot): docs/images/header.png (the final glass UI board, 1920x1080 crop). Uncomment once the file exists:
   <img src="./docs/images/header.png" alt="Parrha: reach any brand through the creators who've already worked with it" width="100%"/>
-  -->
 
   [![Next.js](https://img.shields.io/badge/Next.js-16-000000)](https://nextjs.org/)
   [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6)](https://www.typescriptlang.org/)
@@ -31,11 +29,12 @@ Big creators have managers who know what a brand pays, how slowly it pays and wh
 - **The AI shows its work.** A "what the AI did" strip lists each model step ("Read the brand → Matched N records → …"), and each step's card says whether it came from a live call, cached model output, a demo fixture or a check done by code.
 - **Works for brands with no reviews.** The evidence is what creators in your network already hold, so a brand with no public reviews can still be checked.
 
-<!-- TODO(screenshot): docs/images/board.png (the board mid-run: map with lit paths, routes, answer cards). Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/board.png" alt="The live board: insiders, warm paths and answers" width="800"/>
+  <img src="./docs/images/board-live.png" alt="The live board for Lumen Skincare: a route map from You through Judge A to Judge B lit in orange, two routes still pending, and Judge B's answer of $1,500-$2,000" width="900"/>
+  <br/><sub>The board mid-run: Judge A forwarded, Judge B answered "$1,500-$2,000", two routes still waiting.</sub>
 </div>
--->
+
+> Screenshots are from the current `main` in `DEMO_MODE` with the built-in fixtures, so the AI strip reads "AI (demo)" and the brief wording differs from the cached model output quoted below. All names on screen are invented seed data; the two judges left their names blank.
 
 ---
 
@@ -66,13 +65,13 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Pick a target** | A brand or agency plus a goal. That is the whole form. A Brand / Manager switch above it checks a talent manager instead. |
 | **Insiders from evidence** | Invoices, email threads, partnership posts and earlier answers, weighted by type and recency |
 | **Warm paths** | Strongest path from you to each insider, up to 3 hops, through shared buyers, email contacts, shared communities, phone contacts or meeting in person. The map draws one lane per route, so lines never cross. |
+| **Route map** | Drawn like the logo: answered routes are solid orange, a forwarded route is the only line that glows (orange, with moving dots), pending routes are a faint warm grey, a stalled route turns grey and dashed, and a rerouted one is a thin dotted line. You is a white dot and the brand an orange one. A legend under the map names each kind of line. |
 | **Why this path** | Each route says why it was picked, ranked across insider and path |
 
-<!-- TODO(screenshot): docs/images/paths.png. Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/paths.png" alt="Warm paths to three insiders" width="800"/>
+  <img src="./docs/images/start.png" alt="Start page: a Brand / Manager switch, the brand field filled with Lumen Skincare, the goal 'paid reel deal' and a Find insiders button" width="800"/>
+  <br/><sub>The start page: a brand and a goal.</sub>
 </div>
--->
 
 ### 📱 One-tap phones
 
@@ -83,11 +82,10 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Join by QR** (`/join`) | No account. A first name is optional (blank becomes "Judge A" or "Judge B"), and the drafted intro greets the mutual by first name. |
 | **Reroute** | A route that goes quiet moves to the next-best insider on its own |
 
-<!-- TODO(screenshot): docs/images/phones.png. Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/phones.png" alt="The mutual's and the insider's phone pages" width="800"/>
+  <img src="./docs/images/phones.png" alt="Three phone screens at 375 px: the join page with an optional first name and I'm in, the mutual's page with Forward to Judge B, and the insider's page with $1,500-$2,000 picked and Send" width="800"/>
+  <br/><sub>Join, Forward, answer: one tap each on a 375 px phone.</sub>
 </div>
--->
 
 ### 🧾 The cited brief
 
@@ -99,11 +97,13 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Intro request** | A drafted request that goes through the mutual |
 | **Share** | A read-only brief page at `/brief/[id]` |
 
-<!-- TODO(screenshot): docs/images/brief.png. Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/brief.png" alt="The cited brief with a citation popover" width="800"/>
+  <img src="./docs/images/board-brief.png" alt="The board when the brief is ready: five talking points with numbered sources, and the AI strip ending in 'Dropped 1 line with no source'" width="900"/>
+  <br/><sub>The brief on the board. Every line carries numbered sources; the strip shows the one line code dropped.</sub>
+  <br/><br/>
+  <img src="./docs/images/brief.png" alt="The shared brief page: 'What to know before you pitch Lumen Skincare', with Copy link, Print and cited talking points" width="800"/>
+  <br/><sub>The read-only brief at <code>/brief/[id]</code>.</sub>
 </div>
--->
 
 ### 🚩 Offer check
 
@@ -114,11 +114,10 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Domain age** | A real domain in the offer (an email address or a link) gets its registration date from public RDAP. Under 90 days is marked contradicted; older is shown as a plain fact. Code does this, not the model. Seed `.example` domains are never looked up, so the Lumen offer's 9-day-old domain is seed data. |
 | **No overclaiming** | A claim whose citations don't exist becomes "unverified" |
 
-<!-- TODO(screenshot): docs/images/offer.png. Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/offer.png" alt="Offer check with two contradicted claims" width="800"/>
+  <img src="./docs/images/board-close.png" alt="The board at the close: the brief folded into a compact card above the offer check, with the sender domain and the upfront fee marked Contradicted and four claims Unverified" width="900"/>
+  <br/><sub>The close: the brief stays on screen above the offer check. Two claims contradicted, four unverified.</sub>
 </div>
--->
 
 ### 🧑‍💼 Managers
 
@@ -127,6 +126,11 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Check a manager** | Switch to **Manager**, type `Starpath Talent Group`, tap **Ask their clients**. The same insider, path and brief flow runs on the manager's past clients. |
 | **Cited excerpts** | Manager citations quote an excerpt of the client's answer or contract. Contract terms stay hidden until that client answers on the check. |
 | **Find a manager** (`/managers`) | Ranks the 3 seeded managers by who signed creators like you and what their clients reported (cut, deals, red flags). Brightline is the pick, reached through You → Tamsin Reid → Leah Ferreira, with a drafted referral note; Starpath is flagged for the problems its clients reported. |
+
+<div align="center">
+  <img src="./docs/images/managers.png" alt="Find a manager: Brightline Creator Management as best fit with a 17% average cut, the way in You to Tamsin Reid to Leah Ferreira, a drafted intro, and Starpath Talent Group flagged for reported problems" width="900"/>
+  <br/><sub><code>/managers</code>: the pick, the way in, and the drafted referral note.</sub>
+</div>
 
 ### 🔌 Where your network comes from (`/connect`)
 
@@ -141,11 +145,10 @@ Open it from **Where does your network come from?** on the start page. Every sou
 | **Gmail and Calendar** | Google sign-in (OAuth with PKCE), headers only: who you emailed in your 500 newest messages and who you met in the last 12 months. Subjects, bodies and event titles never reach the server, and the token is revoked after one import. Hidden without a Google OAuth client. |
 | **Buyers from Stan** | One optional store export among several: any customer CSV with an Email column works the same way (Shopify or Gumroad too). The sample file gives "You share 4 buyers with Noor H.", one of the Lumen insiders. Display only: it writes no tie. |
 
-<!-- TODO(screenshot): docs/images/connect.png. Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/connect.png" alt="Buyer upload with a new shared-buyers connection" width="800"/>
+  <img src="./docs/images/connect.png" alt="The connect page after Use sample list: 1 new connection, 'You and Ravi Menon share 15 buyers' marked new, and a See it on the board button" width="800"/>
+  <br/><sub><code>/connect</code> after <b>Use sample list</b>: one new shared-buyers tie, shown on the open board.</sub>
 </div>
--->
 
 ---
 
@@ -255,7 +258,7 @@ Flags pass through after `--`, for example `npm run demo:start -- -DemoMode on -
 Tests:
 
 ```bash
-npm test            # Vitest: over 1,100 tests in 112 files
+npm test            # Vitest: over 1,100 tests in 118 files
 npm run e2e         # Playwright, on a production build in DEMO_MODE
 npm run typecheck
 npm run lint
@@ -312,6 +315,15 @@ Design notes: [`docs/Witness_PRD.md`](docs/Witness_PRD.md) (features and the 4-m
 ## ⚠️ Status
 
 Built in about 40 hours. The network, the evidence and the public facts are seeded and fictional: handles end in `.demo`, emails use `.example` domains, and no real people, brands or user data are in this repo. Real data can come in through `/connect` (buyer CSV, LinkedIn and Stan exports, Stripe in test mode, Gmail and Calendar headers) and through the offer check's domain lookup; the sample files and the Instagram card are labelled as sample or demo data. Not built yet: feeding LinkedIn, Gmail and Stripe matches into insider scoring, live Instagram sign-in, and a public-facts web search for the offer check.
+
+## 🎨 Brand
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./public/brand/mark-dark.svg"/>
+  <img src="./public/brand/mark-light.svg" alt="The Parrha Bridge mark: an arc from a white dot to an orange dot" width="96"/>
+</picture>
+
+The Bridge mark joins you and the brand with one arc; the half already walked is lit orange. Files: [`public/brand/`](public/brand/) (`mark-dark.svg` for dark backgrounds, `mark-light.svg` for light ones, `icon-512.png`). The product name lives only in [`src/config/brand.ts`](src/config/brand.ts).
 
 ## 👥 Team
 
