@@ -14,6 +14,7 @@ import {
   shareValue,
   type PageSources,
 } from "@/lib/client/managers";
+import { ReferralMessage } from "./ReferralMessage";
 
 function Marks({ sources, numbers, className }: { sources: readonly CitationSource[]; numbers: PageSources; className?: string }) {
   if (!sources.length) return null;
@@ -113,12 +114,8 @@ function PickCard({ d, pick, numbers }: { d: FindManagersResponse; pick: Manager
               ) : null}
             </p>
           ) : null}
-          {pick.referral.intro ? (
-            <Card tone="sunken" className="flex flex-col gap-2">
-              <p className="text-body font-semibold text-ink">{pick.referral.intro.subject}</p>
-              <p className="whitespace-pre-line text-body text-ink-muted text-pretty">{pick.referral.intro.body}</p>
-            </Card>
-          ) : null}
+          {/* The drafted message; nothing at all while the intro is null. */}
+          {pick.referral.intro ? <ReferralMessage intro={pick.referral.intro} numbers={numbers} /> : null}
         </section>
       ) : null}
     </Card>

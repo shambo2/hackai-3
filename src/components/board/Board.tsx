@@ -34,6 +34,8 @@ import { NewsFeed } from "./FeedPanel";
 import { GraphMapLazy } from "./GraphMapLazy";
 import { AiStrip } from "./AiStrip";
 import { OfferBox } from "./OfferBox";
+// Import-free constants module (client-safe): the rehearsed manager pitch the warmed offer check expects.
+import { DEMO_MANAGER_OFFER_TEXT } from "@/lib/llm/demo-ids";
 import { RoutesPanelBody, RoutesSkeleton } from "./RoutesPanel";
 
 const liveState: Record<ConnState, LiveState> = {
@@ -429,6 +431,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
                           onChecking={(text) => setOfferState({ checking: true, text, flags: [], empty: false })}
                           onFlags={(f) => setOfferState((s) => ({ ...s, checking: false, flags: f, empty: f.length === 0 }))}
                           onFailed={() => setOfferState((s) => ({ ...s, checking: false, text: null }))}
+                          sampleText={target.kind === "manager" ? DEMO_MANAGER_OFFER_TEXT : undefined}
                         />
                       ) : null}
                       {intro?.intro ? (

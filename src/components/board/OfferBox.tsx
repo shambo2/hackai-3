@@ -13,10 +13,12 @@ export interface OfferBoxProps {
   onChecking: (text: string) => void;
   onFlags: (flags: OfferFlag[]) => void;
   onFailed: () => void;
+  /** Manager checks: a sample pitch the presenter can drop in with one tap (absent on brand checks). */
+  sampleText?: string;
 }
 
 /** "Paste an offer" (F12): a closed button until needed, then one textarea and one button. */
-export function OfferBox({ checkId, onChecking, onFlags, onFailed }: OfferBoxProps) {
+export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }: OfferBoxProps) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -90,6 +92,11 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed }: OfferBoxPro
         <Button type="submit" variant="secondary" iconStart="shield" loading={busy} loadingLabel="Checking…">
           Check this offer
         </Button>
+        {sampleText && !text ? (
+          <Button variant="ghost" onClick={() => setText(sampleText)} disabled={busy}>
+            Use the sample pitch
+          </Button>
+        ) : null}
         <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
           Cancel
         </Button>

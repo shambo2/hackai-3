@@ -2,7 +2,7 @@
  * Plain words for the "find a manager" page (GET /api/managers/find). Pure; unit-tested.
  * Every number on the page comes from the response; nothing here invents a figure.
  */
-import type { CitationSource, FindManagersResponse, ManagerPathHop, ManagerPick, ManagerShare } from "@/lib/api/contracts";
+import type { CitationSource, FindManagersResponse, ManagerPathHop, ManagerPick, ManagerReferral, ManagerShare } from "@/lib/api/contracts";
 
 /** A client answer as a citation (the card names the kind; the label names whose client). */
 export function answerSource(id: string, managerName: string): CitationSource {
@@ -58,6 +58,15 @@ export function nextStepLine(m: ManagerPick): string | null {
   return `Ask ${first.name} to pass your note on to ${client.name}.`;
 }
 
+/**
+ * Sources behind the drafted referral message. The contract adds `citations` to the intro
+ * (backend-data, in progress); until then the intro carries none and this returns [].
+ */
+export function introCitations(intro: NonNullable<ManagerReferral["intro"]>): CitationSource[] {
+  const c = (intro as { citations?: unknown }).citations;
+  return Array.isArray(c) ? (c as CitationSource[]) : [];
+}
+
 /** The manager to lead with, or null. */
 export function pickOf(d: FindManagersResponse): ManagerPick | null {
   return d.pickManagerId ? (d.managers.find((m) => m.managerId === d.pickManagerId) ?? null) : null;
@@ -83,6 +92,7 @@ export function numberSources(d: FindManagersResponse): PageSources {
     add(pick.dealsCameIn.answerIds);
     add(pick.readiness?.citations.map((c) => c.id) ?? []);
     if (pick.referral) add(pick.happyClient?.answerIds ?? []);
+    if (pick.referral?.intro) add(introCitations(pick.referral.intro).map((c) => c.id));
   }
   for (const m of d.managers) if (m !== pick) for (const f of m.redFlags) add(f.answerIds);
   return { numberOf: seen };

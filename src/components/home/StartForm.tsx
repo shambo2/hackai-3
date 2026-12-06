@@ -7,11 +7,13 @@ import { Button, ErrorState, TextField } from "@/components/ui";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import { UnlockHint } from "@/components/forms/UnlockHint";
 import type { CheckTargetKind } from "@/lib/api/contracts";
+// Import-free constants module (client-safe): the warmed manager cache keys need this exact goal.
+import { DEMO_MANAGER_ENTITIES } from "@/lib/llm/demo-ids";
 import { createCheck, isApiError, needsPresenterUnlock, plainError } from "@/lib/client/api";
 import { KindSwitch } from "./KindSwitch";
 
 export const DEFAULT_GOAL = "paid reel deal";
-export const DEFAULT_MANAGER_GOAL = "should I sign with them?";
+export const DEFAULT_MANAGER_GOAL: string = DEMO_MANAGER_ENTITIES.goal;
 
 /** Every word on the form that changes with the switch. Brand is the default (the Lumen demo). */
 export const START_COPY = {

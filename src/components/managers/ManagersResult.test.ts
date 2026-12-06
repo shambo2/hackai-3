@@ -51,8 +51,16 @@ describe("find managers page", () => {
   it("renders nothing for a null intro and a drafted intro when present", () => {
     expect(render(FIND_MANAGERS_FIXTURE)).not.toContain("well");
     const d = clone();
-    d.managers[0].referral!.intro = { subject: "Quick intro to Leah?", body: "Hi Tamsin, could you introduce me to Leah?" };
-    expect(text(render(d))).toContain("Hi Tamsin, could you introduce me to Leah?");
+    // citations: the shape backend-data is adding ({subject, body, citations}).
+    d.managers[0].referral!.intro = Object.assign(
+      { subject: "Quick intro to Leah?", body: "Hi Tamsin, could you introduce me to Leah?" },
+      { citations: [{ id: "ans_mgr_bright_1", kind: "answer" as const, label: "Leah's answer" }] },
+    );
+    const html = render(d);
+    expect(text(html)).toContain("Hi Tamsin, could you introduce me to Leah?");
+    expect(text(html)).toContain("Copy the message");
+    expect(html).toContain('aria-label="Source 1: Leah&#x27;s answer"');
+    expect(render(FIND_MANAGERS_FIXTURE)).not.toContain("Copy the message");
   });
 
   it("drops the readiness line when it is null", () => {

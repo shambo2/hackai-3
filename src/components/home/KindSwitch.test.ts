@@ -2,6 +2,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CreateCheckRequestSchema } from "@/lib/api/contracts";
+import { DEMO_MANAGER_ENTITIES } from "@/lib/llm/demo-ids";
 import { KindSwitch } from "./KindSwitch";
 import { START_COPY, validateStart } from "./StartForm";
 
@@ -25,6 +26,9 @@ describe("Brand · Manager switch", () => {
     expect(START_COPY.brand).toMatchObject({ label: "Which brand do you want to reach?", placeholder: "e.g. Lumen Skincare", submit: "Find insiders" });
     expect(START_COPY.manager.label).toBe("Which manager reached out to you?");
     expect(START_COPY.manager.placeholder).toBe("e.g. Starpath Talent Group");
+    // Exactly the warmed goal, so manager checks hit the cached AI rows.
+    expect(START_COPY.manager.goal).toBe(DEMO_MANAGER_ENTITIES.goal);
+    expect(START_COPY.brand.goal).toBe("paid reel deal");
     for (const c of Object.values(START_COPY)) for (const s of Object.values(c)) expect(s).not.toMatch(/—/);
   });
 
