@@ -209,6 +209,7 @@ Only after the main 4 minutes are done (the stall has already rerouted), or righ
 - Each upload replaces the previous list.
 - There's a cap of 10 uploads; `/admin` reset clears it.
 - `/connect` says "not set up" → `EMAIL_HASH_SALT` is missing from `.env.local`; skip the beat.
+- LinkedIn connections (optional, after the buyer beat): on `/connect`, tap **Use sample file** under "LinkedIn connections" to show "You know 3 people at brands in the network". It adds no tie, so the board does not change. To use your own: on LinkedIn go to Settings → Data privacy → Get a copy of your data → Connections, request the archive (it arrives by email, often within 10 minutes; request it the day before) and upload `Connections.csv` with **Upload LinkedIn connections**. Real exports won't match the invented brands; the card still shows your totals and top title words.
 
 ### Optional Q&A: Stripe invoices on /connect (test mode)
 
@@ -274,7 +275,7 @@ After a good rehearsal: `golden.ps1 -Save`. Fallback: `golden.ps1 -Restore`, or 
 ## Judge objections (one-liners)
 
 - **"Will insiders answer?"** The ask arrives through someone they know and takes one tap; you just watched a judge answer live.
-- **"Where does the network come from?"** "Today it's seeded: invoices, email threads and paid posts, plus contacts. Let me show you how a creator adds their own." Then run the 10-second `/connect` beat ("Optional 10-second beat"). The buyer-list upload is the only source a creator can add today; don't mention other sources.
+- **"Where does the network come from?"** "Today it's seeded: invoices, email threads and paid posts, plus contacts. Let me show you how a creator adds their own." Then run the 10-second `/connect` beat ("Optional 10-second beat"). The buyer-list upload is the only source that adds a tie today; the LinkedIn upload only lists who you know at brands in the network.
 - **"Isn't this Clara for Creators?"** Clara rates known brands. This gives you a path to a person and cited talking points, and it works for agencies nobody has reviewed.
 - **"Is the AI making things up?"** Every talking point cites an answer or a record. Code removes any line without one, and the board shows it struck through. (Under DEMO_MODE, follow "Grounding line at 3:00": the struck-through line is planted by the demo template.)
 - **"Isn't this a connector app?"** The intro is a side effect; the product is the insider brief.

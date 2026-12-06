@@ -22,7 +22,7 @@ const columns = (d: Db, t: string) =>
 describe("schema", () => {
   it("has exactly the Build Plan tables and columns", () => {
     expect(tableNames(db)).toEqual(
-      ["answers", "app_state", "brands", "brief_items", "checks", "creators", "customers", "events", "evidence", "managerships", "routes", "ties"],
+      ["answers", "app_state", "brands", "brief_items", "checks", "creators", "customers", "domain_lookups", "events", "evidence", "managerships", "routes", "ties"],
     );
     expect(columns(db, "creators")).toEqual(["id", "name", "handle", "niche", "followers", "city", "is_judge", "token", "network"]);
     expect(columns(db, "brands")).toEqual(["id", "name", "domain", "kind", "parent_brand_id"]);
@@ -38,6 +38,8 @@ describe("schema", () => {
     expect(columns(db, "events")).toEqual(["id", "check_id", "ts", "type", "payload_json"]);
     // F14 (migration 6): hashes only, never a raw email column.
     expect(columns(db, "customers")).toEqual(["creator_id", "email_hash", "first_seen"]);
+    // Offer check domain registration cache (migration 9; survives reset like llm_cache).
+    expect(columns(db, "domain_lookups")).toEqual(["domain", "status", "registered_at", "checked_at"]);
   });
 
   it("has the required indexes", () => {
@@ -49,7 +51,8 @@ describe("schema", () => {
     expect(currentVersion(db)).toBe(MIGRATIONS.at(-1)!.version);
     expect(migrate(db)).toEqual([]);
     dropAll(db);
-    expect(tableNames(db)).toEqual([]);
+    // Caches survive a reset on purpose (domain_lookups, like llm_cache): every app table is gone.
+    expect(tableNames(db)).toEqual(["domain_lookups"]);
     expect(currentVersion(db)).toBe(0);
     expect(migrate(db)).toEqual(MIGRATIONS.map((m) => m.version));
   });

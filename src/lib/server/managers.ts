@@ -43,12 +43,15 @@ import {
   type ShareScore,
 } from "@/lib/graph";
 import { draftReferralIntro, isLlmError, type ReferralIntro } from "@/lib/llm";
+import { distinctShortNames } from "@/lib/llm/demo";
 import { buildReferralIntroRequest } from "./synthesis-input";
-import { citationSource } from "./views";
+import { citationSource, splitRedFlagText } from "./views";
 
 /** Managers returned. */
 export const FIND_MANAGERS_TOP_N = 3;
 const MAX_CITATIONS = 8;
+/** Referral paths up to this many hops are preferred over longer ones (see refFor). */
+const REFERRAL_PREFERRED_MAX_HOPS = 2;
 const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
 
 // ---------------------------------------------------------------- row -> graph input mappers
@@ -61,20 +64,11 @@ export function toManagershipInput(m: { creator_id: string; manager_id: string; 
   return { creatorId: m.creator_id, managerId: m.manager_id, followersAtSigning: m.followers_at_signing };
 }
 
-/**
- * One red_flags text -> one flag per sentence or list item, so "Charged a $299 upfront fee.
- * Took a 30% cut of self-found deals." counts as two kinds, not one. Same separators as the
- * graph (, ; newline) plus sentence ends; a trailing period is dropped. Words are unchanged.
- */
-export function splitRedFlagText(text: string | null): string[] {
-  if (!text) return [];
-  return text
-    .split(/(?<=[.!?])\s+|[;\n]|,(?!\d{3}\b)/)
-    .map((s) => s.trim().replace(/\.$/, "").trim())
-    .filter((s) => s.length > 0);
-}
+// One red_flags text -> one flag per sentence or list item. Defined in views.ts so the citation
+// excerpt shows exactly the flags these stats count.
+export { splitRedFlagText };
 
-/** deals_came_in 'yes' | 'no' | 'unsure' -> true / false / unknown. */
+/** deals_came_in 'yes' | 'no' | 'unsure' | skipped -> true / false / "unsure" / null. */
 export function toManagerClientAnswerInput(a: ManagerClientAnswerRow): ManagerClientAnswerInput {
   return {
     id: a.id,
@@ -84,7 +78,7 @@ export function toManagerClientAnswerInput(a: ManagerClientAnswerRow): ManagerCl
     contractLength: a.contract_length,
     exitTerms: a.exit_terms,
     again: a.again,
-    dealsCameIn: a.deals_came_in === "yes" ? true : a.deals_came_in === "no" ? false : null,
+    dealsCameIn: a.deals_came_in === "yes" ? true : a.deals_came_in === "no" ? false : a.deals_came_in === "unsure" ? "unsure" : null,
     redFlags: splitRedFlagText(a.red_flags),
     // The answers table has no followers-at-signing column; managerships carry it.
     followersAtSigning: null,
@@ -96,7 +90,9 @@ export function toManagerClientAnswerInput(a: ManagerClientAnswerRow): ManagerCl
 // ---------------------------------------------------------------- shaping
 
 function share(s: ShareScore): ManagerShare {
-  return { yes: s.positive, total: s.total, share: s.share, answerIds: [...s.answerIds] };
+  // answered: clients who answered this question (yes/no/unsure; skipped left out), the card's
+  // denominator. answerIds cites exactly those answers. yes/total/share are unchanged (additive).
+  return { yes: s.positive, total: s.total, share: s.share, answered: s.answered, answerIds: [...s.answeredAnswerIds] };
 }
 
 /**
@@ -201,7 +197,9 @@ function toPick(db: Db, m: RankedManager, ref: ReferralPath | null): ManagerPick
     score: round4(Math.max(0, Math.min(1, m.score))),
     clientCount: m.clientIds.length,
     answerCount: shown.answerIds.length,
-    commissionPct: shown.commission.avgMidpointPct === null ? null : Math.round(shown.commission.avgMidpointPct * 10) / 10,
+    // A whole percent: the inputs are option bands ("15-19%"), so a decimal would claim precision
+    // the answers do not have.
+    commissionPct: shown.commission.avgMidpointPct === null ? null : Math.round(shown.commission.avgMidpointPct),
     commissionAnswerIds: [...shown.commission.answerIds],
     signAgain: share(shown.again),
     dealsCameIn: share(shown.deals),
@@ -228,13 +226,50 @@ function toPick(db: Db, m: RankedManager, ref: ReferralPath | null): ManagerPick
 }
 
 /**
+ * The note for a 3-hop path (You -> friend -> their friend -> client), built by code: the friend
+ * only knows the next hop, so the ask goes to the next hop, who can pass it to the client. Same
+ * wording and inputs as the draftReferralIntro note (names only, first names, requester signs).
+ */
+export function chainReferralIntro(
+  names: { requester: string; mutual: string; next: string; client: string; manager: string },
+  citations: readonly string[],
+): ReferralIntro {
+  const [requester, mutual, next, client] = distinctShortNames([names.requester, names.mutual, names.next, names.client]);
+  return {
+    subject: `Intro to ${client}?`.slice(0, 100),
+    body:
+      `Hi ${mutual}, could you pass this to ${next}, who can pass it to ${client}? ` +
+      `I'm looking for a manager and heard ${client} is with ${names.manager}. ` +
+      `I'd like to hear how it's going and, if ${client} is happy to, get an intro. No pressure, thanks either way.\n\n${requester}`,
+    citations: [...new Set(citations)],
+  };
+}
+
+/**
  * The referral intro for one pick: requester -> first hop (the mutual) -> happy client, citing
  * the happy client's again = "yes" answers. Cached and DEMO_MODE-safe in the LLM layer. Any
  * failure returns null so the page still loads; a direct tie (no mutual) gets no intro.
+ * A 3-hop path gets chainReferralIntro (asks the mutual to pass it to the next hop, not to skip
+ * to a client they do not know); the LLM prompt is unchanged.
  */
 export async function draftReferralIntroFor(db: Db, requesterId: string, p: ManagerPick): Promise<ReferralIntro | null> {
   const ref = p.referral;
   if (!ref || !p.happyClient || ref.hops.length < 3) return null;
+  if (ref.hops.length > 3) {
+    const req = buildReferralIntroRequest(db, {
+      requesterId,
+      mutualId: ref.hops[1].id,
+      clientId: p.happyClient.id,
+      managerId: p.managerId,
+      citations: p.happyClient.answerIds,
+    });
+    const next = getCreator(db, ref.hops[2].id);
+    if (!req || !next) return null;
+    return chainReferralIntro(
+      { requester: req.requesterName, mutual: req.mutualName, next: next.name, client: req.clientName, manager: req.managerName },
+      req.citations ?? [],
+    );
+  }
   const req = buildReferralIntroRequest(db, {
     requesterId,
     mutualId: ref.hops[1].id,
@@ -272,7 +307,12 @@ export async function findManagers(db: Db, creatorId: string): Promise<FindManag
   ).filter((m) => getBrand(db, m.managerId)?.kind === "manager");
 
   const ties = ranked.some((m) => m.happyClientIds.length > 0) ? loadTieInputs(db) : [];
-  const refFor = (m: RankedManager) => (m.happyClientIds.length > 0 ? bestReferralPath(ties, me.id, m) : null);
+  // A happy client one friend away beats a warmer chain of two friends: each extra hop is one
+  // more person who has to pass the note on. Fall back to the full 3-hop search.
+  const refFor = (m: RankedManager) =>
+    m.happyClientIds.length > 0
+      ? (bestReferralPath(ties, me.id, m, { maxHops: REFERRAL_PREFERRED_MAX_HOPS }) ?? bestReferralPath(ties, me.id, m))
+      : null;
   const picks = ranked.slice(0, FIND_MANAGERS_TOP_N).map((m) => toPick(db, m, refFor(m)));
   let pick = picks.find((p) => p.score > 0 && p.referral !== null) ?? null;
   // None of the top 3 is reachable: try the next managers by rank; the first one that is

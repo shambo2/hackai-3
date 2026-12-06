@@ -77,7 +77,6 @@ describe("manager check reaches a brief and an offer check", () => {
         exitTerms: "Had to pay to leave",
         dealsCameIn: "no",
         again: "no",
-        redFlags: "Upfront fee",
       }),
       ctx({ token: route.token_insider }),
     );

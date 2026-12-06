@@ -37,6 +37,7 @@ const ENV_KEYS = [
   "LLM_RETRIES",
   "LLM_TIMEOUT_MS",
   "EMAIL_HASH_SALT",
+  "DOMAIN_LOOKUP",
 ] as const;
 
 export interface TestEnv {

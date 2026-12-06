@@ -46,6 +46,16 @@
  *        parse. Red-flag count = clients whose latest answer reports the kind, share = count / N.
  *      Similarity ranks managers; it never shrinks the shown counts.
  *
+ *      Answered denominator (additive, for the card): a client who SKIPPED a question (field
+ *      null/undefined) did not answer it. For again and deals:
+ *        answered         = clients whose latest answer set the field (yes, no or unsure)
+ *        answeredShare    = positive / answered, null when answered = 0
+ *        answeredAnswerIds = those answers
+ *      allClients.againAnswered / dealsAnswered repeat the count. Card rule: "positive of
+ *      answered" (e.g. no + unsure + skipped → "0 of 2 got paid deals"); answered = 0 → show
+ *      "No answer yet", never "0 of 0". total (= N) is unchanged for existing readers.
+ *      dealsCameIn "unsure" counts in answered only; ranking treats it as unset (as before).
+ *
  *      Readiness range = min..max follower count at which the manager's similar
  *      clients signed. Per client: answer.followersAtSigning (first non-null, by
  *      answer id) → managership.followersAtSigning → the creator's current
@@ -138,10 +148,11 @@ export interface ManagerClientAnswerInput {
   /** Would sign with this manager again. */
   again?: AnswerAgain | null;
   /**
-   * Did paid deals come in through the manager? true / false / unknown (null).
+   * Did paid deals come in through the manager? true / false / "unsure" / skipped (null).
    * The server maps whatever the seed stores (a flag or a deals count > 0) to this.
+   * Ranking reads only true/false; "unsure" counts as answered (not yes) in the shown stats.
    */
-  dealsCameIn?: boolean | null;
+  dealsCameIn?: boolean | "unsure" | null;
   /** Red flags: a list, or one string split on , ; or newlines. Codes or free text. */
   redFlags?: readonly string[] | string | null;
   /** Followers when this client signed, if the answer says. */
@@ -193,6 +204,12 @@ export interface ShareScore extends ComponentScore {
   share: number | null;
   /** Ids of the positive answers (a subset of answerIds). */
   positiveAnswerIds: string[];
+  /** Answers where the client answered this question (yes, no or unsure); skipped ones excluded. */
+  answered: number;
+  /** positive / answered, null when answered = 0. */
+  answeredShare: number | null;
+  /** Ids of the answered answers, sorted like the input. */
+  answeredAnswerIds: string[];
 }
 
 export interface RedFlagSummary {
@@ -266,6 +283,10 @@ export interface ManagerClientStats {
   again: ShareScore;
   /** total = N, answerIds = all N latest answers. */
   deals: ShareScore;
+  /** = again.answered: clients whose latest answer set "would sign again" (yes/no/unsure). */
+  againAnswered: number;
+  /** = deals.answered: clients whose latest answer set "paid deals" (yes/no/unsure). Card denominator. */
+  dealsAnswered: number;
   /** count = clients reporting the kind, share = count / N; penalty uses the same weights. */
   redFlags: RedFlagSummary[];
 }
@@ -501,11 +522,18 @@ function shareScore(
   answers: readonly ManagerClientAnswerInput[],
   pick: (a: ManagerClientAnswerInput) => boolean | null,
   denominator: "known" | "all" = "known",
+  isAnswered: (a: ManagerClientAnswerInput) => boolean = (a) => pick(a) !== null,
 ): ShareScore {
   const answerIds: string[] = [];
   const positiveAnswerIds: string[] = [];
+  const answeredAnswerIds: string[] = [];
+  let answeredPositive = 0;
   for (const a of answers) {
     const v = pick(a);
+    if (isAnswered(a)) {
+      answeredAnswerIds.push(a.id);
+      if (v) answeredPositive++;
+    }
     if (v === null && denominator === "known") continue;
     answerIds.push(a.id);
     if (v) positiveAnswerIds.push(a.id);
@@ -521,6 +549,9 @@ function shareScore(
     total,
     share,
     positiveAnswerIds,
+    answered: answeredAnswerIds.length,
+    answeredShare: answeredAnswerIds.length > 0 ? answeredPositive / answeredAnswerIds.length : null,
+    answeredAnswerIds,
   };
 }
 
@@ -581,7 +612,12 @@ export function rankManagers(
       avgMidpointPct: avgMid,
     };
     const again = shareScore(answers, (a) => (a.again == null ? null : a.again === "yes"), denominator);
-    const deals = shareScore(answers, (a) => (typeof a.dealsCameIn === "boolean" ? a.dealsCameIn : null), denominator);
+    const deals = shareScore(
+      answers,
+      (a) => (typeof a.dealsCameIn === "boolean" ? a.dealsCameIn : null),
+      denominator,
+      (a) => a.dealsCameIn != null, // "unsure" answered the question; null/undefined skipped it
+    );
 
     const flagIds = new Map<RedFlagKind, string[]>();
     const flagTexts = new Map<RedFlagKind, Set<string>>();
@@ -630,10 +666,13 @@ export function rankManagers(
 
     // Shown stats: every client of this manager with an answer, one shared denominator.
     const shownAnswers = latestAll.filter((a) => a.managerId === managerId);
+    const shown = summarize(shownAnswers, "all");
     const allClients: ManagerClientStats = {
       clientIds: [...new Set(shownAnswers.map((a) => a.creatorId))].sort(cmpStr),
       answerIds: shownAnswers.map((a) => a.id),
-      ...summarize(shownAnswers, "all"),
+      ...shown,
+      againAnswered: shown.again.answered,
+      dealsAnswered: shown.deals.answered,
     };
 
     // Readiness
