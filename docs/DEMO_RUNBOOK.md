@@ -45,6 +45,9 @@ limitations). The board's live updates use SSE. So:
 
 All output (logs, pids, QR codes, golden run, rehearsal log) goes to `data\demo\`, which is gitignored with the rest of `data\`.
 
+Dev notes:
+- New git worktree: run `powershell -ExecutionPolicy Bypass -File scripts\dev\worktree-setup.ps1` once. It runs `npm ci --ignore-scripts` (skipped if `node_modules` already matches `package-lock.json`; `-Force` reinstalls), copies the better-sqlite3 build from the main checkout if it has one, installs Playwright Chromium only if missing, and checks that better-sqlite3 loads. It does not copy `.env.local` or `data\app.db`; DEMO_MODE works without them.
+
 ### First-time setup (once)
 
 1. cloudflared (needs your approval to install): `winget install --id Cloudflare.cloudflared -e`, or the MSI `cloudflared-windows-amd64.msi` from https://github.com/cloudflare/cloudflared/releases/latest. Open a new terminal, check `cloudflared --version`. Without it, use `-Tunnel lan` (hotspot) or `-Tunnel none`.
