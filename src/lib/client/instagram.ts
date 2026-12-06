@@ -8,8 +8,8 @@ const FIXTURE: InstagramDemoResponse = {
   paid: 2,
   gifted: 2,
   brands: [
-    { brandId: "br_kettle", name: "Kettle & Crumb", posts: 2, paid: 1, gifted: 0 },
     { brandId: "br_lumen", name: "Lumen Skincare", posts: 2, paid: 1, gifted: 1 },
+    { brandId: "br_kettle", name: "Kettle & Crumb", posts: 2, paid: 1, gifted: 0 },
     { brandId: "br_ironleaf", name: "Ironleaf Athletics", posts: 1, paid: 0, gifted: 1 },
   ],
 };

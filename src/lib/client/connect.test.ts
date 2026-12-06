@@ -189,6 +189,8 @@ describe("matches", () => {
     expect(resultHeadline({ newTies: 1, matches: [m({})] })).toBe("1 new connection");
     expect(resultHeadline({ newTies: 0, matches: [m({ tie: "kept" })] })).toBe("No new connections");
     expect(resultHeadline({ newTies: 0, matches: [] })).toBe("No shared buyers yet");
+    expect(resultHeadline({ newTies: 0, matches: [], uniqueEmails: 20 })).toBe("No shared buyers yet");
+    expect(resultHeadline({ newTies: 0, matches: [], uniqueEmails: 19 })).toBe("Add at least 20 buyers to see who you share them with");
   });
 });
 

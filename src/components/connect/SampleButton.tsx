@@ -19,7 +19,8 @@ export function SampleButton(props: {
       disabled={props.disabled}
       onClick={props.onClick}
       // No grey fill on hover: on a phone :hover sticks after a tap. The text darkens instead.
-      className="self-center underline underline-offset-4 hover:bg-transparent! active:bg-transparent!"
+      // No underline while busy: "Reading…" is a status, not a link.
+      className={`self-center hover:bg-transparent! active:bg-transparent! ${props.loading ? "no-underline" : "underline underline-offset-4"}`}
     >
       {props.children}
     </Button>

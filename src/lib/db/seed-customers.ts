@@ -40,7 +40,8 @@ export interface SeedBuyerLists {
   shared: Map<string, string[]>;
 }
 
-function emailAt(i: number): string {
+/** Fictional buyer address #i (reserved .example domains). Seeded lists use 100..~2000; samples use 5000+. */
+export function emailAt(i: number): string {
   const first = FIRST[i % FIRST.length];
   const last = LAST[Math.floor(i / FIRST.length) % LAST.length];
   return `${first}.${last}${i}@${DOMAINS[i % DOMAINS.length]}`;
