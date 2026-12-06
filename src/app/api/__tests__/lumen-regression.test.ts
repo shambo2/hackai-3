@@ -42,7 +42,9 @@ function normalise(value: unknown): unknown {
     if (key === "token_mutual" || key === "token_insider" || key === "token") return v === null ? null : "<token>";
     return v;
   });
-  const replaced = json.replace(/\b(chk|rt|ans|bi)_[A-Za-z0-9_-]{12}\b/g, (m) => {
+  // nanoid ends in "-" 1 time in 64 and a trailing \b does not match after "-" (that was the
+  // intermittent failure), so end the match with a lookahead instead.
+  const replaced = json.replace(/\b(chk|rt|ans|bi)_[A-Za-z0-9_-]{12}(?![A-Za-z0-9_-])/g, (m) => {
     if (!seen.has(m)) seen.set(m, `<${m.split("_")[0]}#${seen.size + 1}>`);
     return seen.get(m)!;
   });
