@@ -18,8 +18,9 @@ export function PhoneShell({ children, action, eyebrow }: { children: ReactNode;
       </main>
       {action ? (
         // The action floats in a glass tray over the content (thumb zone, safe-area aware); the tap target is unchanged.
+        // p-1 and radius 32 = the 56px pill's 28 + 4: the tray rim runs 4px outside the orange edge, concentric.
         <div className="sticky bottom-0 z-10 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
-          <div className="glass mx-auto w-full max-w-md rounded-[34px] p-2">{action}</div>
+          <div className="glass mx-auto w-full max-w-md rounded-[32px] p-1">{action}</div>
         </div>
       ) : null}
     </Theme>
@@ -42,12 +43,15 @@ export function PhoneMessage({
   title,
   children,
   busy,
+  pop = false,
 }: {
   icon: IconName;
   tone?: "success" | "neutral";
   title: ReactNode;
   children?: ReactNode;
   busy?: boolean;
+  /** Pop the success badge once: only right after the person taps (form to success), not when a done link reopens. */
+  pop?: boolean;
 }) {
   return (
     <Card
@@ -58,11 +62,12 @@ export function PhoneMessage({
       aria-live="polite"
       aria-busy={busy || undefined}
     >
-      {/* Success pops in with one soft ring (motion-pop); waiting and closed stay still. */}
+      {/* Success pops in with one soft ring (motion-pop) right after the tap; reopened, waiting and closed stay still. */}
       <span
         className={cn(
           "tint-bg mb-2 inline-flex size-16 items-center justify-center rounded-full",
-          tone === "success" ? "motion-pop text-success" : "text-ink-muted",
+          tone === "success" ? "text-success" : "text-ink-muted",
+          tone === "success" && pop && "motion-pop",
         )}
         aria-hidden
       >

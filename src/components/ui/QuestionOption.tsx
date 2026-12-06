@@ -16,7 +16,8 @@ export interface QuestionOptionProps extends Omit<InputHTMLAttributes<HTMLInputE
  * One-tap answer: a full-width 56px row wrapping a native radio, so it works without JS and with
  * the keyboard (arrow keys move within a group). Rows sit in one grouped card (QuestionGroup),
  * split by inset hairlines, like an iOS grouped list. Tap feedback is a highlight, not a bounce;
- * the picked row takes the ember wash and a filled check.
+ * the picked row takes the ember wash and a check filled in the primary ink. Long unbroken labels
+ * (an email address) wrap anywhere, so the card never grows past a 375px screen.
  */
 export function QuestionOption({ name, value, label, hint, multiple, className, disabled, ...rest }: QuestionOptionProps) {
   return (
@@ -42,8 +43,8 @@ export function QuestionOption({ name, value, label, hint, multiple, className, 
         {...rest}
       />
       <span className="min-w-0 flex-1">
-        <span className="block text-body font-semibold text-ink">{label}</span>
-        {hint ? <span className="block text-caption text-ink-muted">{hint}</span> : null}
+        <span className="block text-body font-semibold text-ink [overflow-wrap:anywhere]">{label}</span>
+        {hint ? <span className="block text-caption text-ink-muted [overflow-wrap:anywhere]">{hint}</span> : null}
       </span>
       <span
         aria-hidden
@@ -51,7 +52,8 @@ export function QuestionOption({ name, value, label, hint, multiple, className, 
           "inline-flex size-7 shrink-0 items-center justify-center border-2 border-line-strong text-transparent",
           "transition-[background-color,border-color,transform] duration-200 ease-spring",
           multiple ? "rounded-sm" : "rounded-full",
-          "peer-checked:scale-105 peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink",
+          // Picked: filled in the primary ink (light #b83c0a, 5.9:1 on white; dark #ffa86b), check in the solid fill.
+          "peer-checked:scale-105 peer-checked:border-[var(--primary-ink)] peer-checked:bg-[var(--primary-ink)] peer-checked:text-[var(--primary-solid)]",
         )}
       >
         <Icon name="check" size={16} strokeWidth={3} />
@@ -73,7 +75,7 @@ export interface QuestionGroupProps {
 /** Fieldset for one question: the question as a title, then its options in one grouped card. */
 export function QuestionGroup({ legend, step, description, children, error, className }: QuestionGroupProps) {
   return (
-    <fieldset className={cn("flex flex-col gap-2.5", className)} aria-invalid={error ? true : undefined}>
+    <fieldset className={cn("flex min-w-0 flex-col gap-2.5", className)} aria-invalid={error ? true : undefined}>
       <legend className="contents">
         {step ? (
           <span className="tabular block text-caption font-medium text-ink-subtle">{step}</span>

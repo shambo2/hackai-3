@@ -381,9 +381,18 @@ describe("primitives render", () => {
     expect(out).toContain("not-first:before:bg-divider");
     expect(out).toContain("min-h-14");
     expect(out.match(/type="radio"/g)).toHaveLength(2);
+    // A long unbroken label (an email) wraps instead of widening the card past a 375px screen.
+    expect(out).toMatch(/<fieldset class="[^"]*min-w-0/);
   });
 
-  it("Button primary is the tinted ember glass class; secondary and ghost are not", () => {
+  it("QuestionOption: long labels wrap anywhere; the picked check fills in the primary ink, not the light accent", () => {
+    const out = html(h(QuestionOption, { name: "q", value: "a", label: "averyveryverylongname@exampledomain.test", hint: "x" }));
+    expect(out.match(/\[overflow-wrap:anywhere\]/g)?.length).toBe(2);
+    expect(out).toContain("peer-checked:bg-[var(--primary-ink)]");
+    expect(out).not.toContain("peer-checked:bg-accent");
+  });
+
+  it("Button primary is the clear glass class; secondary and ghost are not", () => {
     expect(html(h(Button, { variant: "primary" }, "Go"))).toContain("btn-primary");
     expect(html(h(Button, { variant: "secondary" }, "Go"))).not.toContain("btn-primary");
     expect(html(h(Button, { variant: "ghost" }, "Go"))).not.toContain("btn-primary");

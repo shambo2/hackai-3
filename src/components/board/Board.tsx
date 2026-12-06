@@ -196,8 +196,9 @@ function BoardLoading({ message }: { message: string | null }) {
 
 function DoneIndicator() {
   return (
-    <span role="status" className="inline-flex items-center gap-2 px-2 text-caption font-semibold text-success">
-      <Icon name="check" className="shrink-0" />
+    // Quiet next to Share brief: muted text, only the check is green (the one strong thing is the button).
+    <span role="status" className="inline-flex items-center gap-2 px-2 text-caption font-medium text-ink-muted">
+      <Icon name="check" className="shrink-0 text-success" />
       Done
     </span>
   );
@@ -311,9 +312,15 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
         strip={showStrip ? <AiStrip steps={snapshot.aiSteps ?? []} /> : null}
         aside={
           brief.ready ? (
-            <span className="glass inline-flex h-14 items-center gap-2 rounded-full py-1.5 pr-1.5 pl-4">
+            // p-1 around a 48px button: the capsule rim sits 4px outside the button's orange edge (concentric, one line pair).
+            <span className="glass inline-flex h-14 items-center gap-2 rounded-full p-1 pl-4">
               <DoneIndicator />
-              <Link href={`/brief/${encodeURIComponent(checkId)}`} className={buttonClasses({ variant: "primary", size: "md" })} target="_blank" rel="noopener">
+              <Link
+                href={`/brief/${encodeURIComponent(checkId)}`}
+                className={buttonClasses({ variant: "primary", size: "lg", className: "btn-primary-strong" })}
+                target="_blank"
+                rel="noopener"
+              >
                 Share brief <Icon name="arrowRight" />
               </Link>
             </span>
