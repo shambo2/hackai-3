@@ -129,6 +129,9 @@ test("find page leads with Brightline and the referral path", async ({ browser }
     await expect(chain).toContainText("Tamsin Reid");
     await expect(chain).toContainText("Leah Ferreira");
     await expect(page.getByText("Ask Tamsin Reid to introduce you to Leah Ferreira.")).toBeVisible();
+    // DEMO_MODE serves the drafted referral message (cached AI step) with a copy button.
+    await expect(page.getByLabel("Referral message")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy the message" })).toBeVisible();
     // Citations open their source card.
     await pick.getByRole("button", { name: /^Source 4:/ }).first().click();
     await expect(page.getByText("Contract with Brightline Creator Management").first()).toBeVisible();
