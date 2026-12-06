@@ -951,6 +951,12 @@ export const MANAGER_ANSWER_QUESTION_ORDER = [
  * "20-24%"). Midpoints by parseCommissionMidpoint: 15, 17, 22, 27, 30 (strictly increasing).
  */
 export const MANAGER_COMMISSION_OPTIONS = ["Under 15%", "15-19%", "20-24%", "25-29%", "30% or more"] as const;
+/** Manager /a contract-length options. The server stores only these (400 otherwise). */
+export const MANAGER_CONTRACT_LENGTH_OPTIONS = ["6 months or less", "12 months", "18 months", "24 months or more"] as const;
+/** Manager /a exit-terms options. The server stores only these (400 otherwise); they show in excerpts. */
+export const MANAGER_EXIT_TERMS_OPTIONS = ["30 days notice, no fee", "60 days notice", "Had to pay to leave", "Could not leave early"] as const;
+/** AnswerRequest keys only a manager check asks for; a brand-check answer that sends one is a 400. */
+export const MANAGER_ONLY_ANSWER_KEYS = ["commissionRange", "contractLength", "exitTerms", "dealsCameIn"] as const satisfies readonly (keyof AnswerRequest)[];
 
 /** Question.field -> AnswerRequest key. */
 export const ANSWER_FIELD_KEYS = {

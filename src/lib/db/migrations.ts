@@ -284,6 +284,20 @@ BEGIN
 END;
 `,
   },
+  {
+    // Migration 7's trigger only guards INSERT; an UPDATE could repoint a managership at a
+    // brand or agency. Same rule, same message, on UPDATE OF manager_id.
+    version: 8,
+    name: "managerships_kind_on_update",
+    sql: `
+CREATE TRIGGER IF NOT EXISTS trg_managerships_kind_update
+BEFORE UPDATE OF manager_id ON managerships
+WHEN (SELECT kind FROM brands WHERE id = NEW.manager_id) IS NOT 'manager'
+BEGIN
+  SELECT RAISE(ABORT, 'managerships.manager_id must be a brands row with kind manager');
+END;
+`,
+  },
 ];
 
 /** All tables, in an order that is safe to DROP with foreign keys on. */

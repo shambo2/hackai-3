@@ -2,7 +2,12 @@
 // Every transition goes through the graph state machine (transition / nextRoute), is
 // persisted with a compare-and-set update, then emitted. State lives in the DB, so the
 // scheduler can pick up after a restart.
-import { MANAGER_COMMISSION_OPTIONS, type AnswerAgain, type AnswerRequest, type RouteStatus, type StallReason } from "@/lib/api/contracts";
+import {
+  MANAGER_COMMISSION_OPTIONS,
+  MANAGER_CONTRACT_LENGTH_OPTIONS,
+  MANAGER_EXIT_TERMS_OPTIONS,
+  MANAGER_ONLY_ANSWER_KEYS,
+  type AnswerAgain, type AnswerRequest, type RouteStatus, type StallReason } from "@/lib/api/contracts";
 import { IllegalTransitionError, isOpen, nextRoute, transition, type RouteState } from "@/lib/graph";
 import type { Db } from "@/lib/db/open";
 import {
@@ -210,7 +215,19 @@ export function submitAnswer(db: Db, route: RouteRow, body: AnswerRequest, opts:
   if (isManager && !(MANAGER_COMMISSION_OPTIONS as readonly string[]).includes(body.commissionRange!)) {
     throw new ApiFailure("invalid_input", "Pick one of the commission options", "commissionRange");
   }
+  // Free text here would show verbatim in excerpts (incl. /api/managers/find): only the /a options.
+  if (isManager && body.contractLength !== undefined && !(MANAGER_CONTRACT_LENGTH_OPTIONS as readonly string[]).includes(body.contractLength)) {
+    throw new ApiFailure("invalid_input", "Pick one of the contract length options", "contractLength");
+  }
+  if (isManager && body.exitTerms !== undefined && !(MANAGER_EXIT_TERMS_OPTIONS as readonly string[]).includes(body.exitTerms)) {
+    throw new ApiFailure("invalid_input", "Pick one of the options for leaving", "exitTerms");
+  }
   if (!isManager && !body.rateRange) throw new ApiFailure("invalid_input", "Pick a rate", "rateRange");
+  // A brand /a page never asks manager questions (BrandQuestionFieldSchema), so nothing legit sends them.
+  if (!isManager) {
+    const extra = MANAGER_ONLY_ANSWER_KEYS.find((k) => body[k] !== undefined);
+    if (extra) throw new ApiFailure("invalid_input", "This question is not asked for a brand", extra);
+  }
   if (!isOpen(route.status) || getAnswerForRoute(db, route.id)) throw conflict(closedMessage(route.status === "pending" ? "answered" : route.status));
   const next = transition(stateOf(route), { type: "answer", again: againForTransition(body.again) }, now);
   const id = opts.id ?? answerIdForInsider(db, route.insider_id);
