@@ -228,6 +228,16 @@ function scriptedOutput(call: string): unknown {
         subject: "Quick forward to Judge B?",
         body: "Hi Judge, could you forward this to Judge B? I'm Riley, asking about a paid reel with Lumen Skincare. Thanks either way. Riley",
       };
+    // Managers feature (warmed alongside the brand calls; never a brand key).
+    case "synthesizeManagerBrief":
+      return { items: [{ kind: "red_flag", text: "None of the 3 clients would sign again.", citations: ["ans_mgr_star_1"] }] };
+    case "checkManagerOffer":
+      return { claims: [{ claim: "A $299 upfront fee is part of signing", status: "unverified", citations: [], reason: "Paying first is a scam pattern." }] };
+    case "draftReferralIntro":
+      return {
+        subject: "Intro to Leah?",
+        body: "Hi Tamsin, could you pass this to Leah? Leah works with Brightline Creator Management, and I'd love an intro. Riley",
+      };
     default:
       throw new Error(`unexpected call ${call}`);
   }

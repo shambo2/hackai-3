@@ -28,12 +28,23 @@ import {
   buildBrandRef,
   buildCheckOfferInput,
   buildDraftIntroInput,
+  buildReferralIntroRequest,
   buildSynthesisInput,
 } from "@/lib/server/synthesis-input";
 import { judgeAliases } from "./aliases";
-import { checkOffer, designQuestions, draftIntro, matchEvidence, parseTarget, synthesizeBrief } from "./calls";
+import {
+  checkManagerOffer,
+  checkOffer,
+  designQuestions,
+  draftIntro,
+  draftReferralIntro,
+  matchEvidence,
+  parseTarget,
+  synthesizeBrief,
+  synthesizeManagerBrief,
+} from "./calls";
 import { configureLlm, getLlmRuntime } from "./engine";
-import { DEMO_ENTITIES, DEMO_OFFER_TEXT } from "./demo-ids";
+import { DEMO_ENTITIES, DEMO_MANAGER_ENTITIES, DEMO_MANAGER_OFFER_TEXT, DEMO_OFFER_TEXT } from "./demo-ids";
 import { isLlmError } from "./errors";
 import type {
   AnswerForLlm,
@@ -46,6 +57,8 @@ import type {
   Person,
   PublicFact,
   Question,
+  ReferralIntroRequest,
+  SynthesizeBriefInput,
 } from "./schemas";
 
 /** Judge B's rehearsed one-tap answer (option labels from demo-fixtures/designQuestions.json). */
@@ -162,10 +175,60 @@ export const REHEARSED_PEOPLE: { requester: Person; mutual: Person; insider: Per
 /** The server's matchEvidence candidates for the rehearsed check (seed evidence ids). */
 export const REHEARSED_CANDIDATES: EvidenceCandidate[] = DEFAULT_INPUTS.candidates;
 
+// ---------------------------------------------------------------- managers feature
+
+export interface ManagerRehearsedInputs {
+  /** Phase 1: the risky manager (Starpath) check, right after it is created (seeded client answers only). */
+  riskyBrief: Required<SynthesizeBriefInput>;
+  /** Phase 1: DEMO_MANAGER_OFFER_TEXT pasted on the Starpath check. */
+  riskyOffer: CheckOfferInput;
+  /** The top manager (Brightline) checked the same way, in case the presenter opens it. */
+  topBrief: Required<SynthesizeBriefInput>;
+  /** Phase 2: you -> Tamsin Reid -> Leah Ferreira (happy Brightline client) -> Brightline. */
+  referral: ReferralIntroRequest;
+}
+
+/**
+ * Build the manager call inputs on a fresh seeded in-memory DB, with the same builders the
+ * routes use: a manager check by the requester (goal DEMO_MANAGER_ENTITIES.goal) for Starpath
+ * and Brightline, the rehearsed Starpath pitch, and the phase 2 referral request. A separate
+ * DB from the Lumen rehearsal, so the brand inputs above are untouched.
+ */
+export function buildManagerRehearsedInputs(): ManagerRehearsedInputs {
+  const db = openDb(":memory:");
+  try {
+    resetAndSeed(db);
+    const check = (brandId: string) =>
+      createCheckWithRoutes(db, {
+        requesterId: SEED_IDS.requester,
+        brandId,
+        goal: DEMO_MANAGER_ENTITIES.goal,
+        now: new Date(DEMO_NOW),
+      }).check;
+    const risky = check(SEED_IDS.managerRisky);
+    const riskyBrief = buildSynthesisInput(db, risky.id);
+    const riskyOffer = buildCheckOfferInput(db, risky.id, { offerText: DEMO_MANAGER_OFFER_TEXT });
+    const top = check(SEED_IDS.managerTop);
+    const topBrief = buildSynthesisInput(db, top.id);
+    const referral = buildReferralIntroRequest(db, {
+      requesterId: SEED_IDS.requester,
+      mutualId: SEED_IDS.managerMutual,
+      clientId: SEED_IDS.managerHappyClient,
+      managerId: SEED_IDS.managerTop,
+    });
+    if (!riskyBrief || !riskyOffer || !topBrief || !referral) throw new Error("manager rehearsal: an input builder returned null");
+    return { riskyBrief, riskyOffer, topBrief, referral };
+  } finally {
+    db.close();
+  }
+}
+
 export interface WarmResult {
   call: string;
   ok: boolean;
   errorCode?: string;
+  /** Served from the cache (no model call) when true; a fresh model (or fixture) output when false. */
+  cached?: boolean;
   /** Plain-word heads-up for the presenter (e.g. an optional rehearsed tap is not offered). */
   note?: string;
 }
@@ -241,17 +304,59 @@ async function warmJobs(opts: Omit<RehearsalOptions, "answer">, named: boolean):
       ];
     }),
     ["draftIntro", () => draftIntro(base.intro.requester, base.intro.mutual, base.intro.insider, base.intro.goal)],
+    // Managers feature (own call names and prompt versions; never a brand key).
+    ...managerJobs(),
   ];
   const results: WarmResult[] = [];
-  for (const [call, run] of jobs) {
-    try {
-      await run();
-      const note = notes.get(call);
-      results.push(note ? { call, ok: true, note } : { call, ok: true });
-    } catch (err) {
-      const errorCode = err instanceof RehearsedTapMissing ? err.code : isLlmError(err) ? err.code : "unknown";
-      results.push({ call, ok: false, errorCode });
+  // Track whether each job was a cache hit: wrap the logger for the duration of the warm.
+  const rt = getLlmRuntime();
+  const logger = rt.logger;
+  let hits = 0;
+  let misses = 0;
+  configureLlm({
+    logger: (e) => {
+      if (e.outcome === "ok") {
+        if (e.cacheHit) hits++;
+        else misses++;
+      }
+      logger(e);
+    },
+  });
+  try {
+    for (const [call, run] of jobs) {
+      hits = 0;
+      misses = 0;
+      try {
+        await run();
+        const note = notes.get(call);
+        const cached = hits > 0 && misses === 0;
+        results.push(note ? { call, ok: true, cached, note } : { call, ok: true, cached });
+      } catch (err) {
+        const errorCode = err instanceof RehearsedTapMissing ? err.code : isLlmError(err) ? err.code : "unknown";
+        results.push({ call, ok: false, errorCode });
+      }
     }
+  } finally {
+    configureLlm({ logger });
   }
   return results;
+}
+
+function managerJobs(): Array<[string, () => Promise<unknown>]> {
+  const m = buildManagerRehearsedInputs();
+  return [
+    [
+      "synthesizeManagerBrief:starpath",
+      () => synthesizeManagerBrief(m.riskyBrief.answers, m.riskyBrief.evidence, m.riskyBrief.context),
+    ],
+    [
+      "checkManagerOffer:starpath",
+      () => checkManagerOffer(m.riskyOffer.offerText, m.riskyOffer.answers, m.riskyOffer.publicFacts),
+    ],
+    [
+      "synthesizeManagerBrief:brightline",
+      () => synthesizeManagerBrief(m.topBrief.answers, m.topBrief.evidence, m.topBrief.context),
+    ],
+    ["draftReferralIntro", () => draftReferralIntro(m.referral)],
+  ];
 }
