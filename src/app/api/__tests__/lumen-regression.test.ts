@@ -20,6 +20,7 @@ import {
   listCitableIdsForOfferCheck,
   publicFactsForBrand,
 } from "@/lib/server/synthesis-input";
+import { importGmail } from "@/lib/server/gmail";
 import { insiderContext } from "@/lib/server/views";
 import { setupApiTest, type TestEnv } from "./helpers";
 
@@ -108,5 +109,33 @@ describe("Lumen brand demo is unchanged by the managers feature", () => {
       const oldIds = oldRows.map((r) => r.id);
       expect((now[table] ?? []).map((r) => r.id).filter((id) => oldIds.includes(id))).toEqual(oldIds);
     }
+  });
+});
+
+describe("Lumen brand demo is unchanged by a Gmail import (F13)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("matches the baseline after the presenter's Gmail matched Lumen and Glow Agency", async () => {
+    const headers = [
+      { name: "From", value: "Dana <dana@lumenskincare.example>" },
+      { name: "To", value: "talent@glowagency.example, me@inbox.test" },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.endsWith("/revoke")) return new Response(null);
+        if (url.includes("/messages?")) return Response.json({ messages: [{ id: "m1" }, { id: "m2" }] });
+        return Response.json({ internalDate: String(Date.parse(DEMO_NOW)), payload: { headers } });
+      }),
+    );
+    const r = await importGmail(env.db, "test-token-not-real");
+    expect(r.brands.map((b) => b.brandId).sort()).toEqual([SEED_IDS.glow, SEED_IDS.lumen].sort());
+    expect(env.db.prepare("SELECT COUNT(*) FROM evidence WHERE source = 'gmail'").pluck().get()).toBe(2);
+
+    const baseline = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as { fingerprint: unknown };
+    expect(await lumenFingerprint(env.db)).toEqual(baseline.fingerprint);
   });
 });

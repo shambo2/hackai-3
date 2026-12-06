@@ -353,7 +353,7 @@ export function citationLabel(db: Db, id: string, publicFacts: readonly PublicFa
     const r = getRoute(db, a.route_id);
     return clip(`${shortName(creatorName(db, r?.insider_id))}'s answer`, 80);
   }
-  const e = db.prepare("SELECT type, brand_id FROM evidence WHERE id = ?").get(id) as Pick<EvidenceRow, "type" | "brand_id"> | undefined;
+  const e = db.prepare("SELECT type, brand_id FROM evidence WHERE id = ? AND source <> 'gmail'").get(id) as Pick<EvidenceRow, "type" | "brand_id"> | undefined;
   if (e) {
     const brand = getBrand(db, e.brand_id)?.name ?? "the brand";
     return clip((EVIDENCE_LABEL[e.type] ?? ((b: string) => `Record with ${b}`))(brand), 80);
@@ -425,7 +425,7 @@ export function citationSource(db: Db, checkId: string | null, id: string, now: 
       when: whenLabel(a.created_at, now),
     };
   }
-  const e = db.prepare("SELECT * FROM evidence WHERE id = ?").get(id) as EvidenceRow | undefined;
+  const e = db.prepare("SELECT * FROM evidence WHERE id = ? AND source <> 'gmail'").get(id) as EvidenceRow | undefined;
   if (e) {
     return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(evidenceExcerpt(db, checkId, e), 500), when: whenLabel(e.last_at, now) };
   }

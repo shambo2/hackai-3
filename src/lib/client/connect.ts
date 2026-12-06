@@ -11,6 +11,8 @@ import {
   type BuyerMatch,
   type ConnectActiveResponse,
   type ConnectResponse,
+  type GmailImport,
+  type GmailStatusResponse,
   type TieChange,
 } from "@/lib/api/contracts";
 import { ApiRequestError, USE_FIXTURE, isApiError, plainError, requestJson } from "./api";
@@ -158,4 +160,58 @@ export async function getActiveCheck(): Promise<string | null> {
   if (USE_FIXTURE) return fixture.connectActive();
   const r = await requestJson<ConnectActiveResponse>(API_PATHS.connectActive);
   return r.checkId;
+}
+
+// ---------------------------------------------------------------- Gmail (F13)
+
+/** Where "Connect Gmail" goes: a full-page navigation to Google, not a fetch. */
+export const GMAIL_START_HREF = API_PATHS.connectGmailStart;
+
+/**
+ * Is Gmail set up here, and the last import. Presenter session required; throws ApiRequestError
+ * (401 before /admin is unlocked). Fixture mode: not set up, so the button stays hidden.
+ */
+export async function getGmailStatus(): Promise<GmailStatusResponse> {
+  if (USE_FIXTURE) return fixture.gmailStatus();
+  return requestJson<GmailStatusResponse>(API_PATHS.connectGmail);
+}
+
+/** "From your Gmail: you've emailed with 2 brands in the network." (or the empty case). */
+export function gmailHeadline(r: Pick<GmailImport, "brands">): string {
+  const n = r.brands.length;
+  if (!n) return "From your Gmail: no brands in the network yet.";
+  return `From your Gmail: you've emailed with ${count(n, "brand")} in the network.`;
+}
+
+/** "Read 500 emails · 212 email domains seen", counts only. */
+export function gmailSummaryLine(r: Pick<GmailImport, "scanned" | "distinctDomains" | "partial">): string {
+  const parts = [`Read ${count(r.scanned, "email")}`, `${count(r.distinctDomains, "email domain")} seen`];
+  if (r.partial) parts.push("stopped early to save time");
+  return parts.join(" · ");
+}
+
+export interface GmailBrandLine {
+  key: string;
+  /** "Lumen Skincare" */
+  name: string;
+  /** "3 emails · last Dec 6, 2026" */
+  detail: string;
+}
+
+/** One row per matched network brand. Names, counts and a date only. */
+export function gmailBrandLine(b: GmailImport["brands"][number]): GmailBrandLine {
+  return { key: b.brandId, name: b.name, detail: `${count(b.messages, "email")} · last ${shortDate(b.lastDate)}` };
+}
+
+/** "2026-12-06" -> "Dec 6, 2026" (UTC, so the day never shifts). */
+function shortDate(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return ymd;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+/** ?gmail=done|error after Google sends the presenter back; null otherwise. */
+export function gmailOutcome(search: string): "done" | "error" | null {
+  const v = new URLSearchParams(search).get("gmail");
+  return v === "done" || v === "error" ? v : null;
 }

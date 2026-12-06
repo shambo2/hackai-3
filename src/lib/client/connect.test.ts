@@ -6,6 +6,11 @@ import {
   removedLine,
   connectErrorMessage,
   getActiveCheck,
+  getGmailStatus,
+  gmailBrandLine,
+  gmailHeadline,
+  gmailOutcome,
+  gmailSummaryLine,
   matchLine,
   resultHeadline,
   readCsvFile,
@@ -201,5 +206,39 @@ describe("getActiveCheck", () => {
     mockFetch(401, { error: { code: "unauthorized", message: "x" } });
     const e = await getActiveCheck().catch((x) => x);
     expect(connectErrorMessage(e)).toBe("Unlock in /admin first.");
+  });
+});
+
+describe("Gmail (F13) wording", () => {
+  const brand = { brandId: "br_lumen", name: "Lumen Skincare", domain: "lumenskincare.example", messages: 3, lastDate: "2026-12-06" };
+
+  it("headline counts brands, with an empty case", () => {
+    expect(gmailHeadline({ brands: [brand, { ...brand, brandId: "br_pixelpine" }] })).toBe("From your Gmail: you've emailed with 2 brands in the network.");
+    expect(gmailHeadline({ brands: [brand] })).toBe("From your Gmail: you've emailed with 1 brand in the network.");
+    expect(gmailHeadline({ brands: [] })).toBe("From your Gmail: no brands in the network yet.");
+  });
+
+  it("summary is counts only", () => {
+    expect(gmailSummaryLine({ scanned: 500, distinctDomains: 1, partial: false })).toBe("Read 500 emails · 1 email domain seen");
+    expect(gmailSummaryLine({ scanned: 212, distinctDomains: 40, partial: true })).toBe("Read 212 emails · 40 email domains seen · stopped early to save time");
+  });
+
+  it("brand line: name, count and a UTC date", () => {
+    expect(gmailBrandLine(brand)).toEqual({ key: "br_lumen", name: "Lumen Skincare", detail: "3 emails · last Dec 6, 2026" });
+    expect(gmailBrandLine({ ...brand, messages: 1 }).detail).toBe("1 email · last Dec 6, 2026");
+  });
+
+  it("reads ?gmail=done|error only", () => {
+    expect(gmailOutcome("?gmail=done")).toBe("done");
+    expect(gmailOutcome("?x=1&gmail=error")).toBe("error");
+    expect(gmailOutcome("?gmail=<script>")).toBeNull();
+    expect(gmailOutcome("")).toBeNull();
+  });
+
+  it("getGmailStatus calls the status route", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ configured: false, lastImport: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(getGmailStatus()).resolves.toEqual({ configured: false, lastImport: null });
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain(API_PATHS.connectGmail);
   });
 });

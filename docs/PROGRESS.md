@@ -146,3 +146,6 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - lumen-regression fingerprint flake fixed in the test (nanoid ids ending in "-").
 - Follow-up small PRs after merge: fix/manager-brief-latest, fix/manager-cite-excerpts. Then llm:warm on the demo DB, golden re-save, Lumen re-run with a phone join.
 - fix/manager-brief-latest-v2 (Full tier: prompt bump + synthesis input): qa final PASS@69b601b (880 tests, build, e2e x3 14/14, new API-level test managers-brief-latest.qa.test.ts); security PASS@69b601b (1 LOW: test printed briefs, now behind QA_PRINT); merge review round 1 REQUEST_CHANGES (docs only, fixed). 14 manager warm keys change; re-warm after merge (31 jobs).
+
+## F13 Connect Gmail (branch fix/gmail-connect, Full tier, lean gates)
+- Presenter-only "Connect Gmail" on /connect: OAuth (gmail.metadata, PKCE, state cookie), headers-only scan of 500 recent messages, matched brand domains stored as 'gmail' evidence (count + dates), unmatched domains counted only. Migration 8 adds `evidence.source`; 'gmail' rows stay off scoring and the board (lumen-regression re-run after an import that matches Lumen and Glow). Hidden when GOOGLE_CLIENT_ID/SECRET are unset. Runbook has an optional Q&A step. Needs a real test with a Google test account once the OAuth client exists.

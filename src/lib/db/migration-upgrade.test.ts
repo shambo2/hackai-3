@@ -181,7 +181,8 @@ describe("migration 7 (managers) on an existing v6 database", () => {
     const before = buildV6();
     const db = openDb(file);
     try {
-      expect(currentVersion(db)).toBe(7);
+      // openDb runs every later migration too (8: evidence.source).
+      expect(currentVersion(db)).toBe(8);
       expect(db.pragma("foreign_keys", { simple: true })).toBe(1);
       expect(db.pragma("foreign_key_check")).toEqual([]);
       for (const t of TABLES) {
@@ -240,6 +241,28 @@ describe("migration 7 (managers) on an existing v6 database", () => {
       expect(db.prepare("SELECT COUNT(*) FROM evidence").pluck().get()).toBe(1);
     } finally {
       db.close();
+    }
+  });
+});
+
+describe("migration 8 (evidence.source) on an existing v7 database", () => {
+  it("keeps every evidence row and marks it 'seed'", () => {
+    const db = new Database(file);
+    db.pragma("foreign_keys = ON");
+    for (const m of MIGRATIONS.filter((x) => x.version <= 7)) {
+      db.exec(m.sql);
+      db.pragma(`user_version = ${m.version}`);
+    }
+    seedLegacy(db, buildSeedData());
+    const before = db.prepare("SELECT * FROM evidence ORDER BY rowid").all() as Record<string, unknown>[];
+    db.close();
+    const up = openDb(file);
+    try {
+      expect(currentVersion(up)).toBe(8);
+      const after = up.prepare("SELECT * FROM evidence ORDER BY rowid").all() as Record<string, unknown>[];
+      expect(after).toEqual(before.map((r) => ({ ...r, source: "seed" })));
+    } finally {
+      up.close();
     }
   });
 });

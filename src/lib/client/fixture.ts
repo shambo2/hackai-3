@@ -17,6 +17,7 @@ import type {
   BoardSnapshot,
   BriefPage,
   ConnectResponse,
+  GmailStatusResponse,
   CreateCheckRequest,
   InsiderPage,
   JoinRequest,
@@ -230,4 +231,10 @@ export async function connectBuyers(): Promise<ConnectResponse> {
 export async function connectActive(): Promise<string | null> {
   await wait(150);
   return DEMO_CHECK_ID;
+}
+
+/** F13 /connect: Gmail is not set up in fixture mode (the button stays hidden). */
+export async function gmailStatus(): Promise<GmailStatusResponse> {
+  await wait(100);
+  return { configured: false, lastImport: null };
 }

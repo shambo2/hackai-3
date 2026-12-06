@@ -210,6 +210,20 @@ Only after the main 4 minutes are done (the stall has already rerouted), or righ
 - There's a cap of 10 uploads; `/admin` reset clears it.
 - `/connect` says "not set up" → `EMAIL_HASH_SALT` is missing from `.env.local`; skip the beat.
 
+### Optional Q&A: "Can it use real data?" (Connect Gmail)
+
+Only if a judge asks, and only after the main 4 minutes. Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local` (an OAuth web client in Google Cloud with `http://localhost:3000/api/connect/gmail/callback` as its redirect URI, and the test Gmail account added as a test user). Without them there is no Gmail button; skip the beat.
+
+Setup, once: from the test Gmail account, send one email to an address at a seed brand that is not Lumen, for example `hello@pixelpine.example`. It bounces, but the Sent copy's To header still matches Pixelpine Audio.
+
+| Say | Do | Watch for |
+| --- | --- | --- |
+| "It can read your real inbox too. Only who you emailed, never the messages." | On the laptop, open `http://localhost:3000/connect` (never the tunnel URL), press **Connect Gmail**, pick the test account, allow. | Back on /connect: "From your Gmail: you've emailed with 1 brand in the network." and a Pixelpine Audio row with the count and date. |
+
+- Only network brands are shown. Other domains are only counted, never listed, so the projector shows nothing private.
+- Nothing from Gmail changes the board: the Lumen check looks the same before and after.
+- "Couldn't read your Gmail" → sign-in was cancelled or Gmail access was not ticked on Google's page. Try once more, then move on.
+
 ### If a judge asks about managers
 
 Managers are a mention in the close, not a live beat: the Lumen script already uses 3:50 (about 3:54 with the manager line), and a manager check has no judge-phone moment. If a judge asks, switch to the hidden tabs (5 and 6).
