@@ -6,8 +6,10 @@
 // carries the answer ids behind it (F9). Read-only (no writes); the only AI step is the pick's referral intro.
 //
 // Privacy: only what answers state leaves the server (commission ranges, red-flag texts).
-// Contract evidence detail (fees, terms) is never copied out; a contract is cited by id, its
-// label ("Contract with Brightline Creator Management") and who signed at how many followers.
+// This page belongs to no check, so contract terms (fees, length, notice) are never shown here: a
+// contract is cited by id, its label ("Contract with Brightline Creator Management") and who
+// signed at how many followers. On a check, terms show only once that client has answered on it
+// (views.evidenceExcerpt / evidenceChip, DECISIONS 2026-12-06).
 import {
   MANAGER_RED_FLAG_LABELS,
   type CitationSource,
@@ -97,8 +99,8 @@ function share(s: ShareScore): ManagerShare {
 
 /**
  * Resolve one cited id with views.citationSource: label, role ("Client of X"), when, and an
- * excerpt built by code (answer fields; a contract says only who signed, never its terms).
- * No check id: this page shows seeded and past client answers, which are all answered.
+ * excerpt built by code (answer fields, never the note; a contract says only who signed).
+ * No check id (checkId null), so contract terms stay hidden here whoever has answered.
  */
 function cite(db: Db, id: string, kind: CitationSource["kind"], now: Date = new Date()): CitationSource {
   return citationSource(db, null, id, now) ?? { id, kind };

@@ -98,7 +98,9 @@ const REDACTED_DETAIL: Record<EvidenceRow["type"], (brand: string) => string> = 
 /**
  * Evidence chip. Privacy (Block 3): unless `reveal`, only type, brand and recency leave the
  * server: no amount, no days-to-pay, no raw detail (which can name contacts or terms).
- * `reveal` is true only once this insider's own answer has arrived.
+ * `reveal` is true only once this insider's own answer has arrived on this check. Contracts follow
+ * the same rule (DECISIONS 2026-12-06): terms hidden until that client answers, then shown; the
+ * citation excerpt (evidenceExcerpt) shows the same text at the same moment.
  */
 function evidenceChip(e: EvidenceRow, brandNames: Map<string, string>, now: Date, reveal: boolean): EvidenceChip {
   const brandName = clip(brandNames.get(e.brand_id) ?? "Unknown", CAP.brandName) || "Unknown";
@@ -304,10 +306,8 @@ export function managerAnswerExcerpt(a: Pick<AnswerRow, "commission_range" | "co
 }
 
 function answerExcerpt(a: AnswerRow, isManager: boolean): string {
-  if (isManager) {
-    const m = managerAnswerExcerpt(a);
-    if (m) return m;
-  }
+  // A manager answer's excerpt is the tapped fields only, never the free-text note: "" if none.
+  if (isManager) return managerAnswerExcerpt(a);
   if (a.note?.trim()) return a.note.trim();
   const parts = [
     a.rate_range,
@@ -368,12 +368,15 @@ function hasAnsweredOnCheck(db: Db, checkId: string | null, creatorId: string): 
  * evidenceChip's `reveal` on that board) it is the generic redacted line ("Email thread with Lumen
  * Skincare"): no contacts, terms or amounts. After: the full detail; an invoice also shows its amount,
  * e.g. "Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60".
+ * A contract follows the same rule (DECISIONS 2026-12-06): before that client has answered on this
+ * check, and always with no check (/api/managers/find), only the signing ("Leah signed with X at
+ * 6.2K followers. Terms not shown."); after, the clipped terms, the same text as its board chip.
  */
 function evidenceExcerpt(db: Db, checkId: string | null, e: EvidenceRow): string {
   const brandName = getBrand(db, e.brand_id)?.name ?? "the brand";
-  // A contract never exposes its terms, answered or not: only the signing, from managerships.
-  if (e.type === "contract") return contractExcerpt(db, e, brandName);
-  if (!hasAnsweredOnCheck(db, checkId, e.creator_id)) return REDACTED_DETAIL[e.type](brandName);
+  const answered = hasAnsweredOnCheck(db, checkId, e.creator_id);
+  if (e.type === "contract") return answered ? clip(e.detail, CAP.evidenceDetail) || contractExcerpt(db, e, brandName) : contractExcerpt(db, e, brandName);
+  if (!answered) return REDACTED_DETAIL[e.type](brandName);
   if (e.type !== "invoice" || e.amount_usd == null) return e.detail;
   const label = REDACTED_DETAIL.invoice(brandName);
   const amount = `$${Math.round(e.amount_usd).toLocaleString("en-US")}`;
@@ -382,8 +385,8 @@ function evidenceExcerpt(db: Db, checkId: string | null, e: EvidenceRow): string
 }
 
 /**
- * Contract citation excerpt: who signed and at how many followers (managerships), never the
- * contract's terms, e.g. "Jules signed with Brightline Creator Management at 6.2K followers.
+ * Contract citation excerpt while the terms are hidden (no answer from that client on this check,
+ * or no check at all): who signed and at how many followers (managerships), not the terms, e.g. "Jules signed with Brightline Creator Management at 6.2K followers.
  * Terms not shown." Falls back to the generic "Contract with X" when no signing is recorded.
  */
 export function contractExcerpt(db: Db, e: Pick<EvidenceRow, "creator_id" | "brand_id">, brandName: string): string {
