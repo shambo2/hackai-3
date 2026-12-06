@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { Avatar, Card, CitationMark, EmptyState, Icon, SectionHeader, Stat, buttonClasses, cn, type CitationSource } from "@/components/ui";
 import type { FindManagersResponse, ManagerPick } from "@/lib/api/contracts";
 import {
+  byNumber,
   formatFollowers,
   formatPct,
   managerGist,
@@ -22,7 +23,7 @@ function Marks({ sources, numbers, className }: { sources: readonly CitationSour
   if (!sources.length) return null;
   return (
     <span className={cn("inline-flex flex-wrap items-center", className)}>
-      {sources.map((s) => (
+      {byNumber(sources, numbers.numberOf).map((s) => (
         <CitationMark key={s.id} source={s} index={numbers.numberOf.get(s.id)} />
       ))}
     </span>
@@ -164,7 +165,7 @@ function PickCard({ d, pick, numbers }: { d: FindManagersResponse; pick: Manager
             </p>
           ) : null}
           {/* The drafted message; nothing at all while the intro is null. */}
-          {pick.referral.intro ? <ReferralMessage intro={pick.referral.intro} managerName={pick.name} numbers={numbers} /> : null}
+          {pick.referral.intro ? <ReferralMessage intro={pick.referral.intro} /> : null}
         </section>
       ) : null}
     </Card>
@@ -229,7 +230,7 @@ export function ManagersResult({ data }: { data: FindManagersResponse }) {
 
   return (
     // Projector first: the pick and the other managers side by side from xl up, so it all fits one 1920x1080 screen.
-    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,9fr)_minmax(0,4fr)]">
       {pick ? (
         <PickCard d={data} pick={pick} numbers={numbers} />
       ) : (

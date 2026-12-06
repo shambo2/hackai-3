@@ -23,3 +23,12 @@ export function indexSources(items: readonly Pick<BriefItem, "citations">[], fla
 export function numbersFor(citations: readonly CitationSource[], index: SourceIndex): number[] {
   return citations.map((c) => index.numberOf.get(c.id) ?? 0);
 }
+
+/**
+ * One line's citations in ascending global number ("1 2 3 4", never "4 2 3 1"). Display order
+ * only: the numbers and the Sources list stay as indexSources made them. Unknown ids go last.
+ */
+export function sortByNumber<T extends Pick<CitationSource, "id">>(citations: readonly T[], index: SourceIndex): T[] {
+  const n = (c: T) => index.numberOf.get(c.id) ?? Number.POSITIVE_INFINITY;
+  return [...citations].sort((a, b) => n(a) - n(b));
+}
