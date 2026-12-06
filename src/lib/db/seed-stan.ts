@@ -2,24 +2,24 @@
 // optional Stan connector on /connect. Invented people, reserved .example addresses and
 // 555-01xx phone numbers only. Deterministic: built from the seeded buyer lists.
 //
-// Shape: 24 distinct customers. A few are seeded buyers of two creators far from the Lumen demo
-// (Lucia Romano, food, and Marcus Bell, tech), so the sample shows "You share 4 buyers with
-// Lucia R."; the rest appear in nobody's list. The Stan import never writes ties or customer
-// rows (src/lib/server/stan.ts), so even these overlaps cannot move a Lumen route.
+// Shape: 24 distinct customers. A few are seeded buyers of the two Lumen insiders on the board's
+// warm paths (Noor Haddad and Tessa Okafor), so the sample ties into the Lumen story: "You share
+// 4 buyers with Noor H."; the rest appear in nobody's list. Display only: the Stan import never
+// writes ties, customers rows or events (src/lib/server/stan.ts), so no Lumen route can move.
 import { buildSeedBuyerLists, emailAt, type SeedBuyerLists } from "./seed-customers";
 import { daysAgo, mulberry32, SEED_RNG_SEED, type SeedData } from "./seed-data";
 
 /** Creators the Stan sample overlaps with, and how many of their buyers it holds. */
 export const STAN_SAMPLE_OVERLAP: readonly { creatorId: string; shared: number }[] = [
-  { creatorId: "cr_25", shared: 4 }, // Lucia Romano
-  { creatorId: "cr_11", shared: 3 }, // Marcus Bell
+  { creatorId: "cr_01", shared: 4 }, // Noor Haddad, Lumen insider (route via Maya)
+  { creatorId: "cr_02", shared: 3 }, // Tessa Okafor, Lumen insider (route via Kofi)
 ];
 /** Distinct customers in the sample file. */
 export const STAN_SAMPLE_CUSTOMERS = 24;
 /** First index of the sample's own addresses: beyond every seeded list and the buyers sample (5000+). */
 const FRESH_BASE = 7000;
 
-const PRODUCTS = ["Weeknight Meal Plan (PDF)", "Free Recipe Starter Pack", "1:1 Kitchen Call", "Desk Setup Guide"];
+const PRODUCTS = ["Skin Routine Planner (PDF)", "Free Shade Match Guide", "1:1 Skin Call", "Mini Course: Makeup Basics"];
 
 function titleCase(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);

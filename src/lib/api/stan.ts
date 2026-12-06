@@ -37,9 +37,9 @@ export const StanResponseSchema = z.object({
   duplicates: z.number().int().nonnegative(),
   invalid: z.number().int().nonnegative(),
   truncated: z.boolean(),
-  /** Distinct customers who also bought from a listed creator. */
+  /** Distinct customers who also bought from a listed creator (the listed ones only). 0 under MIN_LIST_FOR_MATCHES. */
   sharedCustomers: z.number().int().nonnegative(),
-  /** Creators you share at least SHARED_BUYERS_MIN customers with, most first. */
+  /** Creators you share at least SHARED_BUYERS_MIN customers with, most first. Empty under MIN_LIST_FOR_MATCHES customers. */
   matches: z.array(StanMatchSchema).max(STAN_MAX_MATCHES),
   /** Creators with 1..SHARED_BUYERS_MIN-1 in common: a number only, never named. */
   belowThreshold: z.number().int().nonnegative(),

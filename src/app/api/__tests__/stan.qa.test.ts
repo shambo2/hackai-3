@@ -4,9 +4,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApiError } from "@/lib/api/contracts";
+import { MIN_LIST_FOR_MATCHES, type ApiError } from "@/lib/api/contracts";
 import { StanResponseSchema } from "@/lib/api/stan";
-import { buildSeedBuyerLists } from "@/lib/db/seed-customers";
+import { buildSeedBuyerLists, emailAt } from "@/lib/db/seed-customers";
 import { buildSeedData, SEED_IDS } from "@/lib/db/seed-data";
 import { getStanCustomers, resetStanLimitForTests } from "@/lib/server/stan";
 import { POST as adminReset } from "../admin/reset/route";
@@ -47,7 +47,7 @@ describe("Stan connector QA", () => {
     await upload("Name,Phone\nPat Quill,+1 416 555 0199\n");
     await upload("Email,Name\nnot-an-email,Pat Quill\nsecret.person@mail.example,Pat Quill\n");
     const out = lines.join("\n");
-    expect(out).not.toMatch(/@|\.example|555|Quill|Romano/);
+    expect(out).not.toMatch(/@|\.example|555|Quill|Romano|Haddad|Okafor/);
   });
 
   it("never names the requester, even when the file is the requester's own buyer list", async () => {
@@ -62,7 +62,9 @@ describe("Stan connector QA", () => {
     const lists = buildSeedBuyerLists(buildSeedData());
     const lucia = (lists.own.get("cr_25") ?? []).slice(0, 2);
     const marcus = (lists.own.get("cr_11") ?? []).slice(0, 3);
-    const r = StanResponseSchema.parse(await body(await upload(`Email\n${[...lucia, ...marcus].join("\n")}\n`)));
+    // Padded with fresh addresses to MIN_LIST_FOR_MATCHES: smaller files are not matched at all.
+    const fill = Array.from({ length: MIN_LIST_FOR_MATCHES - 5 }, (_, k) => emailAt(9000 + k));
+    const r = StanResponseSchema.parse(await body(await upload(`Email\n${[...lucia, ...marcus, ...fill].join("\n")}\n`)));
     expect(r.matches.map((m) => m.creatorId)).toEqual(["cr_11"]);
     expect(r.matches[0].sharedCount).toBe(3);
     // Every listed name is "First L." (or one word): never a full last name.
