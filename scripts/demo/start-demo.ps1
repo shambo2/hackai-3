@@ -136,7 +136,7 @@ if ($Tunnel -eq 'quick') {
       }
       if ($tp.HasExited) { break }
     }
-    if (-not $found -and -not $tp.HasExited) { Stop-Process -Id $tp.Id -Force }
+    if (-not $found -and -not $tp.HasExited) { Stop-Process -Id $tp.Id -Force -ErrorAction SilentlyContinue }
   }
   if (-not $found) {
     Write-Status FAIL "no trycloudflare URL after $tries tries. See $tErr. Fallback: .\scripts\demo\start-demo.ps1 -Tunnel lan -SkipBuild -SkipSeed"
