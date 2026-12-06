@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GLIDE_SETTLE_MS, startGlide } from "./useScrollGlide";
+import { GLIDE_SETTLE_MS, cancelForHold, jumpDelta, startGlide } from "./useScrollGlide";
 
 /** Just enough of an HTMLElement for startGlide: events, scrollTop, scrollTo. */
 class FakeBox extends EventTarget {
@@ -83,5 +83,56 @@ describe("startGlide (spacer cleanup)", () => {
     expect(finish).not.toHaveBeenCalled();
     expect(box.listeners).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("jumpDelta (which moves count as a jump)", () => {
+  // The board's column has 24px top padding: the first anchor sits at 24 and visibleTop = scrollTop + 24.
+  const PAD = 24;
+
+  it("a new item at the top pushes the first anchor down: that is the jump", () => {
+    expect(jumpDelta([{ before: PAD, now: PAD + 120 }, { before: 300, now: 420 }], 0 + PAD)).toBe(120);
+  });
+
+  it("growth below the visible top is not a jump (the offer form opening moves only the section under it)", () => {
+    // Brief card at the top stays; Answers below it moves down 230px.
+    expect(jumpDelta([{ before: PAD, now: PAD }, { before: 900, now: 1130 }], 0 + PAD)).toBe(0);
+    // Same while the viewer is scrolled down 192px: Answers starts below the visible top.
+    expect(jumpDelta([{ before: PAD, now: PAD }, { before: 900, now: 1130 }], 192 + PAD)).toBe(0);
+  });
+
+  it("without the padding, the first anchor at 24 would not count at scrollTop 0", () => {
+    expect(jumpDelta([{ before: PAD, now: PAD + 120 }], 0)).toBe(0);
+  });
+
+  it("scrolled down: an anchor above the visible top that moved still counts", () => {
+    expect(jumpDelta([{ before: PAD, now: PAD + 150 }, { before: 400, now: 550 }], 300 + PAD)).toBe(150);
+    // An anchor exactly at the visible top counts too.
+    expect(jumpDelta([{ before: 324, now: 384 }], 300 + PAD)).toBe(60);
+  });
+
+  it("skips new anchors and moves under 2px", () => {
+    expect(jumpDelta([{ before: undefined, now: PAD }, { before: PAD, now: PAD + 1 }], PAD)).toBe(0);
+    expect(jumpDelta([], 0)).toBe(0);
+  });
+});
+
+describe("cancelForHold (data-glide-hold in the column)", () => {
+  it("cancels the queued frame, stops a running glide and drops the spacer", () => {
+    const cancelFrame = vi.fn();
+    const stop = vi.fn();
+    const remove = vi.fn();
+    const refs = { frame: { current: 7 }, stopGlide: { current: stop as (() => void) | null }, spacer: { current: { remove } as { remove(): void } | null } };
+    cancelForHold(refs, cancelFrame);
+    expect(cancelFrame).toHaveBeenCalledWith(7);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(refs.stopGlide.current).toBeNull();
+    expect(refs.spacer.current).toBeNull();
+  });
+
+  it("is safe with nothing queued, running or added", () => {
+    const refs = { frame: { current: 0 }, stopGlide: { current: null }, spacer: { current: null } };
+    expect(() => cancelForHold(refs, () => {})).not.toThrow();
   });
 });

@@ -8,6 +8,18 @@ import { UnlockHint } from "@/components/forms/UnlockHint";
 import { needsPresenterUnlock, plainError, submitOffer } from "@/lib/client/api";
 import { SAMPLE_OFFER_LABEL } from "@/lib/client/kind-copy";
 
+/** The nearest scrolling ancestor (the board's news column at lg+), or null. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const y = getComputedStyle(p).overflowY;
+    if (y === "auto" || y === "scroll") return p;
+  }
+  return null;
+}
+
+/** How long the form holds the news column's glide after a failed check (ms). */
+const GLIDE_HOLD_MS = 1000;
+
 export interface OfferBoxProps {
   checkId: string;
   /** Called when a paste starts (to show the checking state) and with the returned flags. */
@@ -27,15 +39,37 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
   const [locked, setLocked] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
-  // On a 1280x720 projector the form opens near the bottom of the column: bring it into view and focus it.
+  // The form opens near the bottom of the column: bring it into view and focus it. In one step, not a
+  // smooth scroll: a quick second click (Use the sample offer, Check this offer) must land on a form
+  // that has stopped moving. "nearest" does nothing when the form is already in view.
   useEffect(() => {
     if (!open) return;
     const form = formRef.current;
     if (!form) return;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    form.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    form.scrollIntoView({ block: "nearest", behavior: "auto" });
     form.querySelector("textarea")?.focus({ preventScroll: true });
   }, [open]);
+
+  // A failed check: the board briefly swapped to the "checking" layout and back, which can leave the
+  // column elsewhere. Bring the form and its error back into view in one step. While it does, the form
+  // carries data-glide-hold, so the news column takes no jump from the swap and cancels any glide to
+  // the top that would carry the error off screen. The hold lifts after GLIDE_HOLD_MS; news landing
+  // later glides in as usual.
+  const [hold, setHold] = useState(false);
+  // The column's scroll offset when Check was pressed: after a failure the layout is the same as then,
+  // so going back to it first means the form moves only by the error's height, not across the column.
+  const savedTop = useRef<number | null>(null);
+  useEffect(() => {
+    if (!open || (!error && !locked)) return;
+    const form = formRef.current;
+    if (!form) return;
+    const col = scrollParent(form);
+    if (col && savedTop.current !== null) col.scrollTop = savedTop.current;
+    savedTop.current = null;
+    form.scrollIntoView({ block: "nearest", behavior: "auto" });
+    const t = setTimeout(() => setHold(false), GLIDE_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [open, error, locked]);
 
   /** Ctrl+Enter (Cmd+Enter on a Mac) checks the offer: paste, then one key. */
   function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
@@ -54,6 +88,7 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
     }
     setBusy(true);
     setError(null);
+    savedTop.current = formRef.current ? (scrollParent(formRef.current)?.scrollTop ?? null) : null;
     onChecking(t);
     try {
       const res = await submitOffer(checkId, t);
@@ -61,6 +96,7 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
       setOpen(false);
       setText("");
     } catch (err) {
+      setHold(true);
       setLocked(needsPresenterUnlock(err));
       setError(plainError(err));
       onFailed();
@@ -78,7 +114,7 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
     );
   }
   return (
-    <form ref={formRef} onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate className="flex scroll-mb-4 flex-col gap-3">
+    <form ref={formRef} data-glide-hold={hold || undefined} onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate className="flex scroll-mb-4 flex-col gap-3">
       <TextArea
         id="offer-text"
         label="Paste the offer you got"

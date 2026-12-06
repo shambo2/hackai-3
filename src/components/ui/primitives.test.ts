@@ -15,6 +15,7 @@ import {
   sortClaims,
   LiveIndicator,
   PathTrail,
+  QuestionGroup,
   QuestionOption,
   Stat,
   StatusPill,
@@ -366,6 +367,42 @@ describe("primitives render", () => {
     const out = html(h(QuestionOption, { name: "q", value: "a", label: "A" }));
     expect(out).toContain('type="radio"');
     expect(out).toMatch(/^<label/);
+  });
+
+  it("QuestionGroup: options sit in one grouped card, rows split by inset hairlines", () => {
+    const out = html(
+      h(QuestionGroup, {
+        legend: "Rate?",
+        children: [h(QuestionOption, { key: "a", name: "q", value: "a", label: "A" }), h(QuestionOption, { key: "b", name: "q", value: "b", label: "B" })],
+      }),
+    );
+    expect(out).toContain("plate-strong");
+    expect(out).toContain("rounded-xl");
+    expect(out).toContain("not-first:before:bg-divider");
+    expect(out).toContain("min-h-14");
+    expect(out.match(/type="radio"/g)).toHaveLength(2);
+    // A long unbroken label (an email) wraps instead of widening the card past a 375px screen.
+    expect(out).toMatch(/<fieldset class="[^"]*min-w-0/);
+  });
+
+  it("QuestionOption: long labels wrap anywhere; the picked check fills in the primary ink, not the light accent", () => {
+    const out = html(h(QuestionOption, { name: "q", value: "a", label: "averyveryverylongname@exampledomain.test", hint: "x" }));
+    expect(out.match(/\[overflow-wrap:anywhere\]/g)?.length).toBe(2);
+    expect(out).toContain("peer-checked:bg-[var(--primary-ink)]");
+    expect(out).not.toContain("peer-checked:bg-accent");
+  });
+
+  it("Button primary is the clear glass class; secondary and ghost are not", () => {
+    expect(html(h(Button, { variant: "primary" }, "Go"))).toContain("btn-primary");
+    expect(html(h(Button, { variant: "secondary" }, "Go"))).not.toContain("btn-primary");
+    expect(html(h(Button, { variant: "ghost" }, "Go"))).not.toContain("btn-primary");
+    expect(html(h(Button, { size: "tap" }, "Go"))).toContain("min-h-14");
+  });
+
+  it("Panel: a hairline under a title, none under the quiet xs label", () => {
+    expect(html(h(Panel, { title: "Your brief", tone: "plain" }, "x"))).toContain("border-divider");
+    expect(html(h(Panel, { title: "Answers", tone: "plain", titleSize: "xs" }, "x"))).not.toContain("border-divider");
+    expect(html(h(Panel, { title: "Now" }, "x"))).toContain("-mx-4");
   });
 
   it("PathTrail: only forwarded glows; long names truncate with a title", () => {
