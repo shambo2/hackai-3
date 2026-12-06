@@ -38,7 +38,7 @@ afterEach(async () => {
   await env.restore();
 });
 
-const TAPS = { commissionRange: "30%+", contractLength: "24 months or more", exitTerms: "Had to pay to leave", dealsCameIn: "no", again: "no" };
+const TAPS = { commissionRange: "30% or more", contractLength: "24 months or more", exitTerms: "Had to pay to leave", dealsCameIn: "no", again: "no" };
 
 async function newManagerCheck(): Promise<string> {
   const res = await createCheck(
