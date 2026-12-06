@@ -313,10 +313,10 @@ export function domainAgeFact(d: OfferDomain, registeredAt: string, now: Date): 
 
 /** The claim and reason shown for one domain fact (the offer panel's quoted line and its why). */
 export function domainFlagWords(f: DomainAgeFact): { claim: string; reason: string } {
-  const claim = f.via === "email" ? `Emailed from ${f.domain}` : `Offer links to the domain ${f.domain}`;
+  const claim = f.via === "email" ? `Offer gives an email at ${f.domain}` : `Offer links to the domain ${f.domain}`;
   const when = f.ageDays === 0 ? "today" : `${ageWords(f.ageDays)} ago`;
   const reason = f.young
-    ? `${f.domain} was registered ${when}, on ${f.registeredAt.slice(0, 10)}. A brand-new domain is a common sign of a fake offer.`
+    ? `${f.domain} was registered ${when}, on ${f.registeredAt.slice(0, 10)}. A domain this new is a common sign of a fake offer.`
     : `${f.domain} was registered on ${f.registeredAt.slice(0, 10)}, ${ageWords(f.ageDays)} ago. Its age alone doesn't prove who sent the offer.`;
   return { claim, reason };
 }

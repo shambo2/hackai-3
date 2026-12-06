@@ -277,8 +277,8 @@ describe("wording", () => {
     const f = domainAgeFact({ domain: "brandname-collabs.com", via: "email" }, daysBefore(16), NOW);
     expect(f.young).toBe(true);
     expect(domainFlagWords(f)).toEqual({
-      claim: "Emailed from brandname-collabs.com",
-      reason: "brandname-collabs.com was registered 16 days ago, on 2026-11-20. A brand-new domain is a common sign of a fake offer.",
+      claim: "Offer gives an email at brandname-collabs.com",
+      reason: "brandname-collabs.com was registered 16 days ago, on 2026-11-20. A domain this new is a common sign of a fake offer.",
     });
   });
 

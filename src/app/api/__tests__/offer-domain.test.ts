@@ -87,9 +87,9 @@ describe("offer check: domain registration line", () => {
     expect(flags).toHaveLength(2);
     expect(flags[0].claim).toBe("Paid $900 for one reel");
     expect(flags[1]).toMatchObject({
-      claim: "Emailed from brandname-collabs.com",
+      claim: "Offer gives an email at brandname-collabs.com",
       status: "contradicted",
-      reason: "brandname-collabs.com was registered 16 days ago, on 2026-11-20. A brand-new domain is a common sign of a fake offer.",
+      reason: "brandname-collabs.com was registered 16 days ago, on 2026-11-20. A domain this new is a common sign of a fake offer.",
       citations: [{
         id: domainFactId("brandname-collabs.com"),
         kind: "post",
@@ -103,7 +103,7 @@ describe("offer check: domain registration line", () => {
 
     // On the board and on the shared brief page, through the stored offer.flag events.
     const s = await snapshot(checkId);
-    expect(s.offerFlags.map((f) => f.claim)).toEqual(["Paid $900 for one reel", "Emailed from brandname-collabs.com"]);
+    expect(s.offerFlags.map((f) => f.claim)).toEqual(["Paid $900 for one reel", "Offer gives an email at brandname-collabs.com"]);
     const page = BriefPageSchema.parse(await body(await briefGet(getReq(""), ctx({ id: checkId }))));
     expect(page.offerFlags.at(-1)?.citations[0]?.label).toBe("Public source: domain registration record");
     // The AI strip describes only the model's step.
