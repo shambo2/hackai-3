@@ -2,7 +2,7 @@
 // Every transition goes through the graph state machine (transition / nextRoute), is
 // persisted with a compare-and-set update, then emitted. State lives in the DB, so the
 // scheduler can pick up after a restart.
-import type { AnswerAgain, AnswerRequest, RouteStatus, StallReason } from "@/lib/api/contracts";
+import { MANAGER_COMMISSION_OPTIONS, type AnswerAgain, type AnswerRequest, type RouteStatus, type StallReason } from "@/lib/api/contracts";
 import { IllegalTransitionError, isOpen, nextRoute, transition, type RouteState } from "@/lib/graph";
 import type { Db } from "@/lib/db/open";
 import {
@@ -206,6 +206,10 @@ export function submitAnswer(db: Db, route: RouteRow, body: AnswerRequest, opts:
   const check = getCheck(db, route.check_id);
   const isManager = check ? getBrand(db, check.brand_id)?.kind === "manager" : false;
   if (isManager && !body.commissionRange) throw new ApiFailure("invalid_input", "Pick a commission", "commissionRange");
+  // Only the /a options are stored, so every cut parses (parseCommissionMidpoint) and ranks.
+  if (isManager && !(MANAGER_COMMISSION_OPTIONS as readonly string[]).includes(body.commissionRange!)) {
+    throw new ApiFailure("invalid_input", "Pick one of the commission options", "commissionRange");
+  }
   if (!isManager && !body.rateRange) throw new ApiFailure("invalid_input", "Pick a rate", "rateRange");
   if (!isOpen(route.status) || getAnswerForRoute(db, route.id)) throw conflict(closedMessage(route.status === "pending" ? "answered" : route.status));
   const next = transition(stateOf(route), { type: "answer", again: againForTransition(body.again) }, now);

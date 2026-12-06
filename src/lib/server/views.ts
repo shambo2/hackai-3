@@ -290,16 +290,21 @@ function whenLabel(iso: string, now: Date): string {
 
 /**
  * Excerpt for a manager client's answer, built by code from the tapped fields (never the free-text
- * note), e.g. "Cut: 15-19% · Contract: 6 months · Would sign again: yes · Got paid deals: yes".
+ * note), e.g. "Cut: 15-19% · Contract: 6 months · Leaving: 30 days notice, no fee · Would sign
+ * again: yes · Got paid deals: yes".
  * Empty string when none of the fields is set.
  */
-export function managerAnswerExcerpt(a: Pick<AnswerRow, "commission_range" | "contract_length" | "again" | "deals_came_in">): string {
+export function managerAnswerExcerpt(a: Pick<AnswerRow, "commission_range" | "contract_length" | "exit_terms" | "again" | "deals_came_in">): string {
   const parts: string[] = [];
   const add = (label: string, v: string | null | undefined) => {
     if (v && v.trim()) parts.push(`${label}: ${v.trim()}`);
   };
   add("Cut", a.commission_range);
   add("Contract", a.contract_length);
+  // The client's own tap on how leaving went (not the contract's terms): "Had to pay to leave"
+  // reads "Leaving: had to pay to leave".
+  const exit = a.exit_terms?.trim();
+  add("Leaving", exit ? exit.charAt(0).toLowerCase() + exit.slice(1) : null);
   add("Would sign again", a.again);
   add("Got paid deals", a.deals_came_in);
   return parts.join(" · ");
@@ -409,11 +414,13 @@ export function citationSource(db: Db, checkId: string | null, id: string, now: 
     // "Jules's answer from Client of Brightline Creator Management" never repeats the name.
     const isManager = target?.isManager ?? Boolean(a.commission_range);
     const role = target ? (isManager ? `Client of ${target.name}` : `Insider at ${target.name}`) : isManager ? "Client" : "Insider";
+    const phrase = target ? (isManager ? `a client of ${target.name}` : `an insider at ${target.name}`) : isManager ? "a client" : "an insider";
     return {
       id,
       kind: "answer",
       label: citationLabel(db, id) ?? undefined,
       author: clip(role, 200),
+      authorPhrase: clip(phrase, 200),
       excerpt: clip(answerExcerpt(a, isManager), 500),
       when: whenLabel(a.created_at, now),
     };
@@ -425,7 +432,8 @@ export function citationSource(db: Db, checkId: string | null, id: string, now: 
   const f = publicFacts.find((p) => p.id === id);
   // The label already carries the source ("Public source: Creator managers guide (demo)"), so no
   // author: "X from X" would repeat it.
-  if (f) return { id, kind: "post", label: citationLabel(db, id, publicFacts) ?? undefined, excerpt: clip(f.fact, 500) };
+  // kindLabel: a public fact is not a paid post; the type line reads "Public source" (all checks).
+  if (f) return { id, kind: "post", kindLabel: "Public source", label: citationLabel(db, id, publicFacts) ?? undefined, excerpt: clip(f.fact, 500) };
   return null;
 }
 

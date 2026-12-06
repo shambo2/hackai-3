@@ -460,6 +460,17 @@ export const CitationSourceSchema = z.object({
   author: z.string().max(200).optional(),
   excerpt: z.string().max(500).optional(),
   when: z.string().max(40).optional(),
+  /**
+   * Type name to show instead of the evidence-type name, when `kind` alone would mislead:
+   * "Public source" for a public fact (kind "post", which would read "Paid post"). Optional, additive.
+   */
+  kindLabel: z.string().max(40).optional(),
+  /**
+   * The author as a phrase that follows the label, for screen readers and footnotes:
+   * "a client of Brightline Creator Management" -> "Leah's answer, a client of Brightline Creator
+   * Management". Set on answers only. Optional, additive.
+   */
+  authorPhrase: z.string().max(200).optional(),
 });
 export type CitationSource = z.infer<typeof CitationSourceSchema>;
 

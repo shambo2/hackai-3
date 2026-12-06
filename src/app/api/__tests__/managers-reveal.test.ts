@@ -9,7 +9,10 @@ import { insertAnswer, insertCheck, insertRoute } from "@/lib/db/queries";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import { DEMO_MANAGER_ENTITIES } from "@/lib/llm/demo-ids";
 import { briefDueAt, settleBriefs } from "@/lib/server/brief";
+import type { DraftIntroInput } from "@/lib/llm/schemas";
+import { fallbackIntro } from "@/lib/server/intro";
 import { findManagers } from "@/lib/server/managers";
+import { publicFactsForBrand } from "@/lib/server/synthesis-input";
 import { schedulerTick } from "@/lib/server/scheduler";
 import { citationSource } from "@/lib/server/views";
 import { POST as createCheck } from "../checks/route";
@@ -122,6 +125,66 @@ describe("/api/managers/find never shows contract terms", () => {
     ];
     expect(contracts.length).toBeGreaterThan(0);
     for (const c of contracts) expect(c.excerpt ?? "").not.toMatch(TERMS);
+  });
+});
+
+describe("UI review: citation type, author phrase, exit terms", () => {
+  it("(a) public facts carry kindLabel 'Public source' on manager and brand checks; labels unchanged", () => {
+    for (const brandId of [SEED_IDS.managerRisky, SEED_IDS.lumen]) {
+      const facts = publicFactsForBrand(env.db, brandId);
+      expect(facts.length).toBeGreaterThan(0);
+      for (const f of facts) {
+        const c = citationSource(env.db, null, f.id, NOW, facts)!;
+        expect(c.kind).toBe("post");
+        expect(c.kindLabel).toBe("Public source");
+        expect(c.label).toBe(f.source ? `Public source: ${f.source}`.slice(0, 80) : "Public source");
+      }
+    }
+    // Evidence and answers keep their type names (no kindLabel).
+    expect(citationSource(env.db, SEED_IDS.managerTopCheck, "ev_mgr_bright_1", NOW)?.kindLabel).toBeUndefined();
+    expect(citationSource(env.db, SEED_IDS.backgroundCheck, "ans_seed_late", NOW)?.kindLabel).toBeUndefined();
+  });
+
+  it("(b) answers carry an author phrase that follows the label", () => {
+    const m = citationSource(env.db, SEED_IDS.managerTopCheck, "ans_mgr_bright_1", NOW)!;
+    expect(`${m.label}, ${m.authorPhrase}`).toBe("Leah's answer, a client of Brightline Creator Management");
+    expect(m.author).toBe("Client of Brightline Creator Management");
+    const b = citationSource(env.db, SEED_IDS.backgroundCheck, "ans_seed_late", NOW)!;
+    expect(`${b.label}, ${b.authorPhrase}`).toBe("Tessa's answer, an insider at Lumen Skincare");
+    expect(b.author).toBe("Insider at Lumen Skincare");
+  });
+
+  it("(c) the manager excerpt includes the exit tap: 'Leaving: had to pay to leave'", () => {
+    const check = insertCheck(env.db, { requesterId: SEED_IDS.requester, brandId: SEED_IDS.managerRisky, goal: "sign with a manager" });
+    const route = insertRoute(env.db, { checkId: check.id, insiderId: "cr_m06", path: [SEED_IDS.requester, SEED_IDS.managerMutual, "cr_m06"], score: 0.4 });
+    const a = insertAnswer(env.db, { routeId: route.id, commissionRange: "30% or more", contractLength: "24 months or more", exitTerms: "Had to pay to leave", again: "no" });
+    expect(citationSource(env.db, check.id, a.id, NOW)?.excerpt).toBe("Cut: 30% or more · Contract: 24 months or more · Leaving: had to pay to leave · Would sign again: no");
+  });
+});
+
+describe("manager answer commission must be one of the options", () => {
+  it("400 for a value outside MANAGER_COMMISSION_OPTIONS; 200 for an option", async () => {
+    const { checkId } = await body<{ checkId: string }>(
+      await createCheck(postReq("/api/checks", { brand: DEMO_MANAGER_ENTITIES.risky.name, goal: DEMO_MANAGER_ENTITIES.goal, kind: "manager" }, presenter)),
+    );
+    const route = listRoutesForCheck(env.db, checkId)[0];
+    for (const bad of ["30%+", "15-20%", "lots"]) {
+      const res = await answer(postReq(`/api/routes/${route.token_insider}/answer`, { commissionRange: bad, again: "no" }), ctx({ token: route.token_insider }));
+      expect(res.status, bad).toBe(400);
+    }
+    expect(listRoutesForCheck(env.db, checkId)[0].status).toBe("pending");
+    const ok = await answer(postReq(`/api/routes/${route.token_insider}/answer`, { commissionRange: "30% or more", again: "no" }), ctx({ token: route.token_insider }));
+    expect(ok.status).toBe(200);
+  });
+});
+
+describe("fallback intro reads as a sentence", () => {
+  const base = { requester: { name: "Riley Moreau" }, mutual: { name: "Tamsin Reid" }, insider: { name: "Jules Moreno" } } as Omit<DraftIntroInput, "goal">;
+  it("a verb goal follows I'm; a noun goal keeps 'working on a'", () => {
+    expect(fallbackIntro({ ...base, goal: "deciding whether to sign with Starpath Talent Group" } as DraftIntroInput).body).toContain(
+      "I'm deciding whether to sign with Starpath Talent Group and would",
+    );
+    expect(fallbackIntro({ ...base, goal: "Spring launch" } as DraftIntroInput).body).toContain("I'm working on a Spring launch and would");
   });
 });
 

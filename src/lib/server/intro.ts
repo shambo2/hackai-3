@@ -8,9 +8,14 @@ import { buildDraftIntroInput } from "./synthesis-input";
 
 export function fallbackIntro(input: DraftIntroInput): Intro {
   const subject = `Quick intro: ${input.requester.name} to ${input.insider.name}`.slice(0, 100);
+  // A goal that is already a verb phrase ("deciding whether to sign with X", the manager goal)
+  // follows "I'm" directly; a noun goal ("brand deal") keeps "I'm working on a ...".
+  const goal = input.goal.trim();
+  // A fixed verb list, not any "-ing" word: "Spring launch" is a noun goal.
+  const doing = /^(deciding|looking|trying|planning|choosing|pitching|negotiating|signing|getting|finding|checking)\b/i.test(goal) ? goal.charAt(0).toLowerCase() + goal.slice(1) : `working on a ${goal}`;
   const body =
     `Hi ${input.mutual.name}, could you introduce me to ${input.insider.name}? ` +
-    `I'm working on a ${input.goal} and would value ten minutes of their time. Thanks, ${input.requester.name}`;
+    `I'm ${doing} and would value ten minutes of their time. Thanks, ${input.requester.name}`;
   return { subject, body: body.slice(0, 700) };
 }
 
