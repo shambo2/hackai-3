@@ -660,7 +660,9 @@ export const ManagerShareSchema = z.object({
   yes: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
   share: Score01.nullable(),
-  /** Every answer counted in `total`. */
+  /** Clients who answered this question (yes, no or unsure); skipped ones left out. Card: "yes of answered". */
+  answered: z.number().int().nonnegative(),
+  /** The answers counted in `answered` (skipped ones left out). */
   answerIds: z.array(Id),
 });
 export type ManagerShare = z.infer<typeof ManagerShareSchema>;

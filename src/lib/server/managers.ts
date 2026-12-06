@@ -68,7 +68,7 @@ export function toManagershipInput(m: { creator_id: string; manager_id: string; 
 // excerpt shows exactly the flags these stats count.
 export { splitRedFlagText };
 
-/** deals_came_in 'yes' | 'no' | 'unsure' -> true / false / unknown. */
+/** deals_came_in 'yes' | 'no' | 'unsure' | skipped -> true / false / "unsure" / null. */
 export function toManagerClientAnswerInput(a: ManagerClientAnswerRow): ManagerClientAnswerInput {
   return {
     id: a.id,
@@ -78,7 +78,7 @@ export function toManagerClientAnswerInput(a: ManagerClientAnswerRow): ManagerCl
     contractLength: a.contract_length,
     exitTerms: a.exit_terms,
     again: a.again,
-    dealsCameIn: a.deals_came_in === "yes" ? true : a.deals_came_in === "no" ? false : null,
+    dealsCameIn: a.deals_came_in === "yes" ? true : a.deals_came_in === "no" ? false : a.deals_came_in === "unsure" ? "unsure" : null,
     redFlags: splitRedFlagText(a.red_flags),
     // The answers table has no followers-at-signing column; managerships carry it.
     followersAtSigning: null,
@@ -90,7 +90,9 @@ export function toManagerClientAnswerInput(a: ManagerClientAnswerRow): ManagerCl
 // ---------------------------------------------------------------- shaping
 
 function share(s: ShareScore): ManagerShare {
-  return { yes: s.positive, total: s.total, share: s.share, answerIds: [...s.answerIds] };
+  // answered: clients who answered this question (yes/no/unsure; skipped left out), the card's
+  // denominator. answerIds cites exactly those answers. yes/total/share are unchanged (additive).
+  return { yes: s.positive, total: s.total, share: s.share, answered: s.answered, answerIds: [...s.answeredAnswerIds] };
 }
 
 /**
