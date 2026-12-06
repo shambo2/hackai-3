@@ -111,7 +111,6 @@ test("/managers fits 1920x1080 and stacks stats at 375", async ({ browser }) => 
       await noScroll(page, "both");
       // Headroom: the content ends at least 40px above the fold, so a longer AI message still fits.
       const bottom = await page.locator("main").evaluate((el) => el.getBoundingClientRect().bottom);
-      console.log(`/managers 1920 main bottom: ${Math.round(bottom)}px`);
       expect(bottom, "less than 40px headroom at 1080").toBeLessThanOrEqual(1080 - 40);
     }
     await page.screenshot({ path: path.join(SHOTS, `uifix-managers-${viewport.width}.png`), fullPage: true });

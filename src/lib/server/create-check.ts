@@ -65,9 +65,8 @@ export async function resolveBrandWithParse(db: Db, text: string, goal: string):
 const UNKNOWN_MANAGER = "We don't know anyone who has worked with that manager yet. Try Starpath Talent Group.";
 
 /**
- * Managers feature: exact manager name/domain match only, no model call. The manager prompts
- * (parseTarget / matchEvidence for managers) belong to llm-engineer; until they exist no AI
- * step is claimed for a manager check.
+ * Managers feature: exact manager name/domain match only, no model call. Manager checks don't
+ * run parseTarget or matchEvidence, so no AI step is claimed for this part of a manager check.
  */
 export function resolveManager(db: Db, text: string): ResolvedBrand {
   const found = findManagerByNameOrDomain(db, text);
