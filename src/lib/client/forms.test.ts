@@ -1,8 +1,12 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { AnswerCard } from "@/components/ui";
+import type { Question } from "@/lib/llm/schemas";
 import { AnswerRequestSchema, JoinRequestSchema } from "@/lib/api/contracts";
 import { DEMO_INSIDER_PAGE } from "@/lib/api/demo-fixture";
 import { validateStart } from "@/components/home/StartForm";
-import { UPFRONT_FIELDS, buildAnswer } from "./answer-form";
+import { UPFRONT_FIELDS, buildAnswer, requiredFieldsFor } from "./answer-form";
 import { ApiRequestError } from "./api";
 import { JOIN_NAME_FIELD, NAME_TAKEN_COPY, joinBody, joinNameError, nameFromForm, parseSlot } from "./join";
 
@@ -88,5 +92,40 @@ describe("start form", () => {
     expect(validateStart("", "paid reel deal")).toEqual({ brand: "Type a brand or agency name." });
     expect(validateStart("Lumen", " ")?.goal).toBeTruthy();
     expect(validateStart("Lumen Skincare", "paid reel deal")).toBeNull();
+  });
+});
+
+describe("manager insider answer form", () => {
+  const managerQuestions: Question[] = [
+    { id: "commission", field: "commission_range", label: "What cut did Starpath Talent Group take?", options: ["Under 15%", "30%+"] },
+    { id: "length", field: "contract_length", label: "How long was the contract?", options: ["12 months", "24 months or more"] },
+    { id: "deals", field: "deals_came_in", label: "Did they bring you paid deals?", options: ["yes", "no", "unsure"] },
+    { id: "again", field: "again", label: "Would you sign with them again?", options: ["yes", "no", "unsure"] },
+  ];
+
+  it("commission is the one required tap; the rate is not asked", () => {
+    expect(requiredFieldsFor(managerQuestions)).toEqual(["commission_range"]);
+    expect(requiredFieldsFor(questions)).toEqual(["rate_range"]);
+    expect(buildAnswer(managerQuestions, { again: "no" }, "")).toEqual({ ok: false, missing: "commission_range" });
+  });
+
+  it("maps manager taps to their AnswerRequest keys", () => {
+    const r = buildAnswer(managerQuestions, { commission_range: "30%+", contract_length: "24 months or more", deals_came_in: "no", again: "no" }, "");
+    expect(r).toEqual({ ok: true, body: { commissionRange: "30%+", contractLength: "24 months or more", dealsCameIn: "no", again: "no" } });
+    if (r.ok) expect(AnswerRequestSchema.safeParse(r.body).success).toBe(true);
+  });
+});
+
+describe("AnswerCard manager fields", () => {
+  it("shows cut, contract and deals when present; brand cards are unchanged", () => {
+    const mgr = renderToStaticMarkup(
+      createElement(AnswerCard, { commission: "30%+", contractLength: "24 months or more", exitTerms: "Had to pay to leave", dealsCameIn: "no", again: "no" }),
+    );
+    for (const s of ["Cut", "30%+", "Contract", "24 months or more", "Leaving", "Had to pay to leave", "Brought no paid deals", "Would not sign again"]) {
+      expect(mgr).toContain(s);
+    }
+    const brand = renderToStaticMarkup(createElement(AnswerCard, { rate: "$1,800", daysToPay: 60, again: "yes" }));
+    expect(brand).toContain("Would work with again");
+    expect(brand).not.toMatch(/Cut|Contract|Leaving|deals/);
   });
 });

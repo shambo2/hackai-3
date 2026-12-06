@@ -60,7 +60,9 @@ export function NewsFeed({ entries, fresh, now }: { entries: readonly BoardNewsE
           );
         }
         const a = e.answer;
-        const rate = quotedAmount(a.note) ?? a.rateRange ?? undefined;
+        // Manager answers carry a commission instead of a rate; a dollar figure in their note is a fee, not pay.
+        const manager = Boolean(a.commissionRange);
+        const rate = manager ? undefined : (quotedAmount(a.note) ?? a.rateRange ?? undefined);
         const card = (
           <AnswerCard
             id={a.id}
@@ -72,11 +74,17 @@ export function NewsFeed({ entries, fresh, now }: { entries: readonly BoardNewsE
             again={a.again}
             redFlags={a.redFlags ?? undefined}
             note={a.note ?? undefined}
+            commission={a.commissionRange}
+            contractLength={a.contractLength}
+            exitTerms={a.exitTerms}
+            dealsCameIn={a.dealsCameIn}
           />
         );
         // One focal answer: the newest is open; older ones fold to one line of numbers, one tap to open.
         const folded = e.key !== newestAnswer && !fresh.includes(a.id);
-        const gist = [rate, a.daysToPay !== null && a.daysToPay !== undefined ? `${a.daysToPay}d to pay` : null].filter(Boolean).join(" · ");
+        const gist = manager
+          ? [a.commissionRange ? `${a.commissionRange} cut` : null, a.contractLength ?? null].filter(Boolean).join(" · ")
+          : [rate, a.daysToPay !== null && a.daysToPay !== undefined ? `${a.daysToPay}d to pay` : null].filter(Boolean).join(" · ");
         return (
           <FeedItem
             key={e.key}

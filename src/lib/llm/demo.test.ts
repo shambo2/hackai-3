@@ -15,8 +15,15 @@ import {
   REHEARSED_EVIDENCE,
   REHEARSED_PEOPLE,
   REHEARSED_PUBLIC_FACTS,
+  rehearsedStarpathTaps,
   warmDemoCache,
 } from "./warm";
+
+/** The live Starpath warm jobs (one brief + one offer check per rehearsed client tap). */
+const STARPATH_LIVE_CALLS = rehearsedStarpathTaps().flatMap(({ name }) => [
+  `synthesizeManagerBrief:starpath-live:${name}`,
+  `checkManagerOffer:starpath-live:${name}`,
+]);
 
 afterEach(() => resetLlmRuntime());
 
@@ -140,6 +147,15 @@ describe("DEMO_MODE", () => {
       "synthesizeBrief:rateOnly",
       "checkOffer:rateOnly",
       "draftIntro",
+      "synthesizeManagerBrief:starpath",
+      "checkManagerOffer:starpath",
+      "synthesizeManagerBrief:brightline",
+      "draftReferralIntro",
+      // The /f note for each seeded manager route with a mutual (draftManagerIntro).
+      "draftManagerIntro:starpath:Jules Moreno",
+      "draftManagerIntro:brightline:Leah Ferreira",
+      "draftManagerIntro:brightline:Nia Coleman",
+      ...STARPATH_LIVE_CALLS,
     ]);
     expect(results.filter((r) => !r.ok)).toEqual([]);
   });

@@ -45,7 +45,7 @@ export interface TieInput {
 /** Minimal brand row needed to expand a brand to itself + its agencies. */
 export interface BrandInput {
   id: string;
-  kind?: "brand" | "agency";
+  kind?: "brand" | "agency" | "manager";
   parentBrandId?: string | null;
 }
 

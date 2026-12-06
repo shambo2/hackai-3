@@ -57,6 +57,22 @@ export function namedNodes(s: BoardSnapshot): Set<string> {
   return out;
 }
 
+/** Trailing words a management firm's name can drop on the map and still be recognised. */
+const FIRM_SUFFIX = new Set(["management", "group", "talent", "creator", "creators", "agency", "partners", "media", "collective"]);
+
+/**
+ * The name drawn on the map. On a manager check a firm's long name ("Brightline Creator
+ * Management") would sit on the people next to it, so firms keep their first words only
+ * ("Brightline"); the header and the lists still say the full name. Brand checks are unchanged.
+ */
+export function mapLabel(name: string, role: NodeRole, manager: boolean): string {
+  if (role === "you") return "You";
+  if (!manager || role !== "brand") return name;
+  const words = name.trim().split(/\s+/);
+  while (words.length > 1 && FIRM_SUFFIX.has(words[words.length - 1].toLowerCase())) words.pop();
+  return words.join(" ");
+}
+
 /** Label priority when space is short: you, the brand, insiders, then the people between. */
 export function labelPriority(role: NodeRole): number {
   return role === "you" ? 0 : role === "brand" ? 1 : role === "insider" ? 2 : role === "mutual" ? 3 : 4;

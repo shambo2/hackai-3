@@ -26,7 +26,7 @@ import {
 import type { BoardSnapshot, OfferFlag, RouteStatus } from "@/lib/api/contracts";
 import type { ConnState } from "@/lib/client/board-state";
 import { indexSources } from "@/lib/client/citations";
-import { activeRoutes, stageHeadline, stageSubline } from "@/lib/client/format";
+import { activeRoutes, mapSummary, stageHeadline, stageSubline } from "@/lib/client/format";
 import { useBoardStream, useNow } from "@/lib/client/hooks";
 import { boardNewsEntries } from "@/lib/client/news";
 import { BriefList, FlagList } from "@/components/brief/BriefList";
@@ -34,6 +34,9 @@ import { NewsFeed } from "./FeedPanel";
 import { GraphMapLazy } from "./GraphMapLazy";
 import { AiStrip } from "./AiStrip";
 import { OfferBox } from "./OfferBox";
+import { noAnswersYet, offerCheckingLine } from "@/lib/client/kind-copy";
+// Import-free constants module (client-safe): the rehearsed manager pitch the warmed offer check expects.
+import { DEMO_MANAGER_OFFER_TEXT } from "@/lib/llm/demo-ids";
 import { RoutesPanelBody, RoutesSkeleton } from "./RoutesPanel";
 
 const liveState: Record<ConnState, LiveState> = {
@@ -246,7 +249,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
         <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
       ) : (
         <div aria-busy className="flex flex-col gap-3">
-          <p className="text-caption text-ink-muted">Checking each claim against what insiders said…</p>
+          <p className="text-caption text-ink-muted">{offerCheckingLine(target.kind)}</p>
           <SkeletonText lines={2} />
         </div>
       )}
@@ -283,8 +286,10 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
         Network map
       </h2>
       <p className="sr-only">
-        {`You, ${snapshot.graph.nodes.length - 1} people and brands. ${live.length} warm paths are lit: `}
-        {live.map((r) => r.hops.map((h) => h.name).join(" to ")).join("; ")}.
+        {mapSummary(
+          snapshot.graph.nodes.length - 1,
+          live.map((r) => r.hops.map((h) => h.name)),
+        )}
       </p>
       <GraphMapLazy snapshot={snapshot} />
       {/* The legend only when the paths list is not right under the map (it would repeat the same pills). */}
@@ -327,7 +332,8 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
           )
         }
       />
-      <AiStrip steps={snapshot.aiSteps ?? []} />
+      {/* Manager checks run no AI step yet: no strip, rather than "Starting…" forever. */}
+      {target.kind === "manager" && !snapshot.aiSteps?.length ? null : <AiStrip steps={snapshot.aiSteps ?? []} />}
       {check.stage === "failed" ? (
         <ErrorState
           layout="inline"
@@ -428,6 +434,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
                           onChecking={(text) => setOfferState({ checking: true, text, flags: [], empty: false })}
                           onFlags={(f) => setOfferState((s) => ({ ...s, checking: false, flags: f, empty: f.length === 0 }))}
                           onFailed={() => setOfferState((s) => ({ ...s, checking: false, text: null }))}
+                          sampleText={target.kind === "manager" ? DEMO_MANAGER_OFFER_TEXT : undefined}
                         />
                       ) : null}
                       {intro?.intro ? (
@@ -463,7 +470,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
                   {news.length ? (
                     <NewsFeed entries={news} fresh={fresh} now={now} />
                   ) : (
-                    <EmptyState size="sm" icon="inbox" title="No answers yet" description="Answers show up here the moment an insider taps Send." />
+                    <EmptyState size="sm" icon="inbox" title="No answers yet" description={noAnswersYet(target.kind)} />
                   )}
                 </div>
               </Panel>

@@ -2,7 +2,7 @@
 
 import { BriefItem, BriefItemSkeleton, FlagRow, Icon, cn, sortClaims, evidenceLabel, type CitationSource as UiCitation } from "@/components/ui";
 import { type Brief, type CitationSource, type OfferFlag } from "@/lib/api/contracts";
-import { indexSources, numbersFor, type SourceIndex } from "@/lib/client/citations";
+import { indexSources, numbersFor, sortByNumber, type SourceIndex } from "@/lib/client/citations";
 
 /** Contract citation -> CitationMark source; links to the cited answer when it is on this page. */
 export function toUiCitation(c: CitationSource, anchors?: ReadonlySet<string>): UiCitation {
@@ -47,10 +47,13 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
     <div className={cn("flex flex-col", compact ? "gap-0.5" : "gap-2")}>
       <ul className={cn("flex flex-col", compact ? "gap-0.5" : "gap-1")} aria-busy={!brief.ready || undefined} aria-label="Talking points">
         {brief.items.map((item, i) => {
-          const cites = item.citations.map((c) => toUiCitation(c, anchors));
+          // Marks in ascending number within the line (display order only).
+          const ordered = sortByNumber(item.citations, idx);
+          const cites = ordered.map((c) => toUiCitation(c, anchors));
           if (!nonEmpty(cites)) return null;
           return (
-            <BriefItem key={item.id} kind={item.kind} citations={cites} citationNumbers={numbersFor(item.citations, idx)} index={i} animate={animate} density={density}>
+            // wrap-anywhere: a long email or link breaks inside its card instead of running out of it.
+            <BriefItem key={item.id} kind={item.kind} citations={cites} citationNumbers={numbersFor(ordered, idx)} index={i} animate={animate} density={density} className="wrap-anywhere">
               {item.text}
             </BriefItem>
           );
@@ -104,6 +107,13 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
   );
 }
 
+/**
+ * The compact FlagRow (ui primitive) cuts its line: the quoted claim to one line, a contradicted
+ * row's reason to two ("...or had to pa…"). On the board every claim row shows its text whole and
+ * wraps instead. Targets only the line inside the row's summary.
+ */
+export const COMPACT_CLAIM_WRAPS = "[&_summary>span]:whitespace-normal [&_summary>span]:line-clamp-none";
+
 /** Offer claims, worst first (contradicted, unverified, consistent). `compact` = one line each (short projector). */
 export function FlagList({
   flags,
@@ -123,19 +133,24 @@ export function FlagList({
   const idx = sources ?? indexSources([], flags);
   return (
     <ul className={cn("flex flex-col", density === "compact" ? "gap-0.5" : "gap-2", className)} aria-label="Claims in the offer">
-      {sortClaims(flags).map((f, i) => (
-        <FlagRow
-          key={f.id}
-          claim={f.claim}
-          status={f.status}
-          reason={f.reason}
-          citations={f.citations.map((c) => toUiCitation(c, anchors))}
-          citationNumbers={numbersFor(f.citations, idx)}
-          index={i}
-          animate={animate}
-          density={density}
-        />
-      ))}
+      {sortClaims(flags).map((f, i) => {
+        const ordered = sortByNumber(f.citations, idx);
+        return (
+          <FlagRow
+            key={f.id}
+            claim={f.claim}
+            status={f.status}
+            reason={f.reason}
+            citations={ordered.map((c) => toUiCitation(c, anchors))}
+            citationNumbers={numbersFor(ordered, idx)}
+            index={i}
+            animate={animate}
+            density={density}
+            // Compact rows: the whole line wraps instead of being cut ("had to pay o…").
+            className={density === "compact" ? COMPACT_CLAIM_WRAPS : undefined}
+          />
+        );
+      })}
     </ul>
   );
 }

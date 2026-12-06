@@ -18,7 +18,7 @@ import { SEED_IDS } from "@/lib/db/seed-data";
 import { resetOfferLimits } from "./limits";
 import { bumpSessionEpoch } from "./session";
 import { briefDueAt, forgetBriefsInFlight, settleBriefs } from "./brief";
-import { isJudgePath, parsePath } from "./checks";
+import { isJudgePath, isManagerCheck, parsePath } from "./checks";
 import { emit } from "./emit";
 import { addMs, demoMs } from "./env";
 import { ApiFailure, conflict, notFound } from "./errors";
@@ -191,6 +191,8 @@ export async function triggerAnswer(db: Db, checkId: string, who: "judge_b" | "l
 /** Stall a route now (default: the stall target, else the best open non-judge route) and reroute. */
 export function stallNow(db: Db, checkId: string, routeId?: string, now: Date = new Date()): AdminStallResponse {
   if (!getCheck(db, checkId)) throw notFound("Check");
+  // A manager check has one route and no other path: a stall would leave it with no brief.
+  if (isManagerCheck(db, checkId)) throw conflict("Manager checks do not stall; wait for the client's answer.");
   let id = routeId;
   if (id) {
     if (!listRoutesForCheck(db, checkId).some((r) => r.id === id)) throw notFound("Route");

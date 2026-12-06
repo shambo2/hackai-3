@@ -39,6 +39,11 @@ export const FIELD_CAPS = {
   offerText: maxLengthOf(CheckOfferInputSchema.shape.offerText),
   evidenceDetail: maxLengthOf(EvidenceForLlmSchema.shape.detail),
   niche: maxLengthOf(PersonSchema.shape.niche),
+  // Managers feature (migration 7): the manager answer fields of AnswerForLlmSchema.
+  commissionRange: maxLengthOf(A.commissionRange),
+  contractLength: maxLengthOf(A.contractLength),
+  exitTerms: maxLengthOf(A.exitTerms),
+  dealsCameIn: maxLengthOf(A.dealsCameIn),
 } as const;
 
 export type CappedField = keyof typeof FIELD_CAPS;

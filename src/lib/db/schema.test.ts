@@ -22,15 +22,18 @@ const columns = (d: Db, t: string) =>
 describe("schema", () => {
   it("has exactly the Build Plan tables and columns", () => {
     expect(tableNames(db)).toEqual(
-      ["answers", "app_state", "brands", "brief_items", "checks", "creators", "customers", "events", "evidence", "routes", "ties"],
+      ["answers", "app_state", "brands", "brief_items", "checks", "creators", "customers", "events", "evidence", "managerships", "routes", "ties"],
     );
-    expect(columns(db, "creators")).toEqual(["id", "name", "handle", "niche", "followers", "city", "is_judge", "token"]);
+    expect(columns(db, "creators")).toEqual(["id", "name", "handle", "niche", "followers", "city", "is_judge", "token", "network"]);
     expect(columns(db, "brands")).toEqual(["id", "name", "domain", "kind", "parent_brand_id"]);
     expect(columns(db, "evidence")).toEqual(["id", "creator_id", "brand_id", "type", "detail", "first_at", "last_at", "amount_usd", "days_to_pay", "weight"]);
     expect(columns(db, "ties")).toEqual(["id", "a_id", "b_id", "type", "weight", "detail"]);
     expect(columns(db, "checks")).toEqual(["id", "requester_id", "brand_id", "goal", "offer_text", "status", "created_at"]);
     expect(columns(db, "routes")).toEqual(["id", "check_id", "insider_id", "path_json", "score", "status", "token_mutual", "token_insider", "deadline_at"]);
-    expect(columns(db, "answers")).toEqual(["id", "route_id", "rate_range", "days_to_pay", "contact", "again", "red_flags", "note", "created_at", "days_to_pay_label"]);
+    expect(columns(db, "answers")).toEqual(["id", "route_id", "rate_range", "days_to_pay", "contact", "again", "red_flags", "note", "created_at", "days_to_pay_label",
+      "commission_range", "contract_length", "exit_terms", "deals_came_in"]);
+    // Managers feature (migration 7).
+    expect(columns(db, "managerships")).toEqual(["id", "creator_id", "manager_id", "signed_at", "ended_at", "followers_at_signing"]);
     expect(columns(db, "brief_items")).toEqual(["id", "check_id", "kind", "text", "citations_json"]);
     expect(columns(db, "events")).toEqual(["id", "check_id", "ts", "type", "payload_json"]);
     // F14 (migration 6): hashes only, never a raw email column.

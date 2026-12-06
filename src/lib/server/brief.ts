@@ -1,6 +1,7 @@
 // Brief (F8/F9): synthesizeBrief -> insertGroundedBriefItems -> brief.item* -> draftIntro ->
 // intro.drafted -> brief.ready -> check.status(done). Auto-starts DEMO_BRIEF_SETTLE_MS after
-// Judge B's route is closed and the late answer is in (scheduler); /admin build-brief runs
+// Judge B's route is closed and the late answer is in (scheduler; a manager check: after its
+// route closes); /admin build-brief runs
 // it now and is also the retry after a failed (LLM error) brief.
 import { DROPPED_LINE_REASON_TEXT, type AdminBuildBriefResponse, type BriefItem, type DroppedBriefLine } from "@/lib/api/contracts";
 import { isOpen } from "@/lib/graph";
@@ -14,6 +15,7 @@ import { emitAiStep, plural, withAiSource } from "./ai-steps";
 import { emit } from "./emit";
 import { addMs, demoMs } from "./env";
 import { ApiFailure, conflict, notFound } from "./errors";
+import { isManagerCheck } from "./checks";
 import { introForRoute } from "./intro";
 import { routeThroughMutual } from "./route-flow";
 import { hasEvent } from "./snapshot";
@@ -50,7 +52,8 @@ function closedAt(db: Db, checkId: string, routeId: string): string | null {
 /**
  * When the brief should auto-build (ISO), or null if not yet determinable / disabled.
  * Waits for whichever of (Judge B's route, the late-answer route) this check has; a check
- * with neither never auto-builds (use /admin).
+ * with neither never auto-builds (use /admin). A manager check waits for all of its own
+ * routes (one, normally: the client's answer) and builds DEMO_BRIEF_SETTLE_MS after the last closes.
  */
 export function briefDueAt(db: Db, checkId: string): string | null {
   const settle = demoMs("briefSettle");
@@ -58,10 +61,13 @@ export function briefDueAt(db: Db, checkId: string): string | null {
   if (settle <= 0 || !check) return null;
   const routes = listRoutesForCheck(db, checkId);
   const gates: RouteRow[] = [];
-  const jb = routes.find((r) => r.insider_id === SEED_IDS.judgeB);
-  const late = routes.find((r) => r.insider_id === SEED_IDS.insiderLate);
-  if (jb) gates.push(jb);
-  if (late) gates.push(late);
+  if (isManagerCheck(db, checkId)) gates.push(...routes);
+  else {
+    const jb = routes.find((r) => r.insider_id === SEED_IDS.judgeB);
+    const late = routes.find((r) => r.insider_id === SEED_IDS.insiderLate);
+    if (jb) gates.push(jb);
+    if (late) gates.push(late);
+  }
   if (gates.length === 0 || gates.some((r) => isOpen(r.status))) return null;
   const times = gates.map((r) => closedAt(db, checkId, r.id) ?? check.created_at).map((t) => Date.parse(t));
   return addMs(new Date(Math.max(...times)).toISOString(), settle);
@@ -123,7 +129,9 @@ async function runBrief(db: Db, checkId: string, now: () => Date): Promise<Admin
     details: droppedLines.map((d) => ({ text: d.text, reason: DROPPED_LINE_REASON_TEXT[d.reason] })),
   }, ts);
 
-  const route = introRoute(db, checkId);
+  // Manager checks: the client already answered through this route, and phase 2 drafts its
+  // own referral note (draftReferralIntro), so no draftIntro here.
+  const route = isManagerCheck(db, checkId) ? undefined : introRoute(db, checkId);
   if (route) {
     const intro = await introForRoute(db, route.id);
     if (intro) emit(db, checkId, "intro.drafted", { routeId: route.id, intro }, now().toISOString());

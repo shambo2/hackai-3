@@ -139,6 +139,14 @@ export interface AnswerCardProps {
   again?: AnswerAgain;
   redFlags?: string;
   note?: string;
+  /** Manager checks only: the tapped commission label, e.g. "30%+". */
+  commission?: string;
+  /** Manager checks only: the tapped contract length, e.g. "24 months or more". */
+  contractLength?: string;
+  /** Manager checks only: the tapped exit terms, e.g. "Had to pay to leave". */
+  exitTerms?: string;
+  /** Manager checks only: did the manager bring paid deals. */
+  dealsCameIn?: AnswerAgain;
   /** Insider name and the mutual it came through. */
   author?: string;
   via?: string;
@@ -147,19 +155,51 @@ export interface AnswerCardProps {
   className?: string;
 }
 
+const dealsCopy: Record<AnswerAgain, string> = {
+  yes: "Brought paid deals",
+  no: "Brought no paid deals",
+  unsure: "Not sure about deals",
+};
+
 const againCopy: Record<AnswerAgain, { text: string; color: string }> = {
   yes: { text: "Would work with again", color: "var(--success)" },
   no: { text: "Would not work with again", color: "var(--danger)" },
   unsure: { text: "Unsure about working again", color: "var(--ink-muted)" },
 };
 
+/** Manager answers (a commission is set) talk about signing, not working together. */
+const signAgainText: Record<AnswerAgain, string> = {
+  yes: "Would sign again",
+  no: "Would not sign again",
+  unsure: "Unsure about signing again",
+};
+
 /** A structured insider answer. The numbers are the focal point. */
-export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, contact, again, redFlags, note, author, via, fresh, loading, className }: AnswerCardProps) {
+export function AnswerCard({
+  answerId,
+  id,
+  rate,
+  daysToPay,
+  daysToPayLabel,
+  contact,
+  again,
+  redFlags,
+  note,
+  commission,
+  contractLength,
+  exitTerms,
+  dealsCameIn,
+  author,
+  via,
+  fresh,
+  loading,
+  className,
+}: AnswerCardProps) {
   const late = isLatePayment(daysToPay, daysToPayLabel);
   const terms = parseNetTerms(daysToPayLabel);
   // People, not ids: "Sam Okafor via Judge A". The board's feed row already names them, so it passes neither.
   const meta = [author, via ? `via ${via}` : null].filter(Boolean).join(" ");
-  const showFields = loading || Boolean(rate) || daysToPay !== undefined || Boolean(contact);
+  const showFields = loading || Boolean(rate) || daysToPay !== undefined || Boolean(contact) || Boolean(commission || contractLength || exitTerms);
   return (
     <div
       id={id}
@@ -190,6 +230,14 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
           {loading ? <Skeleton shape="text" width="3ch" /> : `${daysToPay}d`}
         </Field>
         ) : null}
+        {/* Manager answers: the cut is the key number; contract and exit terms are free text. */}
+        {commission && !loading ? <Field label="Cut">{commission}</Field> : null}
+        {contractLength && !loading ? <Field label="Contract">{contractLength}</Field> : null}
+        {exitTerms && !loading ? (
+          <Field label="Leaving" wrap className="basis-full">
+            {exitTerms}
+          </Field>
+        ) : null}
         {loading || contact ? (
           <Field label="Ask for" wrap className="basis-full">
             {loading ? <Skeleton shape="text" width="7ch" /> : contact}
@@ -205,9 +253,10 @@ export function AnswerCard({ answerId, id, rate, daysToPay, daysToPayLabel, cont
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
         {again ? (
           <span className="font-semibold" style={{ color: againCopy[again].color }}>
-            {againCopy[again].text}
+            {commission ? signAgainText[again] : againCopy[again].text}
           </span>
         ) : null}
+        {dealsCameIn ? <span className="font-semibold text-ink-muted">{dealsCopy[dealsCameIn]}</span> : null}
         {redFlags ? (
           <span className="inline-flex items-center gap-1 text-danger">
             <Icon name="flag" className="shrink-0" />

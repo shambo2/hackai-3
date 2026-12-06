@@ -9,7 +9,7 @@ import type { RouteStatus } from "@/lib/api/enums";
 
 export type { RouteStatus };
 export type ClaimStatus = "consistent" | "contradicted" | "unverified";
-export type EvidenceType = "email" | "invoice" | "post" | "answer";
+export type EvidenceType = "email" | "invoice" | "post" | "answer" | "contract";
 export type TieType = "shared_buyers" | "email" | "community" | "contact" | "met";
 export type BriefKind = "ask_for" | "avoid" | "contact" | "opener" | "red_flag";
 export type Tone = "neutral" | "accent" | "info" | "success" | "danger";
@@ -144,6 +144,8 @@ export const evidenceColor: Record<EvidenceType, string> = {
   invoice: board.cat.jade,
   post: board.cat.pink,
   answer: board.cat.lilac,
+  // Managers feature: neutral grey (icon + "Contract" label tell it apart; no new hue).
+  contract: board.cat.neutral,
 };
 
 export const tieColor: Record<TieType, string> = {
@@ -172,6 +174,7 @@ export const evidenceLabel: Record<EvidenceType, string> = {
   invoice: "Invoice",
   post: "Paid post",
   answer: "Answer",
+  contract: "Contract",
 };
 export const tieLabel: Record<TieType, string> = {
   shared_buyers: "Shared buyers",

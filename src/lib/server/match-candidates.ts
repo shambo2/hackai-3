@@ -15,6 +15,7 @@ const KIND: Record<EvidenceRow["type"], EvidenceCandidate["kind"]> = {
   invoice: "invoice_payer",
   post: "post",
   answer: "answer",
+  contract: "other",
 };
 
 /** Candidates for these insiders (creator ids), strongest evidence first, capped. */

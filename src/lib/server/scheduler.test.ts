@@ -81,7 +81,7 @@ describe("schedulerTick", () => {
 
     schedulerTick(db, at(110));
     expect(statusOf(check.id)[SEED_IDS.insiderLate]).toBe("answered");
-    expect(db.prepare("SELECT count(*) FROM answers").pluck().get()).toBe(2); // no new answers row
+    expect(db.prepare("SELECT count(*) FROM answers").pluck().get()).toBe(10); // no new answers row (2 brand + 8 manager seeds)
     // Judge B still open: the brief waits.
     expect(briefDueAt(db, check.id)).toBeNull();
   });

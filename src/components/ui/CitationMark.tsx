@@ -33,6 +33,10 @@ export interface CitationSource {
   excerpt?: ReactNode;
   /** Relative or absolute time label. */
   when?: string;
+  /** Type name shown instead of the kind's name when the kind would mislead ("Public source", not "Paid post"). */
+  kindLabel?: string;
+  /** The author as a phrase after the label, for screen readers: "a client of Brightline Creator Management". */
+  authorPhrase?: string;
   /** Optional link to the answer/evidence on the board. */
   href?: string;
 }
@@ -44,7 +48,7 @@ export interface CitationMarkProps {
   className?: string;
 }
 
-const kindIcon: Record<EvidenceType, IconName> = { email: "mail", invoice: "invoice", post: "post", answer: "answer" };
+const kindIcon: Record<EvidenceType, IconName> = { email: "mail", invoice: "invoice", post: "post", answer: "answer", contract: "contract" };
 
 /**
  * Inline citation with a source card.
@@ -91,7 +95,9 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
   const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, click, dismiss, role]);
 
   const name = source.label ?? source.id;
-  const label = `Source ${index ?? name}: ${source.label ?? evidenceLabel[source.kind]}${source.author ? ` from ${source.author}` : ""}`;
+  const kindName = source.kindLabel ?? evidenceLabel[source.kind];
+  const from = source.authorPhrase ? `, ${source.authorPhrase}` : source.author ? ` from ${source.author}` : "";
+  const label = `Source ${index ?? name}: ${source.label ?? kindName}${from}`;
 
   const card = (
     <div
@@ -105,8 +111,12 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
       <div className="glass motion-toast rounded-lg p-4 text-left text-ink">
         <p className="flex items-center gap-2 text-micro font-semibold leading-tight text-ink-muted">
           <Icon name={kindIcon[source.kind]} className="shrink-0" />
-          {evidenceLabel[source.kind]}
-          <span className="min-w-0 font-medium text-ink-subtle">{name}</span>
+          {/* The type never breaks ("Public / source"); the name beside it takes the wrap. */}
+          <span className="shrink-0">{kindName}</span>
+          {/* At most two lines: a long name ("Contract with Brightline Creator Management") never stacks four high. */}
+          <span className="min-w-0 line-clamp-2 font-medium text-ink-subtle" title={name}>
+            {name}
+          </span>
           {source.when ? <span className="ml-auto shrink-0 font-medium text-ink-subtle">{source.when}</span> : null}
         </p>
         {source.excerpt ? <p className="mt-1.5 text-caption text-ink text-pretty">{source.excerpt}</p> : null}

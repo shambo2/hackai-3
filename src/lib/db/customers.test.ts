@@ -77,7 +77,8 @@ describe("seeded buyer lists", () => {
       for (const e of list) expect(e).toMatch(/^[a-z]+\.[a-z]+\d+@[a-z]+\.example$/);
       expect(new Set(list).size).toBe(list.length);
     }
-    expect(a.byCreator.size).toBe(data.creators.length);
+    // Brand network only: manager-world creators get no seeded buyers (managers feature).
+    expect(a.byCreator.size).toBe(data.creators.filter((c) => c.network === "brands").length);
     const youMaya = a.shared.get(`cr_05|${SEED_IDS.requester}`) ?? a.shared.get(`${SEED_IDS.requester}|cr_05`);
     expect(youMaya).toHaveLength(14);
   });

@@ -12,6 +12,8 @@ export interface SeedCounts {
   checks: number;
   routes: number;
   answers: number;
+  /** Creator -> manager links (managers feature). */
+  managerships: number;
   /** Hashed seeded buyers (F14); 0 when EMAIL_HASH_SALT is unset (then built on first upload). */
   customers: number;
 }
@@ -25,8 +27,8 @@ export interface SeedOptions {
 export function seedDatabase(db: Db, data: SeedData = buildSeedData(), opts: SeedOptions = {}): SeedCounts {
   db.transaction(() => {
     const insCreator = db.prepare(
-      `INSERT INTO creators (id, name, handle, niche, followers, city, is_judge, token)
-       VALUES (@id, @name, @handle, @niche, @followers, @city, @is_judge, @token)`,
+      `INSERT INTO creators (id, name, handle, niche, followers, city, is_judge, token, network)
+       VALUES (@id, @name, @handle, @niche, @followers, @city, @is_judge, @token, @network)`,
     );
     for (const c of data.creators) insCreator.run(c);
 
@@ -77,10 +79,18 @@ export function seedDatabase(db: Db, data: SeedData = buildSeedData(), opts: See
     }
 
     const insAnswer = db.prepare(
-      `INSERT INTO answers (id, route_id, rate_range, days_to_pay, contact, again, red_flags, note, created_at, days_to_pay_label)
-       VALUES (@id, @route_id, @rate_range, @days_to_pay, @contact, @again, @red_flags, @note, @created_at, @days_to_pay_label)`,
+      `INSERT INTO answers (id, route_id, rate_range, days_to_pay, contact, again, red_flags, note, created_at, days_to_pay_label,
+                            commission_range, contract_length, exit_terms, deals_came_in)
+       VALUES (@id, @route_id, @rate_range, @days_to_pay, @contact, @again, @red_flags, @note, @created_at, @days_to_pay_label,
+               @commission_range, @contract_length, @exit_terms, @deals_came_in)`,
     );
     for (const a of data.answers) insAnswer.run(a);
+
+    const insManagership = db.prepare(
+      `INSERT INTO managerships (id, creator_id, manager_id, signed_at, ended_at, followers_at_signing)
+       VALUES (@id, @creator_id, @manager_id, @signed_at, @ended_at, @followers_at_signing)`,
+    );
+    for (const m of data.managerships) insManagership.run(m);
   })();
 
   const salt = opts.emailSalt === undefined ? emailHashSalt() : opts.emailSalt;
@@ -94,6 +104,7 @@ export function seedDatabase(db: Db, data: SeedData = buildSeedData(), opts: See
     checks: data.checks.length,
     routes: data.routes.length,
     answers: data.answers.length,
+    managerships: data.managerships.length,
     customers,
   };
 }

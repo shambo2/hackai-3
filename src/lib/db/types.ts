@@ -2,8 +2,8 @@
 // IDs are TEXT everywhere except events.id (INTEGER AUTOINCREMENT, used as the
 // SSE `id:` / Last-Event-ID cursor). See docs/DECISIONS.md.
 
-export const BRAND_KINDS = ["brand", "agency"] as const;
-export type BrandKind = (typeof BRAND_KINDS)[number];
+export { BRAND_KINDS, CREATOR_NETWORKS, DEALS_CAME_IN_VALUES, type BrandKind, type CreatorNetwork, type DealsCameIn } from "@/lib/api/enums";
+import type { BrandKind, CreatorNetwork, DealsCameIn } from "@/lib/api/enums";
 
 // Shared enums: single source in src/lib/api/enums.ts (re-exported here, old names kept).
 import { ANSWER_AGAIN_VALUES, BRIEF_ITEM_KINDS, type AnswerAgain, type BriefItemKind } from "@/lib/api/enums";
@@ -48,6 +48,8 @@ export interface CreatorRow {
   is_judge: SqlBool;
   /** Random URL-safe token (>=128 bits); null for creators that never get a link. */
   token: string | null;
+  /** "brands" (every original row) or "managers" (manager-world subgraph). Migration 7. */
+  network: CreatorNetwork;
 }
 
 export interface BrandRow {
@@ -118,6 +120,23 @@ export interface AnswerRow {
   created_at: string;
   /** The one-tap label as shown to the insider, e.g. "46-75 days (net-60)" (migration 2). */
   days_to_pay_label: string | null;
+  /** Manager answers (migration 7). One-tap labels, verbatim: "15-20%", "24 months", "30 days notice". */
+  commission_range: string | null;
+  contract_length: string | null;
+  exit_terms: string | null;
+  deals_came_in: DealsCameIn | null;
+}
+
+/** A creator signed with a manager (brands.kind = 'manager'). Migration 7. */
+export interface ManagershipRow {
+  id: string;
+  creator_id: string;
+  manager_id: string;
+  signed_at: string;
+  /** Null while still signed. */
+  ended_at: string | null;
+  /** Follower count when they signed; null = unknown (fall back to creators.followers). */
+  followers_at_signing: number | null;
 }
 
 export interface BriefItemRow {

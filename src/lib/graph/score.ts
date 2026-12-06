@@ -15,6 +15,8 @@ export const TYPE_WEIGHTS: Readonly<Record<EvidenceType, number>> = Object.freez
   email: 0.7,
   post: 0.5,
   answer: 0.4,
+  // Managers feature (backend-data, DECISIONS.md): a signed management contract is as strong as an invoice.
+  contract: 1.0,
 });
 
 /** Recency half-life in days: evidence this old counts half. */
