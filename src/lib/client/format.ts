@@ -27,7 +27,11 @@ export function stageHeadline(s: BoardSnapshot): string {
         return `${who} ${stalled.stallReason === "unsure" ? "wasn't sure" : "didn't answer"}, trying another path`;
       }
       const live = activeRoutes(s).length;
-      if (answered) return `${plural(answered, "answer")} in, ${live - answered} still on the way`;
+      if (answered) {
+        // Nothing left on the way (a manager check often has a single path): just the count.
+        if (live - answered <= 0 && s.target.kind === "manager") return `${plural(answered, "answer")} in`;
+        return `${plural(answered, "answer")} in, ${live - answered} still on the way`;
+      }
       return `${plural(s.insiders.length, "insider")}, ${plural(live, "warm path")}`;
     }
     case "writing_brief":
@@ -45,7 +49,9 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 export function stageSubline(s: BoardSnapshot): string {
   switch (s.check.stage) {
     case "finding_insiders":
-      return "Checking invoices, emails and paid posts in your network.";
+      return s.target.kind === "manager"
+        ? "Checking contracts and emails in your network."
+        : "Checking invoices, emails and paid posts in your network.";
     case "waiting_for_answers":
       return "Each ask goes through someone they know. One tap to answer.";
     case "writing_brief":
@@ -99,9 +105,9 @@ export function formatDate(iso: string): string {
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-/** The friendly label for the canonical `again` values. Other labels pass through. */
+/** The friendly label for the canonical `again` / `deals_came_in` values. Other labels pass through. */
 export function optionLabel(field: string, option: string): string {
-  if (field !== "again") return option;
+  if (field !== "again" && field !== "deals_came_in") return option;
   return option === "yes" ? "Yes" : option === "no" ? "No" : option === "unsure" ? "Not sure" : option;
 }
 

@@ -6,14 +6,39 @@ import { useState, type FormEvent } from "react";
 import { Button, ErrorState, TextField } from "@/components/ui";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import { UnlockHint } from "@/components/forms/UnlockHint";
+import type { CheckTargetKind } from "@/lib/api/contracts";
 import { createCheck, isApiError, needsPresenterUnlock, plainError } from "@/lib/client/api";
+import { KindSwitch } from "./KindSwitch";
 
 export const DEFAULT_GOAL = "paid reel deal";
+export const DEFAULT_MANAGER_GOAL = "should I sign with them?";
+
+/** Every word on the form that changes with the switch. Brand is the default (the Lumen demo). */
+export const START_COPY = {
+  brand: {
+    label: "Which brand do you want to reach?",
+    placeholder: "e.g. Lumen Skincare",
+    hint: "A brand or an agency. Name or website.",
+    empty: "Type a brand or agency name.",
+    goal: DEFAULT_GOAL,
+    submit: "Find insiders",
+    busy: "Finding insiders…",
+  },
+  manager: {
+    label: "Which manager reached out to you?",
+    placeholder: "e.g. Starpath Talent Group",
+    hint: "A talent manager or management company. Name or website.",
+    empty: "Type the manager's name.",
+    goal: DEFAULT_MANAGER_GOAL,
+    submit: "Ask their clients",
+    busy: "Finding their clients…",
+  },
+} as const satisfies Record<CheckTargetKind, Record<string, string>>;
 
 /** Validate the start form. Returns field errors (plain words) or null. */
-export function validateStart(brand: string, goal: string): { brand?: string; goal?: string } | null {
+export function validateStart(brand: string, goal: string, kind: CheckTargetKind = "brand"): { brand?: string; goal?: string } | null {
   const errors: { brand?: string; goal?: string } = {};
-  if (!brand.trim()) errors.brand = "Type a brand or agency name.";
+  if (!brand.trim()) errors.brand = START_COPY[kind].empty;
   else if (brand.trim().length > FIELD_CAPS.brandName) errors.brand = `Keep it under ${FIELD_CAPS.brandName} characters.`;
   if (!goal.trim()) errors.goal = "Add a goal, like “paid reel deal”.";
   else if (goal.trim().length > FIELD_CAPS.goal) errors.goal = `Keep it under ${FIELD_CAPS.goal} characters.`;
@@ -28,17 +53,30 @@ export function StartForm() {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [kind, setKind] = useState<CheckTargetKind>("brand");
+  const copy = START_COPY[kind];
+
+  function switchKind(next: CheckTargetKind) {
+    // An untouched goal follows the switch; a typed one stays.
+    if (goal.trim() === START_COPY[kind].goal) setGoal(START_COPY[next].goal);
+    setKind(next);
+    setErrors({});
+    setFailure(null);
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const v = validateStart(brand, goal);
+    const v = validateStart(brand, goal, kind);
     setErrors(v ?? {});
     setFailure(null);
     setLocked(false);
     if (v) return;
     setBusy(true);
     try {
-      const { checkId } = await createCheck({ brand: brand.trim(), goal: goal.trim() });
+      // Brand sends no kind at all, so the Lumen request body is unchanged.
+      const { checkId } = await createCheck(
+        kind === "manager" ? { brand: brand.trim(), goal: goal.trim(), kind } : { brand: brand.trim(), goal: goal.trim() },
+      );
       router.push(`/check/${encodeURIComponent(checkId)}`);
     } catch (err) {
       setBusy(false);
@@ -52,12 +90,13 @@ export function StartForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6" aria-busy={busy || undefined}>
+      <KindSwitch value={kind} onChange={switchKind} disabled={busy} className="-mb-2" />
       <TextField
         id="brand"
         name="brand"
-        label="Which brand do you want to reach?"
+        label={copy.label}
         labelClassName="font-serif text-display font-normal leading-tight text-balance"
-        placeholder="e.g. Lumen Skincare"
+        placeholder={copy.placeholder}
         autoComplete="off"
         autoCapitalize="words"
         spellCheck={false}
@@ -66,7 +105,7 @@ export function StartForm() {
         value={brand}
         onChange={(e) => setBrand(e.target.value)}
         error={errors.brand}
-        hint="A brand or an agency. Name or website."
+        hint={copy.hint}
         maxLength={FIELD_CAPS.brandName}
         disabled={busy}
       />
@@ -82,9 +121,16 @@ export function StartForm() {
       />
       {locked ? <UnlockHint /> : null}
       {failure ? <ErrorState layout="inline" title="Couldn't start the check" description={failure} /> : null}
-      <Button type="submit" size="tap" iconEnd="arrowRight" loading={busy} loadingLabel="Finding insiders…">
-        Find insiders
+      <Button type="submit" size="tap" iconEnd="arrowRight" loading={busy} loadingLabel={copy.busy}>
+        {copy.submit}
       </Button>
+      {kind === "manager" ? (
+        <p className="-mb-4 text-center text-caption">
+          <Link href="/managers" className="inline-flex min-h-11 items-center text-ink-subtle underline underline-offset-2 hover:text-ink">
+            No manager yet? Find one through a referral
+          </Link>
+        </p>
+      ) : null}
       <p className="text-center text-caption">
         <Link href="/connect" className="inline-flex min-h-11 items-center text-ink-subtle underline underline-offset-2 hover:text-ink">
           Where does your network come from?

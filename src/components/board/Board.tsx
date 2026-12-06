@@ -327,7 +327,8 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
           )
         }
       />
-      <AiStrip steps={snapshot.aiSteps ?? []} />
+      {/* Manager checks run no AI step yet: no strip, rather than "Starting…" forever. */}
+      {target.kind === "manager" && !snapshot.aiSteps?.length ? null : <AiStrip steps={snapshot.aiSteps ?? []} />}
       {check.stage === "failed" ? (
         <ErrorState
           layout="inline"

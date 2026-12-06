@@ -53,7 +53,7 @@ const evidenceIcon: Record<EvidenceType, IconName> = {
   invoice: "invoice",
   post: "post",
   answer: "answer",
-  contract: "invoice", // placeholder until ui-designer adds a contract icon
+  contract: "contract",
 };
 
 export interface EvidenceChipProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {

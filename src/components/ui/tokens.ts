@@ -144,8 +144,8 @@ export const evidenceColor: Record<EvidenceType, string> = {
   invoice: board.cat.jade,
   post: board.cat.pink,
   answer: board.cat.lilac,
-  // Managers feature placeholder (backend-data): reuse the invoice colour until ui-designer picks one.
-  contract: board.cat.jade,
+  // Managers feature: neutral grey (icon + "Contract" label tell it apart; no new hue).
+  contract: board.cat.neutral,
 };
 
 export const tieColor: Record<TieType, string> = {

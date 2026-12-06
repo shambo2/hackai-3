@@ -318,6 +318,7 @@
   --evidence-invoice: var(--cat-jade);
   --evidence-post: var(--cat-pink);
   --evidence-answer: var(--cat-lilac);
+  --evidence-contract: var(--cat-neutral);
   /* Tie type */
   --tie-shared-buyers: var(--cat-jade);
   --tie-email: var(--cat-blue);
@@ -385,6 +386,7 @@
   --color-evidence-invoice: var(--evidence-invoice);
   --color-evidence-post: var(--evidence-post);
   --color-evidence-answer: var(--evidence-answer);
+  --color-evidence-contract: var(--evidence-contract);
   --color-tie-shared-buyers: var(--tie-shared-buyers);
   --color-tie-email: var(--tie-email);
   --color-tie-community: var(--tie-community);

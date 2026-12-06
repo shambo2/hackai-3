@@ -1,0 +1,203 @@
+import { Fragment } from "react";
+import { Avatar, Card, CitationMark, EmptyState, Icon, SectionHeader, Stat, StatGroup, cn, type CitationSource } from "@/components/ui";
+import type { FindManagersResponse, ManagerPick } from "@/lib/api/contracts";
+import {
+  answerSource,
+  answerSources,
+  formatFollowers,
+  formatPct,
+  managerGist,
+  nextStepLine,
+  numberSources,
+  pickOf,
+  referralRole,
+  shareValue,
+  type PageSources,
+} from "@/lib/client/managers";
+
+function Marks({ sources, numbers, className }: { sources: readonly CitationSource[]; numbers: PageSources; className?: string }) {
+  if (!sources.length) return null;
+  return (
+    <span className={cn("inline-flex flex-wrap items-center", className)}>
+      {sources.map((s) => (
+        <CitationMark key={s.id} source={s} index={numbers.numberOf.get(s.id)} />
+      ))}
+    </span>
+  );
+}
+
+/** You -> Tamsin Reid -> Leah Ferreira. Stacked on a phone, one row from sm up. */
+function ReferralChain({ pick }: { pick: ManagerPick }) {
+  const hops = pick.referral?.hops ?? [];
+  return (
+    <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3" aria-label="Referral path">
+      {hops.map((h, i) => (
+        <Fragment key={h.id}>
+          {i > 0 ? (
+            <li aria-hidden className="flex items-center pl-3 text-ink-subtle sm:pl-0">
+              <Icon name="arrowRight" className="rotate-90 sm:rotate-0" />
+            </li>
+          ) : null}
+          <li className="plate flex min-w-0 items-center gap-3 rounded-full py-1.5 pl-1.5 pr-4">
+            <Avatar name={h.name} seed={h.id} size="md" decorative />
+            <span className="min-w-0">
+              <span className="block truncate text-body font-semibold text-ink" title={h.name}>
+                {h.role === "you" ? "You" : h.name}
+              </span>
+              {h.role !== "you" ? <span className="block text-caption text-ink-muted">{referralRole(h)}</span> : null}
+            </span>
+          </li>
+        </Fragment>
+      ))}
+    </ol>
+  );
+}
+
+function PickCard({ d, pick, numbers }: { d: FindManagersResponse; pick: ManagerPick; numbers: PageSources }) {
+  const step = nextStepLine(pick);
+  const sign = shareValue(pick.signAgain);
+  const deals = shareValue(pick.dealsCameIn);
+  return (
+    <Card tone="glass" padding="lg" as="section" aria-labelledby="pick-h" className="flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
+        <p className="text-caption font-medium text-ink-subtle">
+          Best fit for creators like you ({formatFollowers(d.requester.followers)} followers)
+        </p>
+        <h2 id="pick-h" className="font-serif text-display leading-tight text-ink text-balance">
+          {pick.name}
+        </h2>
+      </header>
+
+      <StatGroup>
+        <Stat
+          label="Average cut"
+          value={pick.commissionPct !== null ? formatPct(pick.commissionPct) : undefined}
+          emptyText="No answer yet"
+          hint={<Marks sources={answerSources(pick.commissionAnswerIds, pick.name)} numbers={numbers} className="-ml-[7px]" />}
+        />
+        <Stat
+          label="Would sign again"
+          value={sign ?? undefined}
+          unit={sign ? "clients" : undefined}
+          emptyText="No answer yet"
+          hint={<Marks sources={answerSources(pick.signAgain.answerIds, pick.name)} numbers={numbers} className="-ml-[7px]" />}
+        />
+        <Stat
+          label="Got paid deals"
+          value={deals ?? undefined}
+          unit={deals ? "clients" : undefined}
+          emptyText="No answer yet"
+          hint={<Marks sources={answerSources(pick.dealsCameIn.answerIds, pick.name)} numbers={numbers} className="-ml-[7px]" />}
+        />
+      </StatGroup>
+
+      {pick.readiness ? (
+        <p className="text-body text-ink text-pretty">
+          {pick.readiness.text} You have {formatFollowers(d.requester.followers)}.
+          <Marks sources={pick.readiness.citations} numbers={numbers} />
+        </p>
+      ) : null}
+
+      {pick.referral ? (
+        <section aria-labelledby="way-h" className="flex flex-col gap-4">
+          <SectionHeader id="way-h" title="Your way in" size="xs" level={3} />
+          <ReferralChain pick={pick} />
+          {step ? (
+            <p className="text-lead font-semibold text-ink text-pretty">
+              {step}
+              {pick.happyClient ? (
+                <span className="block text-body font-normal text-ink-muted">
+                  {pick.happyClient.name} would sign with {pick.name} again.
+                  <Marks sources={answerSources(pick.happyClient.answerIds, pick.name)} numbers={numbers} />
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+          {pick.referral.intro ? (
+            <Card tone="sunken" className="flex flex-col gap-2">
+              <p className="text-body font-semibold text-ink">{pick.referral.intro.subject}</p>
+              <p className="whitespace-pre-line text-body text-ink-muted text-pretty">{pick.referral.intro.body}</p>
+            </Card>
+          ) : null}
+        </section>
+      ) : null}
+    </Card>
+  );
+}
+
+function OtherManager({ m, numbers }: { m: ManagerPick; numbers: PageSources }) {
+  return (
+    <li className="plate flex flex-col gap-2 rounded-lg p-4" data-manager={m.managerId}>
+      <p className="text-body font-semibold text-ink">{m.name}</p>
+      <p className="tabular text-caption text-ink-muted">{managerGist(m)}</p>
+      {m.redFlags.length ? (
+        <div className="flex flex-col gap-1.5" role="group" aria-label={`Warnings about ${m.name}`}>
+          <p className="inline-flex items-center gap-1.5 text-caption font-semibold text-danger">
+            <Icon name="alert" className="shrink-0" />
+            Clients reported problems
+          </p>
+          <ul className="flex flex-col gap-1">
+            {m.redFlags.map((f) => (
+              <li key={f.kind} className="flex items-start gap-1.5 text-caption">
+                <Icon name="flag" className="mt-[0.2em] shrink-0 text-danger" />
+                <span className="min-w-0">
+                  <span className="text-danger">{f.label}</span>
+                  {f.answerIds.map((id) => (
+                    <CitationMark key={id} source={answerSource(id, m.name)} index={numbers.numberOf.get(id)} />
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {!m.referral ? <p className="text-caption text-ink-subtle">No one you know can introduce you to a happy client.</p> : null}
+    </li>
+  );
+}
+
+/** The find page body for a loaded response. Pure render; unit-tested with renderToStaticMarkup. */
+export function ManagersResult({ data }: { data: FindManagersResponse }) {
+  const pick = pickOf(data);
+  const numbers = numberSources(data);
+  const others = data.managers.filter((m) => m !== pick);
+
+  if (!data.managers.length) {
+    return (
+      <Card tone="glass" padding="lg">
+        <EmptyState
+          icon="users"
+          title="No managers to suggest yet"
+          description="None of the creators like you have told us about a manager."
+        />
+      </Card>
+    );
+  }
+
+  return (
+    // Projector first: the pick and the other managers side by side from xl up, so it all fits one 1920x1080 screen.
+    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      {pick ? (
+        <PickCard d={data} pick={pick} numbers={numbers} />
+      ) : (
+        <Card tone="glass" padding="lg">
+          <EmptyState
+            icon="users"
+            title="No warm path to a manager yet"
+            description="None of the managers below has a happy client you can reach through a friend."
+          />
+        </Card>
+      )}
+      {others.length ? (
+        <section aria-labelledby="others-h" className="flex flex-col gap-3">
+          <SectionHeader id="others-h" title={pick ? "Other managers" : "Managers"} size="xs" />
+          <ul className="grid gap-3 lg:grid-cols-2 xl:grid-cols-1">
+            {others.map((m) => (
+              <OtherManager key={m.managerId} m={m} numbers={numbers} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}

@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Button, Disclosure, ErrorState, QuestionGroup, QuestionOption, TextArea } from "@/components/ui";
 import type { InsiderPage, InsiderPageReady } from "@/lib/api/contracts";
 import { answerRoute, getInsiderPage, isApiError, plainError } from "@/lib/client/api";
-import { UPFRONT_FIELDS, buildAnswer, isRequiredField, type Picks } from "@/lib/client/answer-form";
+import { buildAnswer, requiredFieldsFor, type Picks } from "@/lib/client/answer-form";
 import { optionLabel } from "@/lib/client/format";
 import { useLoad } from "@/lib/client/hooks";
 import { PhoneHeadline, PhoneMessage, PhoneShell, PhoneSkeleton } from "./PhoneShell";
@@ -21,10 +21,14 @@ export function InsiderView({ token }: { token: string }) {
   const d = page.data!;
   if (d.state === "waiting") return <PhoneShell><Waiting name={d.you.name} what="the question" /></PhoneShell>;
   if (done === "sent") {
+    // A manager page asks commission; its thank-you talks about signing, not a deal.
+    const manager = d.questions.some((q) => q.field === "commission_range");
     return (
       <PhoneShell eyebrow={d.brand.name}>
         <PhoneMessage icon="answered" tone="success" title={`Sent. Thanks, ${d.you.name}!`}>
-          Your answer helps {d.requester.name} get a fair deal from {d.brand.name}. Nothing else to do.
+          {manager
+            ? `Your answer helps ${d.requester.name} decide whether to sign with ${d.brand.name}. Nothing else to do.`
+            : `Your answer helps ${d.requester.name} get a fair deal from ${d.brand.name}. Nothing else to do.`}
         </PhoneMessage>
       </PhoneShell>
     );
@@ -57,9 +61,13 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const upfrontRef = useRef<HTMLDivElement>(null);
-  // One tap: the rate (required); everything else, contact first, folds under "Add details".
-  const upfront = UPFRONT_FIELDS.flatMap((f) => page.questions.filter((q) => q.field === f));
-  const details = page.questions.filter((q) => !UPFRONT_FIELDS.includes(q.field));
+  // One tap: the rate on a brand page, the commission on a manager page (required); everything
+  // else folds under "Add details".
+  const required = requiredFieldsFor(page.questions);
+  const isRequiredField = (f: InsiderPageReady["questions"][number]["field"]) => required.includes(f);
+  const manager = required.includes("commission_range");
+  const upfront = required.flatMap((f) => page.questions.filter((q) => q.field === f));
+  const details = page.questions.filter((q) => !required.includes(q.field));
 
   const renderQuestion = (q: InsiderPageReady["questions"][number], required: boolean, optionalTag = false) => (
     <QuestionGroup
@@ -127,10 +135,10 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
         </PhoneHeadline>
         <div ref={upfrontRef} className="flex flex-col gap-6">
           {upfront.map((q) => {
-            const required = isRequiredField(q.field);
+            const must = isRequiredField(q.field);
             return (
               <div key={q.id} data-field={q.field}>
-                {renderQuestion(q, required, !required)}
+                {renderQuestion(q, must, !must)}
               </div>
             );
           })}
@@ -142,7 +150,7 @@ function AnswerForm({ token, page, onSent, onAnswered }: { token: string; page: 
               <TextArea
                 id="note"
                 label="Anything else?"
-                placeholder="e.g. Ask for Dana, not the agency."
+                placeholder={manager ? "e.g. Read the exit terms before you sign." : "e.g. Ask for Dana, not the agency."}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={page.noteMax}
