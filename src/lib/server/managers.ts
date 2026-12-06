@@ -1,0 +1,239 @@
+// Managers, phase 2: "find a manager through a referral" (GET /api/managers/find).
+//
+// Maps DB rows into the pure inputs of src/lib/graph/managers.ts, then
+//   similarCreators -> rankManagers -> bestReferralPath
+// and shapes the top 3 into FindManagersResponse. Every number is computed by code and
+// carries the answer ids behind it (F9). Read-only, no LLM, no writes.
+//
+// Privacy: only what answers state leaves the server (commission ranges, red-flag texts).
+// Contract evidence detail (fees, terms) is never copied out; a contract is cited by id and
+// its generic label ("Contract with Brightline Creator Management").
+import {
+  MANAGER_RED_FLAG_LABELS,
+  type CitationSource,
+  type FindManagersResponse,
+  type ManagerPathHop,
+  type ManagerPick,
+  type ManagerReadiness,
+  type ManagerShare,
+} from "@/lib/api/contracts";
+import { loadTieInputs } from "@/lib/db/graph-input";
+import type { Db } from "@/lib/db/open";
+import {
+  getBrand,
+  getCreator,
+  listContractEvidenceIds,
+  listManagerClientAnswers,
+  listManagerships,
+  type ManagerClientAnswerRow,
+} from "@/lib/db/queries";
+import type { CreatorRow } from "@/lib/db/types";
+import {
+  bestReferralPath,
+  formatFollowers,
+  rankManagers,
+  similarCreators,
+  type CreatorProfileInput,
+  type ManagerClientAnswerInput,
+  type ManagershipInput,
+  type RankedManager,
+  type ReferralPath,
+  type ShareScore,
+} from "@/lib/graph";
+import { citationLabel } from "./views";
+
+/** Managers returned. */
+export const FIND_MANAGERS_TOP_N = 3;
+const MAX_CITATIONS = 8;
+const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
+
+// ---------------------------------------------------------------- row -> graph input mappers
+
+export function toCreatorProfileInput(c: Pick<CreatorRow, "id" | "niche" | "followers">): CreatorProfileInput {
+  return { id: c.id, niche: c.niche, followerCount: c.followers };
+}
+
+export function toManagershipInput(m: { creator_id: string; manager_id: string; followers_at_signing: number | null }): ManagershipInput {
+  return { creatorId: m.creator_id, managerId: m.manager_id, followersAtSigning: m.followers_at_signing };
+}
+
+/**
+ * One red_flags text -> one flag per sentence or list item, so "Charged a $299 upfront fee.
+ * Took a 30% cut of self-found deals." counts as two kinds, not one. Same separators as the
+ * graph (, ; newline) plus sentence ends; a trailing period is dropped. Words are unchanged.
+ */
+export function splitRedFlagText(text: string | null): string[] {
+  if (!text) return [];
+  return text
+    .split(/(?<=[.!?])\s+|[;\n]|,(?!\d{3}\b)/)
+    .map((s) => s.trim().replace(/\.$/, "").trim())
+    .filter((s) => s.length > 0);
+}
+
+/** deals_came_in 'yes' | 'no' | 'unsure' -> true / false / unknown. */
+export function toManagerClientAnswerInput(a: ManagerClientAnswerRow): ManagerClientAnswerInput {
+  return {
+    id: a.id,
+    creatorId: a.creator_id,
+    managerId: a.manager_id,
+    commissionRange: a.commission_range,
+    contractLength: a.contract_length,
+    exitTerms: a.exit_terms,
+    again: a.again,
+    dealsCameIn: a.deals_came_in === "yes" ? true : a.deals_came_in === "no" ? false : null,
+    redFlags: splitRedFlagText(a.red_flags),
+    // The answers table has no followers-at-signing column; managerships carry it.
+    followersAtSigning: null,
+  };
+}
+
+// ---------------------------------------------------------------- shaping
+
+function share(s: ShareScore): ManagerShare {
+  return { yes: s.positive, total: s.total, share: s.share, answerIds: [...s.answerIds] };
+}
+
+function cite(db: Db, id: string, kind: CitationSource["kind"]): CitationSource {
+  const label = citationLabel(db, id);
+  return label ? { id, kind, label } : { id, kind };
+}
+
+/**
+ * The readiness line, built by code. A client's signing count counts only when something
+ * citable backs it: their answer (source "answer") or their contract evidence with this
+ * manager (source "managership": the managership row records the signing, the contract is the
+ * citable record of it). "current" counts (today's followers) are never called "at signing"
+ * and have no citation, so they are left out. No backed client -> null (F9: dropped).
+ */
+export function readinessLine(db: Db, m: Pick<RankedManager, "managerId" | "readiness">): ManagerReadiness | null {
+  if (!m.readiness) return null;
+  const kept: { followers: number; citations: CitationSource[] }[] = [];
+  for (const s of m.readiness.sources) {
+    if (s.source === "answer" && s.answerIds.length > 0) {
+      kept.push({ followers: s.followers, citations: s.answerIds.map((id) => cite(db, id, "answer")) });
+    } else if (s.source === "managership") {
+      const ids = listContractEvidenceIds(db, s.creatorId, m.managerId);
+      if (ids.length > 0) kept.push({ followers: s.followers, citations: ids.map((id) => cite(db, id, "contract")) });
+    }
+  }
+  if (kept.length === 0) return null;
+  const counts = kept.map((k) => k.followers);
+  const minFollowers = Math.min(...counts);
+  const maxFollowers = Math.max(...counts);
+  const lo = formatFollowers(minFollowers);
+  const hi = formatFollowers(maxFollowers);
+  const label = lo === hi ? lo : `${lo}-${hi}`;
+  const text =
+    kept.length === 1 ? `One client like you signed at ${label} followers.` : `Clients like you signed at ${label} followers.`;
+  const seen = new Set<string>();
+  const citations: CitationSource[] = [];
+  for (const c of kept.flatMap((k) => k.citations)) {
+    if (seen.has(c.id) || citations.length >= MAX_CITATIONS) continue;
+    seen.add(c.id);
+    citations.push(c);
+  }
+  return { text, minFollowers, maxFollowers, label, citations };
+}
+
+function referralHops(db: Db, ref: ReferralPath): ManagerPathHop[] {
+  const nodes = ref.path.nodes;
+  return nodes.map((id, i) => {
+    const hop = ref.path.hops[i];
+    return {
+      id,
+      name: getCreator(db, id)?.name ?? "Unknown",
+      role: i === 0 ? "you" : i === nodes.length - 1 ? "client" : "mutual",
+      tie: hop ? hop.type : null,
+      tieWeight: hop ? Math.max(0, Math.min(1, hop.weight)) : null,
+    };
+  });
+}
+
+function happyClient(db: Db, m: RankedManager, ref: ReferralPath | null): ManagerPick["happyClient"] {
+  const id = ref?.clientId ?? m.happyClientIds[0];
+  if (!id) return null;
+  const answerIds = ref?.answerIds.length ? ref.answerIds : (m.happyAnswerIds[id] ?? []);
+  if (answerIds.length === 0) return null;
+  const c = getCreator(db, id);
+  return { id, name: c?.name ?? "Unknown", followers: c?.followers ?? 0, answerIds: [...answerIds] };
+}
+
+function toPick(db: Db, m: RankedManager, ref: ReferralPath | null): ManagerPick {
+  return {
+    rank: m.rank,
+    managerId: m.managerId,
+    name: getBrand(db, m.managerId)?.name ?? "Unknown manager",
+    score: round4(Math.max(0, Math.min(1, m.score))),
+    clientCount: m.clientIds.length,
+    answerCount: m.answerIds.length,
+    commissionPct: m.commission.avgMidpointPct === null ? null : Math.round(m.commission.avgMidpointPct * 10) / 10,
+    commissionAnswerIds: [...m.commission.answerIds],
+    signAgain: share(m.again),
+    dealsCameIn: share(m.deals),
+    redFlags: m.redFlags.map((f) => ({
+      kind: f.kind,
+      label: MANAGER_RED_FLAG_LABELS[f.kind],
+      count: f.count,
+      texts: f.texts.slice(0, 10),
+      answerIds: [...f.answerIds],
+    })),
+    readiness: readinessLine(db, m),
+    happyClient: happyClient(db, m, ref),
+    referral: ref
+      ? {
+          hops: referralHops(db, ref),
+          hopCount: ref.path.hopCount,
+          strength: round4(Math.max(0, Math.min(1, ref.path.effectiveStrength))),
+          firstHopId: ref.path.firstHop,
+          // TODO(llm-engineer): call draftReferralIntro(...) from src/lib/llm/calls.ts here once it
+          // lands (requester, first hop, happy client, manager). Until then the page shows no draft.
+          intro: null,
+        }
+      : null,
+  };
+}
+
+/**
+ * Top managers for creators like `creatorId`. Returns null for an unknown creator.
+ * pickManagerId = the first manager by rank with a positive score and a referral path
+ * (a manager with no reachable happy client is skipped for the pick, not hidden).
+ */
+export function findManagers(db: Db, creatorId: string): FindManagersResponse | null {
+  const me = getCreator(db, creatorId);
+  if (!me) return null;
+
+  const creators = db.prepare("SELECT id, niche, followers FROM creators ORDER BY id").all() as Pick<
+    CreatorRow,
+    "id" | "niche" | "followers"
+  >[];
+  const similar = similarCreators(toCreatorProfileInput(me), creators.map(toCreatorProfileInput));
+  const ranked = rankManagers(
+    similar,
+    listManagerships(db).map(toManagershipInput),
+    listManagerClientAnswers(db).map(toManagerClientAnswerInput),
+  ).filter((m) => getBrand(db, m.managerId)?.kind === "manager");
+
+  const ties = ranked.some((m) => m.happyClientIds.length > 0) ? loadTieInputs(db) : [];
+  const refFor = (m: RankedManager) => (m.happyClientIds.length > 0 ? bestReferralPath(ties, me.id, m) : null);
+  const picks = ranked.slice(0, FIND_MANAGERS_TOP_N).map((m) => toPick(db, m, refFor(m)));
+  let pick = picks.find((p) => p.score > 0 && p.referral !== null) ?? null;
+  // None of the top 3 is reachable: try the next managers by rank; the first one that is
+  // takes the last slot (keeping its real rank number).
+  if (!pick && picks.length === FIND_MANAGERS_TOP_N) {
+    for (const m of ranked.slice(FIND_MANAGERS_TOP_N)) {
+      if (m.score <= 0) break; // sorted by score desc
+      const ref = refFor(m);
+      if (!ref) continue;
+      pick = toPick(db, m, ref);
+      picks[FIND_MANAGERS_TOP_N - 1] = pick;
+      break;
+    }
+  }
+
+  return {
+    requester: { id: me.id, name: me.name, niche: me.niche ?? null, followers: me.followers },
+    similarCount: similar.length,
+    managers: picks,
+    pickManagerId: pick?.managerId ?? null,
+  };
+}

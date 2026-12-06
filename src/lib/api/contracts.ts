@@ -179,6 +179,8 @@ export const API_PATHS = {
   connectCsv: "/api/connect/csv",
   connectSample: "/api/connect/sample",
   connectActive: "/api/connect/active",
+  findManagers: (creatorId?: string) =>
+    `/api/managers/find${creatorId ? `?creatorId=${encodeURIComponent(creatorId)}` : ""}`,
 } as const;
 
 // ================================================================ errors
@@ -605,6 +607,157 @@ export type CreateCheckRequest = z.infer<typeof CreateCheckRequestSchema>;
 
 export const CreateCheckResponseSchema = z.object({ checkId: Id });
 export type CreateCheckResponse = z.infer<typeof CreateCheckResponseSchema>;
+
+// ================================================================ GET /api/managers/find (managers, phase 2)
+
+/**
+ * "Find a manager through a referral". GET /api/managers/find?creatorId=cr_you (creatorId
+ * optional, default the seeded requester). 200 -> FindManagersResponse, 400 invalid_input on
+ * bad or unknown query params, 404 not_found for an unknown creator. Read-only, no LLM.
+ *
+ * Every number is computed by code (src/lib/graph/managers.ts) from manager-client answers and
+ * carries the answer ids it came from (F9). Nothing from contract evidence detail leaves the
+ * server: commission, term and red-flag texts come only from what answers state.
+ */
+export const MANAGER_RED_FLAG_KINDS = ["upfront_fee", "long_exclusive", "cut_of_own_deals", "other"] as const;
+export const ManagerRedFlagKindSchema = z.enum(MANAGER_RED_FLAG_KINDS);
+export type ManagerRedFlagKind = z.infer<typeof ManagerRedFlagKindSchema>;
+/** Plain words for each red-flag kind. */
+export const MANAGER_RED_FLAG_LABELS: Record<ManagerRedFlagKind, string> = {
+  upfront_fee: "Charged an upfront fee",
+  long_exclusive: "Long exclusive contract",
+  cut_of_own_deals: "Took a cut of deals the creator found",
+  other: "Other concern",
+};
+
+export const FindManagersQuerySchema = z
+  .object({
+    creatorId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .regex(/^[A-Za-z0-9_-]+$/, "creatorId must be an id")
+      .optional(),
+  })
+  .strict();
+export type FindManagersQuery = z.infer<typeof FindManagersQuerySchema>;
+
+/** A share of answers: `yes` of `total` answers that set the field. share = yes / total (null when total = 0). */
+export const ManagerShareSchema = z.object({
+  yes: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  share: Score01.nullable(),
+  /** Every answer counted in `total`. */
+  answerIds: z.array(Id),
+});
+export type ManagerShare = z.infer<typeof ManagerShareSchema>;
+
+export const ManagerRedFlagSchema = z.object({
+  kind: ManagerRedFlagKindSchema,
+  /** MANAGER_RED_FLAG_LABELS[kind]. */
+  label: z.string().min(1).max(80),
+  /** Answers reporting it. */
+  count: z.number().int().positive(),
+  /** The flags as the answers wrote them (deduped). */
+  texts: z.array(z.string().max(FIELD_CAPS.redFlags)).max(10),
+  answerIds: z.array(Id).min(1),
+});
+export type ManagerRedFlag = z.infer<typeof ManagerRedFlagSchema>;
+
+/**
+ * "Clients signed at 3.9K-7.4K followers." Built by code from managerships and answers. Only
+ * clients whose signing count has a source (their answer, or their contract evidence with this
+ * manager) count; the line is null (dropped, F9) when no client has one.
+ */
+export const ManagerReadinessSchema = z.object({
+  text: z.string().min(1).max(200),
+  minFollowers: z.number().int().nonnegative(),
+  maxFollowers: z.number().int().nonnegative(),
+  /** e.g. "3.9K-7.4K". */
+  label: z.string().min(1).max(40),
+  /** Answer and contract-evidence citations behind the numbers (>= 1). */
+  citations: z.array(CitationSourceSchema).min(1).max(8),
+});
+export type ManagerReadiness = z.infer<typeof ManagerReadinessSchema>;
+
+export const ManagerPathHopSchema = z.object({
+  id: Id,
+  name: Name,
+  role: z.enum(["you", "mutual", "client"]),
+  /** Tie from this hop to the next (null on the last hop). */
+  tie: TieTypeSchema.nullable(),
+  tieWeight: Score01.nullable(),
+});
+export type ManagerPathHop = z.infer<typeof ManagerPathHopSchema>;
+
+/** The person who gets the referral ask: a client of this manager who would sign again. */
+export const HappyClientSchema = z.object({
+  id: Id,
+  name: Name,
+  followers: z.number().int().nonnegative(),
+  /** Their again = "yes" answers about this manager. */
+  answerIds: z.array(Id).min(1),
+});
+export type HappyClient = z.infer<typeof HappyClientSchema>;
+
+export const ManagerReferralSchema = z.object({
+  /** Requester first, happy client last; 2..4 entries (max 3 hops). */
+  hops: z.array(ManagerPathHopSchema).min(2).max(4),
+  hopCount: z.number().int().min(1).max(3),
+  /** Product of tie weights, with the moderate-tie bonus (graph effectiveStrength), 0..1. */
+  strength: Score01,
+  /** The first person the ask goes through (the client when direct). */
+  firstHopId: Id,
+  /**
+   * Drafted referral intro. Null until the LLM step exists (see TODO in
+   * src/lib/server/managers.ts: draftReferralIntro in src/lib/llm/calls.ts).
+   */
+  intro: IntroSchema.nullable(),
+});
+export type ManagerReferral = z.infer<typeof ManagerReferralSchema>;
+
+export const ManagerPickSchema = z.object({
+  /** 1 = best. */
+  rank: z.number().int().positive(),
+  managerId: Id,
+  name: BrandName,
+  /** Graph score (0..1, sort key only; show the plain numbers below). */
+  score: Score01,
+  /** Creators like you this manager signed. */
+  clientCount: z.number().int().nonnegative(),
+  /** Client answers counted. */
+  answerCount: z.number().int().nonnegative(),
+  /** Mean commission midpoint in percent from answers ("15-20%" -> 17.5); null when no answer said. */
+  commissionPct: z.number().nonnegative().max(100).nullable(),
+  commissionAnswerIds: z.array(Id),
+  /** Would sign again: yes / answers that said. */
+  signAgain: ManagerShareSchema,
+  /** Paid deals came in through the manager: yes / answers that said. */
+  dealsCameIn: ManagerShareSchema,
+  redFlags: z.array(ManagerRedFlagSchema).max(4),
+  readiness: ManagerReadinessSchema.nullable(),
+  happyClient: HappyClientSchema.nullable(),
+  /** Warmest path to the happy client; null when no happy client is reachable in 3 hops. */
+  referral: ManagerReferralSchema.nullable(),
+});
+export type ManagerPick = z.infer<typeof ManagerPickSchema>;
+
+export const FindManagersResponseSchema = z.object({
+  requester: z.object({
+    id: Id,
+    name: Name,
+    niche: NicheSchema.nullable(),
+    followers: z.number().int().nonnegative(),
+  }),
+  /** Creators like you: same niche, 0.5x-2x followers. */
+  similarCount: z.number().int().nonnegative(),
+  /** Top 3 by score (fewer when fewer managers have clients like you). */
+  managers: z.array(ManagerPickSchema).max(3),
+  /** First manager by rank with a positive score and a referral path (the suggested ask); null if none. */
+  pickManagerId: Id.nullable(),
+});
+export type FindManagersResponse = z.infer<typeof FindManagersResponseSchema>;
 
 // ================================================================ POST /api/checks/[id]/offer (F12)
 

@@ -90,6 +90,33 @@ export function listManagershipsForCreator(db: Db, creatorId: string): Managersh
   return db.prepare("SELECT * FROM managerships WHERE creator_id = ? ORDER BY id").all(creatorId) as ManagershipRow[];
 }
 
+/** An answer about a manager, with who gave it (the route's insider) and which manager (the check's target). */
+export type ManagerClientAnswerRow = AnswerRow & { creator_id: string; manager_id: string };
+
+/** Every answer given on a route of a check whose target is a manager (brands.kind = 'manager'), by answer id. */
+export function listManagerClientAnswers(db: Db): ManagerClientAnswerRow[] {
+  return db
+    .prepare(
+      `SELECT a.*, r.insider_id AS creator_id, c.brand_id AS manager_id
+       FROM answers a
+       JOIN routes r ON r.id = a.route_id
+       JOIN checks c ON c.id = r.check_id
+       JOIN brands b ON b.id = c.brand_id
+       WHERE b.kind = 'manager'
+       ORDER BY a.id`,
+    )
+    .all() as ManagerClientAnswerRow[];
+}
+
+/** Contract evidence ids for one creator and one manager (the signed agreement), by id. */
+export function listContractEvidenceIds(db: Db, creatorId: string, managerId: string): string[] {
+  return (
+    db
+      .prepare("SELECT id FROM evidence WHERE creator_id = ? AND brand_id = ? AND type = 'contract' ORDER BY id")
+      .all(creatorId, managerId) as { id: string }[]
+  ).map((r) => r.id);
+}
+
 /**
  * Every brand ID that counts as "the target" for a brand: the brand itself, its parent
  * (if it is an agency), and every agency whose parent is the brand. Lumen -> [Lumen, Glow].
