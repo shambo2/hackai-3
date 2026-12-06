@@ -670,7 +670,7 @@
   background-color: var(--primary-fill);
   background-image: var(--primary-sheen);
   color: var(--primary-ink);
-  box-shadow: var(--primary-edge-extra, 0 0 #0000), var(--primary-edge);
+  box-shadow: var(--primary-edge-extra, inset 0 0 #0000), var(--primary-edge);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   @media (hover: hover) {
@@ -678,7 +678,7 @@
       background-color: var(--primary-fill-hover);
       background-image: linear-gradient(var(--primary-hover-wash), var(--primary-hover-wash)), var(--primary-sheen);
       color: var(--primary-ink-hover);
-      box-shadow: var(--primary-edge-extra-hover, 0 0 #0000), var(--primary-edge-hover);
+      box-shadow: var(--primary-edge-extra-hover, inset 0 0 #0000), var(--primary-edge-hover);
     }
   }
   @media (prefers-reduced-transparency: reduce) {

@@ -4,7 +4,10 @@
  *   (light ink #b83c0a, dark ink #ffa86b); reduced transparency swaps to the solid fill.
  * - /a answers: options sit in one grouped card (rounded, clipped), every row >= 56px tall,
  *   an inset hairline above every row but the first.
- * - Success state: the badge pops once (finite animation, no loop); reduced motion: no animation.
+ * - Success state: the badge pops once (finite animation, no loop) right after the tap, not when the
+ *   done link reopens; reduced motion: no animation.
+ * - Primary has no backdrop blur of its own (the tray under it blurs).
+ * - A long unbroken option label (email-like) wraps inside the grouped card at 375px, light and dark.
  * - No horizontal scroll, no console errors.
  * Each test starts and ends with a demo reset.
  */
@@ -107,7 +110,8 @@ test("phone design: /f light (glass primary, pop once) and /a dark (grouped list
     const look = await buttonLook(forward);
     expect(look.color, "/f primary ink (light)").toBe(LIGHT_INK);
     expect(alphaOf(look.bg)).toBeLessThanOrEqual(0.6);
-    expect(look.backdrop, "/f primary blurs what is under it").toContain("blur");
+    // No blur of its own: the glass tray under it already blurs (one blur layer, less paint).
+    expect(look.backdrop, "/f primary has no second blur layer").not.toContain("blur");
     const box = await forward.boundingBox();
     expect(box!.height, "/f primary is a 56px tap target").toBeGreaterThanOrEqual(56);
   }
@@ -130,6 +134,10 @@ test("phone design: /f light (glass primary, pop once) and /a dark (grouped list
   const iters = await aBadge.evaluate((el) => el.getAnimations().map((x) => x.effect?.getComputedTiming().iterations ?? 1));
   for (const n of iters) expect(n, "success badge must not loop").not.toBe(Infinity);
   await noHorizontalScroll(a);
+  // Reopening the done link shows the same success, still: the pop is only for the tap.
+  await a.reload();
+  await expect(a.getByText(/^Sent to .+\. Thanks!$/)).toBeVisible({ timeout: 20_000 });
+  await expect(badge(a)).not.toHaveClass(/motion-pop/);
 
   // ---------------------------------------------------------------- Judge B, dark + reduced motion: /a
   const judgeB = await browser.newContext({ ...PHONE, colorScheme: "dark", reducedMotion: "reduce" });
@@ -204,5 +212,54 @@ test("phone design: /f light (glass primary, pop once) and /a dark (grouped list
   expect(errors, errors.join("\n")).toEqual([]);
   await judgeA.close();
   await judgeB.close();
+  await presenter.close();
+});
+
+test("/a at 375: a long unbroken option label wraps inside the card (light and dark)", async ({ browser }) => {
+  const errors: string[] = [];
+  const presenter = await startCheck(browser, errors);
+  const LONG = "partnerships.longteamname@brightline-example.test";
+
+  const join = await browser.newContext({ ...PHONE, colorScheme: "light" });
+  watchErrors(join, "judge", errors);
+  const j = await join.newPage();
+  await j.goto("/join?slot=b");
+  await j.getByRole("button", { name: "I'm in" }).click();
+  await j.waitForURL(/\/a\/[A-Za-z0-9_-]{22,64}$/);
+  const aUrl = new URL(j.url()).pathname;
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    const ctx = await browser.newContext({ ...PHONE, colorScheme });
+    watchErrors(ctx, `long-${colorScheme}`, errors);
+    // Same page data, with one email-like option added to the first question (display only; not sent).
+    await ctx.route("**/api/a/*", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const res = await route.fetch();
+      const body = await res.json();
+      if (Array.isArray(body.questions) && body.questions[0]) body.questions[0].options = [...body.questions[0].options, LONG];
+      await route.fulfill({ response: res, json: body });
+    });
+    const p = await ctx.newPage();
+    await p.goto(aUrl);
+    const row = p.locator("label").filter({ hasText: LONG }).first();
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    await row.click();
+    const vw = p.viewportSize()!.width;
+    const card = p.locator("fieldset").first().locator("div.plate-strong").first();
+    const cardBox = (await card.boundingBox())!;
+    expect(cardBox.x + cardBox.width, `${colorScheme}: grouped card stays inside 375px`).toBeLessThanOrEqual(vw);
+    const radio = row.locator(":scope > span[aria-hidden]");
+    const radioBox = (await radio.boundingBox())!;
+    expect(radioBox.x + radioBox.width, `${colorScheme}: the radio is not clipped`).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+    expect((await row.boundingBox())!.height, `${colorScheme}: the long label wraps to more lines`).toBeGreaterThan(56);
+    // Picked check: filled in the primary ink (light #b83c0a, dark #ffa86b), not the light accent.
+    await expect.poll(() => radio.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(colorScheme === "light" ? LIGHT_INK : DARK_INK);
+    await noHorizontalScroll(p);
+    if (process.env.E2E_SHOTS) await p.screenshot({ path: `${process.env.E2E_SHOTS}/a-375-long-option-${colorScheme}.png`, fullPage: false });
+    await ctx.close();
+  }
+
+  expect(errors, errors.join("\n")).toEqual([]);
+  await join.close();
   await presenter.close();
 });
