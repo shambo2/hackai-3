@@ -52,15 +52,15 @@
   --shadow-3: 0 16px 40px -8px rgb(21 23 28 / 0.18), 0 4px 10px rgb(21 23 28 / 0.06);
   --edge-highlight: inset 0 0 0 1px transparent;
 
-  /* Primary button: strong ember glass (Apple's "prominent" glass button). A deep ember fill, white text,
-     a lit top sheen, a 1px darker ember hairline and a warm lift. Solid fallback for reduced transparency. */
-  --primary-fill: rgb(184 79 18 / 0.96);
-  --primary-fill-hover: rgb(184 79 18 / 1);
-  --primary-solid: #b84f12;
-  --primary-ink: #ffffff;
-  --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 55%);
-  --primary-edge: inset 0 0 0 1px rgb(130 50 6 / 0.9), inset 0 1px 0 0 rgb(255 255 255 / 0.35), 0 1px 2px rgb(120 45 8 / 0.18), 0 8px 18px -8px rgb(194 88 26 / 0.55);
-  --primary-edge-hover: inset 0 0 0 1px rgb(110 40 4 / 1), inset 0 1px 0 0 rgb(255 255 255 / 0.4), 0 1px 2px rgb(120 45 8 / 0.2), 0 12px 24px -8px rgb(194 88 26 / 0.65);
+  /* Primary button: clear glass with a strong orange outline and orange text. A light white wash that
+     blurs what is under it, a lit top sheen, a 1.5px orange edge and a warm lift. Solid white fallback. */
+  --primary-fill: rgb(255 255 255 / 0.4);
+  --primary-fill-hover: rgb(255 255 255 / 0.6);
+  --primary-solid: #ffffff;
+  --primary-ink: #b83c0a;
+  --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 55%);
+  --primary-edge: inset 0 0 0 1.5px #b83c0a, inset 0 1px 0 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(120 45 8 / 0.08), 0 8px 18px -10px rgb(194 65 12 / 0.35);
+  --primary-edge-hover: inset 0 0 0 2px #a8380a, inset 0 1px 0 0 rgb(255 255 255 / 0.85), 0 1px 2px rgb(120 45 8 / 0.1), 0 10px 22px -10px rgb(194 65 12 / 0.45);
 
   /* Materials (see "Materials" below). Light: white glass over a pale field with three soft lights. */
   --field-1: rgb(255 140 70 / 0.22);
@@ -156,15 +156,15 @@
   --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
   --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
 
-  /* Primary button: strong ember glass. A deep ember fill, white text, a 1px light-ember hairline
-     and a lit top edge. Inset only, no outer glow. */
-  --primary-fill: rgb(184 79 18 / 0.96);
-  --primary-fill-hover: rgb(184 79 18 / 1);
-  --primary-solid: #b84f12;
-  --primary-ink: #ffffff;
+  /* Primary button: clear glass, bright orange text and a 1.5px bright orange edge, a lit top edge.
+     Inset only, no outer glow. */
+  --primary-fill: rgb(14 16 20 / 0.35);
+  --primary-fill-hover: rgb(14 16 20 / 0.5);
+  --primary-solid: #1c1f26;
+  --primary-ink: #ffa86b;
   --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 55%);
-  --primary-edge: inset 0 0 0 1px rgb(255 154 85 / 0.75), inset 0 1px 0 0 rgb(255 255 255 / 0.3);
-  --primary-edge-hover: inset 0 0 0 1px rgb(255 176 120 / 0.9), inset 0 1px 0 0 rgb(255 255 255 / 0.36);
+  --primary-edge: inset 0 0 0 1.5px #ffa86b, inset 0 1px 0 0 rgb(255 255 255 / 0.18);
+  --primary-edge-hover: inset 0 0 0 2px #ffb27f, inset 0 1px 0 0 rgb(255 255 255 / 0.24);
 
   /* Materials: smoked glass over a night field with three soft lights (ember, violet, blue). */
   --field-1: rgb(255 122 48 / 0.25);
@@ -223,14 +223,14 @@
     --shadow-2: 0 8px 24px -6px rgb(0 0 0 / 0.55);
     --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.7);
     --edge-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
-    /* Primary button: strong ember glass (see the dark block above). */
-    --primary-fill: rgb(184 79 18 / 0.96);
-    --primary-fill-hover: rgb(184 79 18 / 1);
-    --primary-solid: #b84f12;
-    --primary-ink: #ffffff;
+    /* Primary button: clear glass, orange edge and text (see the dark block above). */
+    --primary-fill: rgb(14 16 20 / 0.35);
+    --primary-fill-hover: rgb(14 16 20 / 0.5);
+    --primary-solid: #1c1f26;
+    --primary-ink: #ffa86b;
     --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 55%);
-    --primary-edge: inset 0 0 0 1px rgb(255 154 85 / 0.75), inset 0 1px 0 0 rgb(255 255 255 / 0.3);
-    --primary-edge-hover: inset 0 0 0 1px rgb(255 176 120 / 0.9), inset 0 1px 0 0 rgb(255 255 255 / 0.36);
+    --primary-edge: inset 0 0 0 1.5px #ffa86b, inset 0 1px 0 0 rgb(255 255 255 / 0.18);
+    --primary-edge-hover: inset 0 0 0 2px #ffb27f, inset 0 1px 0 0 rgb(255 255 255 / 0.24);
 
     /* Materials: smoked glass over a night field with three soft lights (ember, violet, blue). */
     --field-1: rgb(255 122 48 / 0.25);
@@ -653,8 +653,8 @@
   }
 }
 
-/* The primary action (Find insiders, Share brief, Forward, Send): strong ember glass in every theme.
-   A deep ember fill with a top sheen, a 1px ember hairline, a lit top edge, white text.
+/* The primary action (Find insiders, Share brief, Forward, Send): clear glass in every theme.
+   A light wash with a top sheen, a 1.5px strong orange edge, a lit top edge, strong orange text.
    It blurs what is under it (the phone tray, the field). Hover deepens the wash and the hairline;
    press squashes on the spring (liquid). Reduced transparency: the same look as a solid fill. */
 @utility btn-primary {
