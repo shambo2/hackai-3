@@ -349,6 +349,28 @@ describe("design tokens", () => {
       expect(btn).toContain("var(--primary-solid)");
       expect(btn).toContain("backdrop-filter: none");
       expect(btn).toContain("prefers-contrast: more");
+      // No blur of its own: it always sits on glass that already blurs (perf on the live board).
+      expect(btn).not.toMatch(/backdrop-filter:\s*blur/);
+      // Hover only on pointer devices (never sticks after a tap); more-contrast hover keeps the plain 2px edge.
+      expect(btn.match(/@media \(hover: hover\)/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+      expect(btn).not.toMatch(/^\s{2}&:hover/m);
+      const more = btn.slice(btn.indexOf("@media (prefers-contrast: more)"));
+      expect(more).toContain("box-shadow: inset 0 0 0 2px var(--primary-ink-hover)");
+      // The board's Share brief: a 2px edge through the extra-ring variables btn-primary reads.
+      expect(btn).toContain("@utility btn-primary-strong");
+      expect(btn).toContain("--primary-edge-extra: inset 0 0 0 2px var(--primary-ink)");
+      // Hover stays AA: brighter (dark) or deeper (light) ink over the hover fill plus the ember wash.
+      for (const [p, list] of [
+        [lp, lightUnders],
+        [bp, unders],
+      ] as const) {
+        expect(css).toContain(`--primary-ink-hover: ${p.inkHover}`);
+        expect(css).toContain(`--primary-hover-wash: rgb(${p.hoverWash.rgb} / ${p.hoverWash.alpha})`);
+        for (const under of list) {
+          const bg = over(p.hoverWash.hex, p.hoverWash.alpha, over(p.fill.hex, p.hoverAlpha, under));
+          expect(contrast(p.inkHover, bg), `primary hover on ${bg}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
     });
 
     it("plates: light ones carry a top-lit sheen; dark ones none, so board text keeps 7:1", () => {

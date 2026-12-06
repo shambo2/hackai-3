@@ -27,13 +27,14 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
   const [locked, setLocked] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
-  // On a 1280x720 projector the form opens near the bottom of the column: bring it into view and focus it.
+  // The form opens near the bottom of the column: bring it into view and focus it. In one step, not a
+  // smooth scroll: a quick second click (Use the sample offer, Check this offer) must land on a form
+  // that has stopped moving. "nearest" does nothing when the form is already in view.
   useEffect(() => {
     if (!open) return;
     const form = formRef.current;
     if (!form) return;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    form.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    form.scrollIntoView({ block: "nearest", behavior: "auto" });
     form.querySelector("textarea")?.focus({ preventScroll: true });
   }, [open]);
 

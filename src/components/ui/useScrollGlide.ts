@@ -21,6 +21,10 @@ const MIN_MOVE = 2;
  * Applies only while the column is a scroller (overflow-y auto/scroll; the board at lg+). It always
  * ends at the top: the board's rule is that the newest news is in view. Anchors: the column's
  * direct children and every element marked data-glide-anchor (feed items).
+ *
+ * One exception: while someone is typing in a field inside the column (the offer box), the jump is
+ * absorbed but the glide back waits until focus leaves the column (or the next jump). A field and
+ * its buttons must never slide out from under the presenter's pointer between two clicks.
  */
 export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
   const last = useRef<WeakMap<Element, number> | null>(null);
@@ -75,17 +79,32 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
     box.scrollTop += delta;
 
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    cancelAnimationFrame(frame.current);
+    const glide = () => {
+      stopGlide.current?.();
+      stopGlide.current = startGlide(box, Boolean(reduce), () => {
+        spacer.current?.remove();
+        spacer.current = null;
+      });
+    };
+    const field = typingField(box, document.activeElement);
+    if (field) {
+      // Focus moving to a button in the same column (Check this offer) must not start a scroll
+      // between that button's press and its click: the glide then waits for the next jump.
+      const onOut = (e: FocusEvent) => {
+        stopGlide.current = null;
+        const next = e.relatedTarget;
+        if (next instanceof Node && box.contains(next)) return;
+        glide();
+      };
+      field.addEventListener("focusout", onOut, { once: true });
+      stopGlide.current = () => field.removeEventListener("focusout", onOut);
+      return;
+    }
     // Two frames: the first paint must show the absorbed (unmoved) state, or an instant scroll back
     // under reduced motion would land before that paint and the jump would count after all.
-    cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
-      frame.current = requestAnimationFrame(() => {
-        stopGlide.current?.();
-        stopGlide.current = startGlide(box, Boolean(reduce), () => {
-          spacer.current?.remove();
-          spacer.current = null;
-        });
-      });
+      frame.current = requestAnimationFrame(glide);
     });
   });
 
@@ -100,6 +119,22 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
     },
     [],
   );
+}
+
+/** Text inputs that take typing (not buttons, radios, checkboxes, ranges or colour pickers). */
+const NON_TEXT_INPUTS = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image", "hidden"]);
+
+/**
+ * The focused element when it is an enabled, visible text field inside `box` (someone is typing
+ * there), else null. Exported for tests; takes the focused element so it runs without a DOM.
+ */
+export function typingField(box: { contains(node: Node | null): boolean }, active: Element | null): HTMLElement | null {
+  if (!active || !box.contains(active)) return null;
+  const el = active as HTMLElement & { disabled?: boolean; type?: string };
+  const tag = el.tagName;
+  const isText = tag === "TEXTAREA" || (tag === "INPUT" && !NON_TEXT_INPUTS.has((el.type ?? "text").toLowerCase())) || el.isContentEditable === true;
+  if (!isText || el.disabled || el.offsetParent === null) return null;
+  return el;
 }
 
 /** Longest a smooth glide may take before the spacer goes anyway (ms). Longer where scrollend

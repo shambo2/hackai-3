@@ -58,6 +58,8 @@
   --primary-fill-hover: rgb(255 255 255 / 0.6);
   --primary-solid: #ffffff;
   --primary-ink: #b83c0a;
+  --primary-ink-hover: #a8380a;
+  --primary-hover-wash: rgb(184 60 10 / 0.05);
   --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 55%);
   --primary-edge: inset 0 0 0 1.5px #b83c0a, inset 0 1px 0 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(120 45 8 / 0.08), 0 8px 18px -10px rgb(194 65 12 / 0.35);
   --primary-edge-hover: inset 0 0 0 2px #a8380a, inset 0 1px 0 0 rgb(255 255 255 / 0.85), 0 1px 2px rgb(120 45 8 / 0.1), 0 10px 22px -10px rgb(194 65 12 / 0.45);
@@ -162,6 +164,8 @@
   --primary-fill-hover: rgb(14 16 20 / 0.5);
   --primary-solid: #1c1f26;
   --primary-ink: #ffa86b;
+  --primary-ink-hover: #ffc29a;
+  --primary-hover-wash: rgb(255 168 107 / 0.08);
   --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 55%);
   --primary-edge: inset 0 0 0 1.5px #ffa86b, inset 0 1px 0 0 rgb(255 255 255 / 0.18);
   --primary-edge-hover: inset 0 0 0 2px #ffb27f, inset 0 1px 0 0 rgb(255 255 255 / 0.24);
@@ -228,6 +232,8 @@
     --primary-fill-hover: rgb(14 16 20 / 0.5);
     --primary-solid: #1c1f26;
     --primary-ink: #ffa86b;
+    --primary-ink-hover: #ffc29a;
+    --primary-hover-wash: rgb(255 168 107 / 0.08);
     --primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 55%);
     --primary-edge: inset 0 0 0 1.5px #ffa86b, inset 0 1px 0 0 rgb(255 255 255 / 0.18);
     --primary-edge-hover: inset 0 0 0 2px #ffb27f, inset 0 1px 0 0 rgb(255 255 255 / 0.24);
@@ -655,33 +661,52 @@
 
 /* The primary action (Find insiders, Share brief, Forward, Send): clear glass in every theme.
    A light wash with a top sheen, a 1.5px strong orange edge, a lit top edge, strong orange text.
-   It blurs what is under it (the phone tray, the field). Hover deepens the wash and the hairline;
-   press squashes on the spring (liquid). Reduced transparency: the same look as a solid fill. */
+   No backdrop blur of its own: it always sits on a glass surface that already blurs (the phone
+   tray, the board's header capsule, the home form), and a second blur layer on every primary cost
+   paint time on the live board for no visible gain. Hover (pointer devices only, so it never sticks
+   after a tap) brightens the text, adds a faint ember wash and thickens the edge; press squashes on
+   the spring (liquid). Reduced transparency: the same look as a solid fill. */
 @utility btn-primary {
   background-color: var(--primary-fill);
   background-image: var(--primary-sheen);
   color: var(--primary-ink);
-  box-shadow: var(--primary-edge);
-  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    -webkit-backdrop-filter: blur(12px) saturate(170%);
-    backdrop-filter: blur(12px) saturate(170%);
-  }
-  &:hover:not(:disabled) {
-    background-color: var(--primary-fill-hover);
-    box-shadow: var(--primary-edge-hover);
+  box-shadow: var(--primary-edge-extra, 0 0 #0000), var(--primary-edge);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: var(--primary-fill-hover);
+      background-image: linear-gradient(var(--primary-hover-wash), var(--primary-hover-wash)), var(--primary-sheen);
+      color: var(--primary-ink-hover);
+      box-shadow: var(--primary-edge-extra-hover, 0 0 #0000), var(--primary-edge-hover);
+    }
   }
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--primary-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    &:hover:not(:disabled) {
-      background-color: color-mix(in oklab, var(--primary-solid), var(--primary-ink) 8%);
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background-color: color-mix(in oklab, var(--primary-solid), var(--primary-ink) 8%);
+      }
     }
   }
   @media (prefers-contrast: more) {
     background-image: none;
     box-shadow: inset 0 0 0 2px var(--primary-ink);
+    /* Hover keeps the plain 2px edge: no sheen, no outer lift. */
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background-image: none;
+        box-shadow: inset 0 0 0 2px var(--primary-ink-hover);
+      }
+    }
   }
+}
+
+/* The board's one primary action (Share brief): a 2px edge (2.5px on hover). Sets the extra ring
+   btn-primary reads, so no rule-order fight between the two utilities. */
+@utility btn-primary-strong {
+  --primary-edge-extra: inset 0 0 0 2px var(--primary-ink);
+  --primary-edge-extra-hover: inset 0 0 0 2.5px var(--primary-ink-hover);
 }
 
 /* Liquid press: controls squash on a spring and catch light (scale + a brief highlight). */

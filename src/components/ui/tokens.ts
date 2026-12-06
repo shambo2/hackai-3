@@ -98,7 +98,16 @@ export const materials = {
     glass: { rgb: "14 16 22", hex: "#0e1016", alpha: 0.68 },
     glassSolid: "#14161d",
     /** Primary button: clear glass (fill alpha, hover alpha), its orange text and edge, and the reduced-transparency fill. */
-    primary: { fill: { rgb: "14 16 20", hex: "#0e1014", alpha: 0.35 }, hoverAlpha: 0.5, ink: "#ffa86b", solid: "#1c1f26", sheenAlpha: 0.06 },
+    /** Hover (pointer devices): brighter ink and an ember wash over the fill. */
+    primary: {
+      fill: { rgb: "14 16 20", hex: "#0e1014", alpha: 0.35 },
+      hoverAlpha: 0.5,
+      ink: "#ffa86b",
+      inkHover: "#ffc29a",
+      hoverWash: { rgb: "255 168 107", hex: "#ffa86b", alpha: 0.08 },
+      solid: "#1c1f26",
+      sheenAlpha: 0.06,
+    },
     /** Dark plates get no sheen fill (text on plates holds 7:1 with no headroom); light comes from the 1px top edge. */
     plateSheenAlpha: 0,
     /** White sheen at the glass's top-left corner (its brightest point). */
@@ -119,7 +128,14 @@ export const materials = {
     glass: { rgb: "255 255 255", hex: "#ffffff", alpha: 0.78 },
     glassSolid: "#fbfbfc",
     /** Primary button: clear glass with orange text and edge; solid fill for reduced transparency. */
-    primary: { fill: { rgb: "255 255 255", hex: "#ffffff", alpha: 0.4 }, hoverAlpha: 0.6, ink: "#b83c0a", solid: "#ffffff" },
+    primary: {
+      fill: { rgb: "255 255 255", hex: "#ffffff", alpha: 0.4 },
+      hoverAlpha: 0.6,
+      ink: "#b83c0a",
+      inkHover: "#a8380a",
+      hoverWash: { rgb: "184 60 10", hex: "#b83c0a", alpha: 0.05 },
+      solid: "#ffffff",
+    },
     /** Plate (answer rows, options) on the field: white at this alpha. */
     plateAlpha: 0.62,
     fieldWarm: { rgb: "196 178 150", hex: "#c4b296", alpha: 0.16 },
