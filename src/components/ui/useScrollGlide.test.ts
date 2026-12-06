@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GLIDE_SETTLE_MS, startGlide } from "./useScrollGlide";
+import { GLIDE_SETTLE_MS, jumpDelta, startGlide } from "./useScrollGlide";
 
 /** Just enough of an HTMLElement for startGlide: events, scrollTop, scrollTo. */
 class FakeBox extends EventTarget {
@@ -83,5 +83,29 @@ describe("startGlide (spacer cleanup)", () => {
     expect(finish).not.toHaveBeenCalled();
     expect(box.listeners).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("jumpDelta (which moves count as a jump)", () => {
+  it("a new item at the top pushes the first anchor down: that is the jump", () => {
+    expect(jumpDelta([{ before: 0, now: 120 }, { before: 300, now: 420 }], 0)).toBe(120);
+  });
+
+  it("growth below the visible top is not a jump (the offer form opening moves only the section under it)", () => {
+    // Brief card at the top stays; Answers below it moves down 230px.
+    expect(jumpDelta([{ before: 0, now: 0 }, { before: 900, now: 1130 }], 0)).toBe(0);
+    // Same while the viewer is scrolled down 192px: Answers starts below the visible top.
+    expect(jumpDelta([{ before: 0, now: 0 }, { before: 900, now: 1130 }], 192)).toBe(0);
+  });
+
+  it("scrolled down: an anchor above the visible top that moved still counts", () => {
+    expect(jumpDelta([{ before: 0, now: 150 }, { before: 400, now: 550 }], 300)).toBe(150);
+    // An anchor exactly at the visible top counts too.
+    expect(jumpDelta([{ before: 300, now: 360 }], 300)).toBe(60);
+  });
+
+  it("skips new anchors and moves under 2px", () => {
+    expect(jumpDelta([{ before: undefined, now: 0 }, { before: 0, now: 1 }], 0)).toBe(0);
+    expect(jumpDelta([], 0)).toBe(0);
   });
 });

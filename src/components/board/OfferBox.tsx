@@ -38,6 +38,13 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
     form.querySelector("textarea")?.focus({ preventScroll: true });
   }, [open]);
 
+  // A failed check: the board briefly swapped to the "checking" layout and back, which can leave the
+  // column at the top. Bring the form and its error back into view in one step.
+  useEffect(() => {
+    if (!open || (!error && !locked)) return;
+    formRef.current?.scrollIntoView({ block: "nearest", behavior: "auto" });
+  }, [open, error, locked]);
+
   /** Ctrl+Enter (Cmd+Enter on a Mac) checks the offer: paste, then one key. */
   function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !busy) {

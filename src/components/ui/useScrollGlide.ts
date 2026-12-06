@@ -18,6 +18,9 @@ const MIN_MOVE = 2;
  * end gives the column room to absorb the move when it barely overflows; it goes once the glide ends,
  * the user scrolls or taps in the column, a settle timeout passes, or the column unmounts.
  *
+ * Only content at or above the visible top counts as a jump (see jumpDelta): growth further down
+ * (the offer form opening) leaves the scroll alone.
+ *
  * Applies only while the column is a scroller (overflow-y auto/scroll; the board at lg+). It always
  * ends at the top: the board's rule is that the newest news is in view. Anchors: the column's
  * direct children and every element marked data-glide-anchor (feed items).
@@ -44,17 +47,11 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
     const overflow = getComputedStyle(box).overflowY;
     if (overflow !== "auto" && overflow !== "scroll") return;
 
-    // How far the content jumped: the first anchor (from the top) that existed before and moved.
-    let delta = 0;
-    for (const el of anchors) {
-      const before = prev.get(el);
-      const now = tops.get(el);
-      if (before === undefined || now === undefined) continue;
-      if (Math.abs(now - before) >= MIN_MOVE) {
-        delta = now - before;
-        break;
-      }
-    }
+    // How far the content jumped: the first anchor at or above the visible top that existed before and moved.
+    const delta = jumpDelta(
+      anchors.map((el) => ({ before: prev.get(el), now: tops.get(el) })),
+      box.scrollTop,
+    );
     if (delta < MIN_MOVE) return;
     // A glide still running must not drop the spacer this new jump is about to lean on.
     stopGlide.current?.();
@@ -100,6 +97,23 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
     },
     [],
   );
+}
+
+/**
+ * The jump to absorb, from anchors in document order (content coordinates, before and now). Only
+ * anchors whose previous top was at or above the column's visible top (`scrollTop`) count: content
+ * landing or growing there pushes what the viewer sees. Growth at or below the visible top (a form
+ * opening inside the brief, which moves the Answers section under it) is never a jump: nothing is
+ * absorbed and no glide runs, so the form stays where the viewer is looking. Returns 0 for no jump.
+ * Exported for tests.
+ */
+export function jumpDelta(anchors: ReadonlyArray<{ before: number | undefined; now: number | undefined }>, scrollTop: number): number {
+  for (const { before, now } of anchors) {
+    if (before === undefined || now === undefined) continue;
+    if (before > scrollTop + 1) continue;
+    if (Math.abs(now - before) >= MIN_MOVE) return now - before;
+  }
+  return 0;
 }
 
 /** Longest a smooth glide may take before the spacer goes anyway (ms). Longer where scrollend
