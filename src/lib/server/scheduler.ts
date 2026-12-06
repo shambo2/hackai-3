@@ -5,10 +5,13 @@
 //      stalled routes whose route.stalled is at least the gap old -> reroute (restart-safe);
 //   2. running checks past t0 + DEMO_LATE_ANSWER_AFTER_MS with an open late-answer route -> late answer;
 //   3. running checks whose brief is due (briefDueAt) -> buildBrief (async, tracked).
+// Manager checks never stall, reroute or get the scripted late answer (their one route waits
+// for the client); step 3 still builds their brief once that route closes.
 import type { Db } from "@/lib/db/open";
 import { listChecksByStatus, listDueRoutes, listStalledRoutesAwaitingReroute } from "@/lib/db/queries";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import { isOpen } from "@/lib/graph";
+import { isManagerCheck } from "./checks";
 import { briefDueAt, buildBrief, isBriefInFlight } from "./brief";
 import { addMs, demoMs } from "./env";
 import { fireLateAnswer, rerouteAfterStall, routeToInsider, stallRoute } from "./route-flow";
@@ -25,6 +28,7 @@ export function schedulerTick(db: Db, now: Date = new Date()): void {
   const nowIso = now.toISOString();
 
   for (const r of listDueRoutes(db, nowIso)) {
+    if (isManagerCheck(db, r.check_id)) continue; // e.g. a deadline written before manager checks had none
     try {
       stallRoute(db, r.id, now);
     } catch (err) {
@@ -35,7 +39,7 @@ export function schedulerTick(db: Db, now: Date = new Date()): void {
   const gapMs = demoMs("rerouteGap");
   if (gapMs > 0) {
     for (const r of listStalledRoutesAwaitingReroute(db, addMs(nowIso, -gapMs))) {
-      if (r.check_id === SEED_IDS.backgroundCheck) continue;
+      if (r.check_id === SEED_IDS.backgroundCheck || isManagerCheck(db, r.check_id)) continue;
       try {
         rerouteAfterStall(db, r.id, now);
       } catch (err) {
@@ -47,7 +51,7 @@ export function schedulerTick(db: Db, now: Date = new Date()): void {
   const lateMs = demoMs("lateAnswerAfter");
   for (const check of listChecksByStatus(db, "running")) {
     if (check.id === SEED_IDS.backgroundCheck) continue;
-    if (lateMs > 0 && addMs(check.created_at, lateMs) <= nowIso) {
+    if (lateMs > 0 && addMs(check.created_at, lateMs) <= nowIso && !isManagerCheck(db, check.id)) {
       const late = routeToInsider(db, check.id, SEED_IDS.insiderLate);
       if (late && isOpen(late.status)) {
         try {

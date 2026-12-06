@@ -7,7 +7,7 @@
 import { findPaths, insiderScores, rankRoutes, type RankedRoute, type RankResult } from "@/lib/graph";
 import { loadAllEvidenceInputs, loadTargetBrandIds, loadTieInputs } from "@/lib/db/graph-input";
 import type { Db } from "@/lib/db/open";
-import { insertCheck, insertRoute } from "@/lib/db/queries";
+import { getBrand, getCheck, insertCheck, insertRoute } from "@/lib/db/queries";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import type { CheckRow, RouteRow } from "@/lib/db/types";
 import { addMs, demoMs } from "./env";
@@ -58,8 +58,24 @@ export function stallTargetIndex(db: Db, selected: readonly RankedRoute[]): numb
   return selected.findIndex((r) => !isJudgePath(db, r.path.nodes, judges) && r.insiderId !== SEED_IDS.insiderLate);
 }
 
-/** Initial deadline for each selected route (DEMO_TIMING; see src/lib/api/contracts.ts). */
-export function initialDeadlines(db: Db, selected: readonly RankedRoute[], t0: string): (string | null)[] {
+/** The target is a manager (managers feature), not a brand. */
+export function isManagerBrandId(db: Db, brandId: string): boolean {
+  return getBrand(db, brandId)?.kind === "manager";
+}
+
+/** A manager check: no demo stall, no reroute, no scripted answers; the brief follows its routes. */
+export function isManagerCheck(db: Db, checkId: string): boolean {
+  const check = getCheck(db, checkId);
+  return check ? isManagerBrandId(db, check.brand_id) : false;
+}
+
+/**
+ * Initial deadline for each selected route (DEMO_TIMING; see src/lib/api/contracts.ts).
+ * Manager checks (`opts.manager`) get none: their one route waits for the client's answer,
+ * since a stall would leave the check with no other path and no brief.
+ */
+export function initialDeadlines(db: Db, selected: readonly RankedRoute[], t0: string, opts: { manager?: boolean } = {}): (string | null)[] {
+  if (opts.manager) return selected.map(() => null);
   const judges = judgeIds(db);
   const stallIdx = stallTargetIndex(db, selected);
   const stallMs = demoMs("stallAfter");
@@ -92,7 +108,7 @@ export function createCheckWithRoutes(db: Db, input: CreateCheckInput): CreateCh
   const now = input.now ?? new Date();
   const t0 = now.toISOString();
   const ranking = rankForTarget(db, input.requesterId, input.brandId, now);
-  const deadlines = initialDeadlines(db, ranking.selected, t0);
+  const deadlines = initialDeadlines(db, ranking.selected, t0, { manager: isManagerBrandId(db, input.brandId) });
   return db.transaction(() => {
     const check = insertCheck(db, {
       id: input.id,

@@ -20,7 +20,7 @@ import {
 import { SEED_IDS } from "@/lib/db/seed-data";
 import type { AnswerRow, RouteRow } from "@/lib/db/types";
 import { DEMO_IDS } from "@/lib/llm/demo-ids";
-import { isJudgePath, mutualIdOf, parsePath, rankForTarget } from "./checks";
+import { isJudgePath, isManagerCheck, mutualIdOf, parsePath, rankForTarget } from "./checks";
 import { emit } from "./emit";
 import { addMs, demoMs } from "./env";
 import { ApiFailure, conflict, notFound } from "./errors";
@@ -69,6 +69,7 @@ export function rerouteAfterStall(db: Db, stalledId: string, now: Date = new Dat
   const stalled = getRoute(db, stalledId);
   const check = stalled && getCheck(db, stalled.check_id);
   if (!stalled || !check || stalled.status !== "stalled") return null;
+  if (isManagerCheck(db, check.id)) return null; // manager checks never reroute
 
   const created = new Date(check.created_at);
   const ranking = rankForTarget(db, check.requester_id, check.brand_id, created);
@@ -145,6 +146,8 @@ export function stopPendingReroutes(): void {
  * rerouteAfterStall is compare-and-set, so the two never double-reroute.
  */
 export function rerouteAfterGap(db: Db, stalledId: string, now: Date): { nextRouteId: string | null; rerouteAt: string | null } {
+  const stalled = getRoute(db, stalledId);
+  if (stalled && isManagerCheck(db, stalled.check_id)) return { nextRouteId: null, rerouteAt: null }; // no reroute for managers
   const gap = demoMs("rerouteGap");
   if (gap <= 0) return { nextRouteId: rerouteAfterStall(db, stalledId, now), rerouteAt: null };
   const t = setTimeout(() => {
@@ -260,6 +263,7 @@ export function routeToInsider(db: Db, checkId: string, insiderId: string): Rout
  * answers row is written, so synthesis inputs (and warmed cache keys) do not change.
  */
 export function fireLateAnswer(db: Db, checkId: string, now: Date = new Date()): { routeId: string; answerId: string } {
+  if (isManagerCheck(db, checkId)) throw conflict("Manager checks have no scripted late answer.");
   const route = routeToInsider(db, checkId, SEED_IDS.insiderLate);
   if (!route) throw new ApiFailure("not_found", "This check has no route to the late-answer insider.");
   if (!isOpen(route.status)) throw conflict(closedMessage(route.status));
