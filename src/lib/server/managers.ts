@@ -3,7 +3,7 @@
 // Maps DB rows into the pure inputs of src/lib/graph/managers.ts, then
 //   similarCreators -> rankManagers -> bestReferralPath
 // and shapes the top 3 into FindManagersResponse. Every number is computed by code and
-// carries the answer ids behind it (F9). Read-only, no LLM, no writes.
+// carries the answer ids behind it (F9). Read-only (no writes); the only AI step is the pick's referral intro.
 //
 // Privacy: only what answers state leaves the server (commission ranges, red-flag texts).
 // Contract evidence detail (fees, terms) is never copied out; a contract is cited by id and
@@ -40,6 +40,8 @@ import {
   type ReferralPath,
   type ShareScore,
 } from "@/lib/graph";
+import { draftReferralIntro, isLlmError, type ReferralIntro } from "@/lib/llm";
+import { buildReferralIntroRequest } from "./synthesis-input";
 import { citationLabel } from "./views";
 
 /** Managers returned. */
@@ -185,8 +187,7 @@ function toPick(db: Db, m: RankedManager, ref: ReferralPath | null): ManagerPick
           hopCount: ref.path.hopCount,
           strength: round4(Math.max(0, Math.min(1, ref.path.effectiveStrength))),
           firstHopId: ref.path.firstHop,
-          // TODO(llm-engineer): call draftReferralIntro(...) from src/lib/llm/calls.ts here once it
-          // lands (requester, first hop, happy client, manager). Until then the page shows no draft.
+          // Filled for the pick only, by draftReferralIntroFor (findManagers).
           intro: null,
         }
       : null,
@@ -194,11 +195,35 @@ function toPick(db: Db, m: RankedManager, ref: ReferralPath | null): ManagerPick
 }
 
 /**
+ * The referral intro for one pick: requester -> first hop (the mutual) -> happy client, citing
+ * the happy client's again = "yes" answers. Cached and DEMO_MODE-safe in the LLM layer. Any
+ * failure returns null so the page still loads; a direct tie (no mutual) gets no intro.
+ */
+export async function draftReferralIntroFor(db: Db, requesterId: string, p: ManagerPick): Promise<ReferralIntro | null> {
+  const ref = p.referral;
+  if (!ref || !p.happyClient || ref.hops.length < 3) return null;
+  const req = buildReferralIntroRequest(db, {
+    requesterId,
+    mutualId: ref.hops[1].id,
+    clientId: p.happyClient.id,
+    managerId: p.managerId,
+    citations: p.happyClient.answerIds,
+  });
+  if (!req) return null;
+  try {
+    return await draftReferralIntro(req);
+  } catch (err) {
+    console.error(`[managers] draftReferralIntro failed (${isLlmError(err) ? err.code : "error"})`);
+    return null;
+  }
+}
+
+/**
  * Top managers for creators like `creatorId`. Returns null for an unknown creator.
  * pickManagerId = the first manager by rank with a positive score and a referral path
  * (a manager with no reachable happy client is skipped for the pick, not hidden).
  */
-export function findManagers(db: Db, creatorId: string): FindManagersResponse | null {
+export async function findManagers(db: Db, creatorId: string): Promise<FindManagersResponse | null> {
   const me = getCreator(db, creatorId);
   if (!me) return null;
 
@@ -229,6 +254,9 @@ export function findManagers(db: Db, creatorId: string): FindManagersResponse | 
       break;
     }
   }
+
+  // One LLM call per request at most (the pick), never for the other managers.
+  if (pick?.referral) pick.referral.intro = await draftReferralIntroFor(db, me.id, pick);
 
   return {
     requester: { id: me.id, name: me.name, niche: me.niche ?? null, followers: me.followers },

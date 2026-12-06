@@ -48,7 +48,7 @@ import { z } from "zod";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import { BRAND_KINDS, CHECK_STATUSES, NICHES } from "@/lib/db/types";
 import { EVENT_TYPES, type EventType } from "@/lib/events/types";
-import { IntroSchema, QuestionSchema, type QuestionField } from "@/lib/llm/schemas";
+import { IntroSchema, QuestionSchema, ReferralIntroSchema, type QuestionField } from "@/lib/llm/schemas";
 import {
   ANSWER_AGAIN_VALUES,
   BRIEF_ITEM_KINDS,
@@ -613,7 +613,8 @@ export type CreateCheckResponse = z.infer<typeof CreateCheckResponseSchema>;
 /**
  * "Find a manager through a referral". GET /api/managers/find?creatorId=cr_you (creatorId
  * optional, default the seeded requester). 200 -> FindManagersResponse, 400 invalid_input on
- * bad or unknown query params, 404 not_found for an unknown creator. Read-only, no LLM.
+ * bad or unknown query params, 404 not_found for an unknown creator. Read-only; one cached AI
+ * step (the pick's referral intro, null on failure).
  *
  * Every number is computed by code (src/lib/graph/managers.ts) from manager-client answers and
  * carries the answer ids it came from (F9). Nothing from contract evidence detail leaves the
@@ -710,10 +711,10 @@ export const ManagerReferralSchema = z.object({
   /** The first person the ask goes through (the client when direct). */
   firstHopId: Id,
   /**
-   * Drafted referral intro. Null until the LLM step exists (see TODO in
-   * src/lib/server/managers.ts: draftReferralIntro in src/lib/llm/calls.ts).
+   * Drafted referral intro (draftReferralIntro, cached, DEMO_MODE-safe): subject, body and the
+   * happy client's answer ids it rests on. Null when the AI step failed; the page still works.
    */
-  intro: IntroSchema.nullable(),
+  intro: ReferralIntroSchema.nullable(),
 });
 export type ManagerReferral = z.infer<typeof ManagerReferralSchema>;
 

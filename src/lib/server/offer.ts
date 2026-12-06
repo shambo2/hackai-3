@@ -4,7 +4,7 @@
 import type { OfferFlag } from "@/lib/api/contracts";
 import type { Db } from "@/lib/db/open";
 import { newId } from "@/lib/db/ids";
-import { getCheck, setCheckOfferText } from "@/lib/db/queries";
+import { getBrand, getCheck, setCheckOfferText } from "@/lib/db/queries";
 import { checkOffer, isLlmError } from "@/lib/llm";
 import { emit } from "./emit";
 import { ApiFailure, notFound } from "./errors";
@@ -36,10 +36,12 @@ async function runOfferCheck(db: Db, checkId: string, brandId: string, offerText
   const input = buildCheckOfferInput(db, checkId, { offerText, publicFacts });
   if (!input) throw new ApiFailure("invalid_input", "Paste the offer.", "offerText");
 
+  // Manager checks use the manager offer prompt (checkManagerOffer@1); brand checks are unchanged.
+  const targetOpts = getBrand(db, brandId)?.kind === "manager" ? { targetKind: "manager" as const } : {};
   let claims;
   let source;
   try {
-    ({ value: claims, source } = await withAiSource(() => checkOffer(input.offerText, input.answers, input.publicFacts)));
+    ({ value: claims, source } = await withAiSource(() => checkOffer(input.offerText, input.answers, input.publicFacts, targetOpts)));
   } catch (err) {
     if (isLlmError(err) || err instanceof Error) {
       console.error(`[offer] check ${checkId}: checkOffer failed (${isLlmError(err) ? err.code : "error"})`);
