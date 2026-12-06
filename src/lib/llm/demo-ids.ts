@@ -71,3 +71,36 @@ export const DEMO_OFFER_TEXT =
   "We'd love you for a paid reel: $2,500, paid net-15. To lock your spot, send a $149 refundable " +
   "starter-kit fee today. Dana on the Lumen team approved you personally, but this offer expires in 24 hours. " +
   "Reply to kara@lumen-skincare-partners.example";
+
+// ---------------------------------------------------------------- managers feature
+
+/** Public-fact ids for manager offer checks (src/lib/server/synthesis-input.ts MANAGER_PUBLIC_FACTS). */
+export const DEMO_MANAGER_IDS = {
+  publicFacts: {
+    /** "...good managers earn a commission on deals they bring in and never charge creators an upfront fee." */
+    noFees: "pf_mgr_no_fees",
+    /** "...common contracts run 6 to 12 months with 30 to 60 days notice, and take no cut of deals the creator finds alone." */
+    terms: "pf_mgr_terms",
+  },
+} as const;
+
+/** Rehearsed manager flows (invented; rows in src/lib/db/seed-data.ts buildManagerWorld). */
+export const DEMO_MANAGER_ENTITIES = {
+  /** Phase 1: the risky manager that cold-DMed the creator. */
+  risky: { name: "Starpath Talent Group", domain: "starpathtalent.example" },
+  /** Phase 2: the top pick, reached through a referral. */
+  top: { name: "Brightline Creator Management", domain: "brightlinemgmt.example" },
+  /** Goal for a manager check. Warmed cache entries are hit only with exactly this goal. */
+  goal: "deciding whether to sign",
+  /** Phase 2 referral: you -> mutual -> happy client -> manager. */
+  mutualName: "Tamsin Reid",
+  happyClientName: "Leah Ferreira",
+} as const;
+
+/** The rehearsed manager pitch pasted in phase 1: upfront fee, long exclusive, cut of self-found deals. */
+export const DEMO_MANAGER_OFFER_TEXT =
+  "Hi! I'm Jade, a talent scout at Starpath Talent Group, and we'd love to sign you. " +
+  "Our standard terms: a 24-month exclusive contract, and we take 30% of all your brand income, " +
+  "including deals you find yourself, like every agency does. A one-time $299 onboarding fee sets up " +
+  "your media kit. Most of our creators land a paid deal in their first month. " +
+  "Reply to scouts@starpathtalent.example by Friday to lock in your spot.";

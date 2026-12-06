@@ -20,7 +20,7 @@ import { pathToFileURL } from "node:url";
 import { SqliteLlmCache } from "./cache";
 import { readLlmConfig } from "./config";
 import { configureLlm } from "./engine";
-import { warmDemoCache } from "./warm";
+import { warmDemoCache, type WarmResult } from "./warm";
 
 /** Creates the parent folder of a SQLite file path (no-op for ":memory:"). */
 export function ensureDbDir(dbPath: string): void {
@@ -39,6 +39,12 @@ export function formatCliError(err: unknown, env: Record<string, string | undefi
   line = line.replace(/\bsk-[A-Za-z0-9_-]{8,}/g, "[redacted]").replace(/(Bearer\s+)\S+/gi, "$1[redacted]");
   const name = err instanceof Error && err.name && err.name !== "Error" ? `${err.name}: ` : "";
   return `[llm:warm] failed: ${name}${line.slice(0, 300)}`;
+}
+
+/** One result line: call, ok/error, and whether it came from the cache or a fresh model call. */
+export function formatWarmLine(r: WarmResult): string {
+  const status = r.ok ? `ok (${r.cached ? "cache hit" : "new"})` : `error (${r.errorCode})`;
+  return `[llm:warm] ${r.call}: ${status}${r.note ? ` (note: ${r.note})` : ""}`;
 }
 
 /** Runs the CLI body; any failure prints one line to stderr and sets exit code 1. */
@@ -69,7 +75,9 @@ async function main(): Promise<void> {
     configureLlm({ cache: new SqliteLlmCache(db), config });
     console.info(`[llm:warm] db=${dbPath} model=${config.model} fast=${config.modelFast}`);
     const results = await warmDemoCache({ judgeAName: arg("--judge-a"), judgeBName: arg("--judge-b") });
-    for (const r of results) console.info(`[llm:warm] ${r.call}: ${r.ok ? "ok" : `error (${r.errorCode})`}${r.note ? ` (note: ${r.note})` : ""}`);
+    for (const r of results) console.info(formatWarmLine(r));
+    const ok = results.filter((r) => r.ok);
+    console.info(`[llm:warm] ${ok.length}/${results.length} ok, ${ok.filter((r) => r.cached).length} already cached, ${ok.filter((r) => !r.cached).length} new`);
     if (results.some((r) => !r.ok)) process.exitCode = 1;
   } finally {
     db.close();

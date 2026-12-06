@@ -140,6 +140,10 @@ describe("DEMO_MODE", () => {
       "synthesizeBrief:rateOnly",
       "checkOffer:rateOnly",
       "draftIntro",
+      "synthesizeManagerBrief:starpath",
+      "checkManagerOffer:starpath",
+      "synthesizeManagerBrief:brightline",
+      "draftReferralIntro",
     ]);
     expect(results.filter((r) => !r.ok)).toEqual([]);
   });
