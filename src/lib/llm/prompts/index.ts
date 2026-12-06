@@ -4,4 +4,7 @@ export { matchEvidencePrompt, type MatchEvidencePromptInput } from "./matchEvide
 export { synthesizeBriefPrompt } from "./synthesizeBrief";
 export { checkOfferPrompt } from "./checkOffer";
 export { draftIntroPrompt } from "./draftIntro";
+export { synthesizeManagerBriefPrompt } from "./synthesizeManagerBrief";
+export { checkManagerOfferPrompt } from "./checkManagerOffer";
+export { draftReferralIntroPrompt } from "./draftReferralIntro";
 export { dataBlock, escapeForDataBlock, type PromptDef } from "./shared";

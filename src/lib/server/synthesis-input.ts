@@ -17,9 +17,14 @@
 //   synthesizeBrief@3 writes no opener line, so the brief never names the mutual (the
 //   intro through the mutual is draftIntro's job). Still part of the cache key.
 //
+// - managers feature: for a manager check (brands.kind = 'manager') every answer also carries
+//   commissionRange, contractLength, exitTerms, dealsCameIn (null when untapped) and
+//   context.targetKind = "manager"; publicFactsForBrand returns MANAGER_PUBLIC_FACTS. Brand
+//   checks get none of these keys, so brand inputs (and cache keys) are byte-identical.
+//
 // No `server-only` guard: warm-cli (tsx, outside Next) imports this.
 import type { Db } from "@/lib/db/open";
-import { DEMO_IDS } from "@/lib/llm/demo-ids";
+import { DEMO_IDS, DEMO_MANAGER_IDS } from "@/lib/llm/demo-ids";
 import type {
   AnswerForLlm,
   BrandRef,
@@ -28,6 +33,7 @@ import type {
   DraftIntroInput,
   EvidenceForLlm,
   PublicFact,
+  ReferralIntroRequest,
   SynthesizeBriefInput,
 } from "@/lib/llm/schemas";
 import { clipText, FIELD_CAPS as CAP } from "@/lib/db/field-caps";
@@ -122,7 +128,22 @@ interface AnswerSet {
   brandNames: Map<string, string>;
 }
 
+function isManagerBrand(db: Db, brandId: string): boolean {
+  return getBrand(db, brandId)?.kind === "manager";
+}
+
+/** Manager answer fields (manager checks only; see header). */
+function managerFields(a: AnswerRow): Pick<AnswerForLlm, "commissionRange" | "contractLength" | "exitTerms" | "dealsCameIn"> {
+  return {
+    commissionRange: clipText(a.commission_range, CAP.commissionRange),
+    contractLength: clipText(a.contract_length, CAP.contractLength),
+    exitTerms: clipText(a.exit_terms, CAP.exitTerms),
+    dealsCameIn: clipText(a.deals_came_in, CAP.dealsCameIn),
+  };
+}
+
 function collectAnswers(db: Db, checkId: string, brandId: string): AnswerSet {
+  const manager = isManagerBrand(db, brandId);
   const family = getBrandFamilyIds(db, brandId);
   const brandNames = new Map(listBrands(db).map((b) => [b.id, b.name]));
   const familyEvidence = listEvidenceForBrands(db, family);
@@ -162,6 +183,7 @@ function collectAnswers(db: Db, checkId: string, brandId: string): AnswerSet {
       note: clipText(a.note, CAP.note),
       dealtWith: dealtWithFor(insiderId, familyEvidence, brandNames),
       live: liveIds.has(a.id),
+      ...(manager ? managerFields(a) : {}),
     };
   });
   return { answers, liveAnswerIds: answers.filter((a) => a.live).map((a) => a.id), familyEvidence, brandNames };
@@ -182,6 +204,7 @@ export function buildSynthesisInput(db: Db, checkId: string): Required<Synthesiz
     goal: clipText(check.goal, CAP.goal),
     mutualName: mutualId ? clipText(getCreator(db, mutualId)?.name, CAP.personName) : null,
     liveAnswerIds,
+    ...(isManagerBrand(db, check.brand_id) ? { targetKind: "manager" as const } : {}),
   };
   return { answers, evidence, context };
 }
@@ -196,7 +219,26 @@ export const DEMO_PUBLIC_FACTS: readonly PublicFact[] = [
   { id: DEMO_IDS.publicFacts.lumenNoFees, fact: "Lumen Skincare creator FAQ: we never charge creators fees to partner with us.", source: "brand site" },
 ];
 
+/**
+ * Managers feature: general facts every manager offer check gets (invented guide, labelled
+ * "(demo)"). They are what lets checkManagerOffer mark an upfront fee, a "standard" long
+ * exclusive or a cut of self-found deals as contradicted, with a citable source (F12/F15).
+ */
+export const MANAGER_PUBLIC_FACTS: readonly PublicFact[] = [
+  {
+    id: DEMO_MANAGER_IDS.publicFacts.noFees,
+    fact: "Creator managers guide: good managers earn a commission on deals they bring in and never charge creators an upfront fee.",
+    source: "Creator managers guide (demo)",
+  },
+  {
+    id: DEMO_MANAGER_IDS.publicFacts.terms,
+    fact: "Creator managers guide: common contracts run 6 to 12 months with 30 to 60 days notice to leave, and take no cut of deals the creator finds alone.",
+    source: "Creator managers guide (demo)",
+  },
+];
+
 export function publicFactsForBrand(db: Db, brandId: string): PublicFact[] {
+  if (isManagerBrand(db, brandId)) return MANAGER_PUBLIC_FACTS.map((f) => ({ ...f }));
   return getBrandFamilyIds(db, brandId).includes(SEED_IDS.lumen) ? DEMO_PUBLIC_FACTS.map((f) => ({ ...f })) : [];
 }
 
@@ -264,4 +306,28 @@ export function buildBrandRef(db: Db, brandId: string): BrandRef | null {
     .filter((b): b is NonNullable<typeof b> => Boolean(b))
     .map((b) => ({ name: b.name, domain: b.domain, kind: b.kind }));
   return { name: brand.name, domain: brand.domain, kind: brand.kind, ...(related.length ? { related } : {}) };
+}
+
+/**
+ * Managers phase 2: draftReferralIntro request from ids (e.g. a ReferralPath: requester,
+ * path.firstHop as mutual, clientId, managerId, answerIds as citations). Names come from the
+ * DB, clipped like every other input, so the route and the cache warmer build the same request.
+ * Null when any id is unknown or the manager id is not a manager.
+ */
+export function buildReferralIntroRequest(
+  db: Db,
+  ids: { requesterId: string; mutualId: string; clientId: string; managerId: string; citations?: readonly string[] },
+): ReferralIntroRequest | null {
+  const requester = getCreator(db, ids.requesterId);
+  const mutual = getCreator(db, ids.mutualId);
+  const client = getCreator(db, ids.clientId);
+  const manager = getBrand(db, ids.managerId);
+  if (!requester || !mutual || !client || manager?.kind !== "manager") return null;
+  return {
+    requesterName: clipText(requester.name, CAP.personName)!,
+    mutualName: clipText(mutual.name, CAP.personName)!,
+    clientName: clipText(client.name, CAP.personName)!,
+    managerName: clipText(manager.name, CAP.brandName)!,
+    citations: [...(ids.citations ?? [])],
+  };
 }
