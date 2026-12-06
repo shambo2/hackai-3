@@ -72,7 +72,7 @@ describe("manager check reaches a brief and an offer check", () => {
     // The client answers on their phone.
     const ok = await answer(
       postReq(`/api/routes/${route.token_insider}/answer`, {
-        commissionRange: "30%+",
+        commissionRange: "30% or more",
         contractLength: "24 months or more",
         exitTerms: "Had to pay to leave",
         dealsCameIn: "no",
@@ -141,7 +141,7 @@ describe("manager check reaches a brief and an offer check", () => {
     );
     const route = listRoutesForCheck(env.db, checkId)[0];
     const res = await answer(
-      postReq(`/api/routes/${route.token_insider}/answer`, { commissionRange: "20-25%", again: "unsure" }),
+      postReq(`/api/routes/${route.token_insider}/answer`, { commissionRange: "20-24%", again: "unsure" }),
       ctx({ token: route.token_insider }),
     );
     expect(res.status).toBe(200);

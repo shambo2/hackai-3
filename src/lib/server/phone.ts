@@ -2,7 +2,7 @@
 // MutualPage / InsiderPage bodies. A token is a route token (token_mutual for /f and
 // forward, token_insider for /a and answer) or a judge's creator token from /api/join,
 // which resolves to that judge's newest route in the matching role (A = mutual, B = insider).
-import { ANSWER_QUESTION_ORDER, MANAGER_ANSWER_QUESTION_ORDER, type InsiderPage, type JudgeSlot, type MutualPage } from "@/lib/api/contracts";
+import { ANSWER_QUESTION_ORDER, MANAGER_ANSWER_QUESTION_ORDER, MANAGER_COMMISSION_OPTIONS, type InsiderPage, type JudgeSlot, type MutualPage } from "@/lib/api/contracts";
 import type { Question } from "@/lib/llm/schemas";
 import { FIELD_CAPS } from "@/lib/db/field-caps";
 import type { Db } from "@/lib/db/open";
@@ -101,7 +101,7 @@ export function defaultQuestions(brandName: string, requesterName: string): Ques
 export function defaultManagerQuestions(managerName: string): Question[] {
   return orderQuestions(
     [
-      { id: "commission", field: "commission_range", label: `What cut did ${managerName} take?`.slice(0, 120), options: ["Under 15%", "15-20%", "20-25%", "25-30%", "30%+"] },
+      { id: "commission", field: "commission_range", label: `What cut did ${managerName} take?`.slice(0, 120), options: [...MANAGER_COMMISSION_OPTIONS] },
       { id: "length", field: "contract_length", label: "How long was the contract?", options: ["6 months or less", "12 months", "18 months", "24 months or more"] },
       { id: "exit", field: "exit_terms", label: "How easy was it to leave?", options: ["30 days notice, no fee", "60 days notice", "Had to pay to leave", "Could not leave early"] },
       { id: "deals", field: "deals_came_in", label: "Did they bring you paid deals?", options: ["yes", "no", "unsure"] },

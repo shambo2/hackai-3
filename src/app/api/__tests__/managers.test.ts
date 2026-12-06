@@ -93,7 +93,7 @@ describe("manager checks", () => {
 
     const ok = await answer(
       postReq(`/api/routes/${route.token_insider}/answer`, {
-        commissionRange: "30%+",
+        commissionRange: "30% or more",
         contractLength: "24 months or more",
         exitTerms: "Had to pay to leave",
         dealsCameIn: "no",
@@ -104,20 +104,20 @@ describe("manager checks", () => {
     );
     expect(ok.status).toBe(200);
     const row = getAnswerForRoute(env.db, route.id)!;
-    expect(row).toMatchObject({ commission_range: "30%+", contract_length: "24 months or more", exit_terms: "Had to pay to leave", deals_came_in: "no", again: "no", rate_range: null });
+    expect(row).toMatchObject({ commission_range: "30% or more", contract_length: "24 months or more", exit_terms: "Had to pay to leave", deals_came_in: "no", again: "no", rate_range: null });
     // Double answer -> 409.
-    const again = await answer(postReq(`/api/routes/${route.token_insider}/answer`, { commissionRange: "15-20%" }), ctx({ token: route.token_insider }));
+    const again = await answer(postReq(`/api/routes/${route.token_insider}/answer`, { commissionRange: "15-19%" }), ctx({ token: route.token_insider }));
     expect(again.status).toBe(409);
     // The board's answer carries the manager fields.
     const ev = env.db.prepare("SELECT payload_json FROM events WHERE type = 'route.answered' ORDER BY id DESC LIMIT 1").pluck().get() as string;
-    expect(JSON.parse(ev).answer).toMatchObject({ commissionRange: "30%+", contractLength: "24 months or more", dealsCameIn: "no" });
+    expect(JSON.parse(ev).answer).toMatchObject({ commissionRange: "30% or more", contractLength: "24 months or more", dealsCameIn: "no" });
   });
 
   it("a brand check still requires the rate (commission alone is not enough)", async () => {
     const res = await createCheck(postReq("/api/checks", { brand: "Lumen Skincare", goal: "paid reel deal" }, presenter));
     const { checkId } = await body<{ checkId: string }>(res);
     const route = listRoutesForCheck(env.db, checkId)[0];
-    const r = await answer(postReq(`/api/routes/${route.token_insider}/answer`, { commissionRange: "15-20%" }), ctx({ token: route.token_insider }));
+    const r = await answer(postReq(`/api/routes/${route.token_insider}/answer`, { commissionRange: "15-19%" }), ctx({ token: route.token_insider }));
     expect(r.status).toBe(400);
     expect((await body<ApiError>(r)).error.field).toBe("rateRange");
     const none = await answer(postReq(`/api/routes/${route.token_insider}/answer`, {}), ctx({ token: route.token_insider }));

@@ -15,7 +15,7 @@ import type {
   RouteHop,
   TargetBrand,
 } from "@/lib/api/contracts";
-import { ageInDays, decayFactor, insiderScores, type InsiderScore } from "@/lib/graph";
+import { ageInDays, decayFactor, formatFollowers, insiderScores, type InsiderScore } from "@/lib/graph";
 import { loadAllEvidenceInputs, loadTargetBrandIds } from "@/lib/db/graph-input";
 import { clipText, FIELD_CAPS } from "@/lib/db/field-caps";
 import type { Db } from "@/lib/db/open";
@@ -286,19 +286,45 @@ function whenLabel(iso: string, now: Date): string {
   return `${days} d ago`;
 }
 
-function answerExcerpt(a: AnswerRow): string {
+/**
+ * Excerpt for a manager client's answer, built by code from the tapped fields (never the free-text
+ * note), e.g. "Cut: 15-19% · Contract: 6 months · Would sign again: yes · Got paid deals: yes".
+ * Empty string when none of the fields is set.
+ */
+export function managerAnswerExcerpt(a: Pick<AnswerRow, "commission_range" | "contract_length" | "again" | "deals_came_in">): string {
+  const parts: string[] = [];
+  const add = (label: string, v: string | null | undefined) => {
+    if (v && v.trim()) parts.push(`${label}: ${v.trim()}`);
+  };
+  add("Cut", a.commission_range);
+  add("Contract", a.contract_length);
+  add("Would sign again", a.again);
+  add("Got paid deals", a.deals_came_in);
+  return parts.join(" · ");
+}
+
+function answerExcerpt(a: AnswerRow, isManager: boolean): string {
+  if (isManager) {
+    const m = managerAnswerExcerpt(a);
+    if (m) return m;
+  }
   if (a.note?.trim()) return a.note.trim();
   const parts = [
     a.rate_range,
     a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} days` : null),
     a.contact,
-    // Manager answers (null on brand answers, so brand excerpts are unchanged).
-    a.commission_range,
-    a.contract_length,
-    a.exit_terms,
   ].filter((x): x is string => Boolean(x && x.trim()));
   if (a.again) parts.push(`would work again: ${a.again}`);
   return parts.join(" · ");
+}
+
+/** The target (brand or manager) of the check an answer's route belongs to. */
+function answerTarget(db: Db, route: RouteRow | undefined): { name: string; isManager: boolean } | null {
+  if (!route) return null;
+  const row = db
+    .prepare("SELECT b.name AS name, b.kind AS kind FROM checks c JOIN brands b ON b.id = c.brand_id WHERE c.id = ?")
+    .get(route.check_id) as { name: string; kind: string } | undefined;
+  return row ? { name: row.name, isManager: row.kind === "manager" } : null;
 }
 
 /** "Tessa Okafor" -> "Tessa"; a judge seat name like "Judge A" stays whole. */
@@ -345,6 +371,8 @@ function hasAnsweredOnCheck(db: Db, checkId: string | null, creatorId: string): 
  */
 function evidenceExcerpt(db: Db, checkId: string | null, e: EvidenceRow): string {
   const brandName = getBrand(db, e.brand_id)?.name ?? "the brand";
+  // A contract never exposes its terms, answered or not: only the signing, from managerships.
+  if (e.type === "contract") return contractExcerpt(db, e, brandName);
   if (!hasAnsweredOnCheck(db, checkId, e.creator_id)) return REDACTED_DETAIL[e.type](brandName);
   if (e.type !== "invoice" || e.amount_usd == null) return e.detail;
   const label = REDACTED_DETAIL.invoice(brandName);
@@ -353,17 +381,37 @@ function evidenceExcerpt(db: Db, checkId: string | null, e: EvidenceRow): string
   return [label, amount, rest].filter((x) => x.trim()).join(" · ");
 }
 
+/**
+ * Contract citation excerpt: who signed and at how many followers (managerships), never the
+ * contract's terms, e.g. "Jules signed with Brightline Creator Management at 6.2K followers.
+ * Terms not shown." Falls back to the generic "Contract with X" when no signing is recorded.
+ */
+export function contractExcerpt(db: Db, e: Pick<EvidenceRow, "creator_id" | "brand_id">, brandName: string): string {
+  const m = db
+    .prepare("SELECT followers_at_signing FROM managerships WHERE creator_id = ? AND manager_id = ? ORDER BY signed_at DESC LIMIT 1")
+    .get(e.creator_id, e.brand_id) as { followers_at_signing: number | null } | undefined;
+  if (!m) return REDACTED_DETAIL.contract(brandName);
+  const who = shortName(creatorName(db, e.creator_id));
+  const at = m.followers_at_signing != null && m.followers_at_signing > 0 ? ` at ${formatFollowers(m.followers_at_signing)} followers` : "";
+  return `${who} signed with ${brandName}${at}. Terms not shown.`;
+}
+
 /** Resolve one citation id (answer, evidence, or a public fact) to a CitationSource; null if unknown. */
 export function citationSource(db: Db, checkId: string | null, id: string, now: Date, publicFacts: readonly PublicFact[] = []): CitationSource | null {
   const a = getAnswer(db, id);
   if (a) {
     const r = getRoute(db, a.route_id);
+    const target = answerTarget(db, r);
+    // The label already names the person ("Jules's answer"); the author line gives the role, so
+    // "Jules's answer from Client of Brightline Creator Management" never repeats the name.
+    const isManager = target?.isManager ?? Boolean(a.commission_range);
+    const role = target ? (isManager ? `Client of ${target.name}` : `Insider at ${target.name}`) : isManager ? "Client" : "Insider";
     return {
       id,
       kind: "answer",
       label: citationLabel(db, id) ?? undefined,
-      author: clip(`${creatorName(db, r?.insider_id)} (insider)`, 200),
-      excerpt: clip(answerExcerpt(a), 500),
+      author: clip(role, 200),
+      excerpt: clip(answerExcerpt(a, isManager), 500),
       when: whenLabel(a.created_at, now),
     };
   }
@@ -372,7 +420,9 @@ export function citationSource(db: Db, checkId: string | null, id: string, now: 
     return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(evidenceExcerpt(db, checkId, e), 500), when: whenLabel(e.last_at, now) };
   }
   const f = publicFacts.find((p) => p.id === id);
-  if (f) return { id, kind: "post", label: citationLabel(db, id, publicFacts) ?? undefined, author: clip(f.source ?? "public source", 200), excerpt: clip(f.fact, 500) };
+  // The label already carries the source ("Public source: Creator managers guide (demo)"), so no
+  // author: "X from X" would repeat it.
+  if (f) return { id, kind: "post", label: citationLabel(db, id, publicFacts) ?? undefined, excerpt: clip(f.fact, 500) };
   return null;
 }
 

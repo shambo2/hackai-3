@@ -95,7 +95,7 @@ test("manager check: switch, Starpath, insider answers, brief with citations, of
   await expect(a.getByText("What cut did Starpath Talent Group take?")).toBeVisible();
   await noHorizontalScroll(a);
   const pick = (label: string | RegExp) => a.locator("label").filter({ hasText: label }).first().click();
-  await pick("30%+");
+  await pick("30% or more");
   await a.getByText("Add details (optional)").click();
   await pick("24 months or more");
   await pick("Had to pay to leave");
@@ -109,7 +109,7 @@ test("manager check: switch, Starpath, insider answers, brief with citations, of
 
   // The board shows the commission and contract.
   const feed = board.getByRole("feed");
-  await expect(feed.getByText("30%+")).toBeVisible({ timeout: 15_000 });
+  await expect(feed.getByText("30% or more")).toBeVisible({ timeout: 15_000 });
   await expect(feed.getByText("24 months or more")).toBeVisible();
   await expect(feed.getByText("Had to pay to leave")).toBeVisible();
 
