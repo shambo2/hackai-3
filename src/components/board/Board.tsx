@@ -34,6 +34,7 @@ import { NewsFeed } from "./FeedPanel";
 import { GraphMapLazy } from "./GraphMapLazy";
 import { AiStrip } from "./AiStrip";
 import { OfferBox } from "./OfferBox";
+import { noAnswersYet, offerCheckingLine } from "@/lib/client/kind-copy";
 // Import-free constants module (client-safe): the rehearsed manager pitch the warmed offer check expects.
 import { DEMO_MANAGER_OFFER_TEXT } from "@/lib/llm/demo-ids";
 import { RoutesPanelBody, RoutesSkeleton } from "./RoutesPanel";
@@ -248,7 +249,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
         <p className="text-caption text-ink-muted">Nothing in this offer to check.</p>
       ) : (
         <div aria-busy className="flex flex-col gap-3">
-          <p className="text-caption text-ink-muted">Checking each claim against what insiders said…</p>
+          <p className="text-caption text-ink-muted">{offerCheckingLine(target.kind)}</p>
           <SkeletonText lines={2} />
         </div>
       )}
@@ -467,7 +468,7 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
                   {news.length ? (
                     <NewsFeed entries={news} fresh={fresh} now={now} />
                   ) : (
-                    <EmptyState size="sm" icon="inbox" title="No answers yet" description="Answers show up here the moment an insider taps Send." />
+                    <EmptyState size="sm" icon="inbox" title="No answers yet" description={noAnswersYet(target.kind)} />
                   )}
                 </div>
               </Panel>

@@ -27,7 +27,8 @@ export function KindSwitch({ value, onChange, disabled, className }: KindSwitchP
           className={cn(
             "inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-caption font-medium text-ink-subtle",
             "transition-colors duration-[var(--dur-fast)] hover:text-ink",
-            "has-[:checked]:plate-strong has-[:checked]:font-semibold has-[:checked]:text-ink",
+            // A 1px line-strong ring on the picked side so it still reads on a washed-out projector.
+            "has-[:checked]:plate-strong has-[:checked]:font-semibold has-[:checked]:text-ink has-[:checked]:ring-1 has-[:checked]:ring-line-strong",
             "has-[:focus-visible]:outline-[length:var(--focus-width)] has-[:focus-visible]:outline-offset-[var(--focus-offset)] has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-solid",
             "has-[:disabled]:cursor-not-allowed",
           )}

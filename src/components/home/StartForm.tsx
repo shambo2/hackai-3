@@ -10,6 +10,7 @@ import type { CheckTargetKind } from "@/lib/api/contracts";
 // Import-free constants module (client-safe): the warmed manager cache keys need this exact goal.
 import { DEMO_MANAGER_ENTITIES } from "@/lib/llm/demo-ids";
 import { createCheck, isApiError, needsPresenterUnlock, plainError } from "@/lib/client/api";
+import { BRAND } from "@/config/brand";
 import { KindSwitch } from "./KindSwitch";
 
 export const DEFAULT_GOAL = "paid reel deal";
@@ -47,21 +48,28 @@ export function validateStart(brand: string, goal: string, kind: CheckTargetKind
   return errors.brand || errors.goal ? errors : null;
 }
 
-export function StartForm() {
+/** The line under the start card. Brand keeps the product description; manager says what a manager check does. */
+export const START_ABOUT: Record<CheckTargetKind, string> = {
+  brand: BRAND.description,
+  manager: "Find creators who've worked with a manager, hear how it went, and get cited points before you sign.",
+};
+
+export function StartForm({ onKindChange, initialKind = "brand" }: { onKindChange?: (kind: CheckTargetKind) => void; initialKind?: CheckTargetKind } = {}) {
   const router = useRouter();
   const [brand, setBrand] = useState("");
-  const [goal, setGoal] = useState(DEFAULT_GOAL);
+  const [goal, setGoal] = useState<string>(START_COPY[initialKind].goal);
   const [errors, setErrors] = useState<{ brand?: string; goal?: string }>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false);
-  const [kind, setKind] = useState<CheckTargetKind>("brand");
+  const [kind, setKind] = useState<CheckTargetKind>(initialKind);
   const copy = START_COPY[kind];
 
   function switchKind(next: CheckTargetKind) {
     // An untouched goal follows the switch; a typed one stays.
     if (goal.trim() === START_COPY[kind].goal) setGoal(START_COPY[next].goal);
     setKind(next);
+    onKindChange?.(next);
     setErrors({});
     setFailure(null);
   }

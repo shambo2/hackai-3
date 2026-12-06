@@ -1,10 +1,10 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FindManagersResponseSchema, type FindManagersResponse } from "@/lib/api/contracts";
+import { FindManagersResponseSchema, type CitationSource, type FindManagersResponse } from "@/lib/api/contracts";
 import { FIND_MANAGERS_FIXTURE } from "@/lib/client/managers-fixture";
-import { managerGist, nextStepLine, numberSources } from "@/lib/client/managers";
-import { ManagersResult } from "./ManagersResult";
+import { managerGist, nextStepLine, numberSources, sharedSourcesLabel, sharedStatSources, splitLastWord } from "@/lib/client/managers";
+import { MANAGER_START_HREF, ManagersResult } from "./ManagersResult";
 
 const render = (data: FindManagersResponse) => renderToStaticMarkup(h(ManagersResult, { data }));
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
@@ -18,7 +18,7 @@ describe("find managers page", () => {
   it("leads with the pick: name, plain numbers, readiness line and the referral path", () => {
     const t = text(render(FIND_MANAGERS_FIXTURE));
     expect(t).toContain("Brightline Creator Management");
-    expect(t).toContain("17.5%");
+    expect(t).toContain("17%");
     expect(t).toMatch(/Would sign again 3 of 3 clients/);
     expect(t).toMatch(/Got paid deals 3 of 3 clients/);
     expect(t).toContain("Clients like you signed at 3.9K-7.4K followers. You have 6.2K.");
@@ -93,7 +93,7 @@ describe("manager helpers", () => {
 
   it("one-line gist leaves out what no answer said", () => {
     const [, harbor, star] = FIND_MANAGERS_FIXTURE.managers;
-    expect(managerGist(harbor)).toBe("22.5% cut · 0 of 1 would sign again");
+    expect(managerGist(harbor)).toBe("22% cut · 0 of 1 would sign again");
     expect(managerGist(star)).toBe("30% cut · 0 of 2 would sign again · 0 of 1 got paid deals");
   });
 
@@ -103,5 +103,77 @@ describe("manager helpers", () => {
     expect(n.get("ev_mgr_bright_3")).toBe(4);
     expect(n.has("ans_mgr_harbor_1")).toBe(false);
     expect(n.get("ans_mgr_star_1")).toBe(7);
+  });
+});
+
+describe("find managers page: layout and citation fixes", () => {
+  it("shows one source row when the three stats cite the same answers", () => {
+    const html = render(FIND_MANAGERS_FIXTURE);
+    const pickHtml = html.slice(0, html.indexOf("Other managers"));
+    expect(pickHtml).toContain("data-shared-sources");
+    expect(text(pickHtml)).toContain("From 3 client answers");
+    // Each of the three answers is marked once in the pick's stats area, not three times.
+    const stats = pickHtml.slice(pickHtml.indexOf("Average cut"), pickHtml.indexOf("data-shared-sources"));
+    expect(stats).not.toContain("Source 1:");
+    const rowStart = pickHtml.indexOf("data-shared-sources");
+    const row = pickHtml.slice(rowStart, pickHtml.indexOf("</p>", rowStart));
+    expect(row.match(/aria-label="Source 1:/g)?.length).toBe(1);
+  });
+
+  it("keeps per-stat marks when the stats cite different answers", () => {
+    const d = clone();
+    d.managers[0].dealsCameIn.answerIds = ["ans_mgr_bright_1"];
+    expect(sharedStatSources(d.managers[0])).toBeNull();
+    const html = render(d);
+    expect(html).not.toContain("data-shared-sources");
+    expect(text(html)).not.toContain("From 3 client answers");
+  });
+
+  it("stacks the stats in one column on a phone, three across from sm up", () => {
+    const html = render(FIND_MANAGERS_FIXTURE);
+    expect(html).toContain("grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3");
+  });
+
+  it("keeps the last word with its citation marks", () => {
+    const html = render(FIND_MANAGERS_FIXTURE);
+    // "6.2K." and its mark share one nowrap span; so does "again." on the happy client line.
+    expect(html).toMatch(/<span class="whitespace-nowrap"><span>6\.2K\.<\/span><span[^>]*>/);
+    expect(html).toMatch(/<span class="whitespace-nowrap"><span>again\.<\/span><span[^>]*>/);
+    // A red flag's last word keeps its mark too ("found [7]" never splits), words in red, marks not.
+    expect(html).toMatch(/<span class="whitespace-nowrap"><span class="text-danger">fee<\/span><span[^>]*>/);
+  });
+
+  it("the empty state links to a manager check", () => {
+    const html = render({ ...clone(), managers: [], pickManagerId: null });
+    expect(html).toContain(`href="${MANAGER_START_HREF}"`);
+    expect(text(html)).toContain("Check a manager");
+    expect(MANAGER_START_HREF).toBe("/?kind=manager");
+  });
+
+  it("helpers", () => {
+    expect(sharedStatSources(FIND_MANAGERS_FIXTURE.managers[0])).toHaveLength(3);
+    expect(sharedStatSources(FIND_MANAGERS_FIXTURE.managers[1])).toBeNull();
+    expect(sharedSourcesLabel(1)).toBe("From 1 client answer");
+    expect(sharedSourcesLabel(3)).toBe("From 3 client answers");
+    expect(splitLastWord("You have 6.2K.")).toEqual({ head: "You have ", last: "6.2K." });
+    expect(splitLastWord("one")).toEqual({ head: "", last: "one" });
+    expect(splitLastWord("Hi\nthere friend ")).toEqual({ head: "Hi\nthere ", last: "friend" });
+  });
+});
+
+describe("server-resolved sources", () => {
+  it("uses response.sources by id and falls back to the generic label", () => {
+    const d = clone() as FindManagersResponse & { sources?: CitationSource[] };
+    d.sources = [
+      { id: "ans_mgr_bright_1", kind: "answer", label: "Answer from Leah F.", excerpt: "Cut: 15-19% · Contract: 6 months · Would sign again: yes · Got paid deals: yes" },
+    ];
+    const html = render(d);
+    expect(html).toContain("Source 1: Answer from Leah F.");
+    // An id the server did not resolve keeps the generic label.
+    expect(html).toContain("Answer from a client of Brightline Creator Management");
+    // Readiness citations keep their own label when the server sent none.
+    expect(html).toContain("Source 4: Contract with Brightline Creator Management");
+    // No sources at all: unchanged.
+    expect(render(clone())).toContain('aria-label="Source 1: Answer from a client of Brightline Creator Management"');
   });
 });

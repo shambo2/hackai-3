@@ -1,5 +1,6 @@
 /** Plain-words copy and number formatting for the pages. Pure; unit-tested. */
 import type { BoardSnapshot, CheckStage, Route } from "@/lib/api/contracts";
+import { personWord } from "./kind-copy";
 
 const ACTIVE: Route["status"][] = ["pending", "forwarded", "answered"];
 
@@ -32,7 +33,7 @@ export function stageHeadline(s: BoardSnapshot): string {
         if (live - answered <= 0 && s.target.kind === "manager") return `${plural(answered, "answer")} in`;
         return `${plural(answered, "answer")} in, ${live - answered} still on the way`;
       }
-      return `${plural(s.insiders.length, "insider")}, ${plural(live, "warm path")}`;
+      return `${plural(s.insiders.length, personWord(s.target.kind))}, ${plural(live, "warm path")}`;
     }
     case "writing_brief":
       return "Writing your brief";
