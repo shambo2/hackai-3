@@ -172,3 +172,83 @@ test("named judges, runbook order (join, then check): Hi Priya, Marcus answers, 
 test("named judges, late join (check, then join): names go live, Hi Priya, no Judge tokens", async ({ browser }) => {
   await namedJudgesFlow(browser, "check-first");
 });
+
+/**
+ * A fast judge on a slow tunnel types the name into the server-rendered input before React
+ * hydrates. The JS chunks are held back until the name is typed, so this is deterministic:
+ * the name must survive hydration and reach the board (it used to fall back to "Judge A").
+ */
+test("name typed before hydration is kept: board shows Priya Shah, not Judge A", async ({ browser }) => {
+  const errors: string[] = [];
+  const judgeA = await browser.newContext(PHONE);
+  watchErrors(judgeA, "judgeA", errors);
+  const a = await judgeA.newPage();
+
+  let release!: () => void;
+  const jsGate = new Promise<void>((r) => (release = r));
+  // Hold only the JS: React waits for stylesheets before it reveals the streamed form.
+  await a.route(/\/_next\/static\/chunks\/.*\.js(\?|$)/, async (route) => {
+    await jsGate;
+    await route.continue();
+  });
+
+  // No waiting for load or hydration: type as soon as the field is in the HTML.
+  await a.goto("/join?slot=a", { waitUntil: "commit" });
+  const field = a.getByLabel("Your first name (optional)");
+  // Type only once a person could: React streams the form into a hidden div and reveals it a
+  // frame (up to ~300 ms) later. pressSequentially doesn't wait for visibility, so typing
+  // into the hidden copy sent the keys to <body> and the name was blank (the old flake).
+  await expect(field).toBeVisible();
+  await expect(field).toBeEditable();
+  await field.pressSequentially(A_NAME);
+  // The text is in the server-rendered field before any JS has run.
+  await expect(field).toHaveValue(A_NAME);
+  // Still server HTML: the join button can't submit yet (a native submit would drop ?slot).
+  // It shows the loading look at full strength, not a dimmed dead button.
+  const loadingBtn = a.getByRole("button", { name: "Loading…" });
+  await expect(loadingBtn).toBeDisabled();
+  await expect(loadingBtn).toHaveAttribute("aria-busy", "true");
+  expect(Number(await loadingBtn.evaluate((el) => getComputedStyle(el).opacity)), "pre-hydration button opacity").toBeGreaterThanOrEqual(0.7);
+  await expect(a.getByRole("button", { name: "I'm in" })).toHaveCount(0);
+
+  release();
+  // Clicking waits for the button to turn on, i.e. for hydration.
+  await a.getByRole("button", { name: "I'm in" }).click();
+  await a.waitForURL(/\/f\/[A-Za-z0-9_-]{22,64}$/);
+  const saved = await a.evaluate(() => JSON.parse(localStorage.getItem("join:A") ?? "{}") as { name?: string });
+  expect(saved.name, "name the server stored for seat A").toBe(A_NAME);
+
+  // Judge B tries the same name: the clash shows under the field, which gets focus back.
+  // (No error watcher here: the browser logs the expected 400.)
+  const judgeB = await browser.newContext(PHONE);
+  const b = await judgeB.newPage();
+  await b.goto("/join?slot=b");
+  const bField = b.getByLabel("Your first name (optional)");
+  await bField.fill(A_NAME);
+  await b.getByRole("button", { name: "I'm in" }).click();
+  await expect(b.getByText("That name is taken. Try another, or leave it blank.")).toBeVisible();
+  await expect(bField).toHaveAttribute("aria-invalid", "true");
+  await expect(bField).toBeFocused();
+  await expect(b.getByText("Couldn't join")).toHaveCount(0);
+  await expect(b).toHaveURL(/\/join\?slot=b$/);
+  await judgeB.close();
+
+  const presenter = await browser.newContext();
+  watchErrors(presenter, "presenter", errors);
+  const admin = await presenter.newPage();
+  await admin.goto("/admin");
+  await admin.getByLabel("Admin secret").fill(E2E_ADMIN_SECRET);
+  await admin.getByRole("button", { name: "Unlock" }).click();
+  await expect(admin.getByLabel("Admin secret")).toHaveCount(0);
+  const board = await presenter.newPage();
+  await board.goto("/");
+  await board.getByLabel("Which brand do you want to reach?").fill("Lumen Skincare");
+  await board.getByRole("button", { name: "Find insiders" }).click();
+  await board.waitForURL(/\/check\/[^/]+$/, { timeout: 30_000 });
+  await expect(board.getByRole("list", { name: "Warm paths, best first" })).toBeVisible({ timeout: 30_000 });
+  await expect(board.getByText(A_NAME).first()).toBeAttached({ timeout: 15_000 });
+  await expect.poll(() => board.evaluate(() => document.body.innerText), { timeout: 15_000 }).not.toMatch(/\bJudge A\b/);
+
+  await Promise.all([judgeA.close(), presenter.close()]);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
