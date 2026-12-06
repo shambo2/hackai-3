@@ -1,9 +1,5 @@
 <div align="center">
-  <!-- TODO(screenshot): docs/images/header.png (the final glass UI board, 1920x1080 crop). Uncomment once the file exists:
-  <img src="./docs/images/header.png" alt="[NAME]: reach any brand through the creators who've already worked with it" width="100%"/>
-  -->
-  <!-- The product name is not final. Replace every [NAME] in this file once it is picked.
-       In the app, the name lives only in src/config/brand.ts (BRAND.name). -->
+  <img src="./docs/images/header.png" alt="Parrha: reach any brand through the creators who've already worked with it" width="100%"/>
 
   [![Next.js](https://img.shields.io/badge/Next.js-16-000000)](https://nextjs.org/)
   [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6)](https://www.typescriptlang.org/)
@@ -19,11 +15,11 @@
 
 ## 🧭 Overview
 
-**[NAME] finds the creators who have already worked with a brand, the warmest path to each of them through people you know, and turns their one-tap answers into a negotiation brief where every line cites its source.**
+**Parrha finds the creators who have already worked with a brand, the warmest path to each of them through people you know, and turns their one-tap answers into a negotiation brief where every line cites its source.**
 
-> *A creator with 20K followers gets a paid reel offer from Lumen Skincare. [NAME] finds three creators with invoices, emails or posts tying them to Lumen, and a path to each through friends. One judge in the room forwards the ask from a phone; another taps "$1,500-$2,000" and Send. One route goes quiet and reroutes on its own, and a late answer says the agency paid 97 days late. The brief says what to ask for, who to contact and what to watch for, each line cited. The offer she pasted comes back with two claims contradicted: a reply domain registered 9 days ago that isn't Lumen's, and a $149 starter-kit fee.*
+> *A creator with 20K followers gets a paid reel offer from Lumen Skincare. Parrha finds three creators with invoices, emails or posts tying them to Lumen, and a path to each through friends. One judge in the room forwards the ask from a phone; another taps "$1,500-$2,000" and Send. One route goes quiet and reroutes on its own, and a late answer says the agency paid 97 days late. The brief says what to ask for, who to contact and what to watch for, each line cited. The offer she pasted comes back with two claims contradicted: a reply domain registered 9 days ago that isn't Lumen's, and a $149 starter-kit fee.*
 
-Big creators have managers who know what a brand pays, how slowly it pays and which agency is real. Small creators have each other, but they rarely know which friend of a friend has already been paid by that brand. [NAME] finds that person and the friend who can get you to them.
+Big creators have managers who know what a brand pays, how slowly it pays and which agency is real. Small creators have each other, but they rarely know which friend of a friend has already been paid by that brand. Parrha finds that person and the friend who can get you to them.
 
 ### Why it's different
 
@@ -33,22 +29,24 @@ Big creators have managers who know what a brand pays, how slowly it pays and wh
 - **The AI shows its work.** A "what the AI did" strip lists each model step ("Read the brand → Matched N records → …"), and each step's card says whether it came from a live call, cached model output, a demo fixture or a check done by code.
 - **Works for brands with no reviews.** The evidence is what creators in your network already hold, so a brand with no public reviews can still be checked.
 
-<!-- TODO(screenshot): docs/images/board.png (the board mid-run: map with lit paths, routes, answer cards). Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/board.png" alt="The live board: insiders, warm paths and answers" width="800"/>
+  <img src="./docs/images/board-live.png" alt="The live board for Lumen Skincare: a route map from You through Judge A to Judge B lit in orange, two routes still pending, and Judge B's answer of $1,500-$2,000" width="900"/>
+  <br/><sub>The board mid-run: Judge A forwarded, Judge B answered "$1,500-$2,000", two routes still waiting.</sub>
 </div>
--->
+
+> Screenshots are from the current `main` in `DEMO_MODE` with the built-in fixtures, so the AI strip reads "AI (demo)" and the brief wording differs from the cached model output quoted below. All names on screen are invented seed data; the two judges left their names blank.
 
 ---
 
 ## 🎬 The demo, in one story
 
-The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence records and 120 ties. The two judges who join by QR code are real people tapping real buttons. The brief and offer wording below is real model output, cached before the demo.
+The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence records and 120 ties, plus a separate manager network (3 talent managers, 11 creators) that has no ties into the brand one. The two judges who join by QR code are real people tapping real buttons. The brief and offer wording below is real model output, cached before the demo.
 
 | # | What happens | How |
 |---|---|---|
+| 0 | On `/connect`, tap **Use sample file** in the LinkedIn card. It reads "You know 3 people at brands in the network", Lumen Skincare first, with a **sample file** chip. | An invented export in LinkedIn's real Connections.csv layout. Company names are matched to brands by code. |
 | 1 | Type `Lumen Skincare`, keep the goal "paid reel deal", click **Find insiders**. | The model reads the name as a brand with a domain and its agency, Glow Agency. |
-| 2 | The board shows "3 insiders, 3 warm paths", with evidence chips and lit paths on the map. | The model matches records to the brand with a reason each; code scores insiders and runs Dijkstra, at most 3 hops. |
+| 2 | The board shows "3 insiders, 3 warm paths", with evidence chips and a route map that runs left to right, from You through the friend in the middle to the insider and the brand. | The model matches records to the brand with a reason each; code scores insiders and runs Dijkstra, at most 3 hops. |
 | 3 | Judge A, the mutual, taps **Forward** on a phone. The route lights up. | One screen, one button, no sign-up. The phones poll over a Cloudflare Tunnel. |
 | 4 | Judge B, the insider, taps **$1,500-$2,000** and **Send**. The answer card shows the band. | One required tap; contact, days to pay and red flags stay optional under "Add details". |
 | 5 | A background route goes quiet. It turns Stalled, then moves to the next-best insider. | Deterministic reroute on a timer, counted from the moment the check is created. |
@@ -64,16 +62,16 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 
 | Feature | Description |
 |---|---|
-| **Pick a target** | A brand or agency plus a goal. That is the whole form. |
+| **Pick a target** | A brand or agency plus a goal. That is the whole form. A Brand / Manager switch above it checks a talent manager instead. |
 | **Insiders from evidence** | Invoices, email threads, partnership posts and earlier answers, weighted by type and recency |
-| **Warm paths** | Strongest path from you to each insider, up to 3 hops, through shared buyers, email contacts, shared communities, phone contacts or meeting in person |
+| **Warm paths** | Strongest path from you to each insider, up to 3 hops, through shared buyers, email contacts, shared communities, phone contacts or meeting in person. The map draws one lane per route, so lines never cross. |
+| **Route map** | Drawn like the logo: answered routes are solid orange, a forwarded route is the only line that glows (orange, with moving dots), pending routes are a faint warm grey, a stalled route turns grey and dashed, and a rerouted one is a thin dotted line. You is a white dot and the brand an orange one. A legend under the map names each kind of line. |
 | **Why this path** | Each route says why it was picked, ranked across insider and path |
 
-<!-- TODO(screenshot): docs/images/paths.png. Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/paths.png" alt="Warm paths to three insiders" width="800"/>
+  <img src="./docs/images/start.png" alt="Start page: a Brand / Manager switch, the brand field filled with Lumen Skincare, the goal 'paid reel deal' and a Find insiders button" width="800"/>
+  <br/><sub>The start page: a brand and a goal.</sub>
 </div>
--->
 
 ### 📱 One-tap phones
 
@@ -84,11 +82,10 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Join by QR** (`/join`) | No account. A first name is optional (blank becomes "Judge A" or "Judge B"), and the drafted intro greets the mutual by first name. |
 | **Reroute** | A route that goes quiet moves to the next-best insider on its own |
 
-<!-- TODO(screenshot): docs/images/phones.png. Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/phones.png" alt="The mutual's and the insider's phone pages" width="800"/>
+  <img src="./docs/images/phones.png" alt="Three phone screens at 375 px: the join page with an optional first name and I'm in, the mutual's page with Forward to Judge B, and the insider's page with $1,500-$2,000 picked and Send" width="800"/>
+  <br/><sub>Join, Forward, answer: one tap each on a 375 px phone.</sub>
 </div>
--->
 
 ### 🧾 The cited brief
 
@@ -100,11 +97,13 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 | **Intro request** | A drafted request that goes through the mutual |
 | **Share** | A read-only brief page at `/brief/[id]` |
 
-<!-- TODO(screenshot): docs/images/brief.png. Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/brief.png" alt="The cited brief with a citation popover" width="800"/>
+  <img src="./docs/images/board-brief.png" alt="The board when the brief is ready: five talking points with numbered sources, and the AI strip ending in 'Dropped 1 line with no source'" width="900"/>
+  <br/><sub>The brief on the board. Every line carries numbered sources; the strip shows the one line code dropped.</sub>
+  <br/><br/>
+  <img src="./docs/images/brief.png" alt="The shared brief page: 'What to know before you pitch Lumen Skincare', with Copy link, Print and cited talking points" width="800"/>
+  <br/><sub>The read-only brief at <code>/brief/[id]</code>.</sub>
 </div>
--->
 
 ### 🚩 Offer check
 
@@ -112,28 +111,44 @@ The demo network is invented: 41 creators, 8 brands and agencies, 25 evidence re
 |---|---|
 | **Claim by claim** | Paste the offer; each claim is marked contradicted, consistent or unverified, with a reason and sources |
 | **Sources** | Insider answers and seeded public facts (for example, Lumen says it never charges creators a fee) |
+| **Domain age** | A real domain in the offer (an email address or a link) gets its registration date from public RDAP. Under 90 days is marked contradicted; older is shown as a plain fact. Code does this, not the model. Seed `.example` domains are never looked up, so the Lumen offer's 9-day-old domain is seed data. |
 | **No overclaiming** | A claim whose citations don't exist becomes "unverified" |
 
-<!-- TODO(screenshot): docs/images/offer.png. Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/offer.png" alt="Offer check with two contradicted claims" width="800"/>
+  <img src="./docs/images/board-close.png" alt="The board at the close: the brief folded into a compact card above the offer check, with the sender domain and the upfront fee marked Contradicted and four claims Unverified" width="900"/>
+  <br/><sub>The close: the brief stays on screen above the offer check. Two claims contradicted, four unverified.</sub>
 </div>
--->
 
-### 🛒 Your buyers (CSV)
+### 🧑‍💼 Managers
 
 | Feature | Description |
 |---|---|
-| **Upload** | `/connect`: "Add your buyers (CSV)" or **Use sample list**. Up to 1 MB and 5,000 rows. |
-| **Hashed on the server** | Each email is hashed with HMAC-SHA256 and a secret salt (`EMAIL_HASH_SALT`) as the file is parsed. Only hashes are stored; raw emails are never stored, logged or returned. |
-| **Counts only** | The page says "Emails are hashed as they arrive. Only the counts are shown." The sample list gives "You and Ravi Menon share 15 buyers". |
-| **Live tie** | 3 or more shared buyers add a tie, weighted by the count, and the board shows it live. A later upload below 3 removes it again. The other creators' buyer lists are seeded. |
+| **Check a manager** | Switch to **Manager**, type `Starpath Talent Group`, tap **Ask their clients**. The same insider, path and brief flow runs on the manager's past clients. |
+| **Cited excerpts** | Manager citations quote an excerpt of the client's answer or contract. Contract terms stay hidden until that client answers on the check. |
+| **Find a manager** (`/managers`) | Ranks the 3 seeded managers by who signed creators like you and what their clients reported (cut, deals, red flags). Brightline is the pick, reached through You → Tamsin Reid → Leah Ferreira, with a drafted referral note; Starpath is flagged for the problems its clients reported. |
 
-<!-- TODO(screenshot): docs/images/connect.png. Uncomment once the file exists:
 <div align="center">
-  <img src="./docs/images/connect.png" alt="Buyer upload with a new shared-buyers connection" width="800"/>
+  <img src="./docs/images/managers.png" alt="Find a manager: Brightline Creator Management as best fit with a 17% average cut, the way in You to Tamsin Reid to Leah Ferreira, a drafted intro, and Starpath Talent Group flagged for reported problems" width="900"/>
+  <br/><sub><code>/managers</code>: the pick, the way in, and the drafted referral note.</sub>
 </div>
--->
+
+### 🔌 Where your network comes from (`/connect`)
+
+Open it from **Where does your network come from?** on the start page. Every source is optional; the app works with none of them. Only the buyer list changes the board; the other cards show what they found and stay out of scoring, paths and the brief.
+
+| Source | What it does |
+|---|---|
+| **Your buyers** (CSV) | "Add your buyers (CSV)" or **Use sample list**. Up to 1 MB and 5,000 rows. 3 or more shared buyers add a tie, weighted by the count, and the open board shows it live; a later upload below 3 removes it. The sample list gives "You and Ravi Menon share 15 buyers". The other creators' buyer lists are seeded. |
+| **LinkedIn connections** | Upload LinkedIn's Connections.csv export, or **Use sample file** (invented people, labelled **sample file**). Matches each contact's company to the network's brands: "You know 3 people at brands in the network", Lumen Skincare first. Keeps first name and last initial ("Dana K.") and position only; email and profile URL columns are never read. |
+| **Instagram** | A card labelled **demo data** that counts the seeded posts: "6 posts in the network tag a brand. 2 marked as paid, 2 gifted." Not a live account. |
+| **Invoices from Stripe** | Test mode only (`sk_test_` or `rk_test_` key). Reads up to 300 invoices and keeps, per brand, who paid and how late. Unmatched invoices are a count; no amount, customer name or invoice id is stored. Hidden without a test key. |
+| **Gmail and Calendar** | Google sign-in (OAuth with PKCE), headers only: who you emailed in your 500 newest messages and who you met in the last 12 months. Subjects, bodies and event titles never reach the server, and the token is revoked after one import. Hidden without a Google OAuth client. |
+| **Buyers from Stan** | One optional store export among several: any customer CSV with an Email column works the same way (Shopify or Gumroad too). The sample file gives "You share 4 buyers with Noor H.", one of the Lumen insiders. Display only: it writes no tie. |
+
+<div align="center">
+  <img src="./docs/images/connect.png" alt="The connect page after Use sample list: 1 new connection, 'You and Ravi Menon share 15 buyers' marked new, and a See it on the board button" width="800"/>
+  <br/><sub><code>/connect</code> after <b>Use sample list</b>: one new shared-buyers tie, shown on the open board.</sub>
+</div>
 
 ---
 
@@ -148,11 +163,12 @@ target ──▶ evidence ──▶ scoring ──▶ paths ──▶ routes ─
                                                    offer text ──▶ (LLM: split claims) ──▶ (code: keep real citations)
 ```
 
-- **Deterministic code** (`src/lib/graph`, `src/lib/server`): insider scoring, path finding over (person, hop count), route ranking, rerouting, grounding, offer citation checks, and the shared-buyer hashing, counts and tie weights. All pure functions with unit tests.
-- **Six LLM calls** (`src/lib/llm`): read the target, match evidence, write the questions, write the brief, check the offer, draft the intro. Each has a zod schema and a schema-repair retry. `openai/gpt-6.2-sol` handles the brief, offer check and intro; `openai/gpt-6-luna` handles the three short calls.
-- **Cache.** Every LLM call is cached by a hash of its input. `npm run demo:warm` fills the cache with real model output before a demo, so every AI step reads Cached.
+- **Deterministic code** (`src/lib/graph`, `src/lib/server`, `src/lib/sources`): insider scoring, path finding over (person, hop count), route ranking, rerouting, grounding, offer citation checks, the domain-age lookup, manager ranking, and every `/connect` match (buyer hashes and tie weights, LinkedIn companies, email domains, Stripe customers). The graph code is pure functions with unit tests.
+- **Six LLM calls** (`src/lib/llm`): read the target, match evidence, write the questions, write the brief, check the offer, draft the intro. Manager checks use their own brief, offer and intro prompts, so brand cache keys never change. Each call has a zod schema and a schema-repair retry. `openai/gpt-6.2-sol` handles the brief, offer check and intro; `openai/gpt-6-luna` handles the three short calls.
+- **Cache.** Every LLM call is cached by a hash of its input. `npm run demo:warm` fills the cache with real model output before a demo (31 calls: 12 Lumen, 19 managers), so every AI step reads Cached.
 - **`DEMO_MODE`.** No network calls: the cache first, then fixtures in `src/lib/llm/demo-fixtures/`. The fixtures are the no-key fallback; the brief fixture plants one unsourced line so the grounding check has something to drop.
 - **Redaction.** Amounts and days to pay stay hidden until that insider answers on this check. The mutual sees only the type and age of the evidence, and the model's match reasons are scrubbed of amounts, emails and payment terms.
+- **Privacy.** Buyer emails are hashed with HMAC-SHA256 and a secret salt (`EMAIL_HASH_SALT`) as the file is parsed; raw emails are never stored, logged or returned. A creator is named only at 3 or more shared buyers, and a list with fewer than 20 emails gets no matches. People from LinkedIn and Stan appear as a first name and last initial. Every `/connect` route works only for the presenter (unlocked at `/admin`).
 - **Live updates.** Every action is an event in an `events` table, streamed to the board over Server-Sent Events, so a run can be replayed exactly. Quick Tunnels don't carry SSE, so the board stays on localhost and only the phone pages go through the tunnel.
 
 ---
@@ -165,7 +181,6 @@ target ──▶ evidence ──▶ scoring ──▶ paths ──▶ routes ─
 ![React](https://img.shields.io/badge/React_19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
-![react-force-graph-2d](https://img.shields.io/badge/react--force--graph--2d-333333?style=for-the-badge)
 ![Floating UI](https://img.shields.io/badge/Floating_UI-FF6B6B?style=for-the-badge)
 
 **Data**
@@ -173,6 +188,12 @@ target ──▶ evidence ──▶ scoring ──▶ paths ──▶ routes ─
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
 ![better-sqlite3](https://img.shields.io/badge/better--sqlite3-003B57?style=for-the-badge)
 ![SSE](https://img.shields.io/badge/Server--Sent_Events-333333?style=for-the-badge)
+
+**Optional sources**
+
+![Stripe](https://img.shields.io/badge/Stripe_(test_mode)-635BFF?style=for-the-badge&logo=stripe&logoColor=white)
+![Google](https://img.shields.io/badge/Gmail_%2B_Calendar_API-4285F4?style=for-the-badge&logo=google&logoColor=white)
+![RDAP](https://img.shields.io/badge/RDAP-333333?style=for-the-badge)
 
 **AI**
 
@@ -207,6 +228,10 @@ EMAIL_HASH_SALT=...         # for /connect; 16+ characters. Changing it drops st
 DEMO_MODE=true              # no API key needed: cache first, then built-in fixtures, no network calls
 OPENROUTER_API_KEY=...      # live model calls (DEMO_MODE=false) and warming the cache
 # OPENROUTER_MODEL / OPENROUTER_MODEL_FAST: optional; default openai/gpt-6.2-sol and openai/gpt-6-luna
+# Optional /connect sources (each card is hidden when its keys are unset):
+# STRIPE_SECRET_KEY=sk_test_...           test key only; npm run stripe:testdata makes sample invoices
+# GOOGLE_CLIENT_ID= / GOOGLE_CLIENT_SECRET= OAuth web client for Gmail and Calendar
+# DOMAIN_LOOKUP=off                       skips the offer check's RDAP lookup
 ```
 
 ```bash
@@ -233,13 +258,13 @@ Flags pass through after `--`, for example `npm run demo:start -- -DemoMode on -
 Tests:
 
 ```bash
-npm test            # Vitest: 581 tests in 60 files
+npm test            # Vitest: over 1,100 tests in 118 files
 npm run e2e         # Playwright, on a production build in DEMO_MODE
 npm run typecheck
 npm run lint
 ```
 
-The unit tests cover scoring, path finding, ranking, rerouting, grounding, the LLM layer (schemas, cache, `DEMO_MODE`), the event reducer, CSV parsing and buyer hashing, and the API routes; one drives the full demo timeline through the real route handlers. One Playwright test plays the whole run with two phone contexts and a board. The other uploads the sample buyer list at `/connect`, checks that the open board gets the new tie without a reload, and checks that no email address appears on either page.
+The unit tests cover scoring, path finding, ranking, rerouting, grounding, the LLM layer (schemas, cache, `DEMO_MODE`), the event reducer, CSV parsing and buyer hashing, the `/connect` sources, the domain lookup (with a mocked network) and the API routes; one drives the full demo timeline through the real route handlers, and one compares the Lumen board with a saved baseline after the manager seed, a Gmail import and a Stan import. The Playwright tests play the whole run with two phone contexts and a board, cover the join page, the `/connect` cards and both manager pages, and check that the open board gets a new buyer tie without a reload and that no email address appears on either page.
 
 ---
 
@@ -254,10 +279,11 @@ src/
     a/[token]/         insider's phone page (one required tap: rate band)
     brief/[id]/        shareable brief with sources
     join/              judge join by QR
-    connect/           buyer CSV upload (hashed shared-buyer ties)
+    connect/           where your network comes from: buyers, LinkedIn, Instagram, Stripe, Gmail, Stan
+    managers/          find a manager through a referral
     admin/             presenter controls: reset, replay, stall, trigger answer, DEMO_MODE
     api/               route handlers (zod-validated) + SSE stream
-  components/          board, phone, brief, home, connect, admin, ui (design system)
+  components/          board, phone, brief, home, connect, managers, admin, ui (design system)
   config/brand.ts      product name, tagline and description (single source)
   lib/
     graph/             scoring, Dijkstra paths, ranking, rerouting, grounding (pure functions)
@@ -267,6 +293,8 @@ src/
     events/            event bus and SSE
     api/               shared request/response/event contracts and the board reducer
     client/            browser-side SSE client, formatting, state
+    sources/           Gmail/Calendar and Stripe readers (headers and counts only)
+public/samples/        invented LinkedIn and Stan sample files
 scripts/
   seed.ts              reset + seed
   demo/                start/stop, tunnel, QR, health, warm, golden run, rehearsal
@@ -281,12 +309,21 @@ Design notes: [`docs/Witness_PRD.md`](docs/Witness_PRD.md) (features and the 4-m
 ## 🤖 AI Usage
 
 - **Building it:** built solo with Claude Code running a multi-agent setup. An orchestrator plans and hands work to builder agents (backend, graph algorithms, LLM, UI design, frontend, demo ops, launch writing). Each hand-off goes through QA, a UI review in a real browser and a security review, and every merge to `main` needs a merge-review verdict and green CI. A product-judge agent scored the app against the brief at the end of each block. Agent definitions are in `.claude/agents/`.
-- **Inside the app:** six model calls do language work: read the target, match records to the brand with a reason, write the insider's questions, write the brief, split an offer into claims, draft the intro.
+- **Inside the app:** six model calls do language work: read the target, match records to the brand with a reason, write the insider's questions, write the brief, split an offer into claims, draft the intro. Manager checks have their own versions of the brief, offer check and intro.
 - **What the model never decides:** who gets asked, in what order, which path is used, or whether a line or citation is shown. Scores, paths, reroutes and grounding are plain TypeScript.
 
 ## ⚠️ Status
 
-Built in about 40 hours. The network, the evidence and the public facts are seeded and fictional: handles end in `.demo`, emails use `.example` domains, and no real people, brands or user data are in this repo. The buyer CSV upload is the one real data source. Not built yet: Gmail metadata, invoice imports, and a live public-facts web search for the offer check.
+Built in about 40 hours. The network, the evidence and the public facts are seeded and fictional: handles end in `.demo`, emails use `.example` domains, and no real people, brands or user data are in this repo. Real data can come in through `/connect` (buyer CSV, LinkedIn and Stan exports, Stripe in test mode, Gmail and Calendar headers) and through the offer check's domain lookup; the sample files and the Instagram card are labelled as sample or demo data. Not built yet: feeding LinkedIn, Gmail and Stripe matches into insider scoring, live Instagram sign-in, and a public-facts web search for the offer check.
+
+## 🎨 Brand
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./public/brand/mark-dark.svg"/>
+  <img src="./public/brand/mark-light.svg" alt="The Parrha Bridge mark: an arc from a white dot to an orange dot" width="96"/>
+</picture>
+
+The Bridge mark joins you and the brand with one arc; the half already walked is lit orange. Files: [`public/brand/`](public/brand/) (`mark-dark.svg` for dark backgrounds, `mark-light.svg` for light ones, `icon-512.png`). The product name lives only in [`src/config/brand.ts`](src/config/brand.ts).
 
 ## 👥 Team
 
