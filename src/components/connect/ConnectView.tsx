@@ -241,7 +241,10 @@ export function ConnectView() {
           <StripeConnect onResult={onSourceResult} next={next} />
           <LinkedInConnect onResult={onSourceResult} next={next} />
           <StanConnect onResult={onSourceResult} next={next} />
-          <InstagramDemo />
+          {/* Full width at xl: alone on its row, it would leave a hole beside it. */}
+          <div className="min-w-0 xl:col-span-2">
+            <InstagramDemo />
+          </div>
         </div>
       </section>
     </div>

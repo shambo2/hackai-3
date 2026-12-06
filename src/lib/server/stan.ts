@@ -37,7 +37,7 @@ export function resetStanLimitForTests(): void {
   g.__stanUploads = { uploads: 0 };
 }
 
-/** "Lucia Romano" -> "Lucia R."; a one-word name stays as it is. */
+/** "Noor Haddad" -> "Noor H."; a one-word name stays as it is. */
 export function creatorShortName(full: string): string {
   const parts = full.trim().split(/\s+/);
   return shortName(parts[0] ?? "", parts.slice(1).join(" "));

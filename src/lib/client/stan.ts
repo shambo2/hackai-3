@@ -1,10 +1,12 @@
 /**
- * /connect "Customers from Stan": client helpers. One optional storefront source among others.
+ * /connect "Buyers from Stan": client helpers. One optional storefront source among others.
  * The picked file goes straight into the request body; the server hashes every email and
- * returns counts plus first name + last initial of creators you share customers with.
+ * returns counts plus first name + last initial of creators you share buyers with.
  */
+import { MIN_LIST_FOR_MATCHES } from "@/lib/api/contracts";
 import { STAN_PATH, STAN_SAMPLE_PATH, type StanResponse } from "@/lib/api/stan";
 import { ApiRequestError, USE_FIXTURE, isApiError, plainError, requestJson } from "./api";
+import { tooFewLine } from "./connect";
 
 const TIMEOUT_MS = 20_000;
 
@@ -17,8 +19,8 @@ const FIXTURE: StanResponse = {
   truncated: false,
   sharedCustomers: 7,
   matches: [
-    { creatorId: "cr_25", name: "Lucia R.", sharedCount: 4 },
-    { creatorId: "cr_11", name: "Marcus B.", sharedCount: 3 },
+    { creatorId: "cr_01", name: "Noor H.", sharedCount: 4 },
+    { creatorId: "cr_02", name: "Tessa O.", sharedCount: 3 },
   ],
   belowThreshold: 0,
 };
@@ -42,25 +44,26 @@ export async function uploadStanSample(): Promise<StanResponse> {
   return uploadStan(text);
 }
 
-/** Plain words for every way an upload can fail. */
-export function stanErrorMessage(e: unknown): string {
-  if (!isApiError(e)) return plainError(e);
+/** Title and description for an error: what went wrong, then what to do. */
+export function stanError(e: unknown): { title: string; message: string } {
+  const read = (message: string) => ({ title: "Couldn't read the file", message });
+  if (!isApiError(e)) return read(plainError(e));
   switch (e.code) {
     case "unauthorized":
-      return "Unlock in /admin first.";
+      return { title: "Unlock in /admin first.", message: "" };
     case "unavailable":
-      return "Customer matching isn't set up on this server.";
+      return { title: "Matching isn't set up", message: "Add EMAIL_HASH_SALT to the server's settings." };
+    case "rate_limited":
+      return { title: "Too many uploads", message: "Restart the server to continue." };
     case "invalid_input":
     case "field_too_long":
-      return e.field === "csvText" && e.message ? e.message : "We couldn't find an email column. Add a header like “Email”.";
+      return read(e.field === "csvText" && e.message ? e.message : "We couldn't find an email column. Add a header like “Email”.");
     case "payload_too_large":
-      return e.status === 0 ? e.message : "That file is too big. Keep it under 1 MB.";
+      return read(e.status === 0 ? e.message : "That file is too big. Keep it under 1 MB.");
     case "unsupported_media_type":
-      return e.status === 0 ? e.message : "That couldn't be sent. Reload the page and try again.";
-    case "rate_limited":
-      return "Too many uploads. Restart the server to continue.";
+      return read(e.status === 0 ? e.message : "That couldn't be sent. Reload the page and try again.");
     default:
-      return e.message;
+      return read(e.message);
   }
 }
 
@@ -70,20 +73,25 @@ const plural = (x: number, one: string, many = `${one}s`) => `${n(x)} ${x === 1 
 /** Where a result came from: the committed sample or the presenter's own export. */
 export type StanSource = "sample" | "upload";
 
-/** "From Stan: 24 customers, 7 shared with creators in the network." */
-export function stanSummary(r: Pick<StanResponse, "customers" | "sharedCustomers">, source: StanSource = "upload"): string {
+/**
+ * "From Stan: 24 buyers, 7 shared with creators in the network." With no listed creator the
+ * shared part is left out, so the empty state says it once (in the headline).
+ */
+export function stanSummary(r: Pick<StanResponse, "customers" | "sharedCustomers" | "matches">, source: StanSource = "upload"): string {
   const from = source === "sample" ? "From the sample file" : "From Stan";
-  return `${from}: ${plural(r.customers, "customer")}, ${n(r.sharedCustomers)} shared with creators in the network.`;
+  if (!r.matches.length) return `${from}: ${plural(r.customers, "buyer")}.`;
+  return `${from}: ${plural(r.customers, "buyer")}, ${n(r.sharedCustomers)} shared with creators in the network.`;
 }
 
-/** "You share 4 buyers with Lucia R." or the empty line. */
-export function stanHeadline(r: Pick<StanResponse, "matches">): string {
+/** "You share 4 buyers with Noor H.", the too-small line, or the no-match line. */
+export function stanHeadline(r: Pick<StanResponse, "matches" | "customers">): string {
   const top = r.matches[0];
-  if (!top) return "None of your customers buy from creators in the network yet";
-  return `You share ${plural(top.sharedCount, "buyer")} with ${top.name}`;
+  if (top) return `You share ${plural(top.sharedCount, "buyer")} with ${top.name}`;
+  if (r.customers < MIN_LIST_FOR_MATCHES) return tooFewLine();
+  return "No creator in the network shares 3 or more of your buyers";
 }
 
-/** "4 shared buyers" for one listed creator. */
+/** "4 buyers" for one listed creator. */
 export function stanMatchLine(sharedCount: number): string {
-  return plural(sharedCount, "shared buyer");
+  return plural(sharedCount, "buyer");
 }

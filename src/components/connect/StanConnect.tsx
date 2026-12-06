@@ -7,7 +7,7 @@ import { Button, Card, Chip, ErrorState, LiveRegion } from "@/components/ui";
 import { SampleButton } from "./SampleButton";
 import { CSV_ACCEPT, readCsvFile } from "@/lib/client/connect";
 import { isApiError } from "@/lib/client/api";
-import { stanErrorMessage, stanHeadline, stanMatchLine, stanSummary, uploadStan, uploadStanSample, type StanSource } from "@/lib/client/stan";
+import { stanError, stanHeadline, stanMatchLine, stanSummary, uploadStan, uploadStanSample, type StanSource } from "@/lib/client/stan";
 import { SourceCard, SourceNextLink, type NextStep } from "./SourceCard";
 import { useRevealOnResult } from "@/lib/client/reveal";
 
@@ -19,7 +19,7 @@ export function StanConnect({ onResult, next }: { onResult?: () => void; next?: 
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [result, setResult] = useState<{ data: StanResponse; source: StanSource } | null>(null);
-  const [error, setError] = useState<{ message: string; unlock: boolean } | null>(null);
+  const [error, setError] = useState<{ title: string; message: string; unlock: boolean } | null>(null);
 
   async function run(kind: Exclude<Busy, null>, work: () => Promise<StanResponse>) {
     setBusy(kind);
@@ -30,7 +30,7 @@ export function StanConnect({ onResult, next }: { onResult?: () => void; next?: 
       reveal();
     } catch (e) {
       setResult(null);
-      setError({ message: stanErrorMessage(e), unlock: isApiError(e, "unauthorized") });
+      setError({ ...stanError(e), unlock: isApiError(e, "unauthorized") });
     } finally {
       setBusy(null);
     }
@@ -45,12 +45,13 @@ export function StanConnect({ onResult, next }: { onResult?: () => void; next?: 
 
   const data = result?.data ?? null;
   const summary = result ? stanSummary(result.data, result.source) : "";
+  const headline = data ? stanHeadline(data) : "";
 
   return (
     <SourceCard
       id="stan-heading"
-      title="Customers from Stan"
-      description="Upload the customer list you export from Stan. Emails are hashed, never stored."
+      title="Buyers from Stan"
+      description="Your Stan customer export. Emails are hashed."
       howTo={{
         summary: "Where to get the file",
         body: "Export your customer list as a CSV from your Stan dashboard, or collect new customers with a Zapier “New Customer” step and save them as a CSV. Any CSV with an Email column works.",
@@ -93,24 +94,24 @@ export function StanConnect({ onResult, next }: { onResult?: () => void; next?: 
           title={
             error.unlock ? (
               <Link href="/admin" className="underline">
-                {error.message}
+                {error.title}
               </Link>
             ) : (
-              "Couldn't read the file"
+              error.title
             )
           }
-          description={error.unlock ? undefined : error.message}
+          description={error.message || undefined}
         />
       ) : null}
 
-      <LiveRegion message={data ? `${summary} ${stanHeadline(data).replace(/\.?$/, ".")}` : ""} />
+      <LiveRegion message={data ? `${summary} ${headline.replace(/\.?$/, ".")}` : ""} />
 
       {result && data ? (
         <Card as="div" ref={resultRef} tone="raised" padding="md" className="flex flex-col gap-4" data-testid="stan-result">
           <div className="flex flex-col gap-1">
             {/* From sm up the chip stays beside the headline; on a phone it wraps under it. */}
             <div className="flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap">
-              <h4 className="min-w-0 text-body font-semibold text-ink text-pretty sm:flex-1">{stanHeadline(data)}</h4>
+              <h4 className="min-w-0 text-body font-semibold text-ink text-pretty sm:flex-1">{headline}</h4>
               {result.source === "sample" ? (
                 <Chip fit color="var(--cat-sand)" icon="info" className="shrink-0">
                   sample file
@@ -130,11 +131,7 @@ export function StanConnect({ onResult, next }: { onResult?: () => void; next?: 
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-body text-ink-muted text-pretty">
-              We list a creator once you share 3 or more buyers. The counts above come from your file.
-            </p>
-          )}
+          ) : null}
           {next ? <SourceNextLink next={next} /> : null}
         </Card>
       ) : null}
