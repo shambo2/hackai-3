@@ -212,11 +212,11 @@ Only after the main 4 minutes are done (the stall has already rerouted), or righ
 
 ### If a judge asks about managers
 
-Managers are a mention in the close, not a live beat: the Lumen script already uses 3:50, and a manager check has no judge-phone moment. If a judge asks, switch to the hidden tabs (5 and 6).
+Managers are a mention in the close, not a live beat: the Lumen script already uses 3:50 (about 3:54 with the manager line), and a manager check has no judge-phone moment. If a judge asks, switch to the hidden tabs (5 and 6).
 
 Set up tab 5 before the demo, after Reset:
 
-1. On `/`, switch to **Manager** and start the Starpath check.
+1. On `/`, switch to **Manager**, type `Starpath Talent Group` (the full name; "Starpath" alone is not found) and press **Ask their clients**.
 2. `/admin` → **Build brief now**.
 3. Back on the check: **Paste an offer** → **Use the sample offer** → **Check this offer**.
 
