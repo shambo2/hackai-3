@@ -320,6 +320,9 @@ function MaterialsShowcase() {
             <p className="text-caption text-ink-muted">tone=focus. A warm rim. One per screen.</p>
           </Card>
         </div>
+        <Panel tone="plain" title="Titled panel" headingId="mat-titled-h">
+          <p className="text-caption text-ink-muted">A title with one hairline under it (--divider). The quiet xs label below has none.</p>
+        </Panel>
         <Panel tone="plain" titleSize="xs" title="Plain group" headingId="mat-plain-h">
           <p className="text-caption text-ink-muted">tone=plain. No box: space and one quiet label do the grouping.</p>
         </Panel>
@@ -334,6 +337,15 @@ function MaterialsShowcase() {
             <div className="rounded-xl p-5" style={{ background: "var(--glass-solid)", boxShadow: "inset 0 0 0 1px var(--line-strong)" }}>
               <p className="text-caption font-semibold text-ink">More contrast</p>
               <p className="text-caption text-ink-muted">A real edge replaces the rim of light; the field lights go.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className="inline-flex h-11 items-center rounded-full px-5 text-caption font-semibold"
+                style={{ background: "var(--primary-solid)", color: "var(--primary-ink)", boxShadow: "var(--primary-edge)" }}
+              >
+                Primary, solid
+              </span>
+              <span className="text-caption text-ink-muted">The tinted primary under reduced transparency.</span>
             </div>
           </div>
         </Specimen>

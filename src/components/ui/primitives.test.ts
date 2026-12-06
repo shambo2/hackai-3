@@ -15,6 +15,7 @@ import {
   sortClaims,
   LiveIndicator,
   PathTrail,
+  QuestionGroup,
   QuestionOption,
   Stat,
   StatusPill,
@@ -366,6 +367,30 @@ describe("primitives render", () => {
     const out = html(h(QuestionOption, { name: "q", value: "a", label: "A" }));
     expect(out).toContain('type="radio"');
     expect(out).toMatch(/^<label/);
+  });
+
+  it("QuestionGroup: options sit in one grouped card, rows split by inset hairlines", () => {
+    const out = html(
+      h(QuestionGroup, { legend: "Rate?" }, h(QuestionOption, { name: "q", value: "a", label: "A" }), h(QuestionOption, { name: "q", value: "b", label: "B" })),
+    );
+    expect(out).toContain("plate-strong");
+    expect(out).toContain("rounded-xl");
+    expect(out).toContain("not-first:before:bg-divider");
+    expect(out).toContain("min-h-14");
+    expect(out.match(/type="radio"/g)).toHaveLength(2);
+  });
+
+  it("Button primary is the tinted ember glass class; secondary and ghost are not", () => {
+    expect(html(h(Button, { variant: "primary" }, "Go"))).toContain("btn-primary");
+    expect(html(h(Button, { variant: "secondary" }, "Go"))).not.toContain("btn-primary");
+    expect(html(h(Button, { variant: "ghost" }, "Go"))).not.toContain("btn-primary");
+    expect(html(h(Button, { size: "tap" }, "Go"))).toContain("min-h-14");
+  });
+
+  it("Panel: a hairline under a title, none under the quiet xs label", () => {
+    expect(html(h(Panel, { title: "Your brief", tone: "plain" }, "x"))).toContain("border-divider");
+    expect(html(h(Panel, { title: "Answers", tone: "plain", titleSize: "xs" }, "x"))).not.toContain("border-divider");
+    expect(html(h(Panel, { title: "Now" }, "x"))).toContain("-mx-4");
   });
 
   it("PathTrail: only forwarded glows; long names truncate with a title", () => {
