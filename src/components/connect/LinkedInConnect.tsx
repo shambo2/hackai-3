@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState, type ChangeEvent } from "react";
 import type { LinkedInResponse } from "@/lib/api/linkedin";
 import { Button, Card, Chip, ErrorState, LiveRegion } from "@/components/ui";
+import { SampleButton } from "./SampleButton";
 import { CSV_ACCEPT, readCsvFile } from "@/lib/client/connect";
 import { isApiError } from "@/lib/client/api";
 import {
@@ -17,11 +18,14 @@ import {
   uploadLinkedInSample,
   type LinkedInSource,
 } from "@/lib/client/linkedin";
+import { SourceCard, SourceNextLink, type NextStep } from "./SourceCard";
+import { useRevealOnResult } from "@/lib/client/reveal";
 
 type Busy = "file" | "sample" | null;
 
 /** /connect section: upload LinkedIn's Connections.csv and see who you know at brands in the network. */
-export function LinkedInConnect() {
+export function LinkedInConnect({ onResult, next }: { onResult?: () => void; next?: NextStep } = {}) {
+  const { ref: resultRef, reveal } = useRevealOnResult();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [result, setResult] = useState<{ data: LinkedInResponse; source: LinkedInSource } | null>(null);
@@ -32,6 +36,8 @@ export function LinkedInConnect() {
     setError(null);
     try {
       setResult({ data: await work(), source: kind === "sample" ? "sample" : "upload" });
+      onResult?.();
+      reveal();
     } catch (e) {
       // No old result under a new error.
       setResult(null);
@@ -53,16 +59,16 @@ export function LinkedInConnect() {
   const words = data ? titleWordsLine(data) : null;
 
   return (
-    <section aria-labelledby="linkedin-heading" className="flex flex-col gap-4" data-testid="linkedin-connect">
-      <div className="flex flex-col gap-1">
-        <h2 id="linkedin-heading" className="text-title font-semibold text-ink">
-          LinkedIn connections
-        </h2>
-        <p className="text-body text-ink-muted text-pretty">
-          See who you know at brands in the network. We keep first names and last initials for those people only. Links and emails are never saved.
-        </p>
-      </div>
-
+    <SourceCard
+      id="linkedin-heading"
+      title="LinkedIn connections"
+      description="See who you know at brands in the network."
+      howTo={{
+        summary: "Where to get the file",
+        body: "On LinkedIn: Settings, Data privacy, Get a copy of your data, Connections.",
+      }}
+      data-testid="linkedin-connect"
+    >
       <div className="flex flex-col gap-3">
         <input
           ref={fileRef}
@@ -77,7 +83,8 @@ export function LinkedInConnect() {
         <Button
           type="button"
           variant="secondary"
-          size="tap"
+          size="lg"
+          fullWidth
           iconStart="users"
           loading={busy === "file"}
           loadingLabel="Reading…"
@@ -86,18 +93,16 @@ export function LinkedInConnect() {
         >
           Upload LinkedIn connections
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="lg"
-          fullWidth
+        <SampleButton
           loading={busy === "sample"}
-          loadingLabel="Reading…"
           disabled={busy !== null}
           onClick={() => void run("sample", uploadLinkedInSample)}
         >
           Use sample file
-        </Button>
+        </SampleButton>
+        <p className="text-caption text-ink-subtle text-pretty">
+          We keep first names and last initials of people at network brands only. Links and emails are never saved.
+        </p>
       </div>
 
       {error ? (
@@ -120,12 +125,13 @@ export function LinkedInConnect() {
       <LiveRegion message={data ? `${summary} ${linkedInHeadline(data)}.` : ""} />
 
       {result && data ? (
-        <Card as="div" tone="glass" padding="lg" className="flex flex-col gap-5" data-testid="linkedin-result">
+        <Card as="div" ref={resultRef} tone="raised" padding="md" className="flex flex-col gap-4" data-testid="linkedin-result">
           <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h3 className="min-w-0 text-title font-semibold text-ink">{linkedInHeadline(data)}</h3>
+            {/* From sm up the chip stays beside the headline; on a phone it wraps under it. */}
+            <div className="flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap">
+              <h4 className="min-w-0 text-body font-semibold text-ink text-pretty sm:flex-1">{linkedInHeadline(data)}</h4>
               {result.source === "sample" ? (
-                <Chip fit color="var(--cat-sand)" icon="info">
+                <Chip fit color="var(--cat-sand)" icon="info" className="shrink-0">
                   sample file
                 </Chip>
               ) : null}
@@ -141,7 +147,7 @@ export function LinkedInConnect() {
                 const when = connectedLine(m.latestConnectedOn);
                 return (
                   <li key={m.brandId} className="flex min-w-0 flex-col gap-0.5">
-                    <p className="min-w-0 text-lead font-semibold text-ink [overflow-wrap:anywhere]">{m.brandName}</p>
+                    <p className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{m.brandName}</p>
                     <p className="min-w-0 text-body text-ink-muted text-pretty [overflow-wrap:anywhere]">{peopleLine(m)}</p>
                     {when ? <p className="tabular text-caption text-ink-subtle">{when}</p> : null}
                   </li>
@@ -153,12 +159,9 @@ export function LinkedInConnect() {
               None of your connections work at a brand in this network. The counts above come from your file.
             </p>
           )}
+          {next ? <SourceNextLink next={next} /> : null}
         </Card>
-      ) : (
-        <p className="text-caption text-ink-subtle">
-          Get the file from LinkedIn: Settings, Data privacy, Get a copy of your data, Connections.
-        </p>
-      )}
-    </section>
+      ) : null}
+    </SourceCard>
   );
 }

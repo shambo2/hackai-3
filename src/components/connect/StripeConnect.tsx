@@ -6,6 +6,8 @@
 import { useEffect, useState } from "react";
 import type { StripeImportResponse } from "@/lib/api/stripe";
 import { Button, Card, Chip, ErrorState, LiveRegion } from "@/components/ui";
+import { SourceCard, SourceNextLink, type NextStep } from "./SourceCard";
+import { useRevealOnResult } from "@/lib/client/reveal";
 import {
   brandChip,
   brandLine,
@@ -19,12 +21,16 @@ import {
 const CHIP_COLOR = { warning: "var(--danger)", success: "var(--success)" } as const;
 const CHIP_ICON = { warning: "clock", success: "check" } as const;
 
-export function StripeConnect() {
+/** onResult: an import finished in this visit (not the last one loaded with the page). */
+export function StripeConnect({ onResult, next }: { onResult?: () => void; next?: NextStep } = {}) {
+  const { ref: resultRef, reveal } = useRevealOnResult();
   // false until the server says Stripe is set up (and the session is unlocked): render nothing.
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<StripeImportResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // An import finished in this visit (not the last one loaded with the page).
+  const [fresh, setFresh] = useState(false);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -47,6 +53,9 @@ export function StripeConnect() {
     setError(null);
     try {
       setResult(await importStripeInvoices());
+      setFresh(true);
+      onResult?.();
+      reveal();
     } catch (e) {
       setError(stripeErrorMessage(e));
     } finally {
@@ -55,14 +64,13 @@ export function StripeConnect() {
   }
 
   return (
-    <Card as="section" tone="glass" padding="lg" aria-labelledby="stripe-title" className="flex flex-col gap-5" data-testid="stripe-connect">
-      <div className="flex flex-col gap-1">
-        <h2 id="stripe-title" className="text-title font-semibold text-ink">
-          Invoices from Stripe
-        </h2>
-        <p className="text-caption text-ink-muted text-pretty">Test mode. See which brands paid you, and how late.</p>
-      </div>
-
+    <SourceCard
+      id="stripe-title"
+      title="Invoices from Stripe"
+      chip="test mode"
+      description="See which brands paid you, and how late."
+      data-testid="stripe-connect"
+    >
       <Button
         type="button"
         variant="secondary"
@@ -82,9 +90,9 @@ export function StripeConnect() {
       <LiveRegion message={result ? [stripeHeadline(result), stripeSummary(result)].filter(Boolean).join(". ") + "." : ""} />
 
       {result ? (
-        <div className="flex flex-col gap-3">
+        <Card as="div" ref={resultRef} tone="raised" padding="md" className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <h3 className="text-lead font-semibold text-ink">{stripeHeadline(result)}</h3>
+            <h4 className="text-body font-semibold text-ink text-pretty">{stripeHeadline(result)}</h4>
             {summary ? <p className="tabular text-caption text-ink-muted">{summary}</p> : null}
           </div>
           {result.brands.length ? (
@@ -92,7 +100,8 @@ export function StripeConnect() {
               {result.brands.map((b) => {
                 const chip = brandChip(b);
                 return (
-                  <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+                  // Two columns on every row, so a chip always sits in the same place (or the slot stays empty).
+                  <li key={b.id} className="grid grid-cols-1 items-start justify-items-start gap-x-4 gap-y-2 py-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <p className="min-w-0 text-body text-ink text-pretty [overflow-wrap:anywhere]">{brandLine(b)}</p>
                     {chip ? (
                       <Chip fit color={CHIP_COLOR[chip.tone]} icon={CHIP_ICON[chip.tone]}>
@@ -108,8 +117,10 @@ export function StripeConnect() {
               Invoices are matched by the customer&apos;s email domain or exact brand name.
             </p>
           ) : null}
-        </div>
+          {/* Only after an import in this visit: an old import shown at load is not a step forward. */}
+          {next && fresh ? <SourceNextLink next={next} /> : null}
+        </Card>
       ) : null}
-    </Card>
+    </SourceCard>
   );
 }

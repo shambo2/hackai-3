@@ -204,23 +204,23 @@ export function gmailBrandLine(b: GmailImport["brands"][number]): GmailBrandLine
   return { key: b.brandId, name: b.name, detail: `${count(b.messages, "email")} · last ${shortDate(b.lastDate)}` };
 }
 
-/** "2026-12-06" -> "Dec 6, 2026" (UTC, so the day never shifts). */
-function shortDate(ymd: string, withYear = true): string {
+/** "2026-12-06" -> "Dec 6, 2026" (UTC, so the day never shifts). One format for Gmail and Calendar. */
+function shortDate(ymd: string): string {
   const d = new Date(`${ymd}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return ymd;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 /**
  * Calendar headline. One brand: "From your Calendar: 2 meetings with Lumen Skincare, last on
- * Nov 28." Several: "From your Calendar: meetings with 3 brands in the network."
+ * Nov 28, 2026." Several: "From your Calendar: meetings with 3 brands in the network."
  */
 export function calendarHeadline(r: Pick<CalendarImport, "brands">): string {
   const n = r.brands.length;
   if (!n) return "From your Calendar: no meetings with brands in the network yet.";
   if (n === 1) {
     const b = r.brands[0];
-    return `From your Calendar: ${count(b.meetings, "meeting")} with ${b.name}, last on ${shortDate(b.lastDate, false)}.`;
+    return `From your Calendar: ${count(b.meetings, "meeting")} with ${b.name}, last on ${shortDate(b.lastDate)}.`;
   }
   return `From your Calendar: meetings with ${count(n, "brand")} in the network.`;
 }
