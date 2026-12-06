@@ -31,6 +31,7 @@ const MOCK: StripeImportResponse = {
       unpaid: 0,
       overdue: 0,
       avgDaysLate: 41,
+      lateAvgDays: 41,
       firstAt: "2026-08-28T12:00:00.000Z",
       lastAt: "2026-11-11T12:00:00.000Z",
     },
@@ -41,13 +42,14 @@ const MOCK: StripeImportResponse = {
       brandId: "br_kettle",
       brandName: "Kettle & Crumb",
       matchedBy: "domain",
-      detail: "Invoice evidence: 2 invoices to Kettle & Crumb, paid on average 2 days after due (from Stripe)",
+      detail: "Invoice evidence: 2 invoices to Kettle & Crumb, 1 of 2 paid late, 3 days after due (from Stripe)",
       invoices: 2,
       paid: 2,
       paidLate: 1,
       unpaid: 0,
       overdue: 0,
       avgDaysLate: 2,
+      lateAvgDays: 3,
       firstAt: "2026-08-28T12:00:00.000Z",
       lastAt: "2026-10-01T12:00:00.000Z",
     },
@@ -65,6 +67,7 @@ const MOCK: StripeImportResponse = {
       unpaid: 1,
       overdue: 1,
       avgDaysLate: null,
+      lateAvgDays: null,
       firstAt: "2026-08-28T12:00:00.000Z",
       lastAt: "2026-08-28T12:00:00.000Z",
     },
@@ -120,9 +123,14 @@ test("Stripe section: hidden without a test key; mocked result and error read pl
   const button = page.getByRole("button", { name: BUTTON });
   await expect(button).toBeVisible();
   await button.click();
-  await expect(page.getByText("From Stripe: 3 invoices to Lumen Skincare, paid 41 days late on average.")).toBeVisible();
-  await expect(page.getByText("From Stripe: 1 invoice to Pixelpine Audio, none paid yet.")).toBeVisible();
+  await expect(page.getByText("3 invoices to Lumen Skincare, paid 41 days late on average.")).toBeVisible();
+  await expect(page.getByText("2 invoices to Kettle & Crumb, 1 of 2 paid late, 3 days late.")).toBeVisible();
+  await expect(page.getByText("1 invoice to Pixelpine Audio, 1 unpaid.")).toBeVisible();
+  await expect(page.getByText("41 days late", { exact: true })).toBeVisible();
   await expect(page.getByText("1 past due")).toBeVisible();
+  await expect(page.getByText("From Stripe:")).toHaveCount(0);
+  const again = page.getByRole("button", { name: "Read invoices again" });
+  await expect(again).toBeVisible();
   await expect(page.getByRole("heading", { name: "3 brands found in your invoices" })).toBeVisible();
   await expect(page.getByText("Read 8 invoices · 1 to other customers", { exact: true })).toBeVisible();
   expect(await page.locator("main").innerText()).not.toMatch(/@|—/);
@@ -131,9 +139,9 @@ test("Stripe section: hidden without a test key; mocked result and error read pl
   // 3. Mocked failure: plain words, the button stays usable.
   await page.unroute("**/api/connect/stripe/import");
   await page.route("**/api/connect/stripe/import", (r) => r.fulfill({ status: 503, json: { error: { code: "unavailable", message: "Stripe did not answer." } } }));
-  await button.click();
+  await again.click();
   await expect(page.getByText("Stripe didn't answer. Check the test key and try again.")).toBeVisible();
-  await expect(button).toBeEnabled();
+  await expect(again).toBeEnabled();
   await shoot(page, "error");
 
   expect(errors).toEqual([]);

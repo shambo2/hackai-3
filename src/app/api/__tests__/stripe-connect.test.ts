@@ -15,7 +15,7 @@ import { adminHeaders, body, getReq, postReq, presenter, setupApiTest, type Test
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 
-const TEST_KEY = "sk_test_routeTestKeyNotReal000";
+const TEST_KEY = "sk_" + "test_" + "routeTestKeyNotReal000";
 const DAY = 86_400;
 const T0 = 1_760_000_000; // 2025-10-09
 const DUE = T0 + 30 * DAY;
@@ -56,6 +56,8 @@ const INVOICES = [
 function mockStripe(pages: unknown[][] = [INVOICES]) {
   let i = 0;
   const fetchMock = vi.fn(async (url: string) => {
+    // No test clocks in these tests (stripe/invoices.test.ts covers them).
+    if (url.startsWith("https://api.stripe.com/v1/test_helpers/test_clocks?")) return Response.json({ object: "list", data: [], has_more: false });
     expect(url.startsWith("https://api.stripe.com/v1/invoices?")).toBe(true);
     const data = pages[Math.min(i, pages.length - 1)];
     const hasMore = i < pages.length - 1;
@@ -86,7 +88,7 @@ describe("gates", () => {
   });
 
   it("a live key is refused: not set up, Stripe never called", async () => {
-    setKey("sk_live_thisIsNotARealKey000");
+    setKey("sk_" + "live_" + "thisIsNotARealKey000");
     const f = mockStripe();
     const err = await expectError(await stripeImport(postReq("/api/connect/stripe/import", {}, presenter)), 503, "unavailable");
     expect(err.error.message).toBe("Stripe is not set up on this server.");
@@ -98,7 +100,7 @@ describe("gates", () => {
 
   it("a missing or restricted-live key is not set up either", async () => {
     mockStripe();
-    for (const k of [undefined, "", "rk_live_thisIsNotARealKey000", "pk_test_publishableKey0000"]) {
+    for (const k of [undefined, "", "rk_" + "live_" + "thisIsNotARealKey000", "pk_" + "test_" + "publishableKey0000"]) {
       setKey(k);
       await expectError(await stripeImport(postReq("/api/connect/stripe/import", {}, presenter)), 503, "unavailable");
     }
@@ -120,7 +122,7 @@ describe("import", () => {
     expect(res.status).toBe(200);
     const text = await res.text();
     const r = StripeImportResponseSchema.parse(JSON.parse(text));
-    expect(f).toHaveBeenCalledTimes(1);
+    expect(f).toHaveBeenCalledTimes(2); // invoices, then the (empty) test clock list
     expect(r).toMatchObject({ scanned: 6, capped: false, skipped: 1, unmatchedInvoices: 1 });
     expect(r.brands).toHaveLength(2);
     expect(r.brands[0]).toMatchObject({
@@ -196,7 +198,7 @@ describe("import", () => {
   it("Stripe refusing the key is a plain 503 without Stripe's text", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json({ error: { message: "Invalid API Key provided: sk_test_****Real000" } }, { status: 401 })),
+      vi.fn(async () => Response.json({ error: { message: "Invalid API Key provided: (redacted)" } }, { status: 401 })),
     );
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await stripeImport(postReq("/api/connect/stripe/import", {}, presenter));

@@ -23,10 +23,14 @@ const StripeInvoiceSchema = z.object({
 });
 export type StripeInvoice = z.infer<typeof StripeInvoiceSchema>;
 
-const StripeListSchema = z.object({
-  data: z.array(StripeInvoiceSchema),
-  has_more: z.boolean(),
-});
+const listOf = <T extends z.ZodType>(item: T) => z.object({ data: z.array(item), has_more: z.boolean() });
+const InvoiceList = listOf(StripeInvoiceSchema);
+/** Test clocks and customers: only the id is read (never a customer's email or name here). */
+const IdList = listOf(z.object({ id: z.string().min(1).max(255) }));
+
+/** Whole import budget: Stripe calls stop after this long or this many requests. */
+export const STRIPE_TOTAL_TIMEOUT_MS = 25_000;
+export const STRIPE_MAX_REQUESTS = 60;
 
 /** Why a fetch failed, without any response body (it could echo request details). */
 export class StripeFetchError extends Error {
@@ -42,49 +46,94 @@ export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
 export interface FetchedInvoices {
   invoices: StripeInvoice[];
-  /** Stripe had more than `cap` invoices. */
+  /** Stopped before reading everything: more than `cap` invoices, or the time/request budget ran out. */
   capped: boolean;
 }
 
-/** Lists invoices newest first, following `has_more` until `cap`. Throws StripeFetchError. */
+/**
+ * Lists invoices, newest first, following `has_more`, then the invoices of customers that sit
+ * on test clocks (a plain invoice list leaves those out): test clocks -> their customers ->
+ * each customer's invoices. Deduplicated by invoice id, at most `cap`, within
+ * STRIPE_TOTAL_TIMEOUT_MS and STRIPE_MAX_REQUESTS. Throws StripeFetchError.
+ */
 export async function fetchStripeInvoices(
   key: string,
-  opts: { fetch?: FetchLike; cap?: number } = {},
+  opts: { fetch?: FetchLike; cap?: number; now?: () => number } = {},
 ): Promise<FetchedInvoices> {
   const doFetch: FetchLike = opts.fetch ?? ((input, init) => fetch(input, init));
+  const clock = opts.now ?? Date.now;
   const cap = opts.cap ?? STRIPE_INVOICE_CAP;
-  const invoices: StripeInvoice[] = [];
-  let after: string | undefined;
-  for (;;) {
-    const remaining = cap - invoices.length;
-    const params = new URLSearchParams({ limit: String(Math.min(PAGE_SIZE, Math.max(1, remaining))) });
-    if (after) params.set("starting_after", after);
+  const deadline = clock() + STRIPE_TOTAL_TIMEOUT_MS;
+  const byId = new Map<string, StripeInvoice>();
+  let requests = 0;
+  let capped = false;
+
+  const budgetLeft = () => requests < STRIPE_MAX_REQUESTS && clock() < deadline;
+
+  /** One GET. null = skip quietly (`soft` statuses, e.g. a restricted key without test-clock access). */
+  async function get<T extends z.ZodType>(path: string, params: Record<string, string>, schema: T, soft: number[] = []): Promise<z.infer<T> | null> {
+    requests += 1;
     let res: Response;
     try {
-      res = await doFetch(`${STRIPE_API_BASE}/v1/invoices?${params.toString()}`, {
+      res = await doFetch(`${STRIPE_API_BASE}${path}?${new URLSearchParams(params).toString()}`, {
         method: "GET",
         headers: { authorization: `Bearer ${key}`, accept: "application/json" },
         cache: "no-store",
-        signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+        signal: AbortSignal.timeout(Math.max(1, Math.min(PAGE_TIMEOUT_MS, deadline - clock()))),
       });
     } catch {
       throw new StripeFetchError(0);
     }
     if (!res.ok) {
       await res.body?.cancel().catch(() => {});
+      if (soft.includes(res.status)) return null;
       throw new StripeFetchError(res.status);
     }
-    const parsed = StripeListSchema.safeParse(await res.json().catch(() => null));
+    const parsed = schema.safeParse(await res.json().catch(() => null));
     if (!parsed.success) throw new StripeFetchError(502);
-    const page = parsed.data.data;
-    for (const inv of page) {
-      if (invoices.length >= cap) return { invoices, capped: true };
-      invoices.push(inv);
-    }
-    if (!parsed.data.has_more || page.length === 0) return { invoices, capped: false };
-    if (invoices.length >= cap) return { invoices, capped: true };
-    after = page[page.length - 1].id;
+    return parsed.data as z.infer<T>;
   }
+
+  /** Pages through /v1/invoices with `filter`, adding new ids. false = stop everything (cap or budget). */
+  async function collect(filter: Record<string, string>): Promise<boolean> {
+    let after: string | undefined;
+    for (;;) {
+      if (byId.size >= cap || !budgetLeft()) {
+        capped = true;
+        return false;
+      }
+      const params: Record<string, string> = { ...filter, limit: String(Math.min(PAGE_SIZE, Math.max(1, cap - byId.size))) };
+      if (after) params.starting_after = after;
+      const page = await get("/v1/invoices", params, InvoiceList);
+      if (!page) return true;
+      for (const inv of page.data) {
+        if (byId.has(inv.id)) continue;
+        if (byId.size >= cap) {
+          capped = true;
+          return false;
+        }
+        byId.set(inv.id, inv);
+      }
+      if (!page.has_more || page.data.length === 0) return true;
+      after = page.data[page.data.length - 1].id;
+    }
+  }
+
+  const done = () => ({ invoices: [...byId.values()], capped });
+
+  if (!(await collect({}))) return done();
+
+  // Test-clock customers. 403/404: a restricted key without test-clock access; skip that part.
+  if (!budgetLeft()) return { invoices: [...byId.values()], capped: true };
+  const clocks = await get("/v1/test_helpers/test_clocks", { limit: String(PAGE_SIZE) }, IdList, [403, 404]);
+  for (const c of clocks?.data ?? []) {
+    if (!budgetLeft()) return { invoices: [...byId.values()], capped: true };
+    const customers = await get("/v1/customers", { test_clock: c.id, limit: String(PAGE_SIZE) }, IdList);
+    for (const cu of customers?.data ?? []) {
+      if (!(await collect({ customer: cu.id }))) return done();
+    }
+  }
+  return done();
 }
 
 export interface BrandForMatch {
@@ -129,14 +178,23 @@ export function matchBrand(
 const iso = (unix: number) => new Date(unix * 1000).toISOString();
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function detailLine(b: Pick<StripeBrandInvoices, "brandName" | "invoices" | "paid" | "overdue" | "avgDaysLate">): string {
-  const head = `Invoice evidence: ${plural(b.invoices, "invoice")} to ${b.brandName}`;
-  let tail: string;
-  if (b.avgDaysLate === null) tail = b.paid > 0 ? `${b.paid} paid` : "none paid yet";
-  else if (b.avgDaysLate === 0) tail = b.paid === b.invoices ? "paid on time" : `${b.paid} paid on time`;
-  else tail = `paid on average ${plural(b.avgDaysLate, "day")} after due`;
-  if (b.overdue > 0) tail += `, ${b.overdue} past due`;
-  return `${head}, ${tail} (from Stripe)`;
+type LineInput = Pick<StripeBrandInvoices, "brandName" | "invoices" | "paid" | "paidLate" | "unpaid" | "overdue" | "lateAvgDays">;
+
+/** How the paid invoices went, never "on time" when one was late. null when none was paid. */
+function paidPhrase(b: LineInput, unit: (n: number) => string): string | null {
+  if (b.paid === 0) return null;
+  if (b.paidLate === 0) return b.paid === b.invoices ? "paid on time" : `${b.paid} paid on time`;
+  const days = b.lateAvgDays ?? 0;
+  if (b.paidLate === b.paid) return b.paidLate === 1 ? `paid ${unit(days)}` : `paid on average ${unit(days)}`;
+  return `${b.paidLate} of ${b.paid} paid late, ${b.paidLate === 1 ? "" : "on average "}${unit(days)}`;
+}
+
+/** Evidence-style line: "Invoice evidence: 3 invoices to Lumen Skincare, paid on average 41 days after due (from Stripe)". */
+export function detailLine(b: LineInput): string {
+  const parts = [paidPhrase(b, (d) => `${plural(d, "day")} after due`) ?? "none paid yet"];
+  if (b.unpaid > 0 && b.paid > 0) parts.push(`${b.unpaid} unpaid`);
+  if (b.overdue > 0) parts.push(`${b.overdue} past due`);
+  return `Invoice evidence: ${plural(b.invoices, "invoice")} to ${b.brandName}, ${parts.join(", ")} (from Stripe)`;
 }
 
 export interface InvoiceSummary {
@@ -149,8 +207,9 @@ const COUNTED = new Set(["open", "paid", "uncollectible"]);
 
 /**
  * Per-brand aggregates. Drafts and voided invoices are skipped. Due = `due_date`, or `created`
- * when the invoice has none (charged automatically). Days late is averaged over paid invoices
- * and rounded to whole days.
+ * when the invoice has none (charged automatically). avgDaysLate is averaged over paid invoices
+ * (early = 0), lateAvgDays over the late ones only; both rounded to whole days. Overdue = unpaid
+ * with a due_date in the past.
  */
 export function summarizeInvoices(invoices: readonly StripeInvoice[], brands: readonly BrandForMatch[], now: Date): InvoiceSummary {
   const nowUnix = Math.floor(now.getTime() / 1000);
@@ -165,6 +224,8 @@ export function summarizeInvoices(invoices: readonly StripeInvoice[], brands: re
     unpaid: number;
     overdue: number;
     lateSum: number;
+    /** Days late summed over the late-paid invoices only. */
+    lateOnlySum: number;
     first: number;
     last: number;
   };
@@ -184,7 +245,7 @@ export function summarizeInvoices(invoices: readonly StripeInvoice[], brands: re
     }
     let a = acc.get(m.brand.id);
     if (!a) {
-      a = { brand: m.brand, by: m.by, invoices: 0, paid: 0, paidLate: 0, paidTimed: 0, unpaid: 0, overdue: 0, lateSum: 0, first: inv.created, last: inv.created };
+      a = { brand: m.brand, by: m.by, invoices: 0, paid: 0, paidLate: 0, paidTimed: 0, unpaid: 0, overdue: 0, lateSum: 0, lateOnlySum: 0, first: inv.created, last: inv.created };
       acc.set(m.brand.id, a);
     }
     if (m.by === "domain") a.by = "domain";
@@ -198,14 +259,18 @@ export function summarizeInvoices(invoices: readonly StripeInvoice[], brands: re
       a.paid += 1;
       a.paidTimed += 1;
       a.lateSum += late;
-      if (late > 0) a.paidLate += 1;
+      if (late > 0) {
+        a.paidLate += 1;
+        a.lateOnlySum += late;
+      }
       a.last = Math.max(a.last, paidAt);
     } else if (inv.status === "paid") {
       // Paid with no timestamp: counted as paid, left out of the average.
       a.paid += 1;
     } else {
       a.unpaid += 1;
-      if (due < nowUnix) a.overdue += 1;
+      // Overdue needs a real due date in the past; no due_date = unpaid, not overdue.
+      if (inv.due_date != null && inv.due_date < nowUnix) a.overdue += 1;
     }
   }
 
@@ -219,8 +284,11 @@ export function summarizeInvoices(invoices: readonly StripeInvoice[], brands: re
       brandName: a.brand.name,
       invoices: a.invoices,
       paid: a.paid,
+      paidLate: a.paidLate,
+      unpaid: a.unpaid,
       overdue: a.overdue,
       avgDaysLate: avg,
+      lateAvgDays: a.paidLate > 0 ? Math.round(a.lateOnlySum / a.paidLate) : null,
     };
     return {
       id: `stripe_inv_${a.brand.id}`,
@@ -229,8 +297,6 @@ export function summarizeInvoices(invoices: readonly StripeInvoice[], brands: re
       brandId: a.brand.id,
       matchedBy: a.by,
       detail: detailLine(base),
-      paidLate: a.paidLate,
-      unpaid: a.unpaid,
       firstAt: iso(a.first),
       lastAt: iso(a.last),
       ...base,

@@ -40,6 +40,7 @@ export function StripeConnect() {
   }, []);
 
   if (!ready) return null;
+  const summary = result ? stripeSummary(result) : null;
 
   async function onImport() {
     setBusy(true);
@@ -73,18 +74,18 @@ export function StripeConnect() {
         disabled={busy}
         onClick={() => void onImport()}
       >
-        Connect Stripe (test mode)
+        {result ? "Read invoices again" : "Connect Stripe (test mode)"}
       </Button>
 
       {error ? <ErrorState layout="inline" icon="alert" title="Couldn't read Stripe invoices" description={error} /> : null}
 
-      <LiveRegion message={result ? `${stripeHeadline(result)}. ${stripeSummary(result)}.` : ""} />
+      <LiveRegion message={result ? [stripeHeadline(result), stripeSummary(result)].filter(Boolean).join(". ") + "." : ""} />
 
       {result ? (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <h3 className="text-lead font-semibold text-ink">{stripeHeadline(result)}</h3>
-            <p className="tabular text-caption text-ink-muted">{stripeSummary(result)}</p>
+            {summary ? <p className="tabular text-caption text-ink-muted">{summary}</p> : null}
           </div>
           {result.brands.length ? (
             <ul className="flex flex-col gap-1" aria-label="Brands in your Stripe invoices">
@@ -92,7 +93,7 @@ export function StripeConnect() {
                 const chip = brandChip(b);
                 return (
                   <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
-                    <p className="min-w-0 text-body text-ink text-pretty">{brandLine(b)}</p>
+                    <p className="min-w-0 text-body text-ink text-pretty [overflow-wrap:anywhere]">{brandLine(b)}</p>
                     {chip ? (
                       <Chip fit color={CHIP_COLOR[chip.tone]} icon={CHIP_ICON[chip.tone]}>
                         {chip.label}
@@ -102,11 +103,11 @@ export function StripeConnect() {
                 );
               })}
             </ul>
-          ) : (
+          ) : result.scanned > 0 ? (
             <p className="text-body text-ink-muted text-pretty">
               Invoices are matched by the customer&apos;s email domain or exact brand name.
             </p>
-          )}
+          ) : null}
         </div>
       ) : null}
     </Card>

@@ -34,7 +34,7 @@ export async function importStripeInvoices(db: Db, opts: { fetch?: FetchLike; no
   if (!key) throw new ApiFailure("unavailable", STRIPE_NOT_SET_UP);
   const s = state();
   if (s.busy) throw new ApiFailure("conflict", "A Stripe import is already running.");
-  if (s.count >= STRIPE_IMPORTS_PER_PROCESS) throw new ApiFailure("rate_limited", "Too many Stripe imports. Restart the server to continue.");
+  if (s.count >= STRIPE_IMPORTS_PER_PROCESS) throw new ApiFailure("rate_limited", "Too many Stripe imports. Try again later.");
   s.busy = true;
   s.count += 1;
   try {

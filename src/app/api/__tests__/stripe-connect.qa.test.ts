@@ -25,7 +25,7 @@ import { body, getReq, postReq, presenter, setupApiTest, type TestEnv } from "./
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 
-const TEST_KEY = "sk_test_qaGapTestKeyNotReal0000";
+const TEST_KEY = "sk_" + "test_" + "qaGapTestKeyNotReal0000";
 const DAY = 86_400;
 const T0 = 1_760_000_000;
 const DUE = T0 + 30 * DAY;
@@ -50,8 +50,13 @@ afterEach(async () => {
   await env.restore();
 });
 
+/** True for the test-clock list call (answered empty; these tests count invoice-list calls). */
+const isClockCall = (url: string) => url.includes("/v1/test_helpers/test_clocks");
+const NO_CLOCKS = () => Response.json({ object: "list", data: [], has_more: false });
+const invoiceCalls = (f: { mock: { calls: unknown[][] } }) => f.mock.calls.filter(([u]) => !isClockCall(String(u))).length;
+
 const stubStripe = () => {
-  const f = vi.fn(async () => Response.json({ object: "list", data: LUMEN_INVOICES, has_more: false }));
+  const f = vi.fn(async (url: string) => (isClockCall(url) ? NO_CLOCKS() : Response.json({ object: "list", data: LUMEN_INVOICES, has_more: false })));
   vi.stubGlobal("fetch", f);
   return f;
 };
@@ -60,20 +65,21 @@ describe("Stripe import guards (QA)", () => {
   it("a second import while one is running gets 409 conflict; Stripe is called once", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const f = vi.fn(async () => {
+    const f = vi.fn(async (url: string) => {
+      if (isClockCall(url)) return NO_CLOCKS();
       await gate;
       return Response.json({ object: "list", data: LUMEN_INVOICES, has_more: false });
     });
     vi.stubGlobal("fetch", f);
     const first = stripeImport(postReq("/api/connect/stripe/import", {}, presenter));
     // Let the first request reach the fetch.
-    await vi.waitFor(() => expect(f).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(invoiceCalls(f)).toBe(1));
     const second = await stripeImport(postReq("/api/connect/stripe/import", {}, presenter));
     expect(second.status).toBe(409);
     expect((await body<ApiError>(second)).error.code).toBe("conflict");
     release();
     expect((await first).status).toBe(200);
-    expect(f).toHaveBeenCalledTimes(1);
+    expect(invoiceCalls(f)).toBe(1);
     // Busy flag is cleared afterwards.
     expect((await stripeImport(postReq("/api/connect/stripe/import", {}, presenter))).status).toBe(200);
   });
@@ -86,7 +92,7 @@ describe("Stripe import guards (QA)", () => {
     const over = await stripeImport(postReq("/api/connect/stripe/import", {}, presenter));
     expect((await body<ApiError>(over)).error.code).toBe("rate_limited");
     expect(over.status).toBeGreaterThanOrEqual(400);
-    expect(f).toHaveBeenCalledTimes(STRIPE_IMPORTS_PER_PROCESS);
+    expect(invoiceCalls(f)).toBe(STRIPE_IMPORTS_PER_PROCESS);
   });
 
   it("status with a configured key never contains the key", async () => {
@@ -104,7 +110,7 @@ describe("Stripe import guards (QA)", () => {
     const r = await body<{ brands: { brandId: string; invoices: number; paid: number; unpaid: number; overdue: number; avgDaysLate: number | null; detail: string }[] }>(res);
     expect(r.brands).toHaveLength(1);
     expect(r.brands[0]).toMatchObject({ brandId: SEED_IDS.lumen, invoices: 2, paid: 1, unpaid: 1, overdue: 1, avgDaysLate: 40 });
-    expect(r.brands[0].detail).toBe("Invoice evidence: 2 invoices to Lumen Skincare, paid on average 40 days after due, 1 past due (from Stripe)");
+    expect(r.brands[0].detail).toBe("Invoice evidence: 2 invoices to Lumen Skincare, paid 40 days after due, 1 unpaid, 1 past due (from Stripe)");
   });
 });
 

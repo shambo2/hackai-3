@@ -39,10 +39,12 @@ export const StripeBrandInvoicesSchema = z.object({
   paidLate: z.number().int().nonnegative(),
   /** Not paid (open or uncollectible). */
   unpaid: z.number().int().nonnegative(),
-  /** Not paid and already past the due date at import time. */
+  /** Not paid and past its due_date at import time (an invoice without a due_date is never overdue). */
   overdue: z.number().int().nonnegative(),
   /** Mean whole days between due date and payment over paid invoices (early = 0). null when none paid. */
   avgDaysLate: z.number().int().nonnegative().nullable(),
+  /** Mean whole days late over the invoices paid late only. null when none was late. */
+  lateAvgDays: z.number().int().positive().nullable(),
   /** Earliest invoice date (ISO). */
   firstAt: z.string(),
   /** Latest invoice or payment date (ISO). */

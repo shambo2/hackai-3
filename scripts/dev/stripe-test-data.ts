@@ -9,7 +9,7 @@
 // are created then (due in 30 days, collection by invoice), the clock is advanced to the payment
 // day and the invoice is marked paid out of band, so `status_transitions.paid_at` lands that many
 // days after the due date. Limits: test clocks take a few seconds to advance (the script waits);
-// Stripe allows 3 customers per clock (we use 1). Running it twice skips customers that exist.
+// Stripe allows 3 customers per clock (we use 1). Running it twice skips customers that exist (found by email, on test clocks too).
 // To remove the data, delete the test clocks in the Stripe dashboard (Developers > Test clocks):
 // that deletes their customers and invoices too.
 import fs from "node:fs";
@@ -64,8 +64,13 @@ export function readStripeKey(env: Readonly<Record<string, string | undefined>>,
   if (fromEnv) return fromEnv;
   if (!envLocalText) return undefined;
   for (const line of envLocalText.split(/\r?\n/)) {
-    const m = /^\s*STRIPE_SECRET_KEY\s*=\s*(.*)\s*$/.exec(line);
-    if (m) return m[1].replace(/^["']|["']$/g, "").trim() || undefined;
+    const m = /^\s*(?:export\s+)?STRIPE_SECRET_KEY\s*=\s*(.*)$/.exec(line);
+    if (!m) continue;
+    const raw = m[1].trim();
+    // Quoted: the text inside the quotes. Unquoted: drop an inline " # comment".
+    const quoted = /^(["'])(.*?)\1/.exec(raw);
+    const value = quoted ? quoted[2] : raw.replace(/\s+#.*$/, "").replace(/^#.*$/, "");
+    return value.trim() || undefined;
   }
   return undefined;
 }
@@ -116,6 +121,26 @@ async function waitForClock(stripe: Client, clockId: string, sleep: (ms: number)
   throw new Error("A Stripe test clock took too long to advance. Run the script again later.");
 }
 
+type Listed = { data?: { email?: string | null }[] };
+
+/**
+ * Emails of customers that already exist: the plain customer search by email, plus every
+ * customer on a test clock (the plain search leaves those out, and this script puts each
+ * customer on its own clock).
+ */
+async function existingEmails(stripe: Client): Promise<Set<string>> {
+  const out = new Set<string>();
+  const add = (list: Listed) => {
+    for (const c of list.data ?? []) if (c.email) out.add(c.email.toLowerCase());
+  };
+  for (const plan of TEST_DATA_PLAN) add((await stripe.get("/v1/customers", { email: plan.email, limit: "1" })) as Listed);
+  const clocks = (await stripe.get("/v1/test_helpers/test_clocks", { limit: "100" })) as { data?: { id?: string }[] };
+  for (const c of clocks.data ?? []) {
+    if (c.id) add((await stripe.get("/v1/customers", { test_clock: c.id, limit: "100" })) as Listed);
+  }
+  return out;
+}
+
 export async function createTestData(
   stripe: Client,
   opts: { now?: Date; log?: (line: string) => void; sleep?: (ms: number) => Promise<void> } = {},
@@ -125,10 +150,10 @@ export async function createTestData(
   const start = Math.floor((opts.now ?? new Date()).getTime() / 1000) - START_DAYS_AGO * DAY;
   let created = 0;
   let skipped = 0;
+  const existing = await existingEmails(stripe);
 
   for (const plan of TEST_DATA_PLAN) {
-    const existing = await stripe.get("/v1/customers", { email: plan.email, limit: "1" });
-    if (Array.isArray(existing.data) && existing.data.length > 0) {
+    if (existing.has(plan.email.toLowerCase())) {
       log(`- ${plan.name}: already there, skipped`);
       skipped += 1;
       continue;
