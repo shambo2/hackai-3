@@ -26,26 +26,53 @@ export interface BriefListProps {
   /** "compact": one line per talking point (board close, next to the offer check); removed lines are not repeated. */
   density?: "full" | "compact";
   /**
-   * Compact only, when the screen has room (1920 x 1080): one more line, the first removed line
-   * struck through ("REMOVED ~~…~~ no source"), so the grounding check stays visible at the close.
+   * Full density only: how the model's uncited lines show. "list": struck through under the
+   * points. "fold": one line ("1 line dropped, no source") that opens to the struck lines (the
+   * share page). "hidden": another part of the page shows them (the board's AI strip).
    */
-  showRemoved?: boolean;
+  removed?: "list" | "fold" | "hidden";
 }
 
 /** The one label for every removed line, whatever the grounding check's reason. */
 export const REMOVED_LINE_LABEL = "removed: no source";
 
+/** "1 line dropped, no source" / "2 lines dropped, no source". */
+export function droppedSummary(n: number): string {
+  return `${n} ${n === 1 ? "line" : "lines"} dropped, no source`;
+}
+
+/** The model's uncited lines, struck through: proof that code checked what the AI wrote. */
+export function RemovedLines({ lines }: { lines: readonly { text: string }[] }) {
+  return (
+    <ul className="flex flex-col gap-2" aria-label="Lines removed because they had no source">
+      {lines.map((d, i) => (
+        <li key={i} className="relative flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-caption">
+          <s className="text-ink-subtle decoration-danger text-pretty">
+            <span className="sr-only">Removed line: </span>
+            {d.text}
+          </s>
+          <span className="inline-flex items-center gap-1 font-semibold text-danger">
+            <Icon name="shield" className="shrink-0" />
+            {REMOVED_LINE_LABEL}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The grounded talking points. Uncited lines never render (F9); the dropped count is said out loud. */
-export function BriefList({ brief, anchors, pendingLines = 3, animate = true, sources, density = "full", showRemoved = false }: BriefListProps) {
+export function BriefList({ brief, anchors, pendingLines = 3, animate = true, sources, density = "full", removed = "list" }: BriefListProps) {
   const compact = density === "compact";
   const idx = sources ?? indexSources(brief.items);
   const skeletons = brief.ready ? 0 : Math.max(1, pendingLines - brief.items.length);
   // Older recorded runs carry only the count; show the lines we have, count the rest.
   const dropped = brief.dropped ?? [];
   const hiddenDrops = Math.max(0, brief.droppedCount - dropped.length);
+  const showDrops = brief.ready && !compact && removed !== "hidden";
   return (
-    <div className={cn("flex flex-col", compact ? "gap-0.5" : "gap-2")}>
-      <ul className={cn("flex flex-col", compact ? "gap-0.5" : "gap-1")} aria-busy={!brief.ready || undefined} aria-label="Talking points">
+    <div className={cn("flex flex-col", compact ? "gap-0.5" : "gap-4")}>
+      <ul className={cn("flex flex-col", compact ? "gap-0.5" : "gap-2")} aria-busy={!brief.ready || undefined} aria-label="Talking points">
         {brief.items.map((item, i) => {
           // Marks in ascending number within the line (display order only).
           const ordered = sortByNumber(item.citations, idx);
@@ -63,39 +90,20 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
           <BriefItemSkeleton key={`sk${brief.items.length + i}`} />
         ))}
       </ul>
-      {brief.ready && dropped.length && !compact ? (
-        // The model's uncited lines, struck through: proof that code checked what the AI wrote.
-        <ul className="flex flex-col gap-1" aria-label="Lines removed because they had no source">
-          {dropped.map((d, i) => (
-            <li key={i} className="relative flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-caption">
-              <s className="text-ink-subtle decoration-danger text-pretty">
-                <span className="sr-only">Removed line: </span>
-                {d.text}
-              </s>
-              <span className="inline-flex items-center gap-1 font-semibold text-danger">
-                <Icon name="shield" className="shrink-0" />
-                {REMOVED_LINE_LABEL}
-              </span>
-            </li>
-          ))}
-        </ul>
+      {showDrops && dropped.length && removed === "list" ? <RemovedLines lines={dropped} /> : null}
+      {showDrops && dropped.length && removed === "fold" ? (
+        <details className="group">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full text-caption font-semibold text-danger [&::-webkit-details-marker]:hidden">
+            <Icon name="shield" className="shrink-0" />
+            {droppedSummary(dropped.length)}
+            <Icon name="chevronRight" className="shrink-0 group-open:rotate-90 motion-safe:transition-transform" />
+          </summary>
+          <div className="pt-1">
+            <RemovedLines lines={dropped} />
+          </div>
+        </details>
       ) : null}
-      {brief.ready && dropped.length && compact && showRemoved ? (
-        <ul className="flex flex-col" aria-label="Removed line">
-          <li className="flex min-h-9 items-center gap-2">
-            <span className="flex w-34 shrink-0 items-center gap-2 text-danger">
-              <Icon name="shield" className="shrink-0" />
-              <span className="text-caption font-semibold">Removed</span>
-            </span>
-            <s className="min-w-0 flex-1 truncate text-body text-ink-subtle decoration-danger" title={dropped[0].text}>
-              <span className="sr-only">Removed line: </span>
-              {dropped[0].text}
-            </s>
-            <span className="shrink-0 text-caption font-semibold text-danger">no source</span>
-          </li>
-        </ul>
-      ) : null}
-      {brief.ready && hiddenDrops > 0 && !compact ? (
+      {showDrops && hiddenDrops > 0 ? (
         <p className="flex items-center gap-2 text-caption text-ink-muted">
           <Icon name="shield" className="shrink-0" />
           {hiddenDrops === 1

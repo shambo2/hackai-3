@@ -142,14 +142,16 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
         aria-expanded={open}
         data-state={open ? "open" : "closed"}
         className={cn(
-          // Neutral grey chip, the same for every source kind (the source card names the kind);
-          // brightens to full ink on hover, focus and while open.
-          "tint-bg relative mx-[7px] inline-flex h-[1.5em] min-w-[max(1.7em,30px)] translate-y-[-0.12em] items-center justify-center rounded-full px-1.5 align-baseline",
-          "font-mono not-italic text-[length:var(--fs-cite)] font-semibold leading-none tabular",
-          "text-ink-muted transition-colors duration-[var(--dur-fast)] hover:text-ink focus-visible:text-ink data-[state=open]:text-ink",
+          // A small, quiet number with a hairline ring, the same for every source kind (the source
+          // card names the kind); brightens to full ink on hover, focus and while open.
+          "relative mx-[3px] inline-flex h-[1.4em] min-w-[1.4em] -translate-y-[0.25em] items-center justify-center rounded-full px-1 align-baseline",
+          "font-mono not-italic text-[length:calc(var(--fs-cite)*0.85)] font-semibold leading-none tabular",
+          "text-ink-muted shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_22%,transparent)] transition-colors duration-[var(--dur-fast)] hover:text-ink focus-visible:text-ink data-[state=open]:text-ink",
           "data-[state=open]:shadow-[inset_0_0_0_1.5px_currentColor]",
-          // Hit area: at least 44 x 44 px, centred on the mark (WCAG 2.5.8 / HIG).
-          "after:absolute after:left-1/2 after:top-1/2 after:h-[max(44px,100%)] after:w-[max(44px,100%)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']",
+          // Touch: 44 x 44 px hit area per mark, spaced so neighbours never overlap (WCAG 2.5.8 / HIG).
+          // Mouse: 44 px tall, at least 28 px wide, so the marks can sit closer.
+          "pointer-coarse:mx-[11px]",
+          "after:absolute after:left-1/2 after:top-1/2 after:h-[max(44px,100%)] after:w-[max(28px,100%)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] pointer-coarse:after:w-[max(44px,100%)]",
           className,
         )}
         {...getReferenceProps()}

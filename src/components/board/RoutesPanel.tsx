@@ -3,25 +3,9 @@
 import { EmptyState, EvidenceChip, Icon, Skeleton, StatusPill, TieBadge, cn } from "@/components/ui";
 import type { BoardSnapshot, Route } from "@/lib/api/contracts";
 import { ageDays, countdown } from "@/lib/client/format";
+import { orderRoutes } from "./graph-style";
 
-/** Rank order, with each reroute replacement right after the route it replaced. */
-export function orderRoutes(routes: readonly Route[]): Route[] {
-  const byRank = [...routes].sort((a, b) => a.rank - b.rank);
-  const replacements = new Map<string, Route>();
-  for (const r of byRank) if (r.replacesRouteId) replacements.set(r.replacesRouteId, r);
-  const out: Route[] = [];
-  const placed = new Set<string>();
-  const place = (r: Route) => {
-    if (placed.has(r.id)) return;
-    placed.add(r.id);
-    out.push(r);
-    const next = replacements.get(r.id);
-    if (next) place(next);
-  };
-  for (const r of byRank) if (!r.replacesRouteId || !routes.some((x) => x.id === r.replacesRouteId)) place(r);
-  for (const r of byRank) place(r);
-  return out;
-}
+export { orderRoutes };
 
 /** One plain line under a path: what is happening on it now. */
 export function routeCaption(r: Route, routes: readonly Route[], now: number): string {

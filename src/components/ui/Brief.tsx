@@ -69,17 +69,18 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
   }
   return (
     <li
-      className={cn("grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 py-3", animate && "motion-stagger", className)}
+      className={cn("grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 py-4", animate && "motion-stagger", className)}
       style={{ ["--i" as string]: index }}
     >
-      <span className="tint-bg mt-0.5 inline-flex size-9 items-center justify-center rounded-full text-ink-muted" aria-hidden>
+      <span className="tint-bg inline-flex size-9 items-center justify-center rounded-full text-ink-muted" aria-hidden>
         <Icon name={icon} />
       </span>
-      <div className="min-w-0">
-        <p className="text-caption font-semibold text-ink-muted">
+      <div className="min-w-0 max-w-[68ch]">
+        {/* The kind sits on the icon's line, so the eye finds it first; the point reads below it. */}
+        <p className="flex min-h-9 items-center text-caption font-semibold text-ink-muted">
           {briefKindLabel[kind]}
         </p>
-        <p className={cn("mt-0.5 text-ink text-pretty", kind === "opener" ? "font-serif text-lead leading-snug" : "text-body")}>
+        <p className={cn("mt-1 text-ink text-pretty", kind === "opener" ? "font-serif text-lead leading-snug" : "text-body leading-relaxed")}>
           {children}
           {/* The citation group never splits across lines ("1" here, "5 6" on the next). */}
           <span className="whitespace-nowrap">{marks}</span>
@@ -91,7 +92,7 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
 
 export function BriefItemSkeleton() {
   return (
-    <li aria-hidden className="grid grid-cols-[auto_1fr] gap-3 py-3">
+    <li aria-hidden className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 py-4">
       <Skeleton width={32} height={32} />
       <span className="flex flex-col gap-2 pt-1">
         <Skeleton shape="text" width="18%" />

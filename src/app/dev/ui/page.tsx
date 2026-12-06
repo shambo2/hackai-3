@@ -511,9 +511,9 @@ function PrimitiveMatrix({ ns }: { ns: string }) {
         </div>
       </Specimen>
 
-      <Specimen title="The close: compact brief + compact claims" note="Desktop board once the offer check runs: talking points one line each (36 px) above the claims (40 px), worst first; a contradicted claim leads with a topic tag and its reason (Sender · …); tap any line for the full text. At 1920 x 1080 the compact brief adds the struck-through removed line">
+      <Specimen title="The close: compact brief + compact claims" note="Desktop board once the offer check runs: talking points one line each (36 px) above the claims (40 px), worst first; a contradicted claim leads with a topic tag and its reason (Sender · …); tap any line for the full text. Removed lines live in the AI strip (Dropped 1 line with no source)">
         <div className="mb-3">
-          <BriefList brief={SAMPLE_BRIEF} density="compact" animate={false} showRemoved />
+          <BriefList brief={SAMPLE_BRIEF} density="compact" animate={false} />
         </div>
         <ul className="mb-3 flex flex-col gap-0.5" aria-label="Talking points (compact specimen)">
           <BriefItem kind="ask_for" density="compact" animate={false} citations={[src.a1, src.ev4]}>

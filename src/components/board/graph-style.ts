@@ -73,299 +73,169 @@ export function mapLabel(name: string, role: NodeRole, manager: boolean): string
   return words.join(" ");
 }
 
-/** Label priority when space is short: you, the brand, insiders, then the people between. */
-export function labelPriority(role: NodeRole): number {
-  return role === "you" ? 0 : role === "brand" ? 1 : role === "insider" ? 2 : role === "mutual" ? 3 : 4;
-}
 
 /* ------------------------------------------------------------------ */
-/* Geometry for the projector map: label placement and fit-to-bounds. */
-/* Pure and unit-tested (graph-style.test.ts). Units are graph units.  */
+/* Route map layout: deterministic, left to right, no physics.        */
+/* You | people between | insiders | brand. One lane per route.       */
 /* ------------------------------------------------------------------ */
 
-export interface Box {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
-
-/** Overlap area of two boxes. */
-export const overlap = (a: Box, b: Box) =>
-  Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
-
-/** Area of `a` that falls outside `v`. */
-export const outside = (a: Box, v: Box) => (a.x1 - a.x0) * (a.y1 - a.y0) - overlap(a, v);
-
-/** True when the segment (x0,y0)-(x1,y1) crosses the box (Liang-Barsky clip). */
-export function segmentHitsBox(x0: number, y0: number, x1: number, y1: number, b: Box): boolean {
-  return segmentInBox(x0, y0, x1, y1, b) > 0 || (x0 === x1 && y0 === y1 && x0 >= b.x0 && x0 <= b.x1 && y0 >= b.y0 && y0 <= b.y1);
-}
-
-/**
- * Length of the segment (x0,y0)-(x1,y1) that lies inside the box (Liang-Barsky clip); 0 if it misses.
- * A label lying along an edge covers a long stretch of it; one an edge merely crosses covers a short one.
- */
-export function segmentInBox(x0: number, y0: number, x1: number, y1: number, b: Box): number {
-  let t0 = 0;
-  let t1 = 1;
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  const clip = (p: number, q: number) => {
-    if (p === 0) return q >= 0;
-    const r = q / p;
-    if (p < 0) {
-      if (r > t1) return false;
-      if (r > t0) t0 = r;
-    } else {
-      if (r < t0) return false;
-      if (r < t1) t1 = r;
-    }
-    return true;
+/** Rank order, with each reroute replacement right after the route it replaced. */
+export function orderRoutes(routes: readonly Route[]): Route[] {
+  const byRank = [...routes].sort((a, b) => a.rank - b.rank);
+  const replacements = new Map<string, Route>();
+  for (const r of byRank) if (r.replacesRouteId) replacements.set(r.replacesRouteId, r);
+  const out: Route[] = [];
+  const placed = new Set<string>();
+  const place = (r: Route) => {
+    if (placed.has(r.id)) return;
+    placed.add(r.id);
+    out.push(r);
+    const next = replacements.get(r.id);
+    if (next) place(next);
   };
-  if (!(clip(-dx, x0 - b.x0) && clip(dx, b.x1 - x0) && clip(-dy, y0 - b.y0) && clip(dy, b.y1 - y0))) return 0;
-  return Math.max(0, t1 - t0) * Math.hypot(dx, dy);
+  for (const r of byRank) if (!r.replacesRouteId || !routes.some((x) => x.id === r.replacesRouteId)) place(r);
+  for (const r of byRank) place(r);
+  return out;
 }
 
-export interface LabelRequest {
+/** The livelier of two statuses (null = none yet). */
+const livelier = (a: RouteStatus | null, b: RouteStatus): RouteStatus => (a && PRIORITY[a] >= PRIORITY[b] ? a : b);
+
+export interface MapNode {
   id: string;
-  /** Node centre. */
-  x: number;
-  y: number;
-  /** Node radius (graph units). */
-  r: number;
-  /** Text box (graph units). */
-  w: number;
-  h: number;
+  name: string;
+  role: "you" | "mutual" | "insider" | "brand";
+  /** 0 = you, last = the brand. */
+  col: number;
+  /** Lane (row) position, 0 at the top; a person shared by two routes sits between their lanes. */
+  lane: number;
+  /** Livelier status of the routes through this person; null for you and the brand. */
+  status: RouteStatus | null;
 }
 
-export interface LabelSpot {
-  /** Text anchor (use with align/baseline). */
-  x: number;
-  y: number;
-  align: CanvasTextAlign;
-  baseline: CanvasTextBaseline;
-  box: Box;
-  /** Set when the label sits away from its node: draw a hairline from node edge to label. */
-  leader: { x0: number; y0: number; x1: number; y1: number } | null;
+export interface MapEdge {
+  id: string;
+  from: string;
+  to: string;
+  /** "hop": a tie on a route. "brand": the insider's record with the brand (dotted). */
+  kind: "hop" | "brand";
+  status: RouteStatus;
+  /** 0-based position along the route (draw-in stagger). */
+  hop: number;
 }
 
-/** 8 compass spots in preference order: below, above, right, left, then the diagonals. */
-const DIRS: readonly [number, number][] = [
-  [0, 1],
-  [0, -1],
-  [1, 0],
-  [-1, 0],
-  [1, 1],
-  [1, -1],
-  [-1, 1],
-  [-1, -1],
-];
-
-function spotFor(req: LabelRequest, dx: number, dy: number, dist: number, far: boolean): LabelSpot {
-  const { x, y, w, h } = req;
-  const diag = dx !== 0 && dy !== 0 ? Math.SQRT1_2 : 1;
-  const ax = x + dx * dist * diag;
-  const ay = y + dy * dist * diag;
-  const align: CanvasTextAlign = dx > 0 ? "left" : dx < 0 ? "right" : "center";
-  const baseline: CanvasTextBaseline = dy > 0 ? "top" : dy < 0 ? "bottom" : "middle";
-  const bx0 = align === "left" ? ax : align === "right" ? ax - w : ax - w / 2;
-  const by0 = baseline === "top" ? ay : baseline === "bottom" ? ay - h : ay - h / 2;
-  const box = { x0: bx0, y0: by0, x1: bx0 + w, y1: by0 + h };
-  const leader = far ? { x0: x + dx * req.r * diag, y0: y + dy * req.r * diag, x1: ax, y1: ay } : null;
-  return { x: ax, y: ay, align, baseline, box, leader };
-}
-
-export interface PlaceOptions {
-  /** Gap between node edge and label (graph units). */
-  gap: number;
-  /** Visible area; labels outside it are heavily penalised. */
-  view: Box;
-  /** Every node's disc as a box (labels avoid covering any node). */
-  nodes: readonly (Box & { id: string })[];
-  /** Lit path segments; labels prefer not to sit on the warm path. */
-  segments: readonly [number, number, number, number][];
-  /** Other drawn edges (e.g. dotted evidence ties): labels avoid lying along them, a little less strongly. */
-  lines?: readonly [number, number, number, number][];
-  /**
-   * Clear space kept around every other node's disc (graph units), so a label never touches a
-   * neighbour's ring. Defaults to 0.
-   */
-  clearance?: number;
+export interface MapLayout {
+  /** Number of columns (you + people columns + brand). */
+  cols: number;
+  /** Number of lanes (one per route; at least 1). */
+  lanes: number;
+  nodes: MapNode[];
+  /** Drawing order: quiet (rerouted, stalled) first, live paths on top. */
+  edges: MapEdge[];
 }
 
 /**
- * Edge penalties (x label area): `cross` when an edge just crosses the label, rising to `along` when
- * it runs the label's full length. The thick lit path through a name costs about as much as a leader
- * line (0.9); lying along it costs more. A thin dotted tie crossing a haloed name is cheap.
+ * Route lanes: rank order (the order of the routes list), but a route that shares a person with
+ * an earlier one sits right after it, so a shared person lands between neighbouring lanes and no
+ * line crosses another.
  */
-const EDGE_COST = { path: { cross: 0.7, along: 1.3 }, line: { cross: 0.25, along: 0.8 } } as const;
-
-/** Cost of a label box on an edge: a crossing is cheap, lying along it is expensive. */
-function edgeCost(seg: readonly [number, number, number, number], box: Box, k: { cross: number; along: number }): number {
-  const inside = segmentInBox(seg[0], seg[1], seg[2], seg[3], box);
-  if (inside <= 0) return 0;
-  const w = box.x1 - box.x0;
-  const h = box.y1 - box.y0;
-  return w * h * (k.cross + (k.along - k.cross) * Math.min(1, inside / Math.max(w, h)));
-}
-
-/**
- * Collision-avoiding label placement. Labels arrive in priority order (most important first) and
- * each takes its cheapest spot among 8 near and 8 far (leader-line) candidates, given the labels
- * already placed, every node (plus `clearance` around the others), the lit path, other drawn edges
- * (lying along an edge costs far more than crossing it) and the view edge. A second pass lets each label move
- * once with all others fixed. Deterministic, ~16 x n x (n + nodes) box tests: cheap for < 30 labels.
- */
-export function placeLabels(reqs: readonly LabelRequest[], o: PlaceOptions): Map<string, LabelSpot> {
-  const cands = reqs.map((r) => {
-    const near = r.r + o.gap;
-    const far = near + Math.max(r.h * 1.6, o.gap * 4);
-    return [...DIRS.map(([dx, dy]) => spotFor(r, dx, dy, near, false)), ...DIRS.map(([dx, dy]) => spotFor(r, dx, dy, far, true))];
-  });
-  const chosen: (LabelSpot | null)[] = reqs.map(() => null);
-  const cost = (i: number, s: LabelSpot) => {
-    const area = (s.box.x1 - s.box.x0) * (s.box.y1 - s.box.y0);
-    let c = outside(s.box, o.view) * 40;
-    for (let j = 0; j < chosen.length; j++) {
-      const other = chosen[j];
-      if (j !== i && other) c += overlap(s.box, other.box) * 25;
-    }
-    for (const n of o.nodes) {
-      if (n.id === reqs[i].id) {
-        c += overlap(s.box, n) * 10;
-        continue;
-      }
-      // Another node: its disc plus clearance (its ring and a gap) is off limits.
-      const g = o.clearance ?? 0;
-      c += overlap(s.box, { x0: n.x0 - g, y0: n.y0 - g, x1: n.x1 + g, y1: n.y1 + g }) * 8;
-    }
-    for (const seg of o.segments) c += edgeCost(seg, s.box, EDGE_COST.path);
-    for (const seg of o.lines ?? []) c += edgeCost(seg, s.box, EDGE_COST.line);
-    if (s.leader) c += area * 0.9;
-    return c;
-  };
-  const best = (i: number) => {
-    let pick = cands[i][0];
-    let low = Infinity;
-    cands[i].forEach((s, k) => {
-      const c = cost(i, s) + k * 1e-3 * (s.box.x1 - s.box.x0) * (s.box.y1 - s.box.y0);
-      if (c < low) {
-        low = c;
-        pick = s;
-      }
+function laneOrder(routes: readonly Route[]): Route[] {
+  const out: Route[] = [];
+  for (const r of orderRoutes(routes)) {
+    const people = new Set(r.hops.slice(1).map((h) => h.id));
+    let at = -1;
+    out.forEach((o, i) => {
+      if (o.hops.slice(1).some((h) => people.has(h.id))) at = i;
     });
-    return pick;
-  };
-  for (let i = 0; i < reqs.length; i++) chosen[i] = best(i);
-  for (let i = 0; i < reqs.length; i++) chosen[i] = best(i);
-  return new Map(reqs.map((r, i) => [r.id, chosen[i]!]));
-}
-
-export interface FitPoint {
-  x: number;
-  y: number;
-  /** Screen pixels to keep clear left/right of this point (half a label plus margin). */
-  padX: number;
-  /** Screen pixels to keep clear above/below this point. */
-  padY: number;
-}
-
-/** Screen pixels the camera keeps clear on each side (e.g. the status legend along the bottom). */
-export interface Inset {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
-const NO_INSET: Inset = { top: 0, right: 0, bottom: 0, left: 0 };
-
-/**
- * Camera that fits every point, each with its own screen-pixel padding (its label), into a
- * w x h viewport minus `inset`. Per axis, the padded screen extent
- *   max(v_i * k + pad_i) - min(v_i * k - pad_i)
- * grows with zoom k, so the largest k that fits is found by bisection; then clamped. Per-point
- * padding matters: a long name on the far left should not cost room on the right.
- * Returns the graph point to centre the camera on (the cast centres in the inset area).
- */
-export function fitView(
-  points: readonly FitPoint[],
-  w: number,
-  h: number,
-  minK: number,
-  maxK: number,
-  inset: Inset = NO_INSET,
-): { cx: number; cy: number; k: number } {
-  if (!points.length || w <= 0 || h <= 0) return { cx: 0, cy: 0, k: 1 };
-  const aw = Math.max(1, w - inset.left - inset.right);
-  const ah = Math.max(1, h - inset.top - inset.bottom);
-  const span = (k: number, axis: "x" | "y") => {
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const p of points) {
-      const v = p[axis] * k;
-      const pad = axis === "x" ? p.padX : p.padY;
-      lo = Math.min(lo, v - pad);
-      hi = Math.max(hi, v + pad);
-    }
-    return { lo, hi };
-  };
-  const fits = (k: number) => {
-    const x = span(k, "x");
-    const y = span(k, "y");
-    return x.hi - x.lo <= aw && y.hi - y.lo <= ah;
-  };
-  let k = maxK;
-  if (!fits(maxK)) {
-    let lo = 0;
-    let hi = maxK;
-    for (let i = 0; i < 40; i++) {
-      const mid = (lo + hi) / 2;
-      if (fits(mid)) lo = mid;
-      else hi = mid;
-    }
-    k = Math.max(minK, lo);
+    if (at < 0) out.push(r);
+    else out.splice(at + 1, 0, r);
   }
-  const x = span(k, "x");
-  const y = span(k, "y");
-  // Screen centre of the padded cast, in graph units, shifted so it lands mid-inset-area.
-  const cx = (x.lo + x.hi) / 2 / k - (inset.left - inset.right) / 2 / k;
-  const cy = (y.lo + y.hi) / 2 / k - (inset.top - inset.bottom) / 2 / k;
-  return { cx, cy, k };
-}
-
-/** Rotate a point about the origin ("you" is pinned at the origin). */
-export function rotate(x: number, y: number, angle: number): { x: number; y: number } {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  return { x: x * c - y * s, y: x * s + y * c };
+  return out;
 }
 
 /**
- * Quarter turn that best fills a w x h frame: 0 (as laid out) or PI/2 (turned a quarter). A wide
- * cast in a tall panel (the brief-ready board) turns, so it fills the panel instead of sitting as
- * a strip in an empty box. Hysteresis: the map only turns when the other orientation zooms at
- * least `gain` times closer, so it never flips back and forth.
+ * The map as columns and lanes: you on the left, then the people between by hop, every insider
+ * in the column before the brand, the brand on the right. Each route gets its own lane, so its
+ * line runs left to right on its own row and route lines never cross. Pure; unit-tested.
  */
-export function bestTurn(
-  points: readonly FitPoint[],
-  w: number,
-  h: number,
-  current: number,
-  minK: number,
-  maxK: number,
-  inset: Inset = NO_INSET,
-  gain = 1.3,
-): number {
-  const at = (angle: number) =>
-    fitView(
-      points.map((p) => ({ ...rotate(p.x, p.y, angle), padX: p.padX, padY: p.padY })),
-      w,
-      h,
-      minK,
-      maxK,
-      inset,
-    ).k;
-  const other = current === 0 ? Math.PI / 2 : 0;
-  return at(other) >= at(current) * gain ? other : current;
+export function routeLayout(s: Pick<BoardSnapshot, "routes" | "target" | "graph">): MapLayout {
+  const routes = laneOrder(s.routes);
+  const lanes = Math.max(1, routes.length);
+  const longest = routes.reduce((m, r) => Math.max(m, r.hops.length), 2);
+  const insiderCol = longest - 1;
+  const brandCol = longest;
+  const center = (lanes - 1) / 2;
+  const you = s.graph.nodes.find((n) => n.kind === "you");
+  const youId = routes[0]?.hops[0]?.id ?? you?.id ?? "you";
+
+  const acc = new Map<string, { name: string; role: MapNode["role"]; col: number; lanes: number[]; status: RouteStatus | null }>();
+  routes.forEach((r, lane) => {
+    r.hops.forEach((h, i) => {
+      if (i === 0) return;
+      const last = i === r.hops.length - 1;
+      const cur = acc.get(h.id);
+      const role: MapNode["role"] = last || cur?.role === "insider" ? "insider" : "mutual";
+      acc.set(h.id, {
+        name: h.name,
+        role,
+        // An insider always sits in the insider column; a person met at different depths keeps the deepest.
+        col: role === "insider" ? insiderCol : Math.max(cur?.col ?? 0, i),
+        lanes: [...(cur?.lanes ?? []), lane],
+        status: livelier(cur?.status ?? null, r.status),
+      });
+    });
+  });
+
+  const nodes: MapNode[] = [{ id: youId, name: "You", role: "you", col: 0, lane: center, status: null }];
+  for (const [id, a] of acc) {
+    if (id === youId) continue;
+    nodes.push({ id, name: a.name, role: a.role, col: a.col, lane: a.lanes.reduce((x, y) => x + y, 0) / a.lanes.length, status: a.status });
+  }
+  nodes.push({ id: s.target.id, name: s.target.name, role: "brand", col: brandCol, lane: center, status: null });
+
+  const edges = new Map<string, MapEdge>();
+  const put = (e: MapEdge) => {
+    const cur = edges.get(e.id);
+    if (!cur || PRIORITY[e.status] > PRIORITY[cur.status]) edges.set(e.id, e);
+  };
+  for (const r of routes) {
+    for (let i = 0; i < r.hops.length - 1; i++) {
+      const a = r.hops[i];
+      const b = r.hops[i + 1];
+      put({ id: a.linkId ?? `${a.id}>${b.id}`, from: a.id === r.hops[0].id ? youId : a.id, to: b.id, kind: "hop", status: r.status, hop: i });
+    }
+    const insider = r.hops[r.hops.length - 1].id;
+    put({ id: `brand:${insider}`, from: insider, to: s.target.id, kind: "brand", status: r.status, hop: r.hops.length - 1 });
+  }
+  const sorted = [...edges.values()].sort((a, b) => PRIORITY[a.status] - PRIORITY[b.status] || (a.kind === b.kind ? 0 : a.kind === "brand" ? -1 : 1));
+  return { cols: brandCol + 1, lanes, nodes, edges: sorted };
+}
+
+/** Screen position of every node for a w x h frame. */
+export interface FramePad {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  /** Most room between two lanes (px), so three routes don't spread over a tall panel. */
+  maxLaneGap: number;
+}
+
+export function placeNodes(layout: MapLayout, w: number, h: number, pad: FramePad): Map<string, { x: number; y: number }> {
+  const spanX = Math.max(1, w - pad.left - pad.right);
+  const colGap = layout.cols > 1 ? spanX / (layout.cols - 1) : 0;
+  const spanY = Math.max(0, h - pad.top - pad.bottom);
+  const laneGap = layout.lanes > 1 ? Math.min(pad.maxLaneGap, spanY / (layout.lanes - 1)) : 0;
+  const top = pad.top + (spanY - laneGap * (layout.lanes - 1)) / 2;
+  const out = new Map<string, { x: number; y: number }>();
+  for (const n of layout.nodes) out.set(n.id, { x: pad.left + n.col * colGap, y: top + n.lane * laneGap });
+  return out;
+}
+
+/** A smooth left-to-right curve between two points (an S when the lanes differ, straight when not). */
+export function edgePath(a: { x: number; y: number }, b: { x: number; y: number }): string {
+  const r = (v: number) => Math.round(v * 10) / 10;
+  if (Math.abs(a.y - b.y) < 0.5) return `M ${r(a.x)} ${r(a.y)} L ${r(b.x)} ${r(b.y)}`;
+  const mx = (a.x + b.x) / 2;
+  return `M ${r(a.x)} ${r(a.y)} C ${r(mx)} ${r(a.y)} ${r(mx)} ${r(b.y)} ${r(b.x)} ${r(b.y)}`;
 }

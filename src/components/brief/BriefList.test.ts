@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Brief, OfferFlag } from "@/lib/api/contracts";
 import { CitationMark, claimTag } from "@/components/ui";
 import { indexSources } from "@/lib/client/citations";
-import { BriefList, COMPACT_CLAIM_WRAPS, FlagList, REMOVED_LINE_LABEL } from "./BriefList";
+import { BriefList, COMPACT_CLAIM_WRAPS, FlagList, REMOVED_LINE_LABEL, droppedSummary } from "./BriefList";
 
 const brief: Brief = {
   ready: true,
@@ -31,14 +31,20 @@ describe("BriefList removed lines", () => {
     expect(out).not.toContain(REMOVED_LINE_LABEL);
   });
 
-  it("compact with showRemoved (1920 x 1080 close) adds one struck line, not the full list", () => {
-    const out = renderToStaticMarkup(h(BriefList, { brief, animate: false, density: "compact", showRemoved: true }));
-    expect(out).toContain('aria-label="Removed line"');
-    expect(out.match(/<s /g)?.length).toBe(1);
-    expect(out).toContain("Lumen pays bonuses");
-    expect(out).not.toContain("Lumen loves you");
-    expect(out).toContain(">no source<");
-    expect(out).not.toContain("Lines removed because they had no source");
+  it("hidden (the board, where the AI strip shows them) leaves the removed lines out", () => {
+    const out = renderToStaticMarkup(h(BriefList, { brief, animate: false, removed: "hidden" }));
+    expect(out).not.toContain(REMOVED_LINE_LABEL);
+    expect(out).not.toMatch(/<s[ >]/);
+    expect(out).toContain("Ask for $1,800");
+  });
+
+  it("fold (the share page) says how many lines were dropped and keeps them one tap away", () => {
+    const out = renderToStaticMarkup(h(BriefList, { brief, animate: false, removed: "fold" }));
+    expect(out).toContain("<details");
+    expect(out).toContain("2 lines dropped, no source");
+    expect(out).toContain('aria-label="Lines removed because they had no source"');
+    expect(out.match(/<s /g)?.length).toBe(2);
+    expect(droppedSummary(1)).toBe("1 line dropped, no source");
   });
 });
 
