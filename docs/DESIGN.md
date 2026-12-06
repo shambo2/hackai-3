@@ -104,7 +104,7 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 
 | Group | Token → hue | Icon | Shape cue |
 | --- | --- | --- | --- |
-| Route `pending` | `route-pending` → neutral | dashed circle | map: path 4 px ember at 90 %; route-list trail 2.5 px at 60 %; **no glow** |
+| Route `pending` | `route-pending` → neutral | dashed circle | map: path 4 px warm neutral `#c9b8a3` at 60 %; route-list trail 2.5 px at 60 %; **no glow** |
 | Route `forwarded` | `route-forwarded` → `accent-text` (ember family) | arrow | path ember 6 px with glow (the only glowing line), ember pill that pulses, ember ring on the insider: one colour for the focal state |
 | Route `answered` | `route-answered` → ember (`accent-text`; told from Forwarded by its check icon and word) | check-circle | map: solid ember 8 px, light to deep (`ember`), people filled ember |
 | Route `stalled` | `route-stalled` → stalled grey | pause | path 4 px grey, **[10, 8] dashes**; dashed pill. Pill, names and caption stay full strength; only avatars and the line desaturate (no opacity on text) |
@@ -116,7 +116,7 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 | Tie `shared_buyers` / `email` / `community` / `contact` / `met` | jade / blue / pink / lilac / sand | users / mail / radio / link / spark | outline badge with label |
 | Feedback `success` / `danger` / `info` | jade / red / blue | | |
 
-Colours repeat across groups on purpose (invoice and answered are both jade: money arrived). They never meet in one component without an icon and a label.
+Colours repeat across groups on purpose (answered shares the ember family with forwarded, told apart by icon and word, and on the map by glow and moving dots against a thicker gradient line). They never meet in one component without an icon and a label.
 
 **Contrast (tested in `src/components/ui/tokens.test.ts`):** every text colour ≥ 4.5:1 on `bg`, `surface` and `raised` in board and light; **every hue ≥ 4.5:1 on its own `tint-bg` pill** (light `--tint` 9 %, board 14 %, composited over each surface); **stacked tints**: a contradicted `FlagRow` washes 7 % red and sets `[--tint:5%]` so the pill and citations nested inside it stay ≥ 4.5:1 (every hue tested on 5 % over the red row); board `ink-subtle`/`ink-muted` ≥ 7:1; avatar initials (ink on a 24 % hue fill) ≥ 7:1; popover `overlay` text; `line-strong` and stalled strokes ≥ 3:1; accent fill text 6.8:1+. A source scan fails the build if `opacity` is applied anywhere except disabled controls and decorative avatars/lines/meters. Ember (`accent`) is 2.6:1 on light, so ember **text** always uses `accent-text` (`LiveIndicator` does).
 
@@ -199,11 +199,11 @@ Tokens: `--dur-spring 520` with `--ease-spring` (CSS `linear()` spring), `--dur-
 
 ## Graph view (route map, SVG)
 
-Import `graph`, `routeStatusColor`, `motion` from `@/components/ui`. Code: `src/components/board/GraphMap.tsx` + `graph-style.ts` (`routeLayout`, `placeNodes`, `edgePath`).
+Import `graph`, `mapStatusColor`, `motion` from `@/components/ui`. Code: `src/components/board/GraphMap.tsx` + `graph-style.ts` (`routeLayout`, `placeNodes`, `edgePath`).
 
 - **Layout:** fixed and computed, never simulated (nothing drifts). Columns left to right: you, the people between by hop, the insiders, the brand. One lane per route, in the routes-list order (a reroute replacement right after the route it replaced; a route that shares a person sits next to it, the shared person between the two lanes), so route lines never cross. You and the brand sit on the middle lane. Lanes spread evenly up to 190 px apart (150 px in the calm side view).
 - **Who is drawn:** only people on a route (including a closed, rerouted one: muted `ink-subtle` name, dotted ring and line, no opacity on the group) and the brand. No background network.
-- **Nodes:** you 18 px radius, filled `ink`; insiders 15 px and the people between 12 px, `raised` fill with a ring in their route's status colour (dashed when stalled); the brand a 34 px rounded square with an `ink-muted` outline. Sizes scale with the panel width (x1.15 on the wide map, down to x0.82 in a narrow side view).
+- **Nodes:** superseded by the bridge-map Nodes line below (you 19, insiders 16, people between 13, brand 21 px radius, scale x1.2 on the wide map).
 - **Labels:** every drawn node is named, 19 px semibold (scaled like the nodes), `ink` with a 5 px `bg` halo. You are named to the left of your dot (so your name never lines up with a first-hop name beside it), the people between above, the insiders below, the brand above when a person shares the middle lane and below when it does not, so neighbouring names never touch.
 - **Edges (bridge map):** drawn like the logo. Route colours come from `mapStatusColor`, not the pills: pending a faint warm neutral `#c9b8a3` 4 px at 60 % (asked, not passed on); forwarded ember 6 px, the only glowing line, with two light-ember moving dots; answered solid ember 8 px painted with the logo gradient (`#ffc08f` → `#ff8f45` → `#d8561c`, left to right), no dots; stalled grey 4 px dashed `10 8`; rerouted cyan 2.5 px dotted at 60 %. No jade on the map. Once the brief is ready an open path goes quiet (grey, dotted). Every line sits on a 4 px `bg` casing. You fan out with an early bend and run flat into the first person; insiders run flat out and bend late into the brand, as a thin dotted line in the route's colour. Tie type is **not** in the line; the route list shows it as a `TieBadge`.
 - **Nodes (bridge map):** you a white disc; people dark discs with a ring in their route's colour, filled ember once their route is answered; the brand an ember disc in a soft ember halo (`#ff8f45` at 55 % fading to 0), like the logo's right end.
