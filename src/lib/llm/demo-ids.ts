@@ -77,10 +77,14 @@ export const DEMO_OFFER_TEXT =
 /** Public-fact ids for manager offer checks (src/lib/server/synthesis-input.ts MANAGER_PUBLIC_FACTS). */
 export const DEMO_MANAGER_IDS = {
   publicFacts: {
-    /** "...good managers earn a commission on deals they bring in and never charge creators an upfront fee." */
+    /** "...most managers earn a commission on deals they bring in and don't charge creators an upfront fee." */
     noFees: "pf_mgr_no_fees",
-    /** "...common contracts run 6 to 12 months with 30 to 60 days notice, and take no cut of deals the creator finds alone." */
+    /** "...common contracts run 6 to 12 months with 30 to 60 days notice, and most take no cut of deals the creator finds alone." */
     terms: "pf_mgr_terms",
+  },
+  answers: {
+    /** The Starpath client's (SEED_IDS.managerRiskyClient) first live answer after a reset (answerIdForInsider). */
+    starpathLive: "ans_mgr_star_live",
   },
 } as const;
 
