@@ -61,7 +61,7 @@ describe("manager inputs (synthesis-input builders)", () => {
   it("a manager check carries the manager fields, targetKind and the manager public facts", () => {
     const a = M.riskyBrief.answers.find((x) => x.id === "ans_mgr_star_1");
     expect(a).toMatchObject({
-      commissionRange: "30%+",
+      commissionRange: "30% or more",
       contractLength: "24 months",
       exitTerms: "Buyout fee to leave early",
       dealsCameIn: "no",
