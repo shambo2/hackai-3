@@ -23,6 +23,7 @@ import {
 import { isApiError } from "@/lib/client/api";
 import { GoogleConnect } from "./GoogleConnect";
 import { LinkedInConnect } from "./LinkedInConnect";
+import { StanConnect } from "./StanConnect";
 import { InstagramDemo } from "./InstagramDemo";
 import { SampleButton } from "./SampleButton";
 import type { NextStep } from "./SourceCard";
@@ -42,7 +43,7 @@ export function ConnectView() {
   const [error, setError] = useState<{ message: string; unlock: boolean } | null>(null);
   // undefined = not known (loading, or locked before /admin); null = no active check.
   const [checkId, setCheckId] = useState<string | null | undefined>(undefined);
-  // Another source (LinkedIn, Stripe, Google) finished in this visit.
+  // Another source (LinkedIn, Stan, Stripe, Google) finished in this visit.
   const [sourceDone, setSourceDone] = useState(false);
   const onSourceResult = useCallback(() => setSourceDone(true), []);
 
@@ -239,6 +240,7 @@ export function ConnectView() {
           <GoogleConnect onResult={onSourceResult} next={next} />
           <StripeConnect onResult={onSourceResult} next={next} />
           <LinkedInConnect onResult={onSourceResult} next={next} />
+          <StanConnect onResult={onSourceResult} next={next} />
           <InstagramDemo />
         </div>
       </section>
