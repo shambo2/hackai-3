@@ -81,7 +81,7 @@ if (-not $CheckId) {
   # Fresh seed or right after /admin reset: no check has events yet, so the snapshot route
   # answers 404 by design. Not a failure; the SSE checks below still use the seeded check.
   $CheckId = 'chk_seed_bg'
-  Write-Status INFO 'no check started yet (fresh reset): skipped GET /api/checks/<id>'
+  Write-Status INFO 'no latest check (fresh reset, or admin state unavailable above): skipped GET /api/checks/<id>'
 } else {
   [void](Test-Get "GET /api/checks/$CheckId" "/api/checks/$CheckId")
 }

@@ -107,6 +107,14 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - Backlog (qa minors): extract + test stall headline hold (Board.tsx:162); export edgeStyle for test (GraphMap.tsx:54); "Why this path"/"Show answer" summaries <44px (board only); open "Show answer" summary needs sr-only label when gist empty; compact close hides pasted offer text at all sizes (confirm at 1920). Copy: labels repeat line verbs ("Ask for / Ask for…"), needs prompt change, post-demo.
 - 1440×900: red flag 3rd line pushes last Unverified offer claim below the panel fold (accepted; 1920 shows all).
 
+## fix/join-name-race gate results
+- Fix: /join first-name input uncontrolled, read via FormData at submit; "I'm in" shows "Loading…" (aria-busy) until hydration; name clash shown under the field. Plus F14 board fix: tie.removed clears that tie's screen-reader line (pre-existing flake in connect.spec:219, also a small privacy leak).
+- ui PASS@327b548 (findings fixed in c777bd6, as the reviewer specified)
+- qa PASS@fb28d39 (637 tests; e2e 9/9 ×3; join-form.spec.ts added 4265f64)
+- sec: not required (client-only + reducer; no API/data/env change)
+- Backlog (qa minors): joinNameError maps any 400 on name to "taken"; error under field persists while editing; spacing nit in JoinView noopSubscribe.
+- Merged to main: #8, 88fc4b7.
+
 ## Post-glass demo check (branch fix/post-glass-demo, main @ 1a7b16e), demo-ops 2026-12-05 18:28-18:40
 - `start-demo.ps1 -DemoMode on`: fresh seed + production build of 1a7b16e, quick tunnel up, QR made. `health.ps1`: all required PASS, tunnel avg 147-196 ms; SSE via tunnel 0 events (expected), localhost PASS. Fixed: health.ps1 no longer FAILs on a fresh reset (no check yet: snapshot GET skipped with INFO).
 - Runbook flow at 1920x1080 (Chromium, presenter unlocked on localhost, Judge A/B as 375px phones on localhost, default taps: Forward; $1,500-$2,000 + Send). Board in 0.55 s; brief ready 115 s after check creation; offer flags 0.3 s.
@@ -117,3 +125,4 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - Citation to a folded answer: on the default path no brief citation targets an on-board answer (citations are Amara's background answer + records; Judge B's and Tessa's answers are not cited), so the citation popovers carry no `#ans_` link. Mechanism checked directly: a `#ans_judgeB` fragment link opens the folded `<details>` in Chromium and scrolls it into view.
 - Golden: `golden.ps1 -Save` from chk_WIeT-C7LaapM (39 events, 124.9 s at speed 1, savedAt 2026-12-05T23:34:04Z, glass UI). `golden.ps1 -Restore -Speed 4` -> new check, reroute, 97-days answer, brief and both Contradicted flags rendered at 1920, no "(demo)".
 - Servers stopped afterwards (stop-demo.ps1); port 3000 free; DB reset (seats free).
+- Note: this check ran on 1a7b16e, before #8 (join-name fix) landed; re-check one join on the merged main at rehearsal.

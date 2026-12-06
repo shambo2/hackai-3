@@ -145,9 +145,12 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         stalls = { ...stalls, [ev.payload.routeId]: ev.ts };
       }
       let ties = state.ties;
+      let announcement = text ?? state.announcement;
       if (ev.type === "tie.added" && text) ties = { ...ties, [ev.payload.link.id]: { at: ev.ts, text } };
       if (ev.type === "tie.removed" && ties[ev.payload.linkId]) {
-        // The link left the map, so its news line goes too.
+        // The link left the map, so its news line goes too, and so does its live-region line
+        // if nothing newer replaced it (it names the other creator). Other announcements stay.
+        if (state.announcement === ties[ev.payload.linkId].text) announcement = null;
         const rest = { ...ties };
         delete rest[ev.payload.linkId];
         ties = rest;
@@ -156,7 +159,7 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         ...state,
         snapshot: after,
         fresh,
-        announcement: text ?? state.announcement,
+        announcement,
         notice,
         applied: state.applied + 1,
         stalls,
