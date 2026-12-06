@@ -149,3 +149,4 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 
 ## LinkedIn connections (branch fix/linkedin-connections, Full tier)
 - POST /api/connect/linkedin + /connect "LinkedIn connections" section with "Try a sample file". Evidence only (app_state), no graph change; lumen-regression unchanged. Gates pending.
+- Instagram (demo data) card on /connect: GET /api/connect/instagram counts the seeded post evidence, read-only.
