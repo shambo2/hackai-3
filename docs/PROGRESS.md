@@ -138,3 +138,9 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - merge-reviewer round 1 REQUEST_CHANGES (tier: needed ui + overseer); overseer GREEN@b5ab09a (60cf415).
 - Merged to main tonight: #10 gate tiers + worktree setup script, #11 join test flake (test waited for the hidden streamed field; product kept typed text in 25/25 throttled runs).
 - After merge: demo-ops re-saves golden so /admin Replay shows Judge B as source 1.
+
+## Managers (branch block/7-managers, Full tier)
+- Gates: security PASS@7b01de9 + delta PASS@02c85c0 (MEDIUM contract-reveal mismatch fixed: terms hidden until that client answers on the check, never on /managers); ui-reviewer FAIL@d301f19, FAIL@02c85c0, PASS@c444429 (loop 3); qa final PASS@66dc323 (875 tests, build, e2e x3 14/14, migration 7 on a copy of the demo DB, Lumen API dump vs main: only brand.kind, authorPhrase and the author role label differ).
+- Lumen-visible change, accepted by the orchestrator: citation author reads "Insider at Lumen Skincare" instead of "<Name> (insider)" (the label already names the person).
+- lumen-regression fingerprint flake fixed in the test (nanoid ids ending in "-").
+- Follow-up small PRs after merge: fix/manager-brief-latest, fix/manager-cite-excerpts. Then llm:warm on the demo DB, golden re-save, Lumen re-run with a phone join.
