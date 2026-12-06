@@ -126,3 +126,7 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - Golden: `golden.ps1 -Save` from chk_WIeT-C7LaapM (39 events, 124.9 s at speed 1, savedAt 2026-12-05T23:34:04Z, glass UI). `golden.ps1 -Restore -Speed 4` -> new check, reroute, 97-days answer, brief and both Contradicted flags rendered at 1920, no "(demo)".
 - Servers stopped afterwards (stop-demo.ps1); port 3000 free; DB reset (seats free).
 - Note: this check ran on 1a7b16e, before #8 (join-name fix) landed; re-check one join on the merged main at rehearsal.
+
+## Process: gate tiers + worktree setup (branch fix/worktree-setup, small fix)
+- User chose lighter gates for small fixes. Rules in CLAUDE.md "Gate tiers"; merge review round 1 REQUEST_CHANGES (loopholes for seed/demo scripts/build config/graph, "before every merge" wording, script could reinstall node_modules in the main checkout): fixed in this commit.
+- 25d4b25 (per-port e2e via next.config distDir) reverted in 722ff70: no build-config change before the demo; one e2e runner per worktree stays the rule.

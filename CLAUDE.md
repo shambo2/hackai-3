@@ -32,7 +32,7 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 | --- | --- |
 | `qa-engineer` | After **every** builder task: typecheck, lint, unit tests, build, plus new tests for what changed |
 | `ui-reviewer` | After every task that touches UI: real browser (Playwright), desktop + 375px mobile, screenshots, a11y, empty/error/loading states |
-| `security-privacy` | After any change to env, API routes, data handling, seed data, or deps; before every merge to main |
+| `security-privacy` | After any change to env, API routes, data handling, seed data, or deps; before every Full-tier merge to main (see Gate tiers) |
 | `product-judge` | End of each build block: scores the app against the brief, PRD scope and the 4-minute demo as a judge would |
 | `merge-reviewer` | Before **every** merge to `main`: full diff review, verdict APPROVE / REQUEST_CHANGES |
 
@@ -40,7 +40,7 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 
 | Agent | When |
 | --- | --- |
-| `overseer` | At every milestone: after each batch of builder hand-offs, before every `/merge-main`, at the end of each block, and whenever something feels off. Reviews the whole process: gates actually followed, layers integrating, demo simplicity, schedule, unowned risks. Appends to `docs/OVERSIGHT.md`. A RED health stops feature work until fixed or escalated to the user. |
+| `overseer` | At every milestone: after each batch of builder hand-offs, before every Full-tier `/merge-main` (see Gate tiers), at the end of each block, and whenever something feels off. Reviews the whole process: gates actually followed, layers integrating, demo simplicity, schedule, unowned risks. Appends to `docs/OVERSIGHT.md`. A RED health stops feature work until fixed or escalated to the user. |
 
 ### Gates (non-negotiable)
 
@@ -49,6 +49,17 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 3. Work happens on branches `block/<n>-<slug>` or `fix/<slug>`. Never commit directly to `main`.
 4. Merge to `main` only via `/merge-main`: local `merge-reviewer` verdict + green GitHub checks (`ci`, `secret-scan`, optional `claude-review`).
 5. End of each build block: `product-judge` scores it; its top 3 gaps feed the next block's plan.
+
+### Gate tiers (user, 2026-12-05: "lighten small fixes")
+
+Pick the tier when you plan the task; say it in the builder brief and in the PR body.
+
+- **Small fix**: one area (one owning agent's files), roughly 50 changed lines of code or less (tests and docs don't count), and none of: DB schema/migration, API contract, LLM prompt/schema/cache key, seed data (`scripts/seed.ts`, `src/lib/db/seed-data.ts`), env/deps, build/CI config (`next.config.ts`, `tsconfig.json`, `playwright.config.ts`, `.github/**`), demo scripts (`scripts/demo/**`), scoring/path-finding/ranking/rerouting/grounding (`src/lib/graph/**`), the SSE/event bus, or a visible change to the Lumen demo path. Docs-only changes, and dev scripts outside that list, are small fixes too.
+  - Gates: `qa-engineer` (typecheck, lint, unit, build, e2e **once**, affected specs plus core-flow; no e2e when the diff has no app code, only docs or dev scripts) → `merge-reviewer`. Add `ui-reviewer` only for visible copy/layout changes, scoped to the screens touched. Add `security-privacy` only if an API route or data handling changed. No `overseer` run.
+- **Full**: everything else (blocks, features, anything in the list above).
+  - Gates: the full chain above; e2e ×3 only on the final QA pass before `/merge-main` (intermediate passes run e2e once); `overseer` before `/merge-main` and at block end.
+- If a small fix grows past the line, it becomes Full. When unsure, Full.
+- **Builder self-check before hand-off** (all tiers): UI builders screenshot what they changed at 1920 and 375 and run unslop on every new string; LLM builders read back real outputs. This catches review findings in the first loop instead of the third.
 
 ### Unslop all user-facing text (user directive)
 
