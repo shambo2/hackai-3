@@ -91,7 +91,7 @@ describe("find page citations (finding 2)", () => {
       excerpt: "Cut: 15-19% · Contract: 6 months · Leaving: 30 days notice, no fee · Would sign again: yes · Got paid deals: yes · Contact: their talent lead, by email",
     });
     expect(sources.get("ans_mgr_star_1")?.excerpt).toBe(
-      "Cut: 30% or more · Contract: 24 months · Leaving: buyout fee to leave early · Would sign again: no · Got paid deals: no · Flagged: charged a $299 upfront fee, took a 30% cut of self-found deals, 24 months exclusive",
+      "Cut: 30% or more · Contract: 24 months · Leaving: buyout fee to leave early · Would sign again: no · Got paid deals: no · Flagged: upfront fee, cut of own deals, long lock-in",
     );
     for (const s of sources.values()) {
       expect(CitationSourceSchema.parse(s)).toEqual(s);

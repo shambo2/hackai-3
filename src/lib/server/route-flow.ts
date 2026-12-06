@@ -32,6 +32,9 @@ import { ApiFailure, conflict, notFound } from "./errors";
 import { answerIdForInsider } from "./synthesis-input";
 import { answerView, insiderContext, insiderView, routeView } from "./views";
 
+/** Free-text answer fields only a brand /a page asks for; a manager answer that sends one is a 400. */
+export const BRAND_ONLY_FREE_TEXT_KEYS = ["redFlags", "contact"] as const satisfies readonly (keyof AnswerRequest)[];
+
 function stateOf(route: RouteRow, deadlineAt: string | null = route.deadline_at): RouteState {
   return { id: route.id, status: route.status, deadlineAt };
 }
@@ -221,6 +224,12 @@ export function submitAnswer(db: Db, route: RouteRow, body: AnswerRequest, opts:
   }
   if (isManager && body.exitTerms !== undefined && !(MANAGER_EXIT_TERMS_OPTIONS as readonly string[]).includes(body.exitTerms)) {
     throw new ApiFailure("invalid_input", "Pick one of the options for leaving", "exitTerms");
+  }
+  // The manager /a page never asks for red flags or a contact (defaultManagerQuestions), and free
+  // text there would show in citation excerpts (incl. /api/managers/find). Mirror of the brand rule.
+  if (isManager) {
+    const extra = BRAND_ONLY_FREE_TEXT_KEYS.find((k) => body[k] !== undefined);
+    if (extra) throw new ApiFailure("invalid_input", "This question is not asked for a manager", extra);
   }
   if (!isManager && !body.rateRange) throw new ApiFailure("invalid_input", "Pick a rate", "rateRange");
   // A brand /a page never asks manager questions (BrandQuestionFieldSchema), so nothing legit sends them.

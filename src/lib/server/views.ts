@@ -259,10 +259,11 @@ export function answerView(db: Db, a: AnswerRow, route: RouteRow, opts: { live: 
     rateRange: clipText(a.rate_range, CAP.rateRange),
     daysToPay: a.days_to_pay,
     daysToPayLabel: clipText(a.days_to_pay_label, CAP.daysToPayLabel),
-    contact: clipText(a.contact, CAP.contact),
+    // Free text a person typed: never an email address or phone number on the board (boardSafeText).
+    contact: clipText(boardSafeText(a.contact), CAP.contact),
     ...(a.again ? { again: a.again } : {}),
-    redFlags: clipText(a.red_flags, CAP.redFlags),
-    note: clipText(a.note, CAP.note),
+    redFlags: clipText(boardSafeText(a.red_flags), CAP.redFlags),
+    note: clipText(boardSafeText(a.note), CAP.note),
     ...managerAnswerFields(a),
     createdAt: opts.createdAt ?? a.created_at,
     live: opts.live,
@@ -303,54 +304,106 @@ export function splitRedFlagText(text: string | null): string[] {
 }
 
 const EMAIL_RE = /[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[a-z]{2,}/gi;
-// 7+ digits with optional separators: a phone number.
+// A digit run with optional separators; it is a phone number only with 7+ digits (hasPhoneDigits).
 const PHONE_RE = /\+?\d[\d\s().-]{5,}\d/g;
+const hasPhoneDigits = (m: string) => (m.match(/\d/g)?.length ?? 0) >= 7;
 
-/** Strip email addresses and phone numbers, then tidy what is left. */
+/** Strip email addresses and phone numbers (7+ digits), then tidy what is left. */
 function withoutContactDetails(s: string): string {
   return s
     .replace(EMAIL_RE, " ")
-    .replace(PHONE_RE, " ")
+    .replace(PHONE_RE, (m) => (hasPhoneDigits(m) ? " " : m))
     .replace(/\s+([,.;:])/g, "$1")
     .replace(/\s{2,}/g, " ")
     .replace(/^[\s,.;:-]+|[\s,;:-]+$/g, "")
     .trim();
 }
 
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-
-/**
- * The client's tapped red flags for the excerpt: each flag the graph counts (classifyRedFlag,
- * so "None" drops out), contact details removed, e.g. "charged a $299 upfront fee, 24 months
- * exclusive". Null when there is none.
- */
-export function managerFlagsExcerpt(redFlags: string | null | undefined): string | null {
-  const kept = splitRedFlagText(redFlags ?? null)
-    .filter((f) => classifyRedFlag(f) !== null)
-    .map((f) => withoutContactDetails(f))
-    .filter((f) => /[a-z0-9]/i.test(f))
-    .map(lowerFirst);
-  return kept.length ? kept.join(", ") : null;
+function hasContactDetails(s: string): boolean {
+  EMAIL_RE.lastIndex = 0;
+  if (EMAIL_RE.test(s)) return true;
+  return (s.match(PHONE_RE) ?? []).some(hasPhoneDigits);
 }
 
 /**
- * The contact a client named, without exposing it: the role or channel they wrote ("their talent
- * lead, by email"), never an email address or phone number. Only a raw address -> "shared a
- * contact". Null when the field is empty.
+ * Board text (answer note, contact, red flags) with any email address or phone number removed, so
+ * the projector never shows one. Text without either comes back byte-identical (seeded Lumen notes
+ * stay unchanged). Null when nothing is left.
+ */
+export function boardSafeText(s: string | null | undefined): string | null {
+  if (s == null) return null;
+  if (!hasContactDetails(s)) return s;
+  const out = withoutContactDetails(s);
+  return /[a-z0-9]/i.test(out) ? out : null;
+}
+
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** Fixed label per counted red-flag kind; "other" has none (free text never reaches an excerpt). */
+const FLAG_EXCERPT_LABEL: Partial<Record<NonNullable<ReturnType<typeof classifyRedFlag>>, string>> = {
+  upfront_fee: "upfront fee",
+  cut_of_own_deals: "cut of own deals",
+  long_exclusive: "long lock-in",
+};
+
+/**
+ * The red flags on a (seeded) manager answer, as fixed labels only: each flag classifyRedFlag
+ * counts, deduped, in order, e.g. "upfront fee, cut of own deals, long lock-in". Free text and
+ * "other" never show. Null when there is none.
+ */
+export function managerFlagsExcerpt(redFlags: string | null | undefined): string | null {
+  const kept: string[] = [];
+  for (const f of splitRedFlagText(redFlags ?? null)) {
+    const kind = classifyRedFlag(f);
+    const label = kind ? FLAG_EXCERPT_LABEL[kind] : undefined;
+    if (label && !kept.includes(label)) kept.push(label);
+  }
+  return kept.length ? kept.join(", ") : null;
+}
+
+/** Roles a contact may name, longest first; only these words ever reach an excerpt. */
+const CONTACT_ROLES = [
+  "partnerships team",
+  "account manager",
+  "account team",
+  "talent manager",
+  "talent lead",
+  "talent team",
+  "booking team",
+  "founder",
+  "manager",
+  "owner",
+  "agent",
+] as const;
+const CONTACT_CHANNELS: readonly [RegExp, string][] = [
+  [/\be-?mail\b/i, "by email"],
+  [/\b(phone|call|tel)\b/i, "by phone"],
+  [/\b(text|sms)\b/i, "by text"],
+  [/\b(dm|instagram|ig)\b/i, "by DM"],
+];
+
+/**
+ * The contact a client named, as a fixed role phrasing only: "their <role>" plus the channel if
+ * named ("their talent lead, by email"). Anything else (an address, a name, free text) reads
+ * "shared a contact". Null when the field is empty.
  */
 export function managerContactExcerpt(contact: string | null | undefined): string | null {
   const raw = contact?.trim();
   if (!raw) return null;
-  const rest = withoutContactDetails(raw).replace(/^(e-?mail|phone|tel|contact)\b[\s:]*$/i, "").trim();
-  if (!/[a-z]{2,}/i.test(rest)) return "shared a contact";
-  return lowerFirst(rest);
+  const text = withoutContactDetails(raw).toLowerCase();
+  // Whole words only: " talent lead " in " their talent lead by email ".
+  const words = ` ${text.replace(/[^a-z]+/g, " ").trim()} `;
+  const role = CONTACT_ROLES.find((r) => words.includes(` ${r} `));
+  if (!role) return "shared a contact";
+  const channel = CONTACT_CHANNELS.find(([re]) => re.test(text))?.[1];
+  return channel ? `their ${role}, ${channel}` : `their ${role}`;
 }
 
 /**
  * Excerpt for a manager client's answer, built by code from the tapped fields (never the free-text
  * note), e.g. "Cut: 15-19% · Contract: 6 months · Leaving: 30 days notice, no fee · Would sign
- * again: yes · Got paid deals: yes · Flagged: charged a $299 upfront fee · Contact: their talent
- * lead, by email". Flags and contact never carry an email address or phone number.
+ * again: yes · Got paid deals: yes · Flagged: upfront fee · Contact: their talent lead, by email".
+ * Flags and contact are fixed labels only (managerFlagsExcerpt, managerContactExcerpt).
  * Empty string when none of the fields is set.
  */
 export function managerAnswerExcerpt(
@@ -366,7 +419,7 @@ export function managerAnswerExcerpt(
   // The client's own tap on how leaving went (not the contract's terms): "Had to pay to leave"
   // reads "Leaving: had to pay to leave".
   const exit = a.exit_terms?.trim();
-  add("Leaving", exit ? exit.charAt(0).toLowerCase() + exit.slice(1) : null);
+  add("Leaving", exit ? lowerFirst(exit) : null);
   add("Would sign again", a.again);
   add("Got paid deals", a.deals_came_in);
   // The flags the /managers stats and the brief count, so a cited answer shows the fee it backs.
@@ -378,11 +431,13 @@ export function managerAnswerExcerpt(
 function answerExcerpt(a: AnswerRow, isManager: boolean): string {
   // A manager answer's excerpt is the tapped fields only, never the free-text note: "" if none.
   if (isManager) return managerAnswerExcerpt(a);
-  if (a.note?.trim()) return a.note.trim();
+  // Same email/phone strip as the board feed (boardSafeText); other text is unchanged.
+  const note = boardSafeText(a.note?.trim());
+  if (note) return note;
   const parts = [
     a.rate_range,
     a.days_to_pay_label ?? (a.days_to_pay != null ? `paid in ${a.days_to_pay} days` : null),
-    a.contact,
+    boardSafeText(a.contact),
   ].filter((x): x is string => Boolean(x && x.trim()));
   if (a.again) parts.push(`would work again: ${a.again}`);
   return parts.join(" · ");
@@ -492,7 +547,11 @@ export function citationSource(db: Db, checkId: string | null, id: string, now: 
   }
   const e = db.prepare("SELECT * FROM evidence WHERE id = ?").get(id) as EvidenceRow | undefined;
   if (e) {
-    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(creatorName(db, e.creator_id), 200), excerpt: clip(evidenceExcerpt(db, checkId, e), 500), when: whenLabel(e.last_at, now) };
+    // A manager's record (a contract) belongs to one of its clients: "Jules Moreno (client)", so it
+    // reads next to that client's answer ("Client of X"). Brand evidence keeps the plain name.
+    const name = creatorName(db, e.creator_id);
+    const author = getBrand(db, e.brand_id)?.kind === "manager" ? `${name} (client)` : name;
+    return { id, kind: e.type, label: citationLabel(db, id) ?? undefined, author: clip(author, 200), excerpt: clip(evidenceExcerpt(db, checkId, e), 500), when: whenLabel(e.last_at, now) };
   }
   const f = publicFacts.find((p) => p.id === id);
   // The label already carries the source ("Public source: Creator managers guide (demo)"), so no

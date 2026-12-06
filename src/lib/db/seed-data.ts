@@ -594,7 +594,7 @@ const MANAGER_BG_CHECKS: { id: string; requester: string; manager: string; goal:
     daysAgo: 20,
     answers: [
       { id: "ans_mgr_star_1", routeId: "rt_seed_mgr_s1", insider: "cr_m05", path: ["cr_m10", "cr_m05"], commission: "30% or more", length: "24 months", exit: "Buyout fee to leave early", again: "no", deals: "no", redFlags: "Charged a $299 upfront fee. Took a 30% cut of self-found deals. 24 months exclusive.", contact: null, note: "They found me through a cold DM. In 7 months they brought one gifted deal.", daysAgo: 19 },
-      { id: "ans_mgr_star_2", routeId: "rt_seed_mgr_s2", insider: "cr_m06", path: ["cr_m10", "cr_m06"], commission: "25-29%", length: "18 months", exit: "Paid a buyout to leave", again: "no", deals: "no", redFlags: "Upfront fee of $249. Cut of self-found deals. 18 months exclusive.", contact: null, note: "Left after 8 months and had to pay to get out.", daysAgo: 18 },
+      { id: "ans_mgr_star_2", routeId: "rt_seed_mgr_s2", insider: "cr_m06", path: ["cr_m10", "cr_m06"], commission: "25-29%", length: "18 months", exit: "Paid a buyout", again: "no", deals: "no", redFlags: "Upfront fee of $249. Cut of self-found deals. 18 months exclusive.", contact: null, note: "Left after 8 months and had to pay to get out.", daysAgo: 18 },
       { id: "ans_mgr_star_3", routeId: "rt_seed_mgr_s3", insider: "cr_m07", path: ["cr_m10", "cr_m05", "cr_m07"], commission: "30% or more", length: "24 months", exit: "No exit before 24 months", again: "no", deals: "unsure", redFlags: "Upfront fee before any deal. 24 months exclusive.", contact: null, note: "Still waiting on a first paid deal.", daysAgo: 17 },
     ],
   },

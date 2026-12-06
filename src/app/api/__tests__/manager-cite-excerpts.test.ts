@@ -1,7 +1,7 @@
 // ui-reviewer finding (managers loop 3): a manager line that names a red flag must cite at
 // least one answer whose source quote shows that flag. The manager answer excerpt now carries the
-// client's tapped red flags ("Flagged: ...") and the contact role ("Contact: ..."), never an email
-// or phone number. Brand excerpts are unchanged. Also: a 3-hop referral note asks the friend to
+// client's red flags as fixed kind labels ("Flagged: upfront fee, ...") and the contact as a fixed
+// role phrasing ("Contact: their talent lead, by email"), never free text, an email or a phone number. Brand excerpts are unchanged. Also: a 3-hop referral note asks the friend to
 // pass it to the next hop, and /managers sends the average cut as a whole percent.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BoardSnapshotSchema, FindManagersResponseSchema, type CitationSource } from "@/lib/api/contracts";
@@ -31,6 +31,8 @@ afterEach(async () => {
 
 const NOW = new Date("2026-12-06T15:00:50.000Z");
 const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+/** The fixed excerpt label per counted red-flag kind ("other" never shows). */
+const FLAG_LABEL: Record<string, string> = { upfront_fee: "upfront fee", cut_of_own_deals: "cut of own deals", long_exclusive: "long lock-in" };
 
 /** Flag topics a line can name, and what a cited excerpt must then show. */
 const TOPICS: { name: string; line: RegExp; excerpt: RegExp }[] = [
@@ -59,9 +61,11 @@ describe("/managers red-flag stats cite answers that show the flag", () => {
       for (const m of r.managers) {
         for (const f of m.redFlags) {
           expect(f.answerIds.length).toBeGreaterThan(0);
+          if (f.kind === "other") continue;
           for (const aid of f.answerIds) {
-            const ex = (sources.get(aid)?.excerpt ?? "").toLowerCase();
-            expect(f.texts.some((t) => ex.includes(t.toLowerCase())), `${m.name} "${f.label}" cites ${aid}: ${ex}`).toBe(true);
+            const ex = sources.get(aid)?.excerpt ?? "";
+            expect(ex, `${m.name} "${f.label}" cites ${aid}`).toContain("Flagged: ");
+            expect(ex, `${m.name} "${f.label}" cites ${aid}`).toContain(FLAG_LABEL[f.kind]);
             checked++;
           }
         }
@@ -77,9 +81,12 @@ describe("/managers red-flag stats cite answers that show the flag", () => {
     expect(fee.label).toBe("Charged an upfront fee");
     const sources = new Map((r.sources ?? []).map((s) => [s.id, s]));
     expect(sources.get("ans_mgr_star_1")?.excerpt).toBe(
-      "Cut: 30% or more · Contract: 24 months · Leaving: buyout fee to leave early · Would sign again: no · Got paid deals: no · Flagged: charged a $299 upfront fee, took a 30% cut of self-found deals, 24 months exclusive",
+      "Cut: 30% or more · Contract: 24 months · Leaving: buyout fee to leave early · Would sign again: no · Got paid deals: no · Flagged: upfront fee, cut of own deals, long lock-in",
     );
-    expect(sources.get("ans_mgr_star_2")?.excerpt).toContain("Flagged: upfront fee of $249, cut of self-found deals");
+    // Seed nit: the exit tap reads "Leaving: paid a buyout", not "paid a buyout to leave".
+    expect(sources.get("ans_mgr_star_2")?.excerpt).toBe(
+      "Cut: 25-29% · Contract: 18 months · Leaving: paid a buyout · Would sign again: no · Got paid deals: no · Flagged: upfront fee, cut of own deals, long lock-in",
+    );
     for (const id of fee.answerIds) expect(sources.get(id)?.excerpt).toMatch(/upfront fee/i);
   });
 
@@ -106,7 +113,6 @@ describe("manager brief and offer lines cite answers that show the flag", () => 
         exitTerms: "Had to pay to leave",
         dealsCameIn: "no",
         again: "no",
-        redFlags: "Upfront fee",
       }),
       ctx({ token: route.token_insider }),
     );
@@ -126,16 +132,28 @@ describe("manager brief and offer lines cite answers that show the flag", () => 
 });
 
 describe("no email or phone number in a manager excerpt", () => {
-  it("contact keeps the role or channel, drops an address; flags drop contact details", () => {
+  it("contact is a fixed role phrasing or 'shared a contact'; flags are fixed kind labels", () => {
     expect(managerContactExcerpt("Their talent lead, by email")).toBe("their talent lead, by email");
     expect(managerContactExcerpt("talent.lead@starpath.example")).toBe("shared a contact");
     expect(managerContactExcerpt("Email: talent.lead@starpath.example")).toBe("shared a contact");
-    expect(managerContactExcerpt("Talent lead, talent.lead@starpath.example")).toBe("talent lead");
+    expect(managerContactExcerpt("Talent lead, talent.lead@starpath.example")).toBe("their talent lead");
+    expect(managerContactExcerpt("Dana Kim at the front desk, call 416 555 0199")).toBe("shared a contact");
+    expect(managerContactExcerpt("Ask for Dana, the account manager, on Instagram")).toBe("their account manager, by DM");
+    expect(managerContactExcerpt("Founder")).toBe("their founder");
     expect(managerContactExcerpt("+1 416 555 0199")).toBe("shared a contact");
     expect(managerContactExcerpt("  ")).toBeNull();
     expect(managerFlagsExcerpt("None")).toBeNull();
-    expect(managerFlagsExcerpt("Upfront fee, write to pay@starpath.example")).toBe("upfront fee, write to");
+    expect(managerFlagsExcerpt("Upfront fee, write to pay@starpath.example")).toBe("upfront fee");
+    expect(managerFlagsExcerpt("Rude on calls; ghosted me for weeks")).toBeNull();
+    expect(managerFlagsExcerpt("Charged a $299 upfront fee. Signing fee again. 24 months exclusive")).toBe("upfront fee, long lock-in");
     expect(managerFlagsExcerpt(null)).toBeNull();
+  });
+
+  it("every seeded manager contact renders as a fixed role phrasing", () => {
+    const contacts = env.db.prepare("SELECT contact FROM answers WHERE commission_range IS NOT NULL AND contact IS NOT NULL").pluck().all() as string[];
+    expect(contacts.length).toBeGreaterThan(0);
+    for (const c of contacts) expect(managerContactExcerpt(c), c).toMatch(/^(their [a-z ]+(, by (email|phone|text|DM))?|shared a contact)$/);
+    expect(citationSource(env.db, null, "ans_mgr_bright_1", NOW)?.excerpt).toContain("Contact: their talent lead, by email");
   });
 
   it("every manager answer excerpt, seeded and live, is free of emails", () => {
@@ -150,7 +168,7 @@ describe("no email or phone number in a manager excerpt", () => {
       note: "free text note: call me",
     });
     const c = citationSource(env.db, check.id, live.id, NOW)!;
-    expect(c.excerpt).toBe("Cut: 25-29% · Would sign again: no · Flagged: upfront fee, reach me at · Contact: shared a contact");
+    expect(c.excerpt).toBe("Cut: 25-29% · Would sign again: no · Flagged: upfront fee · Contact: shared a contact");
     expect(c.excerpt).not.toContain("free text note");
 
     const rows = env.db.prepare("SELECT * FROM answers WHERE commission_range IS NOT NULL").all() as AnswerRow[];
