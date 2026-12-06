@@ -371,7 +371,10 @@ describe("primitives render", () => {
 
   it("QuestionGroup: options sit in one grouped card, rows split by inset hairlines", () => {
     const out = html(
-      h(QuestionGroup, { legend: "Rate?" }, h(QuestionOption, { name: "q", value: "a", label: "A" }), h(QuestionOption, { name: "q", value: "b", label: "B" })),
+      h(QuestionGroup, {
+        legend: "Rate?",
+        children: [h(QuestionOption, { key: "a", name: "q", value: "a", label: "A" }), h(QuestionOption, { key: "b", name: "q", value: "b", label: "B" })],
+      }),
     );
     expect(out).toContain("plate-strong");
     expect(out).toContain("rounded-xl");
