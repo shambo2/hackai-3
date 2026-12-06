@@ -300,18 +300,44 @@ export function parseContractMonths(text: string | null | undefined): number | n
 }
 
 /**
+ * A negated exclusivity phrase: "non-exclusive", "non exclusive", "nonexclusive",
+ * "not exclusive", "isn't exclusive", "no exclusivity (clause)", "without exclusivity".
+ * Optional trailing noun ("clause", "contract", ...) is part of the phrase.
+ */
+const NEGATED_EXCLUSIVE =
+  /\b(?:non\s*-?\s*|(?:not|no|never|without|isn'?t|wasn'?t)\s+(?:an?\s+)?)exclusiv(?:e|ity)\b(?:\s+(?:clause|contract|deal|agreement|terms?))?/gi;
+
+/** "exclusive" as a whole word, after negated phrases are removed. "exclusivity" alone does not count. */
+const EXCLUSIVE_WORD = /\bexclusive\b/i;
+
+/** Text with every negated exclusivity phrase blanked out. */
+function stripNegatedExclusive(text: string): string {
+  return text.replace(NEGATED_EXCLUSIVE, " ");
+}
+
+/** True when the text says the contract IS exclusive (word match, negations ignored). */
+export function mentionsExclusive(text: string): boolean {
+  return EXCLUSIVE_WORD.test(stripNegatedExclusive(text));
+}
+
+/**
  * Classify one red-flag text (code or free text) by keyword:
  *   upfront_fee       "upfront", "up front", "up-front", "signing fee", "pay to join"
- *   long_exclusive    "exclusive"
+ *   long_exclusive    the word "exclusive", not negated ("non-exclusive", "not exclusive",
+ *                     "no exclusivity" do not count)
  *   cut_of_own_deals  "own deal", "self-found", "self found", "deals i found", "my own"
  *   other             anything else non-empty ("none"/"no"/"n/a" → null)
+ * A text that is only a negated exclusivity phrase ("Non-exclusive", "no exclusivity
+ * clause") is not a red flag → null.
  */
 export function classifyRedFlag(text: string): RedFlagKind | null {
   const t = text.trim().toLowerCase().replace(/_/g, " ");
   if (!t || t === "none" || t === "no" || t === "n/a" || t === "na") return null;
   if (/up\s*-?\s*front|signing fee|pay to join/.test(t)) return "upfront_fee";
   if (/cut of own|own deal|self\s*-?\s*found|deals i found|my own/.test(t)) return "cut_of_own_deals";
-  if (/exclusive/.test(t)) return "long_exclusive";
+  const rest = stripNegatedExclusive(t);
+  if (EXCLUSIVE_WORD.test(rest)) return "long_exclusive";
+  if (rest !== t && !/[a-z0-9]/.test(rest)) return null;
   return "other";
 }
 
@@ -323,7 +349,8 @@ function splitFlags(flags: ManagerClientAnswerInput["redFlags"]): string[] {
 
 /**
  * Red-flag kinds in one answer: the classified redFlags, plus long_exclusive
- * when contractLength or exitTerms says "exclusive" and the contract is longer
+ * when contractLength or exitTerms says "exclusive" (not negated, see mentionsExclusive)
+ * and the contract is longer
  * than LONG_EXCLUSIVE_MONTHS. Returns kind → raw texts.
  */
 export function answerRedFlags(a: ManagerClientAnswerInput): Map<RedFlagKind, string[]> {
@@ -340,7 +367,7 @@ export function answerRedFlags(a: ManagerClientAnswerInput): Map<RedFlagKind, st
   if (!out.has("long_exclusive")) {
     const terms = `${a.contractLength ?? ""} ${a.exitTerms ?? ""}`;
     const months = parseContractMonths(a.contractLength);
-    if (/exclusive/i.test(terms) && months !== null && months > LONG_EXCLUSIVE_MONTHS) {
+    if (mentionsExclusive(terms) && months !== null && months > LONG_EXCLUSIVE_MONTHS) {
       add("long_exclusive", (a.contractLength ?? "").trim());
     }
   }

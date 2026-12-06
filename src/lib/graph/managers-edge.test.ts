@@ -6,6 +6,7 @@ import {
   answerRedFlags,
   bestReferralPath,
   classifyRedFlag,
+  mentionsExclusive,
   parseCommissionMidpoint,
   rankManagers,
   similarCreators,
@@ -27,6 +28,43 @@ describe("red-flag classification: negations", () => {
   it("an 18-month exclusive contract does add long_exclusive", () => {
     const flags = answerRedFlags({ id: "a1", creatorId: "c1", managerId: "m1", contractLength: "18 months exclusive" });
     expect(flags.has("long_exclusive")).toBe(true);
+  });
+});
+
+describe("red-flag classification: negation forms (hand-written)", () => {
+  it("'not exclusive' is not a red flag", () => {
+    // whole text is a negated phrase → nothing left → null
+    expect(classifyRedFlag("not exclusive")).toBeNull();
+    expect(classifyRedFlag("Contract is not exclusive")).toBe("other");
+    expect(mentionsExclusive("Contract is not exclusive")).toBe(false);
+  });
+
+  it("'no exclusivity clause' is not a red flag", () => {
+    expect(classifyRedFlag("no exclusivity clause")).toBeNull();
+    expect(mentionsExclusive("No exclusivity clause, 30 days notice")).toBe(false);
+  });
+
+  it("'Non-Exclusive' (any case, hyphen or not) is not long_exclusive", () => {
+    expect(classifyRedFlag("Non-Exclusive")).toBeNull();
+    expect(classifyRedFlag("NONEXCLUSIVE")).toBeNull();
+    expect(mentionsExclusive("Non-Exclusive")).toBe(false);
+  });
+
+  it("'exclusive for 18 months' is long_exclusive", () => {
+    expect(classifyRedFlag("exclusive for 18 months")).toBe("long_exclusive");
+    // 18 > LONG_EXCLUSIVE_MONTHS (12) → flag added from the terms
+    const flags = answerRedFlags({ id: "a1", creatorId: "c1", managerId: "m1", contractLength: "18 months", exitTerms: "exclusive for 18 months" });
+    expect(flags.get("long_exclusive")).toEqual(["18 months"]);
+  });
+
+  it("a negation elsewhere does not hide a real exclusive mention", () => {
+    expect(classifyRedFlag("not cheap, 24 months exclusive")).toBe("long_exclusive");
+    expect(mentionsExclusive("Non-exclusive at first, then exclusive for 2 years")).toBe(true);
+  });
+
+  it("'exclusive' must be a whole word", () => {
+    // "exclusively" is not the word "exclusive" → falls through to other
+    expect(classifyRedFlag("works exclusively with beauty brands")).toBe("other");
   });
 });
 
