@@ -1,10 +1,7 @@
 /**
- * QA e2e: useScrollGlide's focus hold must never leave the board's news column stuck.
- *
- * While the offer textarea has focus, a jump above it is absorbed and the glide back to the top
- * waits for focus to leave the column. Whatever way focus leaves (a click outside the column, or a
- * click on a button inside it such as Cancel), the new item at the top must end up in view and the
- * temporary spacer must go.
+ * QA e2e: the board's news column always glides back to the top when news lands above, even while
+ * the offer form is open and its textarea has focus (no focus hold: main's useScrollGlide contract).
+ * The click flake is handled elsewhere (no blur on btn-primary, OfferBox scrolls in one step).
  *
  * The "jump" is a plain block put first in the news column; the board re-renders every second
  * (useNow), which is when the hook measures. Manager check (one route, no stall) for speed.
@@ -31,14 +28,22 @@ function insiderToken(checkId: string): string {
   }
 }
 
-/** Puts a JUMP_PX block first in the news column (the scroller holding the offer textarea). */
-async function jumpAbove(board: Page) {
-  await board.evaluate((h) => {
+/** Marks the news column (the scroller holding the offer textarea) so later jumps can find it. */
+async function markColumn(board: Page) {
+  await board.evaluate(() => {
     const ta = document.querySelector("#offer-text")!;
     let col: HTMLElement | null = ta.parentElement;
     while (col && !/(auto|scroll)/.test(getComputedStyle(col).overflowY)) col = col.parentElement;
     if (!col) throw new Error("no scrolling news column");
     col.setAttribute("data-qa-col", "");
+  });
+}
+
+/** Puts a JUMP_PX block first in the news column. */
+async function jumpAbove(board: Page) {
+  await board.evaluate((h) => {
+    const col = document.querySelector<HTMLElement>("[data-qa-col]")!;
+    document.getElementById("qa-jump")?.remove();
     const d = document.createElement("div");
     d.id = "qa-jump";
     d.style.cssText = `flex:none;height:${h}px;background:transparent`;
@@ -57,6 +62,10 @@ const colState = (board: Page) =>
       spacer: Array.from(col.children).some((el) => el.getAttribute("aria-hidden") === "true" && (el as HTMLElement).style.pointerEvents === "none"),
     };
   });
+
+async function expectInView(board: Page, message: string) {
+  await expect.poll(async () => colState(board), { timeout: 5_000, message }).toMatchObject({ scrollTop: 0, jumpInView: true, spacer: false });
+}
 
 async function boardWithBrief(browser: import("@playwright/test").Browser) {
   const presenter = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -85,48 +94,34 @@ async function boardWithBrief(browser: import("@playwright/test").Browser) {
   await expect(board.getByRole("status").filter({ hasText: /^Done$/ })).toBeVisible();
   await board.getByRole("button", { name: "Paste an offer" }).click();
   await expect(board.getByLabel("Paste the offer you got")).toBeFocused();
+  await markColumn(board);
   return { presenter, board };
 }
 
-/** Jump while typing: absorbed and held (the new block sits above the view, the textarea stays put). */
-async function jumpWhileTyping(board: Page) {
-  const before = await board.getByLabel("Paste the offer you got").boundingBox();
-  await jumpAbove(board);
-  await expect.poll(async () => (await colState(board)).scrollTop, { timeout: 5_000 }).toBeGreaterThanOrEqual(JUMP_PX - 2);
-  await board.waitForTimeout(2_000); // held: no glide while the field has focus
-  const held = await colState(board);
-  expect(held.jumpInView, "glide ran while the textarea had focus").toBe(false);
-  const after = await board.getByLabel("Paste the offer you got").boundingBox();
-  expect(Math.abs(after!.y - before!.y), "textarea moved while held").toBeLessThanOrEqual(2);
-}
-
-test("focus hold: clicking outside the column releases the glide", async ({ browser }) => {
+test("offer form open and focused: a new item at the top glides into view", async ({ browser }) => {
   const { presenter, board } = await boardWithBrief(browser);
-  await jumpWhileTyping(board);
-  await board.locator("header").first().click({ position: { x: 5, y: 5 } });
-  await expect.poll(async () => colState(board), { timeout: 5_000 }).toMatchObject({ scrollTop: 0, jumpInView: true, spacer: false });
+  await jumpAbove(board);
+  await expectInView(board, "news column stuck while the offer textarea had focus");
   await presenter.close();
 });
 
-test("focus hold: Cancel (a button inside the column) still brings the new item into view", async ({ browser }) => {
+test("after Cancel: a new item at the top glides into view", async ({ browser }) => {
   const { presenter, board } = await boardWithBrief(browser);
-  await jumpWhileTyping(board);
   await board.getByRole("button", { name: "Cancel" }).click();
   await expect(board.getByLabel("Paste the offer you got")).toHaveCount(0);
-  await expect
-    .poll(async () => colState(board), { timeout: 5_000, message: "news column stuck scrolled down after Cancel" })
-    .toMatchObject({ scrollTop: 0, jumpInView: true, spacer: false });
+  await jumpAbove(board);
+  await expectInView(board, "news column stuck after Cancel");
   await presenter.close();
 });
 
-test("focus hold: 'Use the sample offer' then clicking away still brings the new item into view", async ({ browser }) => {
+test("after 'Use the sample offer': a new item at the top glides into view", async ({ browser }) => {
   const { presenter, board } = await boardWithBrief(browser);
-  await jumpWhileTyping(board);
   await board.getByRole("button", { name: "Use the sample offer" }).click();
   await expect(board.getByLabel("Paste the offer you got")).toHaveValue(/Starpath/);
+  await jumpAbove(board);
+  await expectInView(board, "news column stuck after the sample offer");
   await board.locator("header").first().click({ position: { x: 5, y: 5 } });
-  await expect
-    .poll(async () => colState(board), { timeout: 5_000, message: "news column stuck after sample offer + click away" })
-    .toMatchObject({ scrollTop: 0, jumpInView: true, spacer: false });
+  await jumpAbove(board);
+  await expectInView(board, "news column stuck after the sample offer and a click away");
   await presenter.close();
 });

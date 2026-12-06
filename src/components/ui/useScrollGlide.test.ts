@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GLIDE_SETTLE_MS, startGlide, typingField } from "./useScrollGlide";
+import { GLIDE_SETTLE_MS, startGlide } from "./useScrollGlide";
 
 /** Just enough of an HTMLElement for startGlide: events, scrollTop, scrollTo. */
 class FakeBox extends EventTarget {
@@ -83,28 +83,5 @@ describe("startGlide (spacer cleanup)", () => {
     expect(finish).not.toHaveBeenCalled();
     expect(box.listeners).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
-  });
-});
-
-describe("typingField (no glide while someone types in the column)", () => {
-  const inside = { contains: () => true };
-  const outside = { contains: () => false };
-  const el = (tagName: string, extra: Record<string, unknown> = {}) =>
-    ({ tagName, offsetParent: {}, disabled: false, isContentEditable: false, ...extra }) as unknown as Element;
-
-  it("holds the glide for an enabled, visible textarea or text input in the column", () => {
-    expect(typingField(inside, el("TEXTAREA"))).not.toBeNull();
-    expect(typingField(inside, el("INPUT", { type: "text" }))).not.toBeNull();
-    expect(typingField(inside, el("DIV", { isContentEditable: true }))).not.toBeNull();
-  });
-
-  it("lets the glide run for buttons, radios, disabled or hidden fields, and focus outside the column", () => {
-    expect(typingField(inside, null)).toBeNull();
-    expect(typingField(inside, el("BUTTON"))).toBeNull();
-    expect(typingField(inside, el("INPUT", { type: "radio" }))).toBeNull();
-    // A submitted offer disables its textarea: the result must glide into view.
-    expect(typingField(inside, el("TEXTAREA", { disabled: true }))).toBeNull();
-    expect(typingField(inside, el("TEXTAREA", { offsetParent: null }))).toBeNull();
-    expect(typingField(outside, el("TEXTAREA"))).toBeNull();
   });
 });
