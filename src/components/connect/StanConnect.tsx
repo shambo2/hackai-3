@@ -103,7 +103,7 @@ export function StanConnect({ onResult, next }: { onResult?: () => void; next?: 
         />
       ) : null}
 
-      <LiveRegion message={data ? `${summary} ${stanHeadline(data).replace(/.?$/, ".")}` : ""} />
+      <LiveRegion message={data ? `${summary} ${stanHeadline(data).replace(/\.?$/, ".")}` : ""} />
 
       {result && data ? (
         <Card as="div" ref={resultRef} tone="raised" padding="md" className="flex flex-col gap-4" data-testid="stan-result">
