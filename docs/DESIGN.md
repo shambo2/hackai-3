@@ -106,7 +106,7 @@ Tailwind classes are `bg-*`, `text-*`, `border-*` with the names below (e.g. `bg
 | --- | --- | --- | --- |
 | Route `pending` | `route-pending` → neutral | dashed circle | map: path 4 px ember at 90 %; route-list trail 2.5 px at 60 %; **no glow** |
 | Route `forwarded` | `route-forwarded` → `accent-text` (ember family) | arrow | path ember 6 px with glow (the only glowing line), ember pill that pulses, ember ring on the insider: one colour for the focal state |
-| Route `answered` | `route-answered` → jade (pills only) | check-circle | map: solid ember 8 px, light to deep (`ember`), people filled ember |
+| Route `answered` | `route-answered` → ember (`accent-text`; told from Forwarded by its check icon and word) | check-circle | map: solid ember 8 px, light to deep (`ember`), people filled ember |
 | Route `stalled` | `route-stalled` → stalled grey | pause | path 4 px grey, **[10, 8] dashes**; dashed pill. Pill, names and caption stay full strength; only avatars and the line desaturate (no opacity on text) |
 | Route `rerouted` | `route-rerouted` → cyan | detour arrow | dotted 3 px path; line and avatars at 60 % (decorative only), text full strength |
 | Claim `consistent` | `claim-consistent` → neutral | check | pill with the word; row same as every other row |
