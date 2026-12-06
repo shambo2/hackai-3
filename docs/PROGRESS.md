@@ -159,3 +159,4 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 
 ## Stripe invoices on /connect (branch fix/stripe-invoices, Full tier)
 - PRD P1 "Invoices (Stripe)": test-key-only import (`POST /api/connect/stripe/import`, `GET /api/connect/stripe/status`), per-brand aggregates in app_state, `StripeConnect` section on /connect (hidden without a test key), `npm run stripe:testdata` for the user's own test account. Lumen path untouched (no evidence, tie or migration change).
+- fix/stripe-invoices gates: qa PASS@01d6049, security PASS@261fba9+e937e41, ui PASS@261fba9+e937e41, merge review REQUEST_CHANGES@e937e41 → fixed 33d1174 → APPROVE@8413b17 (merged main). .gitleaksignore lists the old commits' fake test keys.

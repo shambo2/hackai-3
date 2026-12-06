@@ -223,7 +223,7 @@ Setup once, before the event (you do this, not an agent):
 
 | Say | Do | Watch for |
 | --- | --- | --- |
-| "Invoices come from real tools too. This is my Stripe, in test mode." | On the laptop, `http://localhost:3000/connect`, tap **Connect Stripe (test mode)**. | Heading "3 brands found in your invoices", then "3 invoices to Lumen Skincare, paid 41 days late on average." with a "41 days late" chip, Kettle & Crumb ("1 of 2 paid late, 3 days late.") and Pixelpine Audio ("1 unpaid.", chip "1 past due"). |
+| "Invoices come from real tools too. This is my Stripe, in test mode." | On the laptop, `http://localhost:3000/connect`, tap **Connect Stripe (test mode)**. | Heading "3 brands found in your invoices", then "3 invoices to Lumen Skincare, paid 41 days late on average." with a "41 days late" chip, Kettle & Crumb ("1 of 2 paid late, by 3 days.") and Pixelpine Audio ("1 unpaid.", chip "1 past due"). |
 
 - No Stripe section on /connect → no test key in `.env.local`, a live key, or the session is locked (unlock in /admin).
 - "Stripe didn't answer" → the key was revoked or the laptop is offline; skip it.
