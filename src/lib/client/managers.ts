@@ -55,7 +55,9 @@ export function nextStepLine(m: ManagerPick): string | null {
   if (hops.length === 2) return `Ask ${client.name} what it is like to work with ${m.name}.`;
   const first = hops[1];
   if (hops.length === 3) return `Ask ${first.name} to introduce you to ${client.name}.`;
-  return `Ask ${first.name} to pass your note on to ${client.name}.`;
+  // 3-hop path (You -> friend -> friend -> client): name the middle hop so the line matches the note.
+  const knowsClient = hops[hops.length - 2];
+  return `Ask ${first.name} to pass your note to ${knowsClient.name}, who knows ${client.name}.`;
 }
 
 /** The manager to lead with, or null. */
