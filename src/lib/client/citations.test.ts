@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyEvents } from "@/lib/api/board-reducer";
 import { DEMO_EVENTS } from "@/lib/api/demo-fixture";
-import { indexSources, numbersFor } from "./citations";
+import { indexSources, numbersFor, sortByNumber } from "./citations";
 
 const c = (id: string) => ({ id, kind: "answer" as const });
 
@@ -29,5 +29,17 @@ describe("indexSources", () => {
     for (const [k, item] of s.brief.items.entries()) {
       item.citations.forEach((cit, j) => expect(idx.sources[marks[k][j] - 1].id).toBe(cit.id));
     }
+  });
+});
+
+describe("sortByNumber", () => {
+  it("orders a line's citations by page number (display only); unknown ids last; input untouched", () => {
+    const idx = indexSources([{ citations: [c("a"), c("b"), c("c"), c("d")] }]);
+    const line = [c("d"), c("b"), c("zz"), c("c"), c("a")];
+    const sorted = sortByNumber(line, idx);
+    expect(sorted.map((x) => x.id)).toEqual(["a", "b", "c", "d", "zz"]);
+    expect(numbersFor(sorted, idx)).toEqual([1, 2, 3, 4, 0]);
+    expect(line.map((x) => x.id)).toEqual(["d", "b", "zz", "c", "a"]);
+    expect(idx.sources.map((x) => x.id)).toEqual(["a", "b", "c", "d"]);
   });
 });

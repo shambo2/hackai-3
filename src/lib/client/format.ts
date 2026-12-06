@@ -46,6 +46,16 @@ export function stageHeadline(s: BoardSnapshot): string {
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
+/**
+ * Screen-reader summary of the map: "You, 12 people and brands. 1 warm path is lit: You to A to B."
+ * `others` = nodes besides you; `paths` = each lit path as its hop names.
+ */
+export function mapSummary(others: number, paths: readonly (readonly string[])[]): string {
+  const lit = paths.length === 1 ? "1 warm path is lit" : `${paths.length} warm paths are lit`;
+  const list = paths.map((hops) => hops.join(" to ")).join("; ");
+  return `You, ${others} people and brands. ${lit}${list ? `: ${list}` : ""}.`;
+}
+
 /** Short subline under the headline: the next thing that happens. */
 export function stageSubline(s: BoardSnapshot): string {
   switch (s.check.stage) {

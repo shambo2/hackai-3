@@ -26,7 +26,7 @@ import {
 import type { BoardSnapshot, OfferFlag, RouteStatus } from "@/lib/api/contracts";
 import type { ConnState } from "@/lib/client/board-state";
 import { indexSources } from "@/lib/client/citations";
-import { activeRoutes, stageHeadline, stageSubline } from "@/lib/client/format";
+import { activeRoutes, mapSummary, stageHeadline, stageSubline } from "@/lib/client/format";
 import { useBoardStream, useNow } from "@/lib/client/hooks";
 import { boardNewsEntries } from "@/lib/client/news";
 import { BriefList, FlagList } from "@/components/brief/BriefList";
@@ -286,8 +286,10 @@ function LiveBoard({ checkId, snapshot, conn, fresh, announcement, stalls, ties 
         Network map
       </h2>
       <p className="sr-only">
-        {`You, ${snapshot.graph.nodes.length - 1} people and brands. ${live.length} warm paths are lit: `}
-        {live.map((r) => r.hops.map((h) => h.name).join(" to ")).join("; ")}.
+        {mapSummary(
+          snapshot.graph.nodes.length - 1,
+          live.map((r) => r.hops.map((h) => h.name)),
+        )}
       </p>
       <GraphMapLazy snapshot={snapshot} />
       {/* The legend only when the paths list is not right under the map (it would repeat the same pills). */}

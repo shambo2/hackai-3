@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FindManagersResponseSchema, type CitationSource, type FindManagersResponse } from "@/lib/api/contracts";
 import { FIND_MANAGERS_FIXTURE } from "@/lib/client/managers-fixture";
-import { managerGist, nextStepLine, numberSources, sharedSourcesLabel, sharedStatSources, splitLastWord } from "@/lib/client/managers";
+import { byNumber, managerGist, messageParagraphs, nextStepLine, numberSources, sharedSourcesLabel, sharedStatSources, splitLastWord } from "@/lib/client/managers";
 import { MANAGER_START_HREF, ManagersResult } from "./ManagersResult";
 
 const render = (data: FindManagersResponse) => renderToStaticMarkup(h(ManagersResult, { data }));
@@ -59,8 +59,48 @@ describe("find managers page", () => {
     const html = render(d);
     expect(text(html)).toContain("Hi Tamsin, could you introduce me to Leah?");
     expect(text(html)).toContain("Copy the message");
-    expect(html).toContain('aria-label="Source 1: Answer from a client of Brightline Creator Management"');
     expect(render(FIND_MANAGERS_FIXTURE)).not.toContain("Copy the message");
+  });
+
+  it("the referral message carries no source marks, never scrolls, and keeps the sign-off on its own line", () => {
+    const d = clone();
+    d.managers[0].referral!.intro = {
+      subject: "Intro to Leah?",
+      body: "Hi Tamsin, could you pass this to Leah? Thanks either way.\n\nRiley",
+      // A source only the message cites: it must get no mark and no number.
+      citations: ["ans_only_in_message"],
+    };
+    const html = render(d);
+    const msg = html.slice(html.indexOf('aria-label="Referral message"'));
+    const box = msg.slice(0, msg.indexOf("</section>"));
+    expect(box).not.toContain('aria-label="Source');
+    expect(box).not.toMatch(/overflow-y-auto|max-h-/);
+    expect(box).toContain(">Riley</p>");
+    expect(box).toContain(">Hi Tamsin, could you pass this to Leah? Thanks either way.</p>");
+    expect(numberSources(d).numberOf.has("ans_only_in_message")).toBe(false);
+  });
+
+  it("shows the marks on a line in ascending number order", () => {
+    const d = clone();
+    const pick = d.managers[0];
+    // The happy-client line cites 3 then 1: it must read "1 3".
+    pick.happyClient!.answerIds = ["ans_mgr_bright_3", "ans_mgr_bright_1"];
+    const html = render(d);
+    const line = html.slice(html.indexOf("Leah Ferreira would sign with"));
+    const nums = [...line.slice(0, line.indexOf("</p>")).matchAll(/aria-label="Source (\d+):/g)].map((m) => Number(m[1]));
+    expect(nums.length).toBe(2);
+    expect(nums).toEqual([...nums].sort((a, b) => a - b));
+  });
+
+  it("messageParagraphs splits at blank lines and drops empty ones; byNumber sorts by page number", () => {
+    expect(messageParagraphs("Hi.\n\nRiley")).toEqual(["Hi.", "Riley"]);
+    expect(messageParagraphs("One line\nstill one\n \n\nRiley\n")).toEqual(["One line\nstill one", "Riley"]);
+    const numberOf = new Map([
+      ["a", 4],
+      ["b", 2],
+      ["c", 1],
+    ]);
+    expect(byNumber([{ id: "a" }, { id: "x" }, { id: "b" }, { id: "c" }], numberOf).map((s) => s.id)).toEqual(["c", "b", "a", "x"]);
   });
 
   it("drops the readiness line when it is null", () => {

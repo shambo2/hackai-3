@@ -32,6 +32,20 @@ describe("AiStrip", () => {
   it("says Starting… before any step", () => {
     expect(renderToStaticMarkup(h(AiStrip, { steps: [] }))).toContain("Starting…");
   });
+
+  it("wraps whole steps only on a phone (< 640 px); wider screens keep one row", () => {
+    const section = out.slice(0, out.indexOf(">"));
+    const ol = out.slice(out.indexOf("<ol"), out.indexOf(">", out.indexOf("<ol")));
+    for (const tag of [section, ol]) {
+      expect(tag).toContain("flex-nowrap");
+      expect(tag).toContain("max-sm:flex-wrap");
+      // No unprefixed wrap: from 640 px up the strip is unchanged.
+      expect(tag).not.toMatch(/(^|\s)flex-wrap(\s|")/);
+    }
+    expect(ol).toContain("max-sm:overflow-visible");
+    // Each step stays whole on its line.
+    expect(out).toMatch(/<li class="[^"]*whitespace-nowrap/);
+  });
 });
 
 describe("openedByPointer (where Escape sends focus)", () => {

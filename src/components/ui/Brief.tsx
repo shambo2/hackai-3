@@ -127,6 +127,13 @@ export interface FlagRowProps {
 
 /** Topic words for a claim, checked in order (fee before rate: "$149 fee" is a fee, not a rate). */
 const CLAIM_TAGS: readonly [RegExp, string][] = [
+  // Manager offers (exact offer words). Narrow phrases first, so brand-offer tags never change.
+  [/\bdeals? you find yourself\b|\bdeals? you bring in\b/i, "Cut of your own deals"],
+  [/\bfirst month\b/i, "Paid deal in month one"],
+  [/\btalent scout\b/i, "Who sent it"],
+  [/\bonboarding fee\b/i, "Upfront fee"],
+  [/\bexclusive contract\b/i, "Exclusive contract"],
+  [/\bwe take \d+(\.\d+)?\s?%|\bcommission\b/i, "Commission"],
   [/\b(sender|domain|official|partner|writing from|e-?mailed from|on behalf)\b/i, "Sender"],
   [/\b(fee|upfront|up-front|deposit|starter[- ]?kit|pay (us|first))\b/i, "Upfront fee"],
   [/\bnet[\s-]?\d+|\bpaid (with)?in\b|\bpayment terms\b|\bdays? to pay\b/i, "Pay terms"],

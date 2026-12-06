@@ -2,7 +2,7 @@
  * Plain words for the "find a manager" page (GET /api/managers/find). Pure; unit-tested.
  * Every number on the page comes from the response; nothing here invents a figure.
  */
-import type { CitationSource, FindManagersResponse, ManagerPathHop, ManagerPick, ManagerReferral, ManagerShare } from "@/lib/api/contracts";
+import type { CitationSource, FindManagersResponse, ManagerPathHop, ManagerPick, ManagerShare } from "@/lib/api/contracts";
 
 /** A client answer as a citation (the card names the kind; the label names whose client). */
 export function answerSource(id: string, managerName: string): CitationSource {
@@ -58,11 +58,6 @@ export function nextStepLine(m: ManagerPick): string | null {
   return `Ask ${first.name} to pass your note on to ${client.name}.`;
 }
 
-/** Sources behind the drafted referral message: the happy client's answer ids, as answer citations. */
-export function introCitations(intro: NonNullable<ManagerReferral["intro"]>, managerName: string): CitationSource[] {
-  return answerSources(intro.citations, managerName);
-}
-
 /** The manager to lead with, or null. */
 export function pickOf(d: FindManagersResponse): ManagerPick | null {
   return d.pickManagerId ? (d.managers.find((m) => m.managerId === d.pickManagerId) ?? null) : null;
@@ -91,7 +86,8 @@ export function sourceResolver(d: FindManagersResponse): PageSources["resolve"] 
 /**
  * One numbering for the page, in the order marks appear: the pick's stats, its readiness line
  * and its happy client, then the other managers' flags (their one-line numbers carry no marks).
- * A source cited twice keeps its first number, so no number is ever skipped.
+ * A source cited twice keeps its first number, so no number is ever skipped. The drafted referral
+ * message is the text a person sends: it carries no marks, so its sources get no number here.
  */
 export function numberSources(d: FindManagersResponse): PageSources {
   const seen = new Map<string, number>();
@@ -103,10 +99,23 @@ export function numberSources(d: FindManagersResponse): PageSources {
     add(pick.dealsCameIn.answerIds);
     add(pick.readiness?.citations.map((c) => c.id) ?? []);
     if (pick.referral) add(pick.happyClient?.answerIds ?? []);
-    if (pick.referral?.intro) add(introCitations(pick.referral.intro, pick.name).map((c) => c.id));
   }
   for (const m of d.managers) if (m !== pick) for (const f of m.redFlags) add(f.answerIds);
   return { numberOf: seen, resolve: sourceResolver(d) };
+}
+
+/** A drafted message split at blank lines into trimmed, non-empty paragraphs ("...thanks.\n\nRiley" -> 2). */
+export function messageParagraphs(body: string): string[] {
+  return body
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+/** Marks for one line in ascending number order ("1 2 3 4", never "4 2 3 1"); unnumbered last. Display order only. */
+export function byNumber<T extends { id: string }>(sources: readonly T[], numberOf: ReadonlyMap<string, number>): T[] {
+  const n = (s: T) => numberOf.get(s.id) ?? Number.POSITIVE_INFINITY;
+  return [...sources].sort((a, b) => n(a) - n(b));
 }
 
 /**
