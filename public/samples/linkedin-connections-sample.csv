@@ -1,0 +1,28 @@
+Notes:
+"Sample file with invented people and companies, in the layout of LinkedIn's Connections.csv export. Email addresses are often blank in real exports."
+
+First Name,Last Name,URL,Email Address,Company,Position,Connected On
+Dana,Kowalczyk,https://linkedin.example/in/sample-dana,,"Lumen Skincare, Inc.",Brand Manager,12 Sep 2026
+Theo,Ramsay,https://linkedin.example/in/sample-theo,theo@mail.example,Glow Agency Ltd.,Talent Partnerships Lead,03 Jun 2026
+Mina,Okafor,https://linkedin.example/in/sample-mina,,Kettle and Crumb Co.,"Marketing Coordinator, Social",21 Feb 2025
+Jules,Bertrand,https://linkedin.example/in/sample-jules,,Harbourline Studio,Creative Director,08 Jan 2026
+Ari,Castellano,https://linkedin.example/in/sample-ari,,Maplebyte Labs,Product Manager,17 Nov 2025
+Noor,Haddad,https://linkedin.example/in/sample-noor,,Maplebyte Labs,Senior Software Engineer,30 Oct 2025
+Wes,Lindqvist,https://linkedin.example/in/sample-wes,,Quarry Lane Coffee,Founder,02 Aug 2025
+Priya,Venkataraman,https://linkedin.example/in/sample-priya,,Bluecap Media,Social Media Manager,14 Jul 2025
+Cole,Ashdown,https://linkedin.example/in/sample-cole,,Bluecap Media,Content Producer,29 May 2025
+Lena,Marchetti,https://linkedin.example/in/sample-lena,,Fernhollow Foods,Brand Marketing Manager,11 Apr 2025
+Ibrahim,Velkaran,https://linkedin.example/in/sample-ibrahim,,Northpier Fitness,Head Coach,23 Mar 2025
+Sofia,Varga,https://linkedin.example/in/sample-sofia,,Self-employed,Content Creator,05 Mar 2025
+Ravi,Batra,https://linkedin.example/in/sample-ravi,,Self-employed,Photographer,19 Jan 2025
+Hana,Moriyama,https://linkedin.example/in/sample-hana,,Tidewater Studio,Video Editor,07 Dec 2024
+Owen,Pruitt,https://linkedin.example/in/sample-owen,,Cinderpath Running,Community Manager,25 Nov 2024
+Chloe,Ferreira,https://linkedin.example/in/sample-chloe,,Glasswing Beauty,Partnerships Manager,13 Oct 2024
+Marcus,Oyelaran,https://linkedin.example/in/sample-marcus,,Glasswing Beauty,Account Manager,02 Sep 2024
+Talia,Grosz,https://linkedin.example/in/sample-talia,,Oakmere Agency,Talent Manager,18 Aug 2024
+Ben,Achterberg,https://linkedin.example/in/sample-ben,,Oakmere Agency,"Director, Creator Partnerships",30 Jun 2024
+Yara,Nakamura,https://linkedin.example/in/sample-yara,,Pebblestone Kitchen,Recipe Developer,14 May 2024
+Felix,Duarte,https://linkedin.example/in/sample-felix,,Brightfold Tech,Marketing Manager,27 Mar 2024
+Esme,Rourke,https://linkedin.example/in/sample-esme,,Brightfold Tech,UX Designer,09 Feb 2024
+Kofi,Mensah,https://linkedin.example/in/sample-kofi,,Coralvine Wellness,Founder,21 Jan 2024
+Ines,Albrecht,https://linkedin.example/in/sample-ines,,,Student,04 Dec 2023

@@ -20,6 +20,8 @@ import {
   type MatchTone,
 } from "@/lib/client/connect";
 import { isApiError } from "@/lib/client/api";
+import { LinkedInConnect } from "./LinkedInConnect";
+import { InstagramDemo } from "./InstagramDemo";
 
 type Busy = "file" | "sample" | null;
 
@@ -195,6 +197,10 @@ export function ConnectView() {
           ) : null}
         </Card>
       ) : null}
+
+      <LinkedInConnect />
+
+      <InstagramDemo />
 
       <p className="text-caption text-ink-subtle">
         <Link href="/" className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-ink">

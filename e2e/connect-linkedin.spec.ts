@@ -1,0 +1,73 @@
+/**
+ * /connect LinkedIn connections + Instagram (demo data) card. Presenter unlocks /admin, opens
+ * /connect: the Instagram card shows the seeded post counts with its demo label; "Use sample
+ * file" lists the 3 people at network brands with first name + last initial only. No URL,
+ * email or full last name appears. Saves screenshots to docs/screenshots/ (gitignored).
+ */
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { E2E_ADMIN_SECRET } from "./env";
+
+const SHOTS = path.resolve(__dirname, "..", "docs", "screenshots");
+
+async function unlock(page: Page) {
+  await page.goto("/admin");
+  await page.getByLabel("Admin secret").fill(E2E_ADMIN_SECRET);
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await expect(page.getByLabel("Admin secret")).toHaveCount(0);
+}
+
+for (const vp of [
+  { name: "1920", width: 1920, height: 1080 },
+  { name: "375", width: 375, height: 812 },
+]) {
+  test(`LinkedIn sample and Instagram demo card at ${vp.name}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await unlock(page);
+    await page.goto("/connect");
+
+    const ig = page.getByTestId("instagram-demo");
+    await expect(ig.getByText("demo data")).toBeVisible();
+    await expect(ig.getByText("Shows seeded posts, not a live account.")).toBeVisible();
+    await expect(ig.getByText("6 posts in the network tag a brand. 2 marked as paid, 2 gifted.")).toBeVisible();
+
+    const li = page.getByTestId("linkedin-connect");
+    await expect(li.getByRole("button", { name: "Upload LinkedIn connections" })).toBeVisible();
+    await li.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, `connect-linkedin-empty-${vp.name}.png`), fullPage: true });
+
+    await li.getByRole("button", { name: "Use sample file" }).click();
+    const result = page.getByTestId("linkedin-result");
+    await expect(result.getByText("You know 3 people at brands in the network")).toBeVisible();
+    await expect(result.getByText("From the sample file: 24 connections at 17 companies.")).toBeVisible();
+    await expect(result.getByText("Dana K., Brand Manager")).toBeVisible();
+    await expect(result.getByText("Most common title words: Manager (9), Marketing (3), Partnerships (3)")).toBeVisible();
+    const text = await page.locator("body").innerText();
+    expect(text).not.toMatch(/linkedin\.example|mail\.example|Kowalczyk|Ramsay|Okafor/);
+    await result.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, `connect-linkedin-sample-${vp.name}.png`), fullPage: true });
+
+    // A real-looking upload with a very long position (one 60-char word plus a long title).
+    const long =
+      "First Name,Last Name,URL,Email Address,Company,Position,Connected On\n" +
+      `Pat,Quell,,,Lumen Skincare Inc.,"${"Partnerships".repeat(5)} and Senior Manager of Creator Programs for North America EMEA",01 Oct 2026\n`;
+    await page.locator("#linkedin-file").setInputFiles({ name: "Connections.csv", mimeType: "text/csv", buffer: Buffer.from(long) });
+    await expect(result.getByText("From LinkedIn: 1 connection at 1 company.")).toBeVisible();
+    await expect(result.getByText("sample file")).toHaveCount(0);
+    await result.scrollIntoViewIfNeeded();
+    const card = await result.boundingBox();
+    const line = await result.getByText(/^Pat Q\./).boundingBox();
+    expect(card && line && line.x + line.width <= card.x + card.width).toBe(true);
+    await page.screenshot({ path: path.join(SHOTS, `connect-linkedin-long-${vp.name}.png`), fullPage: true });
+
+    // No horizontal overflow on the phone.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+}
