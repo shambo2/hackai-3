@@ -197,6 +197,11 @@ function exitSentence(rows: AnswerForLlm[], total: number): string {
 
 // ------------------------------------------------------------------ brief
 
+/** The contact line leads with who to talk to, so the "Contact" tag fits it. */
+function talkFirst(total: number): string {
+  return total <= 1 ? "Talk to the client before you sign." : "Talk to a client before you sign.";
+}
+
 /** Deterministic manager brief (synthesizeManagerBrief). Undefined when there is nothing to cite. */
 export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown {
   // Every count and stat uses each client's whole latest answer (latestPerClient), like the card.
@@ -230,7 +235,9 @@ export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown
   const feeE = evidence.filter((e) => FEE_RE.test(e.detail));
   if (feeA.length || feeE.length) {
     const amt = amounts([...feeA.map((a) => a.redFlags ?? ""), ...feeE.map((e) => e.detail)]);
-    const lead = feeA.length ? `${who(clientCount(feeA), total)} paid` : "Contracts show";
+    // "reported", not "paid": the count is clients whose latest answer flags the fee (the card's
+    // red-flag count), while a cited contract may show a fee for a client who did not flag it.
+    const lead = feeA.length ? `${who(clientCount(feeA), total)} reported` : "Contracts show";
     push("red_flag", `${lead} an upfront fee${amt.length ? ` (${list(amt)})` : ""} before any deal. Do not pay a manager to sign.`, cites(feeA, feeE));
   }
 
@@ -280,11 +287,11 @@ export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown
   if (votes.length && !walkAway) {
     if (yes.length * 2 > total) {
       const dealsText = dealsYes.length ? ` and ${dealsYes.length === yes.length ? "said" : `${numberWord(dealsYes.length)} said`} paid deals came in` : "";
-      push("contact", `${who(yes.length, total)} would sign again${dealsText}. Talk to one of them before you sign.`, cites(yes, dealsYes));
+      push("contact", `${talkFirst(total)} ${who(yes.length, total)} would sign again${dealsText}.`, cites(yes, dealsYes));
     } else if (no.length === 0) {
       push(
         "contact",
-        `Clients are split: ${numberWord(yes.length)} would sign again and ${numberWord(unsure.length)} ${unsure.length === 1 ? "is" : "are"} unsure. Talk to one of them before you sign.`,
+        `${talkFirst(total)} Clients are split: ${numberWord(yes.length)} would sign again and ${numberWord(unsure.length)} ${unsure.length === 1 ? "is" : "are"} unsure.`,
         cites(votes),
       );
     } else {
@@ -292,8 +299,8 @@ export function demoSynthesizeManagerBrief(input: SynthesizeBriefInput): unknown
     }
   }
 
-  // 6. contact (any answer: a name to ask for is not a vote)
-  const withContact = input.answers.find((a) => has(a.contact));
+  // 6. contact, from the latest answers only (an older answer is never cited next to a newer one)
+  const withContact = answers.find((a) => has(a.contact));
   if (withContact) {
     push("contact", `A client says to go to ${lcFirst((withContact.contact as string).trim())}.`, [withContact.id]);
   } else {

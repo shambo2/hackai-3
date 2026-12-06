@@ -19,7 +19,8 @@
 //
 // - managers feature: for a manager check (brands.kind = 'manager') every answer also carries
 //   commissionRange, contractLength, exitTerms, dealsCameIn (null when untapped) and
-//   context.targetKind = "manager"; publicFactsForBrand returns MANAGER_PUBLIC_FACTS. Brand
+//   context.targetKind = "manager", and answers hold only each client's latest answer (one vote
+//   per client, like the card); publicFactsForBrand returns MANAGER_PUBLIC_FACTS. Brand
 //   checks get none of these keys, so brand inputs (and cache keys) are byte-identical.
 //
 // No `server-only` guard: warm-cli (tsx, outside Next) imports this.
@@ -168,6 +169,16 @@ function collectAnswers(db: Db, checkId: string, brandId: string): AnswerSet {
     if (!liveIds.has(a.id)) rows.push(a);
   }
   rows.sort((a, b) => (a.created_at !== b.created_at ? (a.created_at < b.created_at ? -1 : 1) : a.id < b.id ? -1 : 1));
+
+  // Managers: one vote per client, like the /managers card (graph latestAnswerPerClient). Only
+  // each client's latest answer (created_at, then id) goes in, so the brief and offer check never
+  // show or cite a client's older answer next to their new one. Brand checks keep every answer.
+  if (manager) {
+    const latest = new Map<string, string>();
+    for (const a of rows) latest.set(insiderOf.get(a.id) || `id:${a.id}`, a.id);
+    const keep = new Set(latest.values());
+    for (let i = rows.length - 1; i >= 0; i--) if (!keep.has(rows[i].id)) rows.splice(i, 1);
+  }
 
   // Over the cap: keep every live answer, drop the oldest background ones.
   let kept = rows;

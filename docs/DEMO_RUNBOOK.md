@@ -39,7 +39,7 @@ limitations). The board's live updates use SSE. So:
 | `scripts\demo\stop-demo.ps1` | Stops the server and the tunnel it started. |
 | `scripts\demo\qr.ps1` | Regenerates `data\demo\qr\judge-a.png`, `judge-b.png` and `index.html` (both codes, full screen) for `<url>/join?slot=a` and `?slot=b`. `-Lan` uses the laptop's LAN IP; `-Open` opens the page. |
 | `scripts\demo\health.ps1` | GETs `/`, `/join?slot=a`, `/join?slot=b`, `/admin`, the admin API (401 without the secret, 200 with it), the join-status poll route and the latest check (skipped with INFO right after a reset, when there is no check yet), through the public URL with latency; then holds the SSE stream open for 20 s via the public URL and via localhost. PASS / FAIL / WARN per line. Changes nothing. |
-| `scripts\demo\warm.ps1` | Wraps `npm run llm:warm` and counts the ok calls (expect 12). Needs `OPENROUTER_API_KEY`. Run it only after a model, prompt or seed change. Judge names don't matter: they are masked before hashing. |
+| `scripts\demo\warm.ps1` | Wraps `npm run llm:warm` and counts the ok calls (expect 31: 12 Lumen + 19 managers). Needs `OPENROUTER_API_KEY`. Run it only after a model, prompt, seed or manager-question change. Judge names don't matter: they are masked before hashing. |
 | `scripts\demo\golden.ps1` | `-Save` stores the active check's events as the golden run (`POST /api/admin/golden/save`, file `data\demo\golden.json`; `-CheckId` to pick another). `-Restore [-Speed 2]` replays it into a new check (`POST /api/admin/replay {source: golden}`) and prints `/check/<id>`. `-Info` shows what's saved. Survives reset; no restart. |
 | `scripts\demo\rehearse.ps1` | Rehearsal timer: shows each cue, you press Enter as it happens, prints the slip, logs splits to `data\demo\rehearsal-log.csv`. |
 
@@ -80,7 +80,7 @@ A judge route never times out, so a slow judge is never rerouted away. Exactly o
 - [ ] Windows: Focus assist / Do not disturb on, notifications off, Teams/Discord/Slack quit, OneDrive sync paused, Windows Update paused, power plan "Best performance", screen sleep off.
 - [ ] Phone hotspot tested: laptop connects, hotspot name and password on a sticky note. Phone charged.
 - [ ] `git status` clean on the demo commit; `npm ci` done.
-- [ ] Cache warmed for this build: `.\scripts\demo\warm.ps1` ended with **12 ok**. Re-warm only after a change to the model, a prompt, Judge B's taps or the seed. Judge names don't matter (masked before hashing).
+- [ ] Cache warmed for this build: `.\scripts\demo\warm.ps1`, with the same `$env:DATABASE_PATH` as the demo server, ended with **31 ok** (12 Lumen + 19 managers). Re-run it after any merge that changes the model, a prompt, Judge B's taps, the seed or the manager questions. Judge names don't matter (masked before hashing).
 - [ ] `.\scripts\demo\start-demo.ps1 -DemoMode on`: DEMO_MODE on, serving the warmed cache (real model output). All lines PASS. Keep DEMO_MODE on for the demo: live calls take 4–7 s for the brief and 6–8 s for the offer check.
 - [ ] `EMAIL_HASH_SALT` is set in `.env.local` (16+ characters), otherwise `/connect` shows "not set up".
 - [ ] `/admin` on localhost: enter the secret once (sets the presenter cookie for this browser, ~12 h).
@@ -97,6 +97,8 @@ A judge route never times out, so a slow judge is never rerouted away. Exactly o
   2. `http://localhost:3000/admin` (secret entered)
   3. `data\demo\qr\index.html` (both QR codes)
   4. The screen recording, paused at 0:00, in a separate player window
+  5. The Starpath manager check (`/check/...`), not shown unless asked (see "If a judge asks about managers")
+  6. `http://localhost:3000/managers`, not shown unless asked
 - [ ] Brightness 100%, cursor size large enough to follow.
 - [ ] The offer text from "Offer text to paste" copied to the clipboard (or a hidden notepad), verbatim.
 - [ ] AI strip: tap the steps on a rehearsal board (or check `/admin`). Every model step reads **Cached**, not Demo.
@@ -115,14 +117,14 @@ Planned clock: check created ~0:50, so t0 + 100 s stall lands ~2:30. Fallbacks a
 | Time | Say | Do (click path) | Watch for | Fallback trigger → action |
 | --- | --- | --- | --- | --- |
 | 0:00–0:30 Hook | "Big creators have managers who know what Lumen pays. Small creators have each other. This finds the person who's been paid by a brand, and the friend who can get you to them." | Tab 1, start page visible. | — | Projector dead → keep talking, show it on the laptop screen turned to the judges. |
-| 0:30–1:00 Pick target | "I just got a paid reel offer from Lumen Skincare. Let's check them." | Type `Lumen Skincare` (the goal is prefilled: `paid reel deal`), press **Find insiders** (~0:50 = t0). | Board appears, stage "Finding insiders". | No board within 5 s → `/admin` turn DEMO_MODE on, press **Find insiders** again (cached parse). Still stuck → `/admin` Replay (golden run). |
+| 0:30–1:00 Pick target | "I just got a paid reel offer from Lumen Skincare. Let's check them." | Leave the switch on Brand. Type `Lumen Skincare` (the goal is prefilled: `paid reel deal`), press **Find insiders** (~0:50 = t0). | Board appears, stage "Finding insiders". | No board within 5 s → `/admin` turn DEMO_MODE on, press **Find insiders** again (cached parse). Still stuck → `/admin` Replay (golden run). |
 | 1:00–1:45 Board | "Three people in my network have actually worked with Lumen. Here's the evidence for each: invoices, email threads and paid posts, and how recent they are. And here's the warmest path to each one, through people I know." | Point at evidence chips, then the lit paths on the map. | 3 insiders, routes ranked. Judge A's phone flips from waiting to the forward screen within 2 s. | Board empty or broken → `/admin` Replay the golden run (speed 1) and keep narrating. |
 | 1:45–2:30 Judges | "[Judge A], you're my friend in the middle: tap Forward." … "[Judge B], you've worked with Lumen: just tap what's true." | Point at Judge A, then Judge B. Hands off the laptop. Judge B's taps are in "Judge B's taps" below. | Forward lights the route. Judge B's answer card shows **"$1,500-$2,000"** (default taps: rate band, then Send). No $1,800 and no net-60 on the card: the $1,800 arrives in the brief, cited to the invoice. | Judge A hasn't tapped by 2:00 → nudge once. Judge B hasn't answered by 2:20 → `/admin` Trigger answer (judge_b): the full rehearsed answer, warmed too. Phone can't load → same button, say "and here's the answer coming in." |
 | 2:30–3:00 Stall + reroute | "Not everyone answers. This route went quiet, so it moved on to the next-best path by itself. And another creator just added: the agency paid her 97 days late." | Point at the stalled route turning grey and the new route lighting up; then the new answer card. | route.stalled at ~2:30, "Stalled" for 2.5 s, then rerouted; late answer ~2:40. | Nothing stalled by 2:35 → `/admin` Stall. No 97-days card by 2:45 → `/admin` Trigger answer (late). |
 | 3:00–3:30 Brief | "So before I reply to Lumen, I get this: $1,500 to $2,000, and the conflict: the brand paid direct on net-60, the agency took 97 days. Every line cites an answer or a record. And it drafted the intro through [Judge A]." (The intro opens "Hi <Judge A's first name>,".) Then **one** grounding line, picked by the brief's source (see "Grounding line at 3:00" below). | Point at the rate line, then the payment-outcomes line (Lumen on time at net-60, Glow Agency 97 days) and its citation mark (hover: the Lumen invoice). Tap the **"Drafted N lines"** step in the AI strip to see its source (Demo / Cached / Live), then follow "Grounding line at 3:00". Then the intro. | brief.ready ~2:50–3:00. | Brief not started by 3:05 → `/admin` Build brief now. LLM error → DEMO_MODE on, Build brief now. |
-| 3:30–4:00 Offer + close | "And when an offer looks too good," [paste the offer] "it checks each claim against what insiders said." … Close: "Reach any brand through the creators who've already worked with it." | Paste the exact text from "Offer text to paste" below after tapping **Paste an offer**, then submit. Then stop. | Two contradicted: the **look-alike reply domain** (kara@lumen-skincare-partners.example, registered 9 days ago; Lumen's real domain is lumenskincare.example) and the **$149 starter-kit fee** (Lumen never charges creators). Say: "Two red flags: the reply address isn't Lumen's real domain, and Lumen never charges creators a fee." net-15 and $2,500 show as Unverified ("get it in writing"); don't call them false. | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
+| 3:30–4:00 Offer + close | "And when an offer looks too good," [paste the offer] "it checks each claim against what insiders said." … Close: "And when a manager reaches out, it asks that manager's past clients the same way. Reach any brand through the creators who've already worked with it." | Paste the exact text from "Offer text to paste" below after tapping **Paste an offer**, then submit. Then stop. The manager line needs no clicks. | Two contradicted: the **look-alike reply domain** (kara@lumen-skincare-partners.example, registered 9 days ago; Lumen's real domain is lumenskincare.example) and the **$149 starter-kit fee** (Lumen never charges creators). Say: "Two red flags: the reply address isn't Lumen's real domain, and Lumen never charges creators a fee." net-15 and $2,500 show as Unverified ("get it in writing"); don't call them false. | Flags don't come in 5 s → skip it: "It also checks offers claim by claim" and close on time. |
 
-Total budget 3:50. If you're at 3:40 before the offer, skip it and close.
+Total budget 3:50, about 3:54 with the manager line. If you're at 3:40 before the offer, skip it and close. Past 3:50 → drop the manager sentence.
 
 ### Judge B's taps (say exactly this)
 
@@ -192,7 +194,7 @@ Rehearsal only: in fixture mode (`NEXT_PUBLIC_USE_FIXTURE=1`) the offer auto-sub
 
 - One row under the board header, in plain words ("Read the brand → Matched 4 records → …").
 - The source of each step (Live, Cached, Demo, or Checked by code) is in the card that opens when you tap the step, and in `/admin`; the row itself doesn't show it. Before the demo, tap each step once or glance at `/admin` to confirm.
-- `data/app.db` is warmed with real model output, so with DEMO_MODE on every model step reads **Cached**. A cache miss (other taps, a different offer text, or a model, prompt or seed change) falls back to **Demo**: re-warm (`warm.ps1`, check for 12 ok). Judge names never cause a miss. Don't call a Demo step "the model".
+- `data/app.db` is warmed with real model output, so with DEMO_MODE on every model step reads **Cached**. A cache miss (other taps, a different offer text, or a model, prompt or seed change) falls back to **Demo**: re-warm (`warm.ps1`, check for 31 ok). Judge names never cause a miss. Don't call a Demo step "the model".
 
 ### Optional 10-second beat after the 4 minutes: "Where does the network come from?"
 
@@ -207,6 +209,27 @@ Only after the main 4 minutes are done (the stall has already rerouted), or righ
 - Each upload replaces the previous list.
 - There's a cap of 10 uploads; `/admin` reset clears it.
 - `/connect` says "not set up" → `EMAIL_HASH_SALT` is missing from `.env.local`; skip the beat.
+
+### If a judge asks about managers
+
+Managers are a mention in the close, not a live beat: the Lumen script already uses 3:50 (about 3:54 with the manager line), and a manager check has no judge-phone moment. If a judge asks, switch to the hidden tabs (5 and 6).
+
+Set up tab 5 before the demo, after Reset:
+
+1. On `/`, switch to **Manager**, type `Starpath Talent Group` (the full name; "Starpath" alone is not found) and press **Ask their clients**.
+2. `/admin` → **Build brief now**.
+3. Back on the check: **Paste an offer** → **Use the sample offer** → **Check this offer**.
+
+No client answers on this check, so contract citations read "Terms not shown". That is the rule working; don't promise a terms line.
+
+| Tab | Show | What it proves |
+| --- | --- | --- |
+| 5, Starpath check | The brief's numbers and what each one cites. | Every number comes from a client's answer or a contract. |
+| 5, Starpath check | A contract citation that reads "Terms not shown". | Contract terms show only after that client answers here. |
+| 5, Starpath check | The sample offer's Contradicted claims, with "Public source: Creator managers guide (demo)". | Each offer claim is checked against a past client or the demo guide. The guide is invented, so it's marked "(demo)". |
+| 6, `/managers` | Brightline as the pick, the path You → Tamsin Reid → Leah Ferreira, the drafted referral message, and Starpath flagged "Clients reported problems" and "Charged an upfront fee". | Warnings come from what past clients reported, and the pick comes with a path through people you know. |
+
+Say: "Same idea as brands: it asks the manager's past clients, and every line cites where it came from."
 
 ### Last resort
 
@@ -247,6 +270,7 @@ After a good rehearsal: `golden.ps1 -Save`. Fallback: `golden.ps1 -Restore`, or 
 3. Tab 1 → reload `http://localhost:3000/`. Close any old `/check/...` tab.
 4. QR tab on screen for the next judges. The URL and QR stay the same while the tunnel stays up.
 5. Glance at `/admin`: DEMO_MODE as intended, no latest check, judges "not joined".
+6. Optional, if there's time: rebuild the Starpath tab (see "If a judge asks about managers"). Reset cleared it.
 
 If the tunnel URL changed (restart), run `.\scripts\demo\qr.ps1` and reload the QR tab.
 
