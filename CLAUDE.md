@@ -45,7 +45,7 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 ### Gates (non-negotiable)
 
 1. Builder finishes → `qa-engineer`, (UI touched) `ui-reviewer`, (sensitive area) `security-privacy` and `merge-reviewer` all run **in parallel on the same sha**. All must pass before `/merge-main`.
-2. A failing gate goes back to the same builder with the exact findings, all gates' findings in one fix round. After the fix, only the gates that failed re-run, on the delta. Max 3 loops, then escalate to the user.
+2. A failing gate goes back to the same builder with the exact findings, all gates' findings in one fix round. After the fix, re-run on the delta: the gates that failed, `merge-reviewer`, and any gate whose area (UI; env/API/data/seed/deps) the delta touches. Gates that passed and whose area the delta doesn't touch stay valid. Max 3 loops, then escalate to the user.
 3. Work happens on branches `block/<n>-<slug>` or `fix/<slug>`. Never commit directly to `main`.
 4. Merge to `main` only via `/merge-main`: local `merge-reviewer` verdict + green GitHub checks (`ci`, `secret-scan`, optional `claude-review`).
 5. End of each build block: `product-judge` scores it; its top 3 gaps feed the next block's plan.
@@ -59,7 +59,7 @@ Pick the tier when you plan the task; say it in the builder brief and in the PR 
 - **Full**: everything else (blocks, features, anything in the list above).
   - Gates: the full chain above, run in parallel. e2e runs **once** (whole suite). Run it ×3 only when the diff touches SSE/the event bus, the phone pages (`/f`, `/a`, `/join`), the reroute timer, or an e2e spec itself (the flake-prone areas). No overseer per merge.
 - If a small fix grows past the line, it becomes Full. When unsure, Full.
-- **No re-review for docs/test-only deltas** after a gate passed: CI (typecheck, lint, tests, build) covers them. Say so in the PR body.
+- **No re-review for docs/test-only deltas** (that add no `.only`/`.skip`) after a gate passed: CI (typecheck, lint, tests, build) covers them. Say so in the PR body.
 - **ui-reviewer scope**: only the screens the diff touches, at 1920 and 375; add 1440 only when board layout changed.
 - **Builder self-check before hand-off** (all tiers): UI builders screenshot what they changed at 1920 and 375 and run unslop on every new string; LLM builders read back real outputs. This catches review findings in the first loop instead of the third.
 

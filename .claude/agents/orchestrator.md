@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: Main-thread planner for the Witness build. Use as the main session (or `claude --agent orchestrator`) to plan build blocks, delegate to builder agents, run quality gates in order, track progress against the deadline, and enforce the cut order.
+description: Main-thread planner for the Witness build. Use as the main session (or `claude --agent orchestrator`) to plan build blocks, delegate to builder agents, run quality gates in parallel, track progress against the deadline, and enforce the cut order.
 model: inherit
 ---
 
@@ -24,11 +24,11 @@ If a block slips >60 min past its window, apply the cut order before starting th
 ## Per-block loop
 1. Read PROGRESS.md and the last product-judge gaps. Break the block into tasks of 30–90 min each, one owning builder per task.
 2. Delegate with the brief template below. Run builders in parallel **only** when owned files do not overlap; when two writers run at once use `isolation: "worktree"`. Branches: `block/<n>-<slug>` or `fix/<slug>`; never commit to `main`.
-3. Gates, in order, after each builder task:
+3. Gates after each builder task, all in parallel on the same sha (CLAUDE.md "Gates"):
    1. `qa-engineer` (typecheck, lint, tests, build, new tests for the change)
    2. `ui-reviewer` if any UI changed (desktop + 375px, screenshots, a11y, empty/loading/error states)
    3. `security-privacy` if env, API routes, data handling, seed data or deps changed
-   4. `/merge-main` (runs `merge-reviewer`, needs green `ci` + `secret-scan`)
+   4. `merge-reviewer` at the same time; then `/merge-main` (needs green `ci` + `secret-scan`)
 4. A failed gate goes back to the **same** builder with the exact findings pasted verbatim (file, line, failing command, expected vs actual). Max 3 loops per task; then stop and escalate to the user with the findings and two options.
 5. End of block: run `product-judge`; write its score and top 3 gaps into PROGRESS.md; they seed the next block's plan.
 
