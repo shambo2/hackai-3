@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { BRAND } from "@/config/brand";
-import { Button, Card, ErrorState, SectionHeader, Skeleton, SkeletonText, Theme, buttonClasses, evidenceLabel, type ThemeName } from "@/components/ui";
+import { BrandLockup, Button, Card, ErrorState, SectionHeader, Skeleton, SkeletonText, Theme, buttonClasses, evidenceLabel, type ThemeName } from "@/components/ui";
 import type { BriefPage, CitationSource } from "@/lib/api/contracts";
 import { getBrief } from "@/lib/client/api";
 import { indexSources } from "@/lib/client/citations";
@@ -98,7 +97,9 @@ export function BriefView({ checkId }: { checkId: string }) {
   return (
     <Shell>
       <header className="flex flex-col gap-3">
-        <p className="text-caption font-medium text-ink-subtle">{BRAND.name} · Brief</p>
+        <p>
+          <BrandLockup suffix="Brief" />
+        </p>
         <h1 className="font-serif text-display leading-tight text-ink text-balance">
           {briefTitle(d.brand.name, d.brand.kind)}
         </h1>

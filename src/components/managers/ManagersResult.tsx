@@ -10,6 +10,7 @@ import {
   numberSources,
   pickOf,
   referralRole,
+  sendHint,
   shareValue,
   sharedSourcesLabel,
   sharedStatSources,
@@ -183,7 +184,7 @@ function PickCard({ d, pick, numbers }: { d: FindManagersResponse; pick: Manager
             </p>
           ) : null}
           {/* The drafted message; nothing at all while the intro is null. */}
-          {pick.referral.intro ? <ReferralMessage intro={pick.referral.intro} /> : null}
+          {pick.referral.intro ? <ReferralMessage intro={pick.referral.intro} hint={sendHint(pick.referral.hops)} /> : null}
         </section>
       ) : null}
     </Card>
