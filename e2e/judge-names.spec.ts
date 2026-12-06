@@ -195,7 +195,14 @@ test("name typed before hydration is kept: board shows Priya Shah, not Judge A",
   // No waiting for load or hydration: type as soon as the field is in the HTML.
   await a.goto("/join?slot=a", { waitUntil: "commit" });
   const field = a.getByLabel("Your first name (optional)");
+  // Type only once a person could: React streams the form into a hidden div and reveals it a
+  // frame (up to ~300 ms) later. pressSequentially doesn't wait for visibility, so typing
+  // into the hidden copy sent the keys to <body> and the name was blank (the old flake).
+  await expect(field).toBeVisible();
+  await expect(field).toBeEditable();
   await field.pressSequentially(A_NAME);
+  // The text is in the server-rendered field before any JS has run.
+  await expect(field).toHaveValue(A_NAME);
   // Still server HTML: the join button can't submit yet (a native submit would drop ?slot).
   // It shows the loading look at full strength, not a dimmed dead button.
   const loadingBtn = a.getByRole("button", { name: "Loading…" });
