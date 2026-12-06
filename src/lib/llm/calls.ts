@@ -14,6 +14,7 @@ import {
 } from "./demo";
 import { demoCheckManagerOffer, demoDraftManagerIntro, demoDraftReferralIntro, demoSynthesizeManagerBrief } from "./demo-managers";
 import { runStructured, type CallSpec } from "./engine";
+import { attachMatchingAnswers } from "./cite-support";
 import {
   checkManagerOfferPrompt,
   checkOfferPrompt,
@@ -291,7 +292,7 @@ export async function synthesizeBrief(
 ): Promise<BriefItem[]> {
   const spec = isManagerTarget(answers, context?.targetKind) ? synthesizeManagerBriefSpec : synthesizeBriefSpec;
   const out = await runStructured(spec, { answers, evidence, context });
-  return out.items;
+  return attachMatchingAnswers(out.items, answers, context?.liveAnswerIds);
 }
 
 /** 4m. Manager brief: commission to expect, contract length and exit terms, contact, red flags
@@ -302,7 +303,7 @@ export async function synthesizeManagerBrief(
   context?: BriefContext,
 ): Promise<BriefItem[]> {
   const out = await runStructured(synthesizeManagerBriefSpec, { answers, evidence, context });
-  return out.items;
+  return attachMatchingAnswers(out.items, answers, context?.liveAnswerIds);
 }
 
 /** 5. Split a pasted offer into claims and check each against answers + public facts (F12, F15). */
