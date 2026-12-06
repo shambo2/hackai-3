@@ -175,7 +175,7 @@ export const mapStatusColor: Record<RouteStatus | "idle", string> = {
 export const routeStatusColor: Record<RouteStatus, string> = {
   pending: board.cat.neutral,
   forwarded: board.accent,
-  answered: board.cat.jade,
+  answered: board.accent,
   stalled: board.cat.stalled,
   rerouted: board.cat.cyan,
 };
