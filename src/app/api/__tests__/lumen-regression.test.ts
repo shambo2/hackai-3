@@ -21,6 +21,7 @@ import {
   publicFactsForBrand,
 } from "@/lib/server/synthesis-input";
 import { importGmail } from "@/lib/server/gmail";
+import { connectStan, resetStanLimitForTests } from "@/lib/server/stan";
 import { insiderContext } from "@/lib/server/views";
 import { setupApiTest, type TestEnv } from "./helpers";
 
@@ -135,6 +136,19 @@ describe("Lumen brand demo is unchanged by a Gmail import (F13)", () => {
     expect(r.brands.map((b) => b.brandId).sort()).toEqual([SEED_IDS.glow, SEED_IDS.lumen].sort());
     expect(env.db.prepare("SELECT COUNT(*) FROM evidence WHERE source = 'gmail'").pluck().get()).toBe(2);
 
+    const baseline = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as { fingerprint: unknown };
+    expect(await lumenFingerprint(env.db)).toEqual(baseline.fingerprint);
+  });
+});
+
+describe("Lumen brand demo is unchanged by a Stan customer import (optional connector)", () => {
+  it("matches the baseline after the Stan sample file was imported", async () => {
+    // Restored by env.restore() (EMAIL_HASH_SALT is one of the keys the helper resets).
+    process.env.EMAIL_HASH_SALT = "lumen-regression-salt-not-a-real-secret";
+    resetStanLimitForTests();
+    const sample = fs.readFileSync(path.resolve(__dirname, "../../../../public/samples/stan-customers-sample.csv"), "utf8");
+    const r = connectStan(env.db, sample, new Date(DEMO_NOW));
+    expect(r.matches.length).toBeGreaterThan(0); // the import really matched something
     const baseline = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as { fingerprint: unknown };
     expect(await lumenFingerprint(env.db)).toEqual(baseline.fingerprint);
   });

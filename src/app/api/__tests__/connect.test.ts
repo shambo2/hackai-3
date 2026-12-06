@@ -4,7 +4,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BoardSnapshotSchema, CONNECT_CSV_MAX_BYTES, ConnectActiveResponseSchema, ConnectResponseSchema, type ApiError, type ConnectResponse } from "@/lib/api/contracts";
 import { listRoutesForCheck } from "@/lib/db";
-import { buildSeedBuyerLists } from "@/lib/db/seed-customers";
+import { buildSeedBuyerLists, emailAt } from "@/lib/db/seed-customers";
+import { MIN_LIST_FOR_MATCHES } from "@/lib/api/contracts";
 import { buildSeedData, SEED_IDS } from "@/lib/db/seed-data";
 import { POST as createCheck } from "../checks/route";
 import { GET as getCheck } from "../checks/[id]/route";
@@ -129,7 +130,7 @@ describe("with EMAIL_HASH_SALT", () => {
     expect(mid.graph.links.some((l) => l.id === RAVI_TIE)).toBe(true);
 
     const oneOfRavis = buildSeedBuyerLists(buildSeedData()).own.get("cr_18")![0];
-    const r = ConnectResponseSchema.parse(await body(await connectCsv(postReq("/api/connect/csv", { csvText: `email\n${oneOfRavis}\n` }, presenter))));
+    const r = ConnectResponseSchema.parse(await body(await connectCsv(postReq("/api/connect/csv", { csvText: `email\n${[oneOfRavis, ...Array.from({ length: MIN_LIST_FOR_MATCHES - 1 }, (_, k) => emailAt(9000 + k))].join("\n")}\n` }, presenter))));
     expect(r).toMatchObject({ matches: [], newTies: 0, updatedTies: 0, removedTies: 1, belowThreshold: 1 });
     expect(JSON.stringify(r)).not.toContain("cr_18");
     expect(env.db.prepare("SELECT COUNT(*) n FROM ties WHERE id = ?").get(RAVI_TIE)).toEqual({ n: 0 });

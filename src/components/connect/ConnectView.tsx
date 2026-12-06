@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
-import type { ConnectResponse } from "@/lib/api/contracts";
+import { MIN_LIST_FOR_MATCHES, type ConnectResponse } from "@/lib/api/contracts";
 import { Button, Card, Chip, ErrorState, Icon, LiveRegion, SectionHeader, buttonClasses } from "@/components/ui";
 import { StripeConnect } from "./StripeConnect";
 import {
@@ -23,6 +23,7 @@ import {
 import { isApiError } from "@/lib/client/api";
 import { GoogleConnect } from "./GoogleConnect";
 import { LinkedInConnect } from "./LinkedInConnect";
+import { StanConnect } from "./StanConnect";
 import { InstagramDemo } from "./InstagramDemo";
 import { SampleButton } from "./SampleButton";
 import type { NextStep } from "./SourceCard";
@@ -42,7 +43,7 @@ export function ConnectView() {
   const [error, setError] = useState<{ message: string; unlock: boolean } | null>(null);
   // undefined = not known (loading, or locked before /admin); null = no active check.
   const [checkId, setCheckId] = useState<string | null | undefined>(undefined);
-  // Another source (LinkedIn, Stripe, Google) finished in this visit.
+  // Another source (LinkedIn, Stan, Stripe, Google) finished in this visit.
   const [sourceDone, setSourceDone] = useState(false);
   const onSourceResult = useCallback(() => setSourceDone(true), []);
 
@@ -186,7 +187,7 @@ export function ConnectView() {
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : result.uniqueEmails < MIN_LIST_FOR_MATCHES ? null : (
               <p className="text-lead text-ink-muted text-pretty">No creator shares enough of your buyers to connect yet.</p>
             )}
             {below ? <p className="-mt-3 text-caption text-ink-subtle">{below}</p> : null}
@@ -239,7 +240,11 @@ export function ConnectView() {
           <GoogleConnect onResult={onSourceResult} next={next} />
           <StripeConnect onResult={onSourceResult} next={next} />
           <LinkedInConnect onResult={onSourceResult} next={next} />
-          <InstagramDemo />
+          <StanConnect onResult={onSourceResult} next={next} />
+          {/* Full width at xl: alone on its row, it would leave a hole beside it. */}
+          <div className="min-w-0 xl:col-span-2">
+            <InstagramDemo />
+          </div>
         </div>
       </section>
     </div>

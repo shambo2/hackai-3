@@ -8,6 +8,7 @@
 import {
   API_PATHS,
   CONNECT_CSV_MAX_BYTES,
+  MIN_LIST_FOR_MATCHES,
   type BuyerMatch,
   type ConnectActiveResponse,
   type CalendarImport,
@@ -138,10 +139,17 @@ export function removedLine(r: Pick<ConnectResponse, "removedTies">): string | n
 }
 
 /** Headline for the matches, e.g. "1 new connection" or "No new connections". */
-export function resultHeadline(r: Pick<ConnectResponse, "newTies" | "matches">): string {
+export function resultHeadline(r: Pick<ConnectResponse, "newTies" | "matches"> & { uniqueEmails?: number }): string {
+  // Lists under MIN_LIST_FOR_MATCHES are not matched at all (privacy), so say why.
+  if (!r.matches.length && r.uniqueEmails !== undefined && r.uniqueEmails < MIN_LIST_FOR_MATCHES) return tooFewLine();
   if (!r.matches.length) return "No shared buyers yet";
   if (r.newTies) return `${count(r.newTies, "new connection")}`;
   return "No new connections";
+}
+
+/** Headline for a list too small to match (buyers CSV and Stan). */
+export function tooFewLine(): string {
+  return `Add at least ${MIN_LIST_FOR_MATCHES} buyers to see who you share them with`;
 }
 
 function count(n: number, noun: string): string {

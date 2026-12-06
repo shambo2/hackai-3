@@ -66,14 +66,14 @@ async function countText(page: Page, needle: string): Promise<number> {
 
 /**
  * A later export that shares exactly 2 buyers with Ravi Menon (below SHARED_BUYERS_MIN = 3), plus
- * 10 of your own buyers and none of Maya's. Built from the deterministic seed lists, the same source
+ * 18 of your own buyers and none of Maya's (20 in all: the matching floor, MIN_LIST_FOR_MATCHES). Built from the deterministic seed lists, the same source
  * as public/sample-buyers.csv; .example addresses only.
  */
 function lowOverlapCsv(): string {
   const lists = buildSeedBuyerLists(buildSeedData());
-  const you = (lists.own.get(SEED_IDS.requester) ?? []).slice(0, 10);
+  const you = (lists.own.get(SEED_IDS.requester) ?? []).slice(0, 18);
   const ravi = (lists.own.get(SAMPLE_MATCH_CREATOR) ?? []).slice(0, 2);
-  if (you.length !== 10 || ravi.length !== 2) throw new Error("seed buyer lists changed shape");
+  if (you.length !== 18 || ravi.length !== 2) throw new Error("seed buyer lists changed shape");
   return ["Email", ...you, ...ravi].join("\n") + "\n";
 }
 

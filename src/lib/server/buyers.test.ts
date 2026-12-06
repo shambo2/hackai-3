@@ -6,7 +6,11 @@ import type { Db } from "@/lib/db/open";
 import { countCustomers, countSharedBuyers, hashEmail, normalizeEmail } from "@/lib/db/customers";
 import { loadTieInputs } from "@/lib/db/graph-input";
 import { resetAndSeed } from "@/lib/db/seed";
-import { buildSeedBuyerLists, SAMPLE_MATCH_CREATOR } from "@/lib/db/seed-customers";
+import { buildSeedBuyerLists, emailAt, SAMPLE_MATCH_CREATOR } from "@/lib/db/seed-customers";
+import { MIN_LIST_FOR_MATCHES } from "@/lib/api/contracts";
+
+/** `emails` plus fresh addresses in nobody's list, up to MIN_LIST_FOR_MATCHES (smaller lists are not matched). */
+const padded = (emails: string[]) => [...emails, ...Array.from({ length: Math.max(0, MIN_LIST_FOR_MATCHES - emails.length) }, (_, k) => emailAt(9000 + k))];
 import { buildSeedData, DEMO_NOW, SEED_IDS } from "@/lib/db/seed-data";
 import { openTempDb } from "@/lib/db/test-utils";
 import { connectBuyers, parseBuyerCsv, sharedBuyersWeight, upsertSharedBuyersTie } from "./buyers";
@@ -143,7 +147,7 @@ describe("connectBuyers (service)", () => {
     const marenEmails = buildSeedBuyerLists(buildSeedData()).own.get("cr_30")!.slice(0, 2);
     const stored = (db.prepare("SELECT email_hash FROM customers WHERE creator_id = 'cr_30'").all() as { email_hash: string }[]).map((x) => x.email_hash);
     expect(stored).toEqual(expect.arrayContaining(marenEmails.map((e) => hashEmail(SALT, normalizeEmail(e)!))));
-    const r = connectBuyers(db, `email\n${marenEmails.join("\n")}\n`, new Date(DEMO_NOW));
+    const r = connectBuyers(db, `email\n${padded(marenEmails).join("\n")}\n`, new Date(DEMO_NOW));
     expect(r.matches).toEqual([]); // the upload replaced your list, so Maya's 14 are gone too
     expect(r.belowThreshold).toBe(1);
     expect(JSON.stringify(r)).not.toContain("cr_30");
@@ -155,8 +159,8 @@ describe("connectBuyers (service)", () => {
   it("each upload replaces your list instead of accumulating (no difference attacks across uploads)", () => {
     connectBuyers(db, SAMPLE, new Date(DEMO_NOW));
     const raviOnly = buildSeedBuyerLists(buildSeedData()).own.get(SAMPLE_MATCH_CREATOR)!.slice(0, 4);
-    const r = connectBuyers(db, `email\n${raviOnly.join("\n")}\n`, new Date(DEMO_NOW));
-    expect(countCustomers(db, SEED_IDS.requester)).toBe(4);
+    const r = connectBuyers(db, `email\n${padded(raviOnly).join("\n")}\n`, new Date(DEMO_NOW));
+    expect(countCustomers(db, SEED_IDS.requester)).toBe(MIN_LIST_FOR_MATCHES);
     expect(r.matches).toEqual([{ creatorId: SAMPLE_MATCH_CREATOR, name: "Ravi Menon", sharedCount: 4, tie: "updated", tieId: "tie_sb_cr_18_cr_you", weight: 0.42 }]);
     // Uploading the full sample again restores the same result.
     const back = connectBuyers(db, SAMPLE, new Date(DEMO_NOW));
@@ -174,7 +178,7 @@ describe("connectBuyers (service)", () => {
     expect(tie(SEED_IDS.requester, SAMPLE_MATCH_CREATOR)).toMatchObject({ id: "tie_sb_cr_18_cr_you", weight: 0.75 });
 
     const oneOfRavis = buildSeedBuyerLists(buildSeedData()).own.get(SAMPLE_MATCH_CREATOR)!.slice(0, 1);
-    const r = connectBuyers(db, `email\n${oneOfRavis.join("\n")}\n`, new Date(DEMO_NOW));
+    const r = connectBuyers(db, `email\n${padded(oneOfRavis).join("\n")}\n`, new Date(DEMO_NOW));
     expect(r).toMatchObject({ matches: [], newTies: 0, updatedTies: 0, removedTies: 1, belowThreshold: 1 });
     expect(tie(SEED_IDS.requester, SAMPLE_MATCH_CREATOR)).toBeUndefined();
     // Maya's seeded "Share 14 buyers" (tie_002) stays although this list shares none with her.
@@ -184,6 +188,18 @@ describe("connectBuyers (service)", () => {
     // An empty overlap removes nothing more; the sample brings the tie back.
     expect(connectBuyers(db, "email\nnobody@mail.example\n", new Date(DEMO_NOW)).removedTies).toBe(0);
     expect(connectBuyers(db, SAMPLE, new Date(DEMO_NOW))).toMatchObject({ newTies: 1, removedTies: 0 });
+  });
+
+  it("a list under MIN_LIST_FOR_MATCHES emails gets counts only: no match, no below-threshold count, no new tie (security MEDIUM)", () => {
+    connectBuyers(db, SAMPLE, new Date(DEMO_NOW));
+    const ravi = buildSeedBuyerLists(buildSeedData()).own.get(SAMPLE_MATCH_CREATOR)!;
+    const small = ravi.slice(0, MIN_LIST_FOR_MATCHES - 1);
+    const r = connectBuyers(db, `email\n${small.join("\n")}\n`, new Date(DEMO_NOW));
+    expect(r).toMatchObject({ uniqueEmails: MIN_LIST_FOR_MATCHES - 1, matches: [], belowThreshold: 0, newTies: 0, updatedTies: 0, removedTies: 1 });
+    expect(tie(SEED_IDS.requester, SAMPLE_MATCH_CREATOR)).toBeUndefined();
+    // At the floor the same buyers are matched again.
+    const full = connectBuyers(db, `email\n${ravi.slice(0, MIN_LIST_FOR_MATCHES).join("\n")}\n`, new Date(DEMO_NOW));
+    expect(full.matches.map((m) => [m.creatorId, m.sharedCount])).toEqual([[SAMPLE_MATCH_CREATOR, MIN_LIST_FOR_MATCHES]]);
   });
 
   it("caps uploads per process at 10", () => {

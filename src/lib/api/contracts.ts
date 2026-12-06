@@ -94,6 +94,11 @@ export const CONNECT_CSV_MAX_CHARS = 900_000;
 export const CONNECT_CSV_MAX_ROWS = 5000;
 /** Fewer shared buyers than this creates no tie (noise). */
 export const SHARED_BUYERS_MIN = 3;
+/**
+ * A buyer list with fewer distinct emails than this gets counts only: no match, no tie
+ * (security MEDIUM: a tiny upload would show who bought from whom).
+ */
+export const MIN_LIST_FOR_MATCHES = 20;
 
 // ================================================================ demo timing spec (F7)
 

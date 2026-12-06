@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   CONNECT_CSV_MAX_ROWS,
+  MIN_LIST_FOR_MATCHES,
   SHARED_BUYERS_MIN,
   type BuyerMatch,
   type ConnectResponse,
@@ -233,16 +234,17 @@ export function requireSalt(): string {
 /**
  * Hash-and-match an uploaded buyer list for the requester ("you"). Emits tie.added on the
  * active check for every added/updated tie, and tie.removed for every tie an earlier upload
- * created whose overlap is now below SHARED_BUYERS_MIN (removed, not kept at a stale count). Throws ApiFailure: unavailable (no salt),
+ * created whose overlap is now below SHARED_BUYERS_MIN (removed, not kept at a stale count).
+ * A list under MIN_LIST_FOR_MATCHES distinct emails is matched against nobody (counts only). Throws ApiFailure: unavailable (no salt),
  * invalid_input (no email column), rate_limited.
  */
 export function connectBuyers(db: Db, csvText: string, now: Date = new Date()): ConnectResponse {
   const salt = requireSalt();
-  takeUploadSlot();
-  ensureSeedCustomers(db, salt);
-
   const parsed = parseBuyerCsv(csvText, (email) => hashEmail(salt, email));
   if (!parsed) throw new ApiFailure("invalid_input", "No email column found. Add a header row with an Email column.", "csvText");
+  // The slot is taken only after a good parse, so unreadable files don't spend the cap (as Stan).
+  takeUploadSlot();
+  ensureSeedCustomers(db, salt);
 
   const you = SEED_IDS.requester;
   const ts = now.toISOString();
@@ -255,7 +257,10 @@ export function connectBuyers(db: Db, csvText: string, now: Date = new Date()): 
     // Replace, not accumulate: your stored list is exactly this file (security LOW). Rows
     // that survive keep their first_seen.
     replaceCustomerHashes(db, you, parsed.hashes, ts);
-    for (const o of countSharedBuyers(db, you)) {
+    // Under MIN_LIST_FOR_MATCHES emails: counts only. The list is still replaced and earlier
+    // upload ties are removed (keep set empty), but nothing is matched (security MEDIUM).
+    const shares = parsed.hashes.length < MIN_LIST_FOR_MATCHES ? [] : countSharedBuyers(db, you);
+    for (const o of shares) {
       const weight = sharedBuyersWeight(o.shared);
       if (weight === null) {
         // Never named or counted individually: a tiny overlap would prove that a given email
