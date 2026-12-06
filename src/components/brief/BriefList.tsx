@@ -108,11 +108,11 @@ export function BriefList({ brief, anchors, pendingLines = 3, animate = true, so
 }
 
 /**
- * The compact FlagRow (ui primitive) sets its quoted claim on one truncated line. On the board the
- * claim may wrap to two lines, so a row like "Exclusivity" is never cut mid-word. Targets only the
- * claim span (the contradicted rows already clamp their reason to two lines).
+ * The compact FlagRow (ui primitive) cuts its line: the quoted claim to one line, a contradicted
+ * row's reason to two ("...or had to pa…"). On the board every claim row shows its text whole and
+ * wraps instead. Targets only the line inside the row's summary.
  */
-export const COMPACT_CLAIM_WRAPS = "[&_summary>span.truncate]:whitespace-normal [&_summary>span.truncate]:line-clamp-2";
+export const COMPACT_CLAIM_WRAPS = "[&_summary>span]:whitespace-normal [&_summary>span]:line-clamp-none";
 
 /** Offer claims, worst first (contradicted, unverified, consistent). `compact` = one line each (short projector). */
 export function FlagList({
@@ -146,8 +146,8 @@ export function FlagList({
             index={i}
             animate={animate}
             density={density}
-            // Compact rows: a long claim wraps onto a second line instead of being cut ("had to pay o…").
-            className={cn("wrap-anywhere", density === "compact" && COMPACT_CLAIM_WRAPS)}
+            // Compact rows: the whole line wraps instead of being cut ("had to pay o…").
+            className={density === "compact" ? COMPACT_CLAIM_WRAPS : undefined}
           />
         );
       })}

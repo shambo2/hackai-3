@@ -77,7 +77,7 @@ describe("BriefList and FlagList layout (r2 review)", () => {
     expect(out).toMatch(/<li class="[^"]*wrap-anywhere/);
   });
 
-  it("compact offer claims wrap to two lines instead of being cut; marks ascend there too", () => {
+  it("compact offer rows show their whole line (claim or reason), wrapping, never cut; marks ascend there too", () => {
     const flags = [
       {
         id: "f1",
@@ -94,11 +94,11 @@ describe("BriefList and FlagList layout (r2 review)", () => {
     const html = (s: string) => s.replace(/&/g, "&amp;").replace(/>/g, "&gt;");
     expect(out).toContain(html(COMPACT_CLAIM_WRAPS));
     expect(COMPACT_CLAIM_WRAPS).toContain("whitespace-normal");
-    expect(COMPACT_CLAIM_WRAPS).toContain("line-clamp-2");
+    expect(COMPACT_CLAIM_WRAPS).toContain("line-clamp-none");
     expect(order(out)).toEqual([1, 3]);
     const full = renderToStaticMarkup(h(FlagList, { flags, animate: false, sources }));
     expect(full).not.toContain(html(COMPACT_CLAIM_WRAPS));
-    expect(full).not.toContain("span.truncate");
+    expect(full).not.toContain("line-clamp-none");
   });
 });
 
