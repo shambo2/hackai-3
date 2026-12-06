@@ -305,7 +305,7 @@ describe("design tokens", () => {
     });
 
     it("primary button: clear glass with orange text and edge, AA text over everything it sits on, solid fallback, no glow on dark", () => {
-      // Light: translucent ember over the field's lights, light glass (the phone tray), white and mid grey.
+      // Light: clear white glass over the field's lights, light glass (the phone tray), white and mid grey.
       const lp = l.primary;
       expect(css).toContain(`--primary-fill: rgb(${lp.fill.rgb} / ${lp.fill.alpha})`);
       expect(css).toContain(`--primary-fill-hover: rgb(${lp.fill.rgb} / ${lp.hoverAlpha})`);
@@ -349,7 +349,7 @@ describe("design tokens", () => {
       expect(btn).toContain("var(--primary-solid)");
       expect(btn).toContain("backdrop-filter: none");
       expect(btn).toContain("prefers-contrast: more");
-      // No blur of its own: it always sits on glass that already blurs (perf on the live board).
+      // No blur of its own (mostly on glass that already blurs; perf on the live board).
       expect(btn).not.toMatch(/backdrop-filter:\s*blur/);
       // Hover only on pointer devices (never sticks after a tap); more-contrast hover keeps the plain 2px edge.
       expect(btn.match(/@media \(hover: hover\)/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
@@ -371,6 +371,15 @@ describe("design tokens", () => {
           expect(contrast(p.inkHover, bg), `primary hover on ${bg}`).toBeGreaterThanOrEqual(4.5);
         }
       }
+    });
+
+    it("control edge (unpicked radio ring, input borders) holds 3:1 on a row over the dark field and on light", () => {
+      expect(css).toContain(`--line-strong: ${board.controlLine}`);
+      // Dark phone rows: plate-strong (white .08) over the page and over each field light's peak.
+      const darkRows = [board.bg, "#0e1014", ...boardPeaks].map((f) => over("#ffffff", 0.08, f));
+      for (const row of darkRows) expect(contrast(board.controlLine, row), `dark ring on ${row}`).toBeGreaterThanOrEqual(3);
+      const lightRows = lightPeaks.map((f) => over("#ffffff", 0.85, f));
+      for (const row of lightRows) expect(contrast("#80868f", row), `light ring on ${row}`).toBeGreaterThanOrEqual(3);
     });
 
     it("plates: light ones carry a top-lit sheen; dark ones none, so board text keeps 7:1", () => {

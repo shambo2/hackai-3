@@ -29,12 +29,16 @@ describe("AiStrip", () => {
     expect(out).toContain("Read brand");
   });
 
-  it("gives the dropped step one colour class: red, never muted grey too", () => {
+  it("gives the dropped step full-strength ink and a red shield, never muted grey, never the primary orange", () => {
     const buttons = [...out.matchAll(/<button[^>]*class="([^"]*)"[^>]*>/g)].map((m) => m[1]);
-    const dropped = buttons.find((c) => c.includes("text-danger"))!;
+    const dropped = buttons.find((c) => c.includes("font-semibold"))!;
     expect(dropped).toBeDefined();
+    expect(dropped.split(/\s+/)).toContain("text-ink");
     expect(dropped).not.toContain("text-ink-muted");
-    expect(dropped).not.toContain("text-ink ");
+    expect(dropped).not.toContain("text-danger");
+    expect(dropped).not.toContain("primary");
+    // The red lives in the shield icon only.
+    expect(out).toMatch(/<svg[^>]*class="[^"]*shrink-0 text-danger/);
     // The other steps stay muted.
     expect(buttons.filter((c) => c.includes("text-ink-muted")).length).toBe(2);
   });

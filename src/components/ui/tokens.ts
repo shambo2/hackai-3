@@ -22,7 +22,10 @@ export const board = {
   /** Popovers: one step above raised so they separate on a projector. */
   overlay: "#222834",
   line: "#232833",
+  /** Map strokes for nodes with no status (canvas). Quieter than the CSS control edge below, on purpose. */
   lineStrong: "#5a6475",
+  /** CSS `--line-strong` on dark and board: control borders and the unpicked radio ring (>= 3:1 on a row). */
+  controlLine: "#8590a2",
   ink: "#f2f4f7",
   inkMuted: "#b3bbc8",
   inkSubtle: "#b4bcc8",
@@ -97,8 +100,10 @@ export const materials = {
     fieldWarm: { rgb: "232 214 190", hex: "#e8d6be", alpha: 0.06 },
     glass: { rgb: "14 16 22", hex: "#0e1016", alpha: 0.68 },
     glassSolid: "#14161d",
-    /** Primary button: clear glass (fill alpha, hover alpha), its orange text and edge, and the reduced-transparency fill. */
-    /** Hover (pointer devices): brighter ink and an ember wash over the fill. */
+    /**
+     * Primary button: clear glass (fill alpha, hover alpha), its orange text and edge, and the
+     * reduced-transparency fill. Hover (pointer devices): brighter ink and an ember wash over the fill.
+     */
     primary: {
       fill: { rgb: "14 16 20", hex: "#0e1014", alpha: 0.35 },
       hoverAlpha: 0.5,

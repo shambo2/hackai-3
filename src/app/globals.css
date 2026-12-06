@@ -129,7 +129,7 @@
   --overlay: #282d37;
   --sunken: #0b0d10;
   --line: #262b34;
-  --line-strong: #5a6475;
+  --line-strong: #8590a2;
   --ink: #f2f4f7;
   --ink-muted: #b3bbc8;
   --ink-subtle: #9098a7;
@@ -203,7 +203,7 @@
     --overlay: #282d37;
     --sunken: #0b0d10;
     --line: #262b34;
-    --line-strong: #5a6475;
+    --line-strong: #8590a2;
     --ink: #f2f4f7;
     --ink-muted: #b3bbc8;
     --ink-subtle: #9098a7;
@@ -661,9 +661,9 @@
 
 /* The primary action (Find insiders, Share brief, Forward, Send): clear glass in every theme.
    A light wash with a top sheen, a 1.5px strong orange edge, a lit top edge, strong orange text.
-   No backdrop blur of its own: it always sits on a glass surface that already blurs (the phone
-   tray, the board's header capsule, the home form), and a second blur layer on every primary cost
-   paint time on the live board for no visible gain. Hover (pointer devices only, so it never sticks
+   No backdrop blur of its own: mostly it sits on glass that already blurs (the phone tray, the
+   board's header capsule, the home form), elsewhere (/connect) on the plain page, where a blur has
+   nothing to soften. A blur layer on every primary cost paint time on the live board. Hover (pointer devices only, so it never sticks
    after a tap) brightens the text, adds a faint ember wash and thickens the edge; press squashes on
    the spring (liquid). Reduced transparency: the same look as a solid fill. */
 @utility btn-primary {

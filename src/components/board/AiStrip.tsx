@@ -148,14 +148,15 @@ function AiStepButton({ step, open, onOpenChange }: { step: AiStep; open: boolea
         className={cn(
           // Plain small text, not a link row: underline only on hover and while open.
           "relative inline-flex min-h-8 items-center gap-1.5 rounded-full px-1.5 decoration-current underline-offset-4 transition-colors hover:underline max-[1399px]:px-1 data-[state=open]:underline",
-          // One colour class only (both would let the cascade pick): the dropped step stays red in every state.
-          dropped ? "font-semibold text-danger" : "font-medium text-ink-muted hover:text-ink data-[state=open]:text-ink",
+          // One colour class only (both would let the cascade pick). The dropped step reads in full-strength
+          // ink with a red shield: it stands out from the muted steps without taking Share brief's orange.
+          dropped ? "font-semibold text-ink" : "font-medium text-ink-muted hover:text-ink data-[state=open]:text-ink",
           // Hit area: at least 44 px tall on touch.
           "after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']",
         )}
         {...getReferenceProps()}
       >
-        {dropped ? <Icon name="shield" className="shrink-0" /> : null}
+        {dropped ? <Icon name="shield" className="shrink-0 text-danger" /> : null}
         {short === full ? (
           full
         ) : (
