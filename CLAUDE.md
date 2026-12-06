@@ -55,7 +55,7 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 Pick the tier when you plan the task; say it in the builder brief and in the PR body.
 
 - **Small fix**: one area (one owning agent's files), roughly 50 changed lines of code or less (tests and docs don't count), and none of: DB schema/migration, API contract, LLM prompt/schema/cache key, seed data (`scripts/seed.ts`, `src/lib/db/seed-data.ts`), env/deps, build/CI config (`next.config.ts`, `tsconfig.json`, `playwright.config.ts`, `.github/**`), demo scripts (`scripts/demo/**`), scoring/path-finding/ranking/rerouting/grounding (`src/lib/graph/**`), the SSE/event bus, or a visible change to the Lumen demo path. Docs-only changes, and dev scripts outside that list, are small fixes too.
-  - Gates: `qa-engineer` (typecheck, lint, unit, build, e2e **once**, affected specs plus core-flow) → `merge-reviewer`. Add `ui-reviewer` only for visible copy/layout changes, scoped to the screens touched. Add `security-privacy` only if an API route or data handling changed. No `overseer` run.
+  - Gates: `qa-engineer` (typecheck, lint, unit, build, e2e **once**, affected specs plus core-flow; no e2e when the diff has no app code, only docs or dev scripts) → `merge-reviewer`. Add `ui-reviewer` only for visible copy/layout changes, scoped to the screens touched. Add `security-privacy` only if an API route or data handling changed. No `overseer` run.
 - **Full**: everything else (blocks, features, anything in the list above).
   - Gates: the full chain above; e2e ×3 only on the final QA pass before `/merge-main` (intermediate passes run e2e once); `overseer` before `/merge-main` and at block end.
 - If a small fix grows past the line, it becomes Full. When unsure, Full.
