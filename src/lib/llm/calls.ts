@@ -13,6 +13,7 @@ import {
   demoSynthesizeBrief,
 } from "./demo";
 import { runStructured, type CallSpec } from "./engine";
+import { attachMatchingAnswers } from "./cite-support";
 import {
   checkOfferPrompt,
   designQuestionsPrompt,
@@ -183,7 +184,7 @@ export async function synthesizeBrief(
   context?: BriefContext,
 ): Promise<BriefItem[]> {
   const out = await runStructured(synthesizeBriefSpec, { answers, evidence, context });
-  return out.items;
+  return attachMatchingAnswers(out.items, answers, context?.liveAnswerIds);
 }
 
 /** 5. Split a pasted offer into claims and check each against answers + public facts (F12, F15). */
