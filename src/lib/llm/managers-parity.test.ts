@@ -9,7 +9,7 @@ import { resetAndSeed } from "@/lib/db/seed";
 import { SEED_IDS } from "@/lib/db/seed-data";
 import { openTempDb } from "@/lib/db/test-utils";
 import { findManagers } from "@/lib/server/managers";
-import { buildSynthesisInput } from "@/lib/server/synthesis-input";
+import { buildCheckOfferInput, buildSynthesisInput } from "@/lib/server/synthesis-input";
 import { demoSynthesizeManagerBrief, managerBriefCounts } from "./demo-managers";
 import { BriefOutputSchema } from "./schemas";
 
@@ -64,7 +64,7 @@ describe("manager brief counts == /managers card counts", () => {
   it("seed: every manager", async () => {
     await expectParity();
     const brief = BriefOutputSchema.parse(demoSynthesizeManagerBrief(briefCounts(SEED_IDS.managerTop).input));
-    expect(brief.items.map((i) => i.text)).toContain("All 3 clients would sign again and said paid deals came in. Talk to one of them before you sign.");
+    expect(brief.items.map((i) => i.text)).toContain("Talk to a client before you sign. All 3 clients would sign again and said paid deals came in.");
   });
 
   it("Leah answers again and skips 'paid deals': card 3 of 3 and 2 of 3, and the brief says the same", async () => {
@@ -73,7 +73,28 @@ describe("manager brief counts == /managers card counts", () => {
     const top = ms.find((m) => m.managerId === SEED_IDS.managerTop)!;
     expect(top.dealsCameIn).toMatchObject({ yes: 2, total: 3 });
     const brief = BriefOutputSchema.parse(demoSynthesizeManagerBrief(briefCounts(SEED_IDS.managerTop).input));
-    expect(brief.items.map((i) => i.text)).toContain("All 3 clients would sign again and two said paid deals came in. Talk to one of them before you sign.");
+    expect(brief.items.map((i) => i.text)).toContain("Talk to a client before you sign. All 3 clients would sign again and two said paid deals came in.");
+  });
+
+  it("the manager brief input holds only each client's latest answer, so an older one is never a source", () => {
+    const live = answerLive(SEED_IDS.managerTop, SEED_IDS.managerHappyClient, { commissionRange: "15-19%", again: "yes" });
+    const { input } = briefCounts(SEED_IDS.managerTop);
+    const ids = input.answers.map((a) => a.id);
+    expect(ids).toHaveLength(3);
+    expect(ids).toContain(live.id);
+    expect(ids).not.toContain("ans_mgr_bright_1"); // Leah's seeded answer, replaced by her live one
+    expect(new Set(input.answers.map((a) => a.insiderName)).size).toBe(3);
+    const brief = BriefOutputSchema.parse(demoSynthesizeManagerBrief(input));
+    for (const i of brief.items) expect(i.citations).not.toContain("ans_mgr_bright_1");
+  });
+
+  it("Starpath: the brief and offer-check inputs drop the client's older answer", () => {
+    answerLive(SEED_IDS.managerRisky, SEED_IDS.managerRiskyClient, { commissionRange: "30% or more" });
+    const { input } = briefCounts(SEED_IDS.managerRisky);
+    expect(input.answers.map((a) => a.id)).not.toContain("ans_mgr_star_1"); // the Starpath client's seeded answer
+    expect(input.answers).toHaveLength(3);
+    const offer = buildCheckOfferInput(db, CHECK_OF[SEED_IDS.managerRisky], { offerText: "A $299 fee sets up your media kit." });
+    expect(offer?.answers.map((a) => a.id)).toEqual(input.answers.map((a) => a.id));
   });
 
   it("the Starpath client taps only a commission: his old 'no' and 'no deals' no longer count, on both", async () => {

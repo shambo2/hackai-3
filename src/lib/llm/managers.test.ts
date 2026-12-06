@@ -223,8 +223,10 @@ describe("DEMO_MODE manager fixtures", () => {
     // Jules's latest answer skipped "would sign again": unknown, not yes, and his older "no" no longer counts.
     expect(out.items[0].text).toBe("None of the 3 clients would sign again, and one said no paid deals came in.");
     expect(out.items[0].citations).not.toContain("ans_mgr_star_1");
-    // His latest answer has no red flags either: two clients (Omar, Brynn) reported the fee.
-    expect(all).toContain("Two of the 3 clients paid an upfront fee");
+    // His latest answer has no red flags either: two clients (Omar, Brynn) reported the fee. His
+    // contract still shows $299, so the line says "reported", never "paid" (that would undercount).
+    expect(all).toMatch(/Two of the 3 clients reported an upfront fee \(\$\d+ and \$\d+\) before any deal\./);
+    expect(all).not.toMatch(/clients paid an upfront fee/);
   });
 
   it("commission labels in either option set read as one range", () => {
@@ -248,11 +250,12 @@ describe("DEMO_MODE manager fixtures", () => {
     expect(out.items.map((i) => i.text).join(" ")).toContain("All 3 clients would sign again");
     expect(out.items[0]).toMatchObject({ kind: "ask_for", text: "Ask for 15-19% in writing, like all 3 clients got." });
     expect(out.items.map((i) => i.text)).toContain("Ask for a contract of 6-12 months you can leave on 30 days notice, like all 3 clients got.");
-    // "Would sign again" is a fact about people: a contact line, not ask_for.
+    // "Would sign again" is a fact about people: a contact line that leads with who to talk to.
     expect(out.items.find((i) => /would sign again/.test(i.text))).toMatchObject({
       kind: "contact",
-      text: "All 3 clients would sign again and said paid deals came in. Talk to one of them before you sign.",
+      text: "Talk to a client before you sign. All 3 clients would sign again and said paid deals came in.",
     });
+    for (const i of out.items.filter((x) => x.kind === "contact")) expect(i.text).toMatch(/^(Talk to|A client says|Clients dealt with)/);
     for (const i of out.items.filter((x) => x.kind === "ask_for")) expect(i.text).toMatch(/^Ask for /);
     expect(out.items.map((i) => i.text)).toContain("A client says to go to their talent lead, by email.");
   });
