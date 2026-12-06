@@ -50,6 +50,17 @@ The main session is the **orchestrator** (full brief: `.claude/agents/orchestrat
 4. Merge to `main` only via `/merge-main`: local `merge-reviewer` verdict + green GitHub checks (`ci`, `secret-scan`, optional `claude-review`).
 5. End of each build block: `product-judge` scores it; its top 3 gaps feed the next block's plan.
 
+### Gate tiers (user, 2026-12-05: "lighten small fixes")
+
+Pick the tier when you plan the task; say it in the builder brief and in the PR body.
+
+- **Small fix**: one area, roughly 50 changed lines of code or less (tests and docs don't count), and none of: DB schema/migration, API contract, LLM prompt/schema/cache key, seed data, env/deps, or a visible change to the Lumen demo path. Docs-only and script-only changes are small fixes too.
+  - Gates: `qa-engineer` (typecheck, lint, unit, build, e2e **once**, affected specs plus core-flow) → `merge-reviewer`. Add `ui-reviewer` only for visible copy/layout changes, scoped to the screens touched. Add `security-privacy` only if an API route or data handling changed. No `overseer` run.
+- **Full**: everything else (blocks, features, anything in the list above).
+  - Gates: the full chain above; e2e ×3 only on the final QA pass before `/merge-main` (intermediate passes run e2e once); `overseer` before `/merge-main` and at block end.
+- If a small fix grows past the line, it becomes Full. When unsure, Full.
+- **Builder self-check before hand-off** (all tiers): UI builders screenshot what they changed at 1920 and 375 and run unslop on every new string; LLM builders read back real outputs. This catches review findings in the first loop instead of the third.
+
 ### Unslop all user-facing text (user directive)
 
 Every string a person reads goes through the `unslop` skill (`C:\Users\prodb\.claude\skills\unslop\SKILL.md` + `references/word-lists.md`): page copy, buttons, empty/loading/error states, toasts, the AI strip, brief templates and demo fixtures, phone pages, /admin, README, Devpost, video script, posts.
