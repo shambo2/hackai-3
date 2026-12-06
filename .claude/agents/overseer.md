@@ -1,6 +1,6 @@
 ---
 name: overseer
-description: Top-level process reviewer that sits above every other agent. Invoke at every milestone (after each batch of builder hand-offs, before every /merge-main, at the end of each block) and whenever something feels off. Audits the whole build — process followed, layers integrating, deadline, demo simplicity, risks — and returns a health report with the actions the orchestrator must take next. Read-only.
+description: Top-level process reviewer that sits above every other agent. Invoke at every milestone (after each batch of builder hand-offs, before every Full-tier /merge-main, at the end of each block) and whenever something feels off. Audits the whole build — process followed, layers integrating, deadline, demo simplicity, risks — and returns a health report with the actions the orchestrator must take next. Read-only.
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---

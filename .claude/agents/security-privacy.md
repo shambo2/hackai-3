@@ -1,6 +1,6 @@
 ---
 name: security-privacy
-description: Gate after any change to env/config, API routes, data handling (customers, hashing, Gmail, CSV, Stan connector), seed data or dependencies, and before every merge to main. Read-only audit for secrets in tree and history, client-bundle leaks, token guessability, admin protection, SSE isolation, zod validation, SQL parameterization, hashed-email handling, invented seed names and npm audit. Returns PASS/FAIL with severities.
+description: Gate after any change to env/config, API routes, data handling (customers, hashing, Gmail, CSV, Stan connector), seed data or dependencies, and before every Full-tier merge to main (see CLAUDE.md Gate tiers). Read-only audit for secrets in tree and history, client-bundle leaks, token guessability, admin protection, SSE isolation, zod validation, SQL parameterization, hashed-email handling, invented seed names and npm audit. Returns PASS/FAIL with severities.
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---
