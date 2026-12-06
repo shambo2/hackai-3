@@ -86,6 +86,8 @@ export function toManagerClientAnswerInput(a: ManagerClientAnswerRow): ManagerCl
     redFlags: splitRedFlagText(a.red_flags),
     // The answers table has no followers-at-signing column; managerships carry it.
     followersAtSigning: null,
+    // One vote per client: the graph keeps each client's latest answer (created_at, then id).
+    answeredAt: a.created_at,
   };
 }
 
@@ -183,19 +185,25 @@ function happyClient(db: Db, m: RankedManager, ref: ReferralPath | null): Manage
   return { id, name: c?.name ?? "Unknown", followers: c?.followers ?? 0, answerIds: [...answerIds] };
 }
 
+/**
+ * Shown numbers come from m.allClients: every client of this manager with an answer (the set
+ * the manager brief counts), one latest answer each, one denominator for every stat and one
+ * citation set. Similarity (creators like you) only ranks; it never shrinks these counts.
+ */
 function toPick(db: Db, m: RankedManager, ref: ReferralPath | null): ManagerPick {
+  const shown = m.allClients;
   return {
     rank: m.rank,
     managerId: m.managerId,
     name: getBrand(db, m.managerId)?.name ?? "Unknown manager",
     score: round4(Math.max(0, Math.min(1, m.score))),
     clientCount: m.clientIds.length,
-    answerCount: m.answerIds.length,
-    commissionPct: m.commission.avgMidpointPct === null ? null : Math.round(m.commission.avgMidpointPct * 10) / 10,
-    commissionAnswerIds: [...m.commission.answerIds],
-    signAgain: share(m.again),
-    dealsCameIn: share(m.deals),
-    redFlags: m.redFlags.map((f) => ({
+    answerCount: shown.answerIds.length,
+    commissionPct: shown.commission.avgMidpointPct === null ? null : Math.round(shown.commission.avgMidpointPct * 10) / 10,
+    commissionAnswerIds: [...shown.commission.answerIds],
+    signAgain: share(shown.again),
+    dealsCameIn: share(shown.deals),
+    redFlags: shown.redFlags.map((f) => ({
       kind: f.kind,
       label: MANAGER_RED_FLAG_LABELS[f.kind],
       count: f.count,

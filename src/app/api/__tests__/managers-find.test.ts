@@ -83,8 +83,8 @@ describe("GET /api/managers/find", () => {
     expect(star).toBeDefined();
     expect(star!.rank).toBe(3);
     expect(star!.score).toBeLessThan(r.managers[0].score);
-    // Jules and Brynn are beauty creators like you; Omar (food) is not counted.
-    expect(star!.signAgain).toMatchObject({ yes: 0, total: 2, share: 0 });
+    // Shown counts use all 3 clients (the brief's set); similarity (Jules and Brynn) only ranks.
+    expect(star!.signAgain).toMatchObject({ yes: 0, total: 3, share: 0 });
     expect(star!.commissionPct).toBeGreaterThan(25);
     const kinds = star!.redFlags.map((f) => f.kind);
     expect(kinds).toEqual(expect.arrayContaining(["upfront_fee", "long_exclusive", "cut_of_own_deals"]));
