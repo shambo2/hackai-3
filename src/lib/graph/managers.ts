@@ -301,14 +301,17 @@ export function parseContractMonths(text: string | null | undefined): number | n
 
 /**
  * A negated exclusivity phrase: "non-exclusive", "non exclusive", "nonexclusive",
- * "not exclusive", "isn't exclusive", "no exclusivity (clause)", "without exclusivity".
+ * "not exclusive", "not exclusively", "isn't exclusive", "no exclusivity (clause)", "without exclusivity".
  * Optional trailing noun ("clause", "contract", ...) is part of the phrase.
  */
 const NEGATED_EXCLUSIVE =
-  /\b(?:non\s*-?\s*|(?:not|no|never|without|isn'?t|wasn'?t)\s+(?:an?\s+)?)exclusiv(?:e|ity)\b(?:\s+(?:clause|contract|deal|agreement|terms?))?/gi;
+  /\b(?:non\s*-?\s*|(?:not|no|never|without|isn'?t|wasn'?t)\s+(?:an?\s+)?)exclusiv(?:e|ely|ity)\b(?:\s+(?:clause|contract|deal|agreement|terms?))?/gi;
 
-/** "exclusive" as a whole word, after negated phrases are removed. "exclusivity" alone does not count. */
-const EXCLUSIVE_WORD = /\bexclusive\b/i;
+/**
+ * "exclusive", "exclusively" or "exclusivity" as a whole word, after negated phrases are
+ * removed. Missing a real exclusive contract costs more than a false flag, so all three count.
+ */
+const EXCLUSIVE_WORD = /\bexclusiv(?:e|ely|ity)\b/i;
 
 /** Text with every negated exclusivity phrase blanked out. */
 function stripNegatedExclusive(text: string): string {
@@ -323,8 +326,8 @@ export function mentionsExclusive(text: string): boolean {
 /**
  * Classify one red-flag text (code or free text) by keyword:
  *   upfront_fee       "upfront", "up front", "up-front", "signing fee", "pay to join"
- *   long_exclusive    the word "exclusive", not negated ("non-exclusive", "not exclusive",
- *                     "no exclusivity" do not count)
+ *   long_exclusive    "exclusive", "exclusively" or "exclusivity" as a whole word, not
+ *                     negated ("non-exclusive", "not exclusive", "no exclusivity" do not count)
  *   cut_of_own_deals  "own deal", "self-found", "self found", "deals i found", "my own"
  *   other             anything else non-empty ("none"/"no"/"n/a" → null)
  * A text that is only a negated exclusivity phrase ("Non-exclusive", "no exclusivity

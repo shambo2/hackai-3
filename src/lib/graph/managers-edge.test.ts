@@ -62,9 +62,29 @@ describe("red-flag classification: negation forms (hand-written)", () => {
     expect(mentionsExclusive("Non-exclusive at first, then exclusive for 2 years")).toBe(true);
   });
 
+  it("'works with me exclusively for 2 years' is long_exclusive", () => {
+    expect(classifyRedFlag("works with me exclusively for 2 years")).toBe("long_exclusive");
+    // 2 years = 24 months > LONG_EXCLUSIVE_MONTHS (12) → flag added from the terms
+    const flags = answerRedFlags({ id: "a1", creatorId: "c1", managerId: "m1", contractLength: "2 years", exitTerms: "works with me exclusively for 2 years" });
+    expect(flags.get("long_exclusive")).toEqual(["2 years"]);
+  });
+
+  it("'2-year exclusivity' is long_exclusive", () => {
+    expect(classifyRedFlag("2-year exclusivity")).toBe("long_exclusive");
+    expect(classifyRedFlag("exclusivity for 18 months")).toBe("long_exclusive");
+  });
+
+  it("'no exclusivity' is no flag at all", () => {
+    expect(classifyRedFlag("no exclusivity")).toBeNull();
+    expect(classifyRedFlag("not exclusively")).toBeNull();
+    // 18 months but negated → no long_exclusive from the terms
+    const flags = answerRedFlags({ id: "a1", creatorId: "c1", managerId: "m1", contractLength: "18 months", exitTerms: "no exclusivity" });
+    expect(flags.size).toBe(0);
+  });
+
   it("'exclusive' must be a whole word", () => {
-    // "exclusively" is not the word "exclusive" → falls through to other
-    expect(classifyRedFlag("works exclusively with beauty brands")).toBe("other");
+    // "exclusives" / "inclusive" are not the word → falls through to other
+    expect(classifyRedFlag("brand exclusives only")).toBe("other");
   });
 });
 
