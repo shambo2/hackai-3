@@ -269,12 +269,14 @@ describe("migration 8 (managerships kind on UPDATE) on a copy of a seeded v7 dat
     return { copy, before };
   }
 
-  it("upgrades the copy to 9 (8: trigger, 9: domain_lookups), keeps every row, and rejects repointing a managership at a non-manager", () => {
+  it("upgrades the copy to 10 (8: trigger, 9: domain_lookups, 10: evidence.source), keeps every row, and rejects repointing a managership at a non-manager", () => {
     const { copy, before } = buildV7Copy();
     const db = openDb(copy);
     try {
-      expect(currentVersion(db)).toBe(9);
-      expect(snapshot(db)).toEqual(before);
+      expect(currentVersion(db)).toBe(10);
+      // Migration 10 adds evidence.source; every old row is 'seed'.
+      const evidence = (before.evidence as Record<string, unknown>[]).map((r) => ({ ...r, source: "seed" }));
+      expect(snapshot(db)).toEqual({ ...before, evidence });
       expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'domain_lookups'").pluck().get()).toBe("domain_lookups");
       expect(triggers(db)).toContain("trg_managerships_kind_update");
       const ms = db.prepare("SELECT id, manager_id FROM managerships ORDER BY rowid LIMIT 1").get() as { id: string; manager_id: string };
@@ -291,13 +293,37 @@ describe("migration 8 (managerships kind on UPDATE) on a copy of a seeded v7 dat
       // Reopening is a no-op; the original v7 file was not touched.
       db.close();
       const again = openDb(copy);
-      expect(currentVersion(again)).toBe(9);
+      expect(currentVersion(again)).toBe(10);
       again.close();
       const orig = new Database(file, { readonly: true });
       expect(currentVersion(orig)).toBe(7);
       orig.close();
     } finally {
       if (db.open) db.close();
+    }
+  });
+});
+
+describe("migration 10 (evidence.source) on an existing v9 database", () => {
+  it("keeps every evidence row and marks it 'seed'", () => {
+    const db = new Database(file);
+    db.pragma("foreign_keys = ON");
+    for (const m of MIGRATIONS.filter((x) => x.version <= 9)) {
+      db.exec(m.sql);
+      db.pragma(`user_version = ${m.version}`);
+    }
+    seedLegacy(db, buildSeedData());
+    const before = db.prepare("SELECT * FROM evidence ORDER BY rowid").all() as Record<string, unknown>[];
+    expect(before.length).toBeGreaterThan(0);
+    db.close();
+    const up = openDb(file);
+    try {
+      expect(currentVersion(up)).toBe(10);
+      const after = up.prepare("SELECT * FROM evidence ORDER BY rowid").all() as Record<string, unknown>[];
+      expect(after).toEqual(before.map((r) => ({ ...r, source: "seed" })));
+      expect(() => up.prepare("UPDATE evidence SET source = 'inbox' WHERE rowid = 1").run()).toThrow(/CHECK/);
+    } finally {
+      up.close();
     }
   });
 });

@@ -315,6 +315,15 @@ CREATE TABLE IF NOT EXISTS domain_lookups (
 );
 `,
   },
+  {
+    // F13 Gmail + Calendar metadata (docs/DECISIONS.md). evidence.source tells seeded rows from
+    // rows the presenter's Google import wrote. 'gmail' / 'calendar' rows are the requester's own
+    // contacts with a brand: shown on /connect only, never fed to insider scoring, the board or
+    // the brief (the requester is never their own insider), so the Lumen board cannot change.
+    version: 10,
+    name: "evidence_source",
+    sql: `ALTER TABLE evidence ADD COLUMN source TEXT NOT NULL DEFAULT 'seed' CHECK (source IN ('seed','gmail','calendar'));`,
+  },
 ];
 
 /** All tables, in an order that is safe to DROP with foreign keys on. */

@@ -211,6 +211,20 @@ Only after the main 4 minutes are done (the stall has already rerouted), or righ
 - `/connect` says "not set up" → `EMAIL_HASH_SALT` is missing from `.env.local`; skip the beat.
 - LinkedIn connections (optional, after the buyer beat): on `/connect`, tap **Use sample file** under "LinkedIn connections" to show "You know 3 people at brands in the network". It adds no tie, so the board does not change. To use your own: on LinkedIn go to Settings → Data privacy → Get a copy of your data → Connections, request the archive (it arrives by email, often within 10 minutes; request it the day before) and upload `Connections.csv` with **Upload LinkedIn connections**. Real exports won't match the invented brands; the card still shows your totals and top title words.
 
+### Optional Q&A: "Can it use real data?" (Connect Gmail and Calendar)
+
+Only if a judge asks, and only after the main 4 minutes. Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local` (an OAuth web client in Google Cloud with `http://localhost:3000/api/connect/gmail/callback` as its redirect URI, and the test Gmail account added as a test user; Gmail API and Google Calendar API enabled). Without them there is no button; skip the beat.
+
+Setup, once: from the test Gmail account, send one email to an address at a seed brand that is not Lumen, for example `hello@pixelpine.example`. It bounces, but the Sent copy's To header still matches Pixelpine Audio. For Calendar, add a past event (within the last 12 months) in the test account's calendar with a guest like `team@saltbloom.example` (say No to sending invites).
+
+| Say | Do | Watch for |
+| --- | --- | --- |
+| "It can read your real inbox and calendar too. Only who you emailed or met, never the messages or the events." | On the laptop, open `http://localhost:3000/connect` (never the tunnel URL), press **Connect Gmail and Calendar**, pick the test account, allow both. | Back on /connect: "From your Gmail: you've emailed with 1 brand in the network." with a Pixelpine Audio row, and "From your Calendar: 1 meeting with Saltbloom Pantry, last on ..." |
+
+- Only network brands are shown. Other domains are only counted, never listed, so the projector shows nothing private.
+- Nothing from Gmail changes the board: the Lumen check looks the same before and after.
+- "Couldn't read your Google account" → sign-in was cancelled, or neither box was ticked on Google's page. Try once more, then move on. If only one card shows, the other box was unticked.
+
 ### Optional Q&A: Stripe invoices on /connect (test mode)
 
 Only if a judge asks whether this works with real tools. Never during the 4 minutes; it does not touch the Lumen board.

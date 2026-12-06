@@ -30,6 +30,10 @@ const serverEnv: Record<string, string> = {
 // No outbound LLM calls in e2e: DEMO_MODE serves fixtures; drop the key so a miss fails loudly.
 delete serverEnv.OPENROUTER_API_KEY;
 delete serverEnv.OLLAMA_BASE_URL;
+// Gmail (F13) stays "not set up" in e2e: no button, no outbound Google calls.
+delete serverEnv.GOOGLE_CLIENT_ID;
+delete serverEnv.GOOGLE_CLIENT_SECRET;
+delete serverEnv.GOOGLE_REDIRECT_URI;
 
 export default defineConfig({
   testDir: "e2e",

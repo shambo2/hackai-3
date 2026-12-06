@@ -179,6 +179,10 @@ export const API_PATHS = {
   connectCsv: "/api/connect/csv",
   connectSample: "/api/connect/sample",
   connectActive: "/api/connect/active",
+  /** F13 Gmail metadata: status (GET), OAuth start and callback (browser navigations, not fetch). */
+  connectGmail: "/api/connect/gmail",
+  connectGmailStart: "/api/connect/gmail/start",
+  connectGmailCallback: "/api/connect/gmail/callback",
   findManagers: (creatorId?: string) =>
     `/api/managers/find${creatorId ? `?creatorId=${encodeURIComponent(creatorId)}` : ""}`,
 } as const;
@@ -1224,6 +1228,82 @@ export type ConnectResponse = z.infer<typeof ConnectResponseSchema>;
  */
 export const ConnectActiveResponseSchema = z.object({ checkId: Id.nullable() });
 export type ConnectActiveResponse = z.infer<typeof ConnectActiveResponseSchema>;
+
+// ================================================================ GET /api/connect/gmail (F13)
+
+/**
+ * One network brand the presenter's Gmail has messages with (From, To or Cc). Domains of
+ * brands only: an address, a name, a subject or a body never leaves the import.
+ */
+export const GmailBrandMatchSchema = z.object({
+  brandId: Id,
+  name: z.string().max(200),
+  domain: z.string().max(253),
+  messages: z.number().int().nonnegative(),
+  /** YYYY-MM-DD of the newest matching message. */
+  lastDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type GmailBrandMatch = z.infer<typeof GmailBrandMatchSchema>;
+
+export const GmailImportSchema = z.object({
+  /** Messages read (newest first, at most GMAIL_MAX_MESSAGES). */
+  scanned: z.number().int().nonnegative(),
+  /** Distinct email domains seen, a count only: unmatched domains are never stored or shown. */
+  distinctDomains: z.number().int().nonnegative(),
+  /** True only when GMAIL_IMPORT_BUDGET_MS ran out before every listed message was read. */
+  timedOut: z.boolean(),
+  importedAt: IsoTime,
+  brands: z.array(GmailBrandMatchSchema).max(200),
+});
+export type GmailImport = z.infer<typeof GmailImportSchema>;
+
+/** One network brand with meetings in the presenter's Google Calendar (attendee domains). */
+export const CalendarBrandMatchSchema = z.object({
+  brandId: Id,
+  name: z.string().max(200),
+  domain: z.string().max(253),
+  meetings: z.number().int().nonnegative(),
+  /** YYYY-MM-DD of the latest matching meeting. */
+  lastDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type CalendarBrandMatch = z.infer<typeof CalendarBrandMatchSchema>;
+
+export const CalendarImportSchema = z.object({
+  /** Events read from the primary calendar, last CALENDAR_LOOKBACK_DAYS days. */
+  scanned: z.number().int().nonnegative(),
+  /** Distinct attendee email domains, a count only. */
+  distinctDomains: z.number().int().nonnegative(),
+  /** True only when CALENDAR_IMPORT_BUDGET_MS ran out. */
+  timedOut: z.boolean(),
+  /** True when the window held more than CALENDAR_MAX_EVENTS events (the oldest were read). */
+  capped: z.boolean(),
+  importedAt: IsoTime,
+  brands: z.array(CalendarBrandMatchSchema).max(200),
+});
+export type CalendarImport = z.infer<typeof CalendarImportSchema>;
+
+/**
+ * GET /api/connect/gmail (presenter session or admin header; 401 otherwise). One Google
+ * sign-in covers Gmail and Calendar. `configured` is false when GOOGLE_CLIENT_ID /
+ * GOOGLE_CLIENT_SECRET are unset: /connect then hides the button and /start + /callback answer
+ * 404. `lastImport` (Gmail) and `calendarImport` are null until that import ran (and after a
+ * reset). No token is ever stored, so there is nothing to disconnect.
+ */
+export const GmailStatusResponseSchema = z.object({
+  configured: z.boolean(),
+  lastImport: GmailImportSchema.nullable(),
+  calendarImport: CalendarImportSchema.nullable(),
+});
+export type GmailStatusResponse = z.infer<typeof GmailStatusResponseSchema>;
+
+/** Gmail import caps: newest messages read, parallel metadata requests, overall time. */
+export const GMAIL_MAX_MESSAGES = 500;
+export const GMAIL_CONCURRENCY = 10;
+export const GMAIL_IMPORT_BUDGET_MS = 20_000;
+/** Calendar import: past window, event cap (singleEvents expands repeats), time cap. */
+export const CALENDAR_LOOKBACK_DAYS = 365;
+export const CALENDAR_MAX_EVENTS = 2500;
+export const CALENDAR_IMPORT_BUDGET_MS = 15_000;
 
 // ================================================================ live events
 

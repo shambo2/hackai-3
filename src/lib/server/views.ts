@@ -510,7 +510,7 @@ export function citationLabel(db: Db, id: string, publicFacts: readonly PublicFa
     const r = getRoute(db, a.route_id);
     return clip(`${shortName(creatorName(db, r?.insider_id))}'s answer`, 80);
   }
-  const e = db.prepare("SELECT type, brand_id FROM evidence WHERE id = ?").get(id) as Pick<EvidenceRow, "type" | "brand_id"> | undefined;
+  const e = db.prepare("SELECT type, brand_id FROM evidence WHERE id = ? AND source = 'seed'").get(id) as Pick<EvidenceRow, "type" | "brand_id"> | undefined;
   if (e) {
     const brand = getBrand(db, e.brand_id)?.name ?? "the brand";
     return clip((EVIDENCE_LABEL[e.type] ?? ((b: string) => `Record with ${b}`))(brand), 80);
@@ -582,7 +582,7 @@ export function citationSource(db: Db, checkId: string | null, id: string, now: 
       when: whenLabel(a.created_at, now),
     };
   }
-  const e = db.prepare("SELECT * FROM evidence WHERE id = ?").get(id) as EvidenceRow | undefined;
+  const e = db.prepare("SELECT * FROM evidence WHERE id = ? AND source = 'seed'").get(id) as EvidenceRow | undefined;
   if (e) {
     // A manager's record (a contract) belongs to one of its clients: "Jules Moreno (client)", so it
     // reads next to that client's answer ("Client of X"). Brand evidence keeps the plain name.

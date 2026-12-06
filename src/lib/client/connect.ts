@@ -10,7 +10,10 @@ import {
   CONNECT_CSV_MAX_BYTES,
   type BuyerMatch,
   type ConnectActiveResponse,
+  type CalendarImport,
   type ConnectResponse,
+  type GmailImport,
+  type GmailStatusResponse,
   type TieChange,
 } from "@/lib/api/contracts";
 import { ApiRequestError, USE_FIXTURE, isApiError, plainError, requestJson } from "./api";
@@ -158,4 +161,106 @@ export async function getActiveCheck(): Promise<string | null> {
   if (USE_FIXTURE) return fixture.connectActive();
   const r = await requestJson<ConnectActiveResponse>(API_PATHS.connectActive);
   return r.checkId;
+}
+
+// ---------------------------------------------------------------- Gmail (F13)
+
+/** Where "Connect Gmail" goes: a full-page navigation to Google, not a fetch. */
+export const GMAIL_START_HREF = API_PATHS.connectGmailStart;
+
+/**
+ * Is Gmail set up here, and the last import. Presenter session required; throws ApiRequestError
+ * (401 before /admin is unlocked). Fixture mode: not set up, so the button stays hidden.
+ */
+export async function getGmailStatus(): Promise<GmailStatusResponse> {
+  if (USE_FIXTURE) return fixture.gmailStatus();
+  return requestJson<GmailStatusResponse>(API_PATHS.connectGmail);
+}
+
+/** "From your Gmail: you've emailed with 2 brands in the network." (or the empty case). */
+export function gmailHeadline(r: Pick<GmailImport, "brands">): string {
+  const n = r.brands.length;
+  if (!n) return "From your Gmail: no brands in the network yet.";
+  return `From your Gmail: you've emailed with ${count(n, "brand")} in the network.`;
+}
+
+/** "Read 500 emails · 212 email domains seen", counts only. */
+export function gmailSummaryLine(r: Pick<GmailImport, "scanned" | "distinctDomains" | "timedOut">): string {
+  const parts = [`Read ${count(r.scanned, "email")}`, `${count(r.distinctDomains, "email domain")} seen`];
+  if (r.timedOut) parts.push("stopped early to save time");
+  return parts.join(" · ");
+}
+
+export interface GmailBrandLine {
+  key: string;
+  /** "Lumen Skincare" */
+  name: string;
+  /** "3 emails · last Dec 6, 2026" */
+  detail: string;
+}
+
+/** One row per matched network brand. Names, counts and a date only. */
+export function gmailBrandLine(b: GmailImport["brands"][number]): GmailBrandLine {
+  return { key: b.brandId, name: b.name, detail: `${count(b.messages, "email")} · last ${shortDate(b.lastDate)}` };
+}
+
+/** "2026-12-06" -> "Dec 6, 2026" (UTC, so the day never shifts). */
+function shortDate(ymd: string, withYear = true): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return ymd;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+}
+
+/**
+ * Calendar headline. One brand: "From your Calendar: 2 meetings with Lumen Skincare, last on
+ * Nov 28." Several: "From your Calendar: meetings with 3 brands in the network."
+ */
+export function calendarHeadline(r: Pick<CalendarImport, "brands">): string {
+  const n = r.brands.length;
+  if (!n) return "From your Calendar: no meetings with brands in the network yet.";
+  if (n === 1) {
+    const b = r.brands[0];
+    return `From your Calendar: ${count(b.meetings, "meeting")} with ${b.name}, last on ${shortDate(b.lastDate, false)}.`;
+  }
+  return `From your Calendar: meetings with ${count(n, "brand")} in the network.`;
+}
+
+/** "Read 340 events · 85 email domains seen", counts only. */
+export function calendarSummaryLine(r: Pick<CalendarImport, "scanned" | "distinctDomains" | "timedOut" | "capped">): string {
+  const parts = [`Read ${count(r.scanned, "event")} from the last 12 months`, `${count(r.distinctDomains, "email domain")} seen`];
+  if (r.timedOut) parts.push("stopped early to save time");
+  // The scan reads oldest first, so a capped scan misses the newest events.
+  else if (r.capped) parts.push("the newest weren't read");
+  return parts.join(" · ");
+}
+
+/** One row per brand with meetings: name, count and a date only. */
+export function calendarBrandLine(b: CalendarImport["brands"][number]): GmailBrandLine {
+  return { key: b.brandId, name: b.name, detail: `${count(b.meetings, "meeting")} · last ${shortDate(b.lastDate)}` };
+}
+
+export type GmailOutcome = "done" | "error";
+
+/**
+ * The ?gmail= outcome, read once per component instance. `memo` (a useRef) keeps it across
+ * StrictMode's dev-only effect re-run, which would otherwise find the query already removed by
+ * the first run's `replace` and lose the error. `replace` (history.replaceState) runs only on
+ * the first read, and only when there was an outcome.
+ */
+export function takeGmailOutcome(
+  memo: { current: GmailOutcome | null | undefined },
+  loc: { search: string; pathname: string },
+  replace: (path: string) => void,
+): GmailOutcome | null {
+  if (memo.current === undefined) {
+    memo.current = gmailOutcome(loc.search);
+    if (memo.current) replace(loc.pathname);
+  }
+  return memo.current;
+}
+
+/** ?gmail=done|error after Google sends the presenter back; null otherwise. */
+export function gmailOutcome(search: string): GmailOutcome | null {
+  const v = new URLSearchParams(search).get("gmail");
+  return v === "done" || v === "error" ? v : null;
 }

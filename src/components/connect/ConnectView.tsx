@@ -21,6 +21,7 @@ import {
   type MatchTone,
 } from "@/lib/client/connect";
 import { isApiError } from "@/lib/client/api";
+import { GoogleConnect } from "./GoogleConnect";
 import { LinkedInConnect } from "./LinkedInConnect";
 import { InstagramDemo } from "./InstagramDemo";
 
@@ -198,6 +199,8 @@ export function ConnectView() {
           ) : null}
         </Card>
       ) : null}
+
+      <GoogleConnect />
 
       <StripeConnect />
 

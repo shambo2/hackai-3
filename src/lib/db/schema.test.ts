@@ -26,7 +26,7 @@ describe("schema", () => {
     );
     expect(columns(db, "creators")).toEqual(["id", "name", "handle", "niche", "followers", "city", "is_judge", "token", "network"]);
     expect(columns(db, "brands")).toEqual(["id", "name", "domain", "kind", "parent_brand_id"]);
-    expect(columns(db, "evidence")).toEqual(["id", "creator_id", "brand_id", "type", "detail", "first_at", "last_at", "amount_usd", "days_to_pay", "weight"]);
+    expect(columns(db, "evidence")).toEqual(["id", "creator_id", "brand_id", "type", "detail", "first_at", "last_at", "amount_usd", "days_to_pay", "weight", "source"]);
     expect(columns(db, "ties")).toEqual(["id", "a_id", "b_id", "type", "weight", "detail"]);
     expect(columns(db, "checks")).toEqual(["id", "requester_id", "brand_id", "goal", "offer_text", "status", "created_at"]);
     expect(columns(db, "routes")).toEqual(["id", "check_id", "insider_id", "path_json", "score", "status", "token_mutual", "token_insider", "deadline_at"]);
@@ -64,6 +64,8 @@ describe("schema", () => {
     expect(() => db.prepare("INSERT INTO ties (id,a_id,b_id,type,weight,detail) VALUES ('t','cr_01','cr_02','met',1.5,'')").run()).toThrow(/CHECK/);
     expect(() => db.prepare("INSERT INTO ties (id,a_id,b_id,type,weight,detail) VALUES ('t','cr_01','cr_02','dm',0.5,'')").run()).toThrow(/CHECK/);
     expect(() => db.prepare("INSERT INTO evidence (id,creator_id,brand_id,type,detail,first_at,last_at,weight) VALUES ('e','nobody','br_lumen','post','', '', '', 1)").run()).toThrow(/FOREIGN KEY/);
+    expect(() => db.prepare("UPDATE evidence SET source='inbox' WHERE id='ev_03'").run()).toThrow(/CHECK/);
+    expect(db.prepare("SELECT DISTINCT source FROM evidence").pluck().all()).toEqual(["seed"]);
     const check = insertCheck(db, { requesterId: "cr_you", brandId: "br_lumen", goal: "paid reel deal" });
     expect(() => db.prepare("UPDATE checks SET status='weird' WHERE id=?").run(check.id)).toThrow(/CHECK/);
     const route = insertRoute(db, { checkId: check.id, insiderId: "cr_judge_b", path: ["cr_you", "cr_judge_a", "cr_judge_b"], score: 0.8 });
