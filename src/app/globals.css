@@ -327,7 +327,9 @@
   --route-pending: var(--cat-neutral);
   /* Ember family: the forwarded route is the one focal state (pill, line, ring). */
   --route-forwarded: var(--accent-text);
-  --route-answered: var(--cat-jade);
+  /* Answered shares the ember family with the map's lit route (the bridge); the pill tells it
+     from Forwarded by its check icon and word. */
+  --route-answered: var(--accent-text);
   --route-stalled: var(--cat-stalled);
   --route-rerouted: var(--cat-cyan);
   /* Claim status: one alarm colour. Only Contradicted is red; the others are neutral grey and

@@ -1,7 +1,7 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { routeStatusColor } from "@/components/ui";
+import { mapStatusColor } from "@/components/ui";
 import { MapLegend, legendKeys } from "./MapLegend";
 import { strokeFor } from "./graph-style";
 
@@ -17,9 +17,9 @@ describe("MapLegend", () => {
     expect(out).toContain("No answer");
     expect(out).toContain("Answered");
     const idle = strokeFor("pending", "hop", true);
-    expect(idle).toMatchObject({ color: routeStatusColor.pending, dash: "2 7" });
+    expect(idle).toMatchObject({ color: mapStatusColor.idle, dash: "2 7" });
     expect(out).toContain(`stroke-dasharray="${idle.dash}"`);
-    expect(out).toContain(`stroke="${routeStatusColor.answered}"`);
+    expect(out).toContain(`stroke="${mapStatusColor.answered}"`);
   });
 
   it("renders nothing with no routes", () => {
