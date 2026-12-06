@@ -147,6 +147,31 @@ export const materials = {
   },
 } as const;
 
+/**
+ * The Bridge mark's ember (the logo's lit half of the arc): light at you, deep at the brand.
+ * The route map draws answered paths and the brand disc with it, so a lit route reads as the logo.
+ */
+export const ember = {
+  light: "#ffc08f",
+  mid: "#ff8f45",
+  deep: "#d8561c",
+  /** The brand's soft halo: mid ember at this alpha in the centre, fading to 0. */
+  haloAlpha: 0.55,
+} as const;
+
+/** Map only: a path that is asked but not passed on yet. A faint warm neutral, not ember. */
+export const mapWarmNeutral = "#c9b8a3";
+
+/** Route status colours on the map (SVG). The status pills keep routeStatusColor (icon + word). */
+export const mapStatusColor: Record<RouteStatus | "idle", string> = {
+  pending: mapWarmNeutral,
+  forwarded: ember.mid,
+  answered: ember.mid,
+  stalled: board.cat.stalled,
+  rerouted: board.cat.cyan,
+  idle: board.cat.neutral,
+};
+
 export const routeStatusColor: Record<RouteStatus, string> = {
   pending: board.cat.neutral,
   forwarded: board.accent,
@@ -316,17 +341,19 @@ export const graph = {
   },
   edge: {
     context: { color: "#2a303b", width: 1 },
-    /** Pending: solid ember, 4 px, no glow. Reads as "a warm path" from the back row; not yet live. */
-    pending: { color: board.accent, width: 4, alpha: 0.9 },
-    /** Forwarded (in flight): the thickest line on screen and the only one that glows. */
-    path: { color: board.accent, width: 7, glow: 14 },
-    answered: { color: board.cat.jade, width: 6 },
+    /** Pending (asked, not passed on yet): a faint warm neutral, 4 px, no glow. Ember is kept for paths that move. */
+    pending: { color: mapWarmNeutral, width: 4, alpha: 0.6 },
+    /** Forwarded (in flight): ember, the only line that glows, with moving dots. */
+    path: { color: ember.mid, width: 6, glow: 14 },
+    /** Answered: the lit half of the bridge. Solid ember (light to deep, left to right), the thickest line, no dots. */
+    answered: { color: ember.mid, width: 8, gradient: [ember.light, ember.mid, ember.deep] as const },
     /** Stalled: full-strength grey, 4 px, long dashes, so it reads at 5 m. */
     stalled: { color: board.cat.stalled, width: 4, dash: [10, 8] as number[] },
     rerouted: { color: board.cat.cyan, width: 2, dash: [2, 8] as number[], alpha: 0.6 },
     /** A path still open when the brief is ready: no longer needed, so it goes quiet (thin, grey, dotted). */
     idle: { color: board.cat.neutral, width: 2, dash: [2, 6] as number[], alpha: 0.6 },
-    particle: { color: board.accent, width: 4, speed: 0.012, count: 2 },
+    /** Light ember dots on the ember line, so they read as moving, not as part of the stroke. */
+    particle: { color: ember.light, width: 4, speed: 0.012, count: 2 },
     /** Dark casing drawn under every lit path so it separates from crossing context edges. */
     casing: { color: board.bg, extra: 4 },
   },

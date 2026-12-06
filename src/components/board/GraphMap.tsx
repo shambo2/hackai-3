@@ -11,27 +11,29 @@
  *   network stays off the map.
  * - Positions are computed, never simulated: nothing drifts. When a reroute adds a lane, people
  *   glide to their new rows (motion.duration.path) and the new path draws in after the glide.
- * - One colour per route status, the same as the status pills (routeStatusColor): pending grey,
- *   forwarded ember (the only glowing line, with moving dots), answered jade, stalled grey
- *   dashed, rerouted cyan dotted (muted name, dotted ring, no fading). Once the brief is ready an open path goes quiet.
+ * - Drawn like the logo (the Bridge mark): you a white disc, the brand an ember disc in a soft
+ *   halo. Route status (mapStatusColor): pending a faint warm neutral, forwarded ember (the only
+ *   glowing line, with moving dots), answered solid ember light to deep and its people filled
+ *   ember, stalled grey dashed, rerouted cyan dotted (muted name, dotted ring, no fading). Once
+ *   the brief is ready an open path goes quiet.
  * - Reduced motion: no glide, no draw-in, no moving dots.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { board, graph, motion, routeStatusColor, useMediaQuery } from "@/components/ui";
+import { board, ember, graph, mapStatusColor, motion, useMediaQuery } from "@/components/ui";
 import type { BoardSnapshot } from "@/lib/api/contracts";
 import { edgePath, mapLabel, placeNodes, routeLayout, strokeFor, type MapNode, type Stroke } from "./graph-style";
 
 /** Size scale from the panel width: 1 at a big projector map, smaller in a narrow side view. */
 function scaleFor(w: number) {
-  return w >= 1000 ? 1.15 : w >= 680 ? 1.05 : w >= 500 ? 0.92 : 0.82;
+  return w >= 1000 ? 1.2 : w >= 680 ? 1.08 : w >= 500 ? 0.92 : 0.82;
 }
 
-const RADIUS = { you: 18, insider: 15, mutual: 12, brand: 17 } as const;
+const RADIUS = { you: 19, insider: 16, mutual: 13, brand: 21 } as const;
 
 function nodeColor(n: MapNode, closed: boolean): string {
   if (!n.status) return board.lineStrong;
-  if (closed && (n.status === "pending" || n.status === "forwarded")) return routeStatusColor.pending;
-  return routeStatusColor[n.status];
+  if (closed && (n.status === "pending" || n.status === "forwarded")) return mapStatusColor.idle;
+  return mapStatusColor[n.status];
 }
 
 /** Rough text width for the frame padding (the labels themselves are real SVG text). */
@@ -81,10 +83,11 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
     top: r("insider") + gap + fs + 12,
     bottom: r("insider") + gap + fs + 48,
     // The calm side view (brief ready) keeps the lanes closer, with more air around the map.
-    maxLaneGap: (closed ? 150 : 190) * k,
+    maxLaneGap: (closed ? 190 : 270) * k,
   });
 
   const youId = layout.nodes[0]?.id;
+  const brandX = (brandNode && pos.get(brandNode.id)?.x) ?? size.w;
   // The brand's name sits clear of the insider beside it: above when a person shares the middle lane
   // (odd lane count), below when the middle is empty (even), where the nearest names are further off.
   const brandAbove = layout.lanes % 2 === 1;
@@ -102,6 +105,22 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          {/* The logo's lit arc: light ember at you, deep ember at the brand (user space, so straight lines paint too). */}
+          <linearGradient id="map-ember" gradientUnits="userSpaceOnUse" x1={pos.get(youId ?? "")?.x ?? 0} y1={0} x2={brandX} y2={0}>
+            <stop offset={0} stopColor={ember.light} />
+            <stop offset={0.45} stopColor={ember.mid} />
+            <stop offset={1} stopColor={ember.deep} />
+          </linearGradient>
+          {/* Discs (reached people, the brand): the logo's diagonal ember fill. */}
+          <linearGradient id="map-ember-fill" x1={0} y1={0} x2={1} y2={1}>
+            <stop offset={0} stopColor={ember.light} />
+            <stop offset={0.45} stopColor={ember.mid} />
+            <stop offset={1} stopColor={ember.deep} />
+          </linearGradient>
+          <radialGradient id="map-halo">
+            <stop offset={0} stopColor={ember.mid} stopOpacity={ember.haloAlpha} />
+            <stop offset={1} stopColor={ember.mid} stopOpacity={0} />
+          </radialGradient>
         </defs>
         <g>
           {layout.edges.map((e) => {
@@ -140,15 +159,21 @@ export default function GraphMap({ snapshot }: GraphMapProps) {
                 style={{ transform: `translate(${p.x}px, ${p.y}px)`, transition: glide }}
               >
                 {n.role === "brand" ? (
-                  <rect x={-rad} y={-rad} width={rad * 2} height={rad * 2} rx={rad * 0.35} fill={board.raised} stroke={board.inkMuted} strokeWidth={2} />
+                  // The logo's right end: an ember disc in a soft ember halo.
+                  <>
+                    <circle r={rad * 2} fill="url(#map-halo)" data-halo />
+                    <circle r={rad} fill="url(#map-ember-fill)" />
+                  </>
                 ) : n.role === "you" ? (
-                  <circle r={rad} fill={board.ink} stroke={board.ink} strokeWidth={2} />
+                  // The logo's left end: a plain white disc.
+                  <circle r={rad} fill={board.ink} />
                 ) : (
+                  // People: dark discs with a ring in their route's colour; once their route is answered they fill ember.
                   <circle
                     r={rad}
-                    fill={board.raised}
-                    stroke={color}
-                    strokeWidth={n.role === "insider" ? 3.5 : 2.5}
+                    fill={n.status === "answered" ? "url(#map-ember-fill)" : board.raised}
+                    stroke={n.status === "answered" ? ember.light : color}
+                    strokeWidth={n.status === "answered" ? 2.5 : n.role === "insider" ? 3.5 : 2.5}
                     strokeDasharray={n.status === "stalled" ? "5 4" : quiet ? "2 4" : undefined}
                     style={reduced ? undefined : { transition: `stroke ${motion.duration.stall}ms ${motion.easing.standard}` }}
                   />
@@ -212,7 +237,8 @@ function Edge({ id, d, stroke, particles, hop, born, reduced }: EdgeProps) {
         id={pathId}
         d={d}
         fill="none"
-        stroke={stroke.color}
+        stroke={stroke.gradient ? "url(#map-ember)" : stroke.color}
+        data-status-stroke={stroke.gradient ? "ember" : undefined}
         strokeOpacity={stroke.alpha}
         strokeWidth={stroke.width}
         strokeDasharray={stroke.dash}
