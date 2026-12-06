@@ -11,9 +11,13 @@
  *      count are excluded. Order: |ln(ratio)| asc (closest size first), id asc.
  *
  * 2. rankManagers(similar, managerships, clientAnswers)
- *      Clients of manager M = similar creators with a managership row to M
- *      (or with an answer about M). Only answers by those clients about M count.
- *      With n = number of such answers:
+ *      One vote per client: answers are first reduced to each client's LATEST answer
+ *      about M (latestAnswerPerClient: max answeredAt, then the larger id). Older answers
+ *      by the same client never count, for the score or for any shown number.
+ *
+ *      Ranking (score) uses creators like you: clients of M = similar creators with a
+ *      managership row to M (or with an answer about M). Only their latest answers count.
+ *      With n = number of such answers (= answering similar clients):
  *
  *        commissionMid(a) = midpoint of a.commissionRange in percent
  *                           ("15-20%" → 17.5, "15 to 20 percent" → 17.5, "20%" → 20;
@@ -32,6 +36,15 @@
  *      A manager with clients but no answers gets score 0 (nothing to cite).
  *      Order: score desc, managerId asc. Every component carries the answer ids
  *      it was computed from, for citations (F9).
+ *
+ *      Shown numbers (RankedManager.allClients) use EVERY client of M with an answer,
+ *      similar or not (the same set the manager brief counts), one latest answer each.
+ *      All stats share one denominator N = number of those clients:
+ *        again.total = deals.total = N; positive = clients whose latest answer says
+ *        yes / true (a skipped or "unsure" field counts as not yes); answerIds = the N
+ *        latest answers (one citation set). commission averages the latest answers that
+ *        parse. Red-flag count = clients whose latest answer reports the kind, share = count / N.
+ *      Similarity ranks managers; it never shrinks the shown counts.
  *
  *      Readiness range = min..max follower count at which the manager's similar
  *      clients signed. Per client: answer.followersAtSigning (first non-null, by
@@ -133,6 +146,11 @@ export interface ManagerClientAnswerInput {
   redFlags?: readonly string[] | string | null;
   /** Followers when this client signed, if the answer says. */
   followersAtSigning?: number | null;
+  /**
+   * When the answer was given: ISO string or epoch ms. Picks each client's latest answer.
+   * Missing or unparseable sorts oldest; equal times fall back to the larger id.
+   */
+  answeredAt?: string | number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -225,10 +243,31 @@ export interface RankedManager {
   /** Sorted by penalty desc, then kind in RED_FLAG_KINDS order. */
   redFlags: RedFlagSummary[];
   readiness: ReadinessRange | null;
-  /** Clients with at least one again = "yes" answer, sorted. Referral candidates. */
+  /** Similar clients whose latest answer says again = "yes", sorted. Referral candidates. */
   happyClientIds: string[];
   /** clientId → that client's again = "yes" answer ids (sorted). Keys = happyClientIds. */
   happyAnswerIds: Record<string, string[]>;
+  /**
+   * The numbers to SHOW: every client of this manager with an answer (similar or not), one
+   * latest answer each, one shared denominator. The score above ranks on similar clients only.
+   */
+  allClients: ManagerClientStats;
+}
+
+/** Shown stats over one client set (see the rankManagers doc above). */
+export interface ManagerClientStats {
+  /** Clients with at least one answer about this manager, sorted. N = length. */
+  clientIds: string[];
+  /** Each client's latest answer, sorted by id (length N). The shared citation set. */
+  answerIds: string[];
+  /** Mean over the latest answers whose commission parses; answerIds = those answers. */
+  commission: CommissionScore;
+  /** total = N, answerIds = all N latest answers. */
+  again: ShareScore;
+  /** total = N, answerIds = all N latest answers. */
+  deals: ShareScore;
+  /** count = clients reporting the kind, share = count / N; penalty uses the same weights. */
+  redFlags: RedFlagSummary[];
 }
 
 export interface RankManagersOptions {
@@ -423,15 +462,51 @@ export function similarCreators(
 // 2. Rank managers
 // ---------------------------------------------------------------------------
 
+function answerTime(t: ManagerClientAnswerInput["answeredAt"]): number {
+  if (typeof t === "number") return Number.isFinite(t) ? t : -Infinity;
+  if (typeof t === "string") {
+    const ms = Date.parse(t);
+    return Number.isFinite(ms) ? ms : -Infinity;
+  }
+  return -Infinity;
+}
+
+/**
+ * One vote per client: each (managerId, creatorId) pair's latest answer.
+ * Latest = max answeredAt (missing or unparseable = oldest), then the larger id.
+ * Returns the kept answers sorted by id. Input order does not matter.
+ */
+export function latestAnswerPerClient(answers: readonly ManagerClientAnswerInput[]): ManagerClientAnswerInput[] {
+  const best = new Map<string, ManagerClientAnswerInput>();
+  for (const a of answers) {
+    const key = `${a.managerId}\u0001${a.creatorId}`;
+    const cur = best.get(key);
+    if (!cur) {
+      best.set(key, a);
+      continue;
+    }
+    const ta = answerTime(a.answeredAt);
+    const tc = answerTime(cur.answeredAt);
+    if (ta > tc || (ta === tc && cmpStr(a.id, cur.id) > 0)) best.set(key, a);
+  }
+  return [...best.values()].sort((x, y) => cmpStr(x.id, y.id));
+}
+
+/**
+ * denominator "known": answers with the field unset are left out (ranking; none → NEUTRAL).
+ * denominator "all":   every answer is in the denominator and unset counts as not positive
+ *                      (shown stats, so every stat shares one denominator).
+ */
 function shareScore(
   answers: readonly ManagerClientAnswerInput[],
   pick: (a: ManagerClientAnswerInput) => boolean | null,
+  denominator: "known" | "all" = "known",
 ): ShareScore {
   const answerIds: string[] = [];
   const positiveAnswerIds: string[] = [];
   for (const a of answers) {
     const v = pick(a);
-    if (v === null) continue;
+    if (v === null && denominator === "known") continue;
     answerIds.push(a.id);
     if (v) positiveAnswerIds.push(a.id);
   }
@@ -480,8 +555,9 @@ export function rankManagers(
     if (!ship.has(pairKey(m.creatorId, m.managerId))) ship.set(pairKey(m.creatorId, m.managerId), m);
   }
   const answersByManager = new Map<string, ManagerClientAnswerInput[]>();
-  const sortedAnswers = [...clientAnswers].sort((a, b) => cmpStr(a.id, b.id));
-  for (const a of sortedAnswers) {
+  // One vote per client: each client's latest answer about each manager, sorted by id.
+  const latestAll = latestAnswerPerClient(clientAnswers);
+  for (const a of latestAll) {
     if (!byId.has(a.creatorId)) continue;
     join(a.managerId, a.creatorId);
     const list = answersByManager.get(a.managerId);
@@ -489,13 +565,9 @@ export function rankManagers(
     else answersByManager.set(a.managerId, [a]);
   }
 
-  const scored: Omit<RankedManager, "rank">[] = [];
-  for (const [managerId, set] of clients) {
-    const clientIds = [...set].sort(cmpStr);
-    const answers = answersByManager.get(managerId) ?? [];
+  /** commission / again / deals / red flags over one list of answers (one per client). */
+  const summarize = (answers: readonly ManagerClientAnswerInput[], denominator: "known" | "all") => {
     const n = answers.length;
-
-    // Commission
     const mids: { id: string; mid: number }[] = [];
     for (const a of answers) {
       const mid = parseCommissionMidpoint(a.commissionRange);
@@ -508,11 +580,9 @@ export function rankManagers(
       answerIds: mids.map((x) => x.id),
       avgMidpointPct: avgMid,
     };
+    const again = shareScore(answers, (a) => (a.again == null ? null : a.again === "yes"), denominator);
+    const deals = shareScore(answers, (a) => (typeof a.dealsCameIn === "boolean" ? a.dealsCameIn : null), denominator);
 
-    const again = shareScore(answers, (a) => (a.again == null ? null : a.again === "yes"));
-    const deals = shareScore(answers, (a) => (typeof a.dealsCameIn === "boolean" ? a.dealsCameIn : null));
-
-    // Red flags
     const flagIds = new Map<RedFlagKind, string[]>();
     const flagTexts = new Map<RedFlagKind, Set<string>>();
     for (const a of answers) {
@@ -541,11 +611,30 @@ export function rankManagers(
       .sort((a, b) =>
         b.penalty !== a.penalty ? b.penalty - a.penalty : RED_FLAG_KINDS.indexOf(a.kind) - RED_FLAG_KINDS.indexOf(b.kind),
       );
+    return { commission, again, deals, redFlags };
+  };
+
+  const scored: Omit<RankedManager, "rank">[] = [];
+  for (const [managerId, set] of clients) {
+    const clientIds = [...set].sort(cmpStr);
+    const answers = answersByManager.get(managerId) ?? [];
+    const n = answers.length; // = answering similar clients (one latest answer each)
+
+    // Score: similar clients only, unset fields left out of each share (none → NEUTRAL).
+    const { commission, again, deals, redFlags } = summarize(answers, "known");
     const penalty = redFlags.reduce((s, f) => s + f.penalty, 0);
 
     const base = W.commission * commission.value + W.again * again.value + W.deals * deals.value;
     const confidence = n > 0 ? n / (n + K) : 0;
     const score = n > 0 ? Math.max(0, base - penalty) * confidence : 0;
+
+    // Shown stats: every client of this manager with an answer, one shared denominator.
+    const shownAnswers = latestAll.filter((a) => a.managerId === managerId);
+    const allClients: ManagerClientStats = {
+      clientIds: [...new Set(shownAnswers.map((a) => a.creatorId))].sort(cmpStr),
+      answerIds: shownAnswers.map((a) => a.id),
+      ...summarize(shownAnswers, "all"),
+    };
 
     // Readiness
     const sources: ReadinessSource[] = [];
@@ -597,6 +686,7 @@ export function rankManagers(
       readiness,
       happyClientIds: Object.keys(happyAnswerIds).sort(cmpStr),
       happyAnswerIds,
+      allClients,
     });
   }
 
