@@ -75,6 +75,7 @@ async function runCheck(brand: string, client: string, taps: Record<string, stri
 }
 
 function print(label: string, items: { kind: string; text: string; citations: { id: string }[] }[]) {
+  if (!process.env.QA_PRINT) return;
   console.log(`\n=== ${label} ===\n` + items.map((i) => `[${i.kind}] ${i.text}  <${i.citations.map((c) => c.id).join(", ")}>`).join("\n"));
 }
 
