@@ -61,11 +61,17 @@ const MAX_EVIDENCE = 60;
 
 /**
  * Answer id to use when an insider answers live. Judge B's first answer after a reset
- * gets the fixed DEMO_IDS.answers.judgeB id, so the rehearsed (warmed) LLM inputs match
+ * gets the fixed DEMO_IDS.answers.judgeB id (the Starpath client's first one gets
+ * DEMO_MANAGER_IDS.answers.starpathLive), so the rehearsed (warmed) LLM inputs match
  * the live ones exactly; every other answer gets a random id. The answer API must use this.
  */
 export function answerIdForInsider(db: Db, insiderId: string): string {
   if (insiderId === SEED_IDS.judgeB && !getAnswer(db, DEMO_IDS.answers.judgeB)) return DEMO_IDS.answers.judgeB;
+  // Managers: the Starpath client's first live answer after a reset gets a fixed id too, so the
+  // warmed manager brief and offer check (warm.ts) are hit on the rehearsed manager check.
+  if (insiderId === SEED_IDS.managerRiskyClient && !getAnswer(db, DEMO_MANAGER_IDS.answers.starpathLive)) {
+    return DEMO_MANAGER_IDS.answers.starpathLive;
+  }
   return newId("ans");
 }
 
@@ -227,12 +233,12 @@ export const DEMO_PUBLIC_FACTS: readonly PublicFact[] = [
 export const MANAGER_PUBLIC_FACTS: readonly PublicFact[] = [
   {
     id: DEMO_MANAGER_IDS.publicFacts.noFees,
-    fact: "Creator managers guide: good managers earn a commission on deals they bring in and never charge creators an upfront fee.",
+    fact: "Creator managers guide: most managers earn a commission on deals they bring in and don't charge creators an upfront fee.",
     source: "Creator managers guide (demo)",
   },
   {
     id: DEMO_MANAGER_IDS.publicFacts.terms,
-    fact: "Creator managers guide: common contracts run 6 to 12 months with 30 to 60 days notice to leave, and take no cut of deals the creator finds alone.",
+    fact: "Creator managers guide: common contracts run 6 to 12 months with 30 to 60 days notice to leave, and most take no cut of deals the creator finds alone.",
     source: "Creator managers guide (demo)",
   },
 ];

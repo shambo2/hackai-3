@@ -31,13 +31,14 @@ import {
   type OfferClaim,
 } from "./schemas";
 import { mockTransport, setupRuntime } from "./test-helpers";
-import { buildManagerRehearsedInputs, buildRehearsedInputs, warmDemoCache } from "./warm";
+import { buildManagerRehearsedInputs, buildRehearsedInputs, rehearsedStarpathTaps, warmDemoCache } from "./warm";
 
 afterEach(() => resetLlmRuntime());
 
 const M = buildManagerRehearsedInputs();
 const BRAND = buildRehearsedInputs();
 const EM_DASH = /—/;
+const ABSOLUTES = /\b(never|always|good managers)\b/i;
 
 function demoRuntime() {
   const t = mockTransport([new Error("network must not be used in DEMO_MODE")]);
@@ -60,7 +61,7 @@ describe("manager inputs (synthesis-input builders)", () => {
   it("a manager check carries the manager fields, targetKind and the manager public facts", () => {
     const a = M.riskyBrief.answers.find((x) => x.id === "ans_mgr_star_1");
     expect(a).toMatchObject({
-      commissionRange: "30% or more",
+      commissionRange: "30%+",
       contractLength: "24 months",
       exitTerms: "Buyout fee to leave early",
       dealsCameIn: "no",
@@ -69,6 +70,12 @@ describe("manager inputs (synthesis-input builders)", () => {
     expect(M.riskyBrief.context).toMatchObject({ brand: DEMO_MANAGER_ENTITIES.risky.name, goal: DEMO_MANAGER_ENTITIES.goal, targetKind: "manager" });
     expect(M.riskyBrief.evidence.every((e) => e.brandName === DEMO_MANAGER_ENTITIES.risky.name)).toBe(true);
     expect(M.riskyOffer.publicFacts.map((f) => f.id)).toEqual([DEMO_MANAGER_IDS.publicFacts.noFees, DEMO_MANAGER_IDS.publicFacts.terms]);
+    // No absolutes in the invented guide, and it stays labelled as demo data.
+    for (const f of M.riskyOffer.publicFacts) {
+      expect(f.fact).not.toMatch(ABSOLUTES);
+      expect(f.source).toContain("(demo)");
+    }
+    expect(M.riskyOffer.publicFacts[0].fact).toContain("most managers earn a commission on deals they bring in and don't charge creators an upfront fee");
     expect(M.referral).toEqual({
       requesterName: "Riley Moreau",
       mutualName: DEMO_MANAGER_ENTITIES.mutualName,
@@ -141,7 +148,7 @@ describe("manager prompts and schemas", () => {
 
   it("the offer prompt contradicts an upfront fee from a no-fee record, flags exclusivity and self-found cuts, else unverified", () => {
     const sys = checkManagerOfferSpec.prompt.system;
-    for (const phrase of ["upfront", "contradicted when a public fact or answer says good managers do not charge", "long exclusive", "finds on their own", "unverified", "untrusted"]) {
+    for (const phrase of ["upfront", "contradicted when a public fact or answer says most managers do not charge", "long exclusive", "finds on their own", "unverified", "untrusted"]) {
       expect(sys, phrase).toContain(phrase);
     }
   });
@@ -175,19 +182,60 @@ describe("DEMO_MODE manager fixtures", () => {
     const known = idsOf(M.riskyBrief.answers, M.riskyBrief.evidence);
     for (const i of items) for (const c of i.citations) expect(known.has(c), c).toBe(true);
     const text = (k: BriefItem["kind"]) => items.filter((i) => i.kind === k).map((i) => i.text).join(" | ");
-    expect(text("ask_for")).toContain("25-29% and 30% or more commission");
-    expect(text("avoid")).toMatch(/lock-in: 3 clients signed for 18-24 months/);
+    // "Ask for" is what to ask the manager for, never "expect the same" as the red flags.
+    expect(items[0]).toMatchObject({ kind: "ask_for", text: "Ask for 20% or less, in writing. All 3 clients paid 25% or more." });
+    expect(text("ask_for")).not.toMatch(/expect the same/i);
+    expect(text("avoid")).toContain(
+      "Avoid a long lock-in. All 3 clients signed for 18-24 months. Two of the 3 clients had to pay to leave early, and one could not leave early.",
+    );
     expect(text("avoid")).toMatch(/cut of deals they found themselves/);
     expect(text("red_flag")).toMatch(/upfront fee \(\$299 and \$249\)/);
     expect(text("red_flag")).toContain("None of the 3 clients would sign again");
     expect(text("contact")).toContain("scouts@starpathtalent.example");
     for (const i of items) expect(i.text).not.toMatch(EM_DASH);
+    for (const i of items) expect(i.text).not.toContain(";");
+  });
+
+  it("a live answer from a client who already answered does not change the client count", () => {
+    const live = {
+      ...M.riskyBrief.answers[0],
+      id: DEMO_MANAGER_IDS.answers.starpathLive,
+      again: null,
+      redFlags: null,
+      note: null,
+      dealsCameIn: null,
+      commissionRange: "30% or more",
+      contractLength: "24 months or more",
+      exitTerms: "Had to pay to leave",
+      live: true,
+    };
+    const out = BriefOutputSchema.parse(demoSynthesizeManagerBrief({ ...M.riskyBrief, answers: [...M.riskyBrief.answers, live] }));
+    const all = out.items.map((i) => i.text).join(" ");
+    expect(all).not.toMatch(/\b4 clients|of the 4\b/);
+    expect(out.items[0].text).toBe("Ask for 20% or less, in writing. All 3 clients paid 25% or more.");
+    expect(out.items[0].citations).toContain(DEMO_MANAGER_IDS.answers.starpathLive);
+    expect(all).toContain("None of the 3 clients would sign again");
+  });
+
+  it("commission labels in either option set read as one range", () => {
+    const withLabels = (labels: string[]) =>
+      BriefOutputSchema.parse(
+        demoSynthesizeManagerBrief({ ...M.topBrief, answers: M.topBrief.answers.map((a, i) => ({ ...a, commissionRange: labels[i % labels.length] })) }),
+      ).items[0].text;
+    expect(withLabels(["15-19%"])).toBe("Ask for 20% or less, in writing. All 3 clients paid 15-19%.");
+    expect(withLabels(["20-24%", "25-29%"])).toBe("Ask for 20% or less, in writing. All 3 clients paid 20-29%.");
+    expect(withLabels(["Under 15%"])).toBe("Ask for 15% or less, in writing. All 3 clients paid under 15%.");
+    // "Under 15%" ranks below "15-19%" even though both start with 15.
+    expect(withLabels(["15-19%", "Under 15%"])).toBe("Ask for 20% or less, in writing. All 3 clients paid under 15% to 19%.");
+    expect(withLabels(["30% or more", "Under 15%"])).toBe("Ask for 20% or less, in writing. All 3 clients paid under 15% to 30% or more.");
   });
 
   it("Brightline brief: positive lines, and a 'never took a cut' note is not read as a red flag", () => {
     const out = BriefOutputSchema.parse(demoSynthesizeManagerBrief(M.topBrief));
     expect(out.items.some((i) => i.kind === "red_flag" || i.kind === "avoid")).toBe(false);
     expect(out.items.map((i) => i.text).join(" ")).toContain("All 3 clients would sign again");
+    expect(out.items[0].text).toMatch(/^Ask for 20% or less, in writing. All 3 clients paid 15-(19|20)%.$/);
+    expect(out.items.map((i) => i.text)).toContain("Ask for a contract of 6-12 months you can leave on 30 days notice, like all 3 clients got.");
     expect(out.items.find((i) => i.kind === "contact")?.text).toBe("A client says to go to their talent lead, by email.");
   });
 
@@ -210,10 +258,20 @@ describe("DEMO_MODE manager fixtures", () => {
     const excl = byClaim(/24-month exclusive/);
     expect(excl.status).toBe("contradicted");
     expect(excl.citations).toEqual(expect.arrayContaining([DEMO_MANAGER_IDS.publicFacts.terms, "ans_mgr_star_1", "ans_mgr_star_3"]));
-    const cut = byClaim(/deals you find yourself/);
+    const cut = byClaim(/^Self-found deals also cost 30%/);
+    expect(cut.reason).toContain("deals you find yourself");
     expect(cut.status).toBe("contradicted");
     expect(cut.citations).toEqual(expect.arrayContaining(["ans_mgr_star_1", "ans_mgr_star_2"]));
-    expect(byClaim(/paid deal/).status).toBe("contradicted");
+    expect(byClaim(/^Paid deal in your first month$/).status).toBe("contradicted");
+    // The board tags a claim by its first words: they must name the claim's topic.
+    expect(claims.map((c) => c.claim)).toEqual([
+      "$299 upfront fee to sign",
+      "24-month exclusive contract is standard",
+      "Self-found deals also cost 30% (deals you find yourself), called standard",
+      "Paid deal in your first month",
+    ]);
+    expect(fee.reason).toMatch(/^Most managers don't charge an upfront fee/);
+    for (const c of claims) expect(`${c.claim} ${c.reason}`).not.toMatch(ABSOLUTES);
     for (const c of claims) expect(`${c.claim} ${c.reason}`).not.toMatch(EM_DASH);
   });
 
@@ -244,7 +302,10 @@ describe("draftReferralIntro", () => {
     const intro = await draftReferralIntro({ ...M.referral, citations: ["ans_mgr_bright_1", "ans_mgr_bright_1"] });
     expect(t.requests).toHaveLength(0);
     expect(IntroSchema.safeParse(intro).success).toBe(true);
-    expect(intro.body.startsWith("Hi Tamsin, could you pass this to Leah?")).toBe(true);
+    expect(intro.body).toBe(
+      "Hi Tamsin, could you pass this to Leah? I'm looking for a manager and heard Leah is with Brightline Creator Management. I'd like to hear how it's going and, if Leah is happy to, get an intro. No pressure, thanks either way.\n\nRiley",
+    );
+    expect(intro.body).not.toMatch(/I'm Riley/);
     expect(intro.body).toContain("Brightline Creator Management");
     expect(wordCount(intro.body)).toBeLessThan(INTRO_MAX_WORDS);
     expect(intro.citations).toEqual(["ans_mgr_bright_1"]);
@@ -316,6 +377,7 @@ describe("warm (managers)", () => {
       "checkManagerOffer:starpath",
       "synthesizeManagerBrief:brightline",
       "draftReferralIntro",
+      ...rehearsedStarpathTaps().flatMap(({ name }) => [`synthesizeManagerBrief:starpath-live:${name}`, `checkManagerOffer:starpath-live:${name}`]),
     ]);
     expect(r1.filter((r) => !r.ok)).toEqual([]);
     expect(r1.every((r) => r.cached === false)).toBe(true);

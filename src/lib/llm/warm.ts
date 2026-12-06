@@ -31,6 +31,7 @@ import {
   buildReferralIntroRequest,
   buildSynthesisInput,
 } from "@/lib/server/synthesis-input";
+import { defaultManagerQuestions } from "@/lib/server/phone";
 import { judgeAliases } from "./aliases";
 import {
   checkManagerOffer,
@@ -223,6 +224,72 @@ export function buildManagerRehearsedInputs(): ManagerRehearsedInputs {
   }
 }
 
+/** What the Starpath client may tap on /a (stored as submitAnswer stores it; untapped fields null). */
+export interface ManagerTap {
+  commissionRange: string;
+  contractLength?: string | null;
+  exitTerms?: string | null;
+}
+
+/**
+ * The Starpath client's rehearsed taps, read from the live /a question set (so a relabel of the
+ * options moves the warm with it): commission alone for every commission option (the one
+ * required tap), plus the e2e script (top commission, longest contract, the "pay to leave" exit).
+ */
+export function rehearsedStarpathTaps(): Array<{ name: string; tap: ManagerTap }> {
+  const qs = defaultManagerQuestions(DEMO_MANAGER_ENTITIES.risky.name);
+  const options = (field: Question["field"]) => qs.find((q) => q.field === field)?.options ?? [];
+  const commission = options("commission_range");
+  const top = commission[commission.length - 1];
+  const length = options("contract_length");
+  const longest = length[length.length - 1];
+  const payToLeave = options("exit_terms").find((o) => /pay/i.test(o));
+  const taps = commission.map((c) => ({ name: c, tap: { commissionRange: c } as ManagerTap }));
+  if (top && longest && payToLeave) taps.push({ name: `${top}+terms`, tap: { commissionRange: top, contractLength: longest, exitTerms: payToLeave } });
+  return taps;
+}
+
+/**
+ * Live Starpath path: a fresh check, the Starpath client (SEED_IDS.managerRiskyClient) answers
+ * with `tap` under the fixed live id (answerIdForInsider), then the brief and the rehearsed
+ * pitch are built exactly as the routes build them after the answer.
+ */
+export function buildStarpathLiveInputs(tap: ManagerTap): { brief: Required<SynthesizeBriefInput>; offer: CheckOfferInput } {
+  const db = openDb(":memory:");
+  try {
+    resetAndSeed(db);
+    const { check, routes } = createCheckWithRoutes(db, {
+      requesterId: SEED_IDS.requester,
+      brandId: SEED_IDS.managerRisky,
+      goal: DEMO_MANAGER_ENTITIES.goal,
+      now: new Date(DEMO_NOW),
+    });
+    const route = routes.find((r) => r.insider_id === SEED_IDS.managerRiskyClient);
+    if (!route) throw new Error("manager rehearsal: seed no longer routes the Starpath client");
+    insertAnswer(db, {
+      id: answerIdForInsider(db, SEED_IDS.managerRiskyClient),
+      routeId: route.id,
+      rateRange: null,
+      daysToPayLabel: null,
+      contact: null,
+      again: null,
+      redFlags: null,
+      note: null,
+      commissionRange: tap.commissionRange,
+      contractLength: tap.contractLength ?? null,
+      exitTerms: tap.exitTerms ?? null,
+      dealsCameIn: null,
+    });
+    updateRouteStatus(db, route.id, "answered", ["pending", "forwarded"]);
+    const brief = buildSynthesisInput(db, check.id);
+    const offer = buildCheckOfferInput(db, check.id, { offerText: DEMO_MANAGER_OFFER_TEXT });
+    if (!brief || !offer) throw new Error("manager rehearsal: an input builder returned null");
+    return { brief, offer };
+  } finally {
+    db.close();
+  }
+}
+
 export interface WarmResult {
   call: string;
   ok: boolean;
@@ -358,5 +425,12 @@ function managerJobs(): Array<[string, () => Promise<unknown>]> {
       () => synthesizeManagerBrief(m.topBrief.answers, m.topBrief.evidence, m.topBrief.context),
     ],
     ["draftReferralIntro", () => draftReferralIntro(m.referral)],
+    ...rehearsedStarpathTaps().flatMap(({ name, tap }): Array<[string, () => Promise<unknown>]> => {
+      const live = buildStarpathLiveInputs(tap);
+      return [
+        [`synthesizeManagerBrief:starpath-live:${name}`, () => synthesizeManagerBrief(live.brief.answers, live.brief.evidence, live.brief.context)],
+        [`checkManagerOffer:starpath-live:${name}`, () => checkManagerOffer(live.offer.offerText, live.offer.answers, live.offer.publicFacts)],
+      ];
+    }),
   ];
 }
