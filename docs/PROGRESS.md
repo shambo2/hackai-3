@@ -89,6 +89,7 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - Glass redesign in progress in a worktree (ui-designer), pending user approval of screenshots.
 
 ## Block 6 (branch block/6-final) gate results
+- **Merged to main: #6, b8122ec.**
 - Contents: judge-name-independent AI cache (aliases), synthesizeBrief@3 (no opener), checkOffer@3 (only fake reply domain + $149 fee contradicted), seed: ans_seed_ok → Amara Nwosu, join rejects others' names, restored names clipped to caps, first-name greeting, person.renamed live renames, README in suture format, docs on real output. Cache re-warmed 12/12.
 - qa PASS@f74fa98 (607 tests, e2e 4/4 ×3 incl. late-join names; test commit 4c97deb)
 - sec PASS@77d6947 (2 LOW fixed in 7b2dedd, 0647290); + delta PASS@68890c4 (no findings; rename limited to judge seats, plain-text names)
@@ -97,6 +98,7 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - merge-reviewer REQUEST_CHANGES@bca3fa0 (DECISIONS entries, fixed c851453; PR checks). Backlog: join.ts catch emit errors after commit; log fitToSchema fallback; /dev/ui still shows opener kind.
 
 ## Glass redesign (branch worktree-agent-a58c5bd681929cbeb) gate results
+- **Merged to main: #7, 1a7b16e** (Block 7: glass redesign, quieter primary button, neutral brief).
 - User approved landing glass 2026-12-05 evening ("Yes, land it"), incl. softened primary button and neutral brief (red only for Contradicted + removed).
 - main (Block 5+6) merged in: 459d3ad. Neutral brief d534ba6, review fixes d5ba563.
 - ui PASS@d534ba6 (fixes in d5ba563: red flag 3 lines compact, citation groups nowrap, grey /dev/ui counter)
@@ -111,3 +113,16 @@ _Note: Block 3 SHAs above are post-rebase (pre-rebase ab4059f→3318023, d936f18
 - qa PASS@fb28d39 (637 tests; e2e 9/9 ×3; join-form.spec.ts added 4265f64)
 - sec: not required (client-only + reducer; no API/data/env change)
 - Backlog (qa minors): joinNameError maps any 400 on name to "taken"; error under field persists while editing; spacing nit in JoinView noopSubscribe.
+- Merged to main: #8, 88fc4b7.
+
+## Post-glass demo check (branch fix/post-glass-demo, main @ 1a7b16e), demo-ops 2026-12-05 18:28-18:40
+- `start-demo.ps1 -DemoMode on`: fresh seed + production build of 1a7b16e, quick tunnel up, QR made. `health.ps1`: all required PASS, tunnel avg 147-196 ms; SSE via tunnel 0 events (expected), localhost PASS. Fixed: health.ps1 no longer FAILs on a fresh reset (no check yet: snapshot GET skipped with INFO).
+- Runbook flow at 1920x1080 (Chromium, presenter unlocked on localhost, Judge A/B as 375px phones on localhost, default taps: Forward; $1,500-$2,000 + Send). Board in 0.55 s; brief ready 115 s after check creation; offer flags 0.3 s.
+- AI strip: all 6 steps (Read the brand, Matched 6 records, Wrote 5 questions, Drafted 5 lines, Checked 7 claims = **Cached**; Every line cited = Checked by code). Glass changed no LLM input. Brief lines match DEMO_RUNBOOK "What the brief shows (warmed cache)" word for word.
+- Judge B's answer card is open on arrival (newest answer, not folded); it folds to "$1,500-$2,000 · Show answer" once the 97-days late answer lands.
+- Close at 1920: both Contradicted rows (reply domain, $149 fee) at y 709-840, page scrollHeight 1080, no inner clipping. All 5 Unverified rows also visible.
+- No "(demo)" anywhere on the board, before or after the offer. No console errors on any page.
+- Citation to a folded answer: on the default path no brief citation targets an on-board answer (citations are Amara's background answer + records; Judge B's and Tessa's answers are not cited), so the citation popovers carry no `#ans_` link. Mechanism checked directly: a `#ans_judgeB` fragment link opens the folded `<details>` in Chromium and scrolls it into view.
+- Golden: `golden.ps1 -Save` from chk_WIeT-C7LaapM (39 events, 124.9 s at speed 1, savedAt 2026-12-05T23:34:04Z, glass UI). `golden.ps1 -Restore -Speed 4` -> new check, reroute, 97-days answer, brief and both Contradicted flags rendered at 1920, no "(demo)".
+- Servers stopped afterwards (stop-demo.ps1); port 3000 free; DB reset (seats free).
+- Note: this check ran on 1a7b16e, before #8 (join-name fix) landed; re-check one join on the merged main at rehearsal.
