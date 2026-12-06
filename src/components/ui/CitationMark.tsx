@@ -144,7 +144,7 @@ export function CitationMark({ source, index, className }: CitationMarkProps) {
         className={cn(
           // A small, quiet number with a hairline ring, the same for every source kind (the source
           // card names the kind); brightens to full ink on hover, focus and while open.
-          "relative mx-[3px] inline-flex h-[1.4em] min-w-[1.4em] -translate-y-[0.25em] items-center justify-center rounded-full px-1 align-baseline",
+          "relative mx-[3px] first:ml-[7px] inline-flex h-[1.4em] min-w-[1.4em] -translate-y-[0.25em] items-center justify-center rounded-full px-1 align-baseline",
           "font-mono not-italic text-[length:calc(var(--fs-cite)*0.85)] font-semibold leading-none tabular",
           "text-ink-muted shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_22%,transparent)] transition-colors duration-[var(--dur-fast)] hover:text-ink focus-visible:text-ink data-[state=open]:text-ink",
           "data-[state=open]:shadow-[inset_0_0_0_1.5px_currentColor]",

@@ -83,7 +83,7 @@ export function BriefItem({ kind, children, citations, index = 0, animate = true
         <p className={cn("mt-1 text-ink text-pretty", kind === "opener" ? "font-serif text-lead leading-snug" : "text-body leading-relaxed")}>
           {children}
           {/* The citation group never splits across lines ("1" here, "5 6" on the next). */}
-          <span className="whitespace-nowrap pl-1">{marks}</span>
+          <span className="whitespace-nowrap">{marks}</span>
         </p>
       </div>
     </li>
