@@ -280,6 +280,12 @@ test("core demo: unlock, check, forward, answer, stall+reroute, late answer, bri
     throw new Error(`/brief/[id] never rendered the brief.\n/api traffic:\n${briefNet.join("\n")}\nerrors:\n${errors.join("\n")}\n\n${String(err)}`);
   }
   expect(await sharePoints.getByRole("button", { name: /^Source / }).count()).toBeGreaterThanOrEqual(2);
+  // Sources "1." is Judge B's live answer (the rate line cites her first; cite-support keeps live answers first).
+  const { name: judgeBName } = await judgeBInvoice(board, checkId);
+  const firstSource = share.getByRole("region", { name: "Sources" }).getByRole("listitem").first();
+  await expect(firstSource).toContainText(/^\s*1\./);
+  await expect(firstSource).toContainText("answer");
+  await expect(firstSource).toContainText(`${judgeBName} (insider)`);
 
   // ---------------------------------------------------------------- offer box: red flags
   await board.getByRole("button", { name: "Paste an offer" }).click();
