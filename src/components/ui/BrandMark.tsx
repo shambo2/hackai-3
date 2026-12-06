@@ -5,7 +5,7 @@ import { cn } from "./cn";
 /**
  * The Bridge mark: you (left) and the brand (right, glowing) joined by one arc; the warm
  * half is already walked. Track and "you" node use currentColor, so it follows the theme.
- * Same geometry as public/brand/parrha-mark-*.svg.
+ * Same geometry as public/brand/mark-*.svg.
  */
 export function BrandMark({ className }: { className?: string }) {
   const id = useId();

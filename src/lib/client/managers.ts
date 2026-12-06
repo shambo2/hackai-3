@@ -175,7 +175,7 @@ export function sendHint(hops: readonly ManagerPathHop[]): string | null {
     case "community":
       return `You and ${first} share a community. Send it as a DM there.`;
     case "contact":
-      return `${first} is in your phone contacts. Send it by text.`;
+      return `${first} is one of your contacts. Send it by text or DM.`;
     case "shared_buyers":
       return `You and ${first} share buyers. Send it by DM.`;
   }
