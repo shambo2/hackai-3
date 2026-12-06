@@ -120,6 +120,8 @@ Only after the 4 minutes, and only if a judge asks. All of them on the laptop at
 
 **"How does a creator add their own network?"** Buyer list, after the stall only. On `/connect`, **Use sample list** under **Your buyers** gives "You and Ravi Menon share 15 buyers" and a new tie on the board. Before the stall it changes the reroute from Owen to Ravi, so never during the 4 minutes.
 
+**"Does it work with the store I already use?"** Say: "Works with the stores creators already use. Stan is one, alongside Shopify, Gumroad or any CSV." On `/connect`, the **Customers from Stan** card, **Use sample file**: "You share 4 buyers with Lucia R." with the **sample file** chip. It writes no tie, so the board and the Lumen reroute never change; safe at any time. Never pitch it as a Stan feature (organizer rule).
+
 ## Pre-demo checklist
 
 ### T-60 min
