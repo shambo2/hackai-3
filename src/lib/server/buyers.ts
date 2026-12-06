@@ -54,7 +54,7 @@ export interface ParsedBuyers {
 }
 
 /** Split CSV text into records, lazily (RFC 4180-ish: quotes, "" escapes, CRLF, newlines in quotes). */
-function* csvRecords(text: string, delimiter: string): Generator<string[]> {
+export function* csvRecords(text: string, delimiter: string): Generator<string[]> {
   let field = "";
   let record: string[] = [];
   let inQuotes = false;
