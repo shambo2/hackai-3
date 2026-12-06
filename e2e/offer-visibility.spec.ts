@@ -3,12 +3,14 @@
  * looking. The form grows inside the brief card and pushes the Answers section down; that growth
  * is below the visible top, so the news column must not absorb it and glide back to the top
  * (which used to carry "Check this offer" off a 1080 screen, and the click with it).
- * Checked at 1920 x 1080 and 1280 x 720, at rest and with the offer check failing (503).
+ * Checked at 1920 x 1080 and 1280 x 720, at rest and with the offer check failing (503), on the
+ * manager board and on the brand board (Lumen Skincare), where the column is still scrolled while
+ * the check runs and the layout swap back after the failure used to glide the error off screen.
  */
 import path from "node:path";
 import Database from "better-sqlite3";
-import { expect, type Locator, type Page, test } from "@playwright/test";
-import { E2E_ADMIN_SECRET } from "./env";
+import { expect, request, type Locator, type Page, test } from "@playwright/test";
+import { E2E_ADMIN_SECRET, E2E_BASE_URL } from "./env";
 
 const DB_FILE = path.resolve(__dirname, ".data", "e2e.db");
 const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } as const;
@@ -98,5 +100,66 @@ for (const viewport of [
     await fullyInColumn(board, err, "the offer error");
     await fullyInColumn(board, board.getByRole("button", { name: "Check this offer" }), "Check this offer after the error");
     await presenter.close();
+  });
+}
+
+async function admin(pathname: string, data: Record<string, unknown>) {
+  const api = await request.newContext({ baseURL: E2E_BASE_URL });
+  const res = await api.post(pathname, { data, headers: { "x-admin-secret": E2E_ADMIN_SECRET } });
+  const status = res.status();
+  await api.dispose();
+  expect(status, `${pathname} ${JSON.stringify(data)}`).toBe(200);
+}
+
+/** Lumen Skincare brand check with both scripted answers and the brief built (admin fallbacks). */
+async function brandBoardWithBrief(browser: import("@playwright/test").Browser, viewport: { width: number; height: number }) {
+  await admin("/api/admin/reset", {});
+  const presenter = await browser.newContext({ viewport });
+  const unlock = await presenter.newPage();
+  await unlock.goto("/admin");
+  await unlock.getByLabel("Admin secret").fill(E2E_ADMIN_SECRET);
+  await unlock.getByRole("button", { name: "Unlock" }).click();
+  await expect(unlock.getByLabel("Admin secret")).toHaveCount(0);
+  const board = await presenter.newPage();
+  await board.goto("/");
+  await board.getByLabel("Which brand do you want to reach?").fill("Lumen Skincare");
+  await board.getByRole("button", { name: "Find insiders" }).click();
+  await board.waitForURL(/\/check\/[^/]+$/, { timeout: 30_000 });
+  const checkId = decodeURIComponent(new URL(board.url()).pathname.split("/").pop()!);
+  await expect(board.getByRole("list", { name: "Warm paths, best first" })).toBeVisible({ timeout: 30_000 });
+  await admin("/api/admin/trigger-answer", { checkId, who: "judge_b" });
+  await admin("/api/admin/trigger-answer", { checkId, who: "late" });
+  await admin("/api/admin/build-brief", { checkId });
+  await expect(board.getByRole("heading", { name: "Your brief", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(board.getByRole("button", { name: "Paste an offer" })).toBeVisible({ timeout: 15_000 });
+  return { presenter, board };
+}
+
+for (const viewport of [
+  { width: 1920, height: 1080 },
+  { width: 1280, height: 720 },
+]) {
+  test(`brand board: a failed offer check (503) keeps the error in view at ${viewport.width}x${viewport.height}`, async ({ browser }) => {
+    const { presenter, board } = await brandBoardWithBrief(browser, viewport);
+    await board.getByRole("button", { name: "Paste an offer" }).click();
+    const field = board.getByLabel("Paste the offer you got");
+    // Not a recorded demo offer: DEMO_MODE has no fixture for it, so the check answers 503.
+    await field.fill("Hi! We would love to work with you. We pay $150 per reel, net-90, and keep usage rights forever. Reply to join.");
+    const check = board.getByRole("button", { name: "Check this offer" });
+    // The column is scrolled when the presenter clicks (as on a real board).
+    const scrolled = await check.evaluate((node) => {
+      let col: HTMLElement | null = node.parentElement;
+      while (col && !/(auto|scroll)/.test(getComputedStyle(col).overflowY)) col = col.parentElement;
+      return col ? col.scrollTop : -1;
+    });
+    expect(scrolled, "news column should be scrolled down to show the form").toBeGreaterThan(0);
+    await check.click();
+    const err = board.getByText("Couldn't check the offer");
+    await expect(err).toBeVisible({ timeout: 15_000 });
+    await board.waitForTimeout(1_500);
+    await fullyInColumn(board, err, "the offer error");
+    await fullyInColumn(board, check, "Check this offer after the error");
+    await presenter.close();
+    await admin("/api/admin/reset", {});
   });
 }

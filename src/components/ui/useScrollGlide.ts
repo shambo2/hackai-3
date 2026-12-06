@@ -19,7 +19,9 @@ const MIN_MOVE = 2;
  * the user scrolls or taps in the column, a settle timeout passes, or the column unmounts.
  *
  * Only content at or above the visible top counts as a jump (see jumpDelta): growth further down
- * (the offer form opening) leaves the scroll alone.
+ * (the offer form opening) leaves the scroll alone. While an element marked data-glide-hold is in
+ * the column (briefly, while it scrolls itself into view), no jump is taken and any queued or running
+ * glide is cancelled.
  *
  * Applies only while the column is a scroller (overflow-y auto/scroll; the board at lg+). It always
  * ends at the top: the board's rule is that the newest news is in view. Anchors: the column's
@@ -43,14 +45,23 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
     for (const el of anchors) tops.set(el, el.getBoundingClientRect().top - boxTop + box.scrollTop);
     const prev = last.current;
     last.current = tops;
+    // A part of the column is bringing itself into view (the offer form after a failed check): no jump,
+    // and no glide already queued or running may pull the column back to the top under it.
+    if (box.querySelector("[data-glide-hold]")) {
+      cancelAnimationFrame(frame.current);
+      stopGlide.current?.();
+      stopGlide.current = null;
+      return;
+    }
     if (!prev) return;
-    const overflow = getComputedStyle(box).overflowY;
-    if (overflow !== "auto" && overflow !== "scroll") return;
+    const style = getComputedStyle(box);
+    if (style.overflowY !== "auto" && style.overflowY !== "scroll") return;
 
-    // How far the content jumped: the first anchor at or above the visible top that existed before and moved.
+    // How far the content jumped: the first anchor at or above the visible top that existed before and
+    // moved. The first child sits below the column's top padding, so the padding counts as the top.
     const delta = jumpDelta(
       anchors.map((el) => ({ before: prev.get(el), now: tops.get(el) })),
-      box.scrollTop,
+      box.scrollTop + (parseFloat(style.paddingTop) || 0),
     );
     if (delta < MIN_MOVE) return;
     // A glide still running must not drop the spacer this new jump is about to lean on.
@@ -101,16 +112,17 @@ export function useScrollGlide(ref: RefObject<HTMLElement | null>): void {
 
 /**
  * The jump to absorb, from anchors in document order (content coordinates, before and now). Only
- * anchors whose previous top was at or above the column's visible top (`scrollTop`) count: content
+ * anchors whose previous top was at or above the column's visible top (`visibleTop`: scrollTop plus
+ * the column's top padding) count: content
  * landing or growing there pushes what the viewer sees. Growth at or below the visible top (a form
  * opening inside the brief, which moves the Answers section under it) is never a jump: nothing is
  * absorbed and no glide runs, so the form stays where the viewer is looking. Returns 0 for no jump.
  * Exported for tests.
  */
-export function jumpDelta(anchors: ReadonlyArray<{ before: number | undefined; now: number | undefined }>, scrollTop: number): number {
+export function jumpDelta(anchors: ReadonlyArray<{ before: number | undefined; now: number | undefined }>, visibleTop: number): number {
   for (const { before, now } of anchors) {
     if (before === undefined || now === undefined) continue;
-    if (before > scrollTop + 1) continue;
+    if (before > visibleTop + 1) continue;
     if (Math.abs(now - before) >= MIN_MOVE) return now - before;
   }
   return 0;

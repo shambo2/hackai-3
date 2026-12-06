@@ -87,25 +87,32 @@ describe("startGlide (spacer cleanup)", () => {
 });
 
 describe("jumpDelta (which moves count as a jump)", () => {
+  // The board's column has 24px top padding: the first anchor sits at 24 and visibleTop = scrollTop + 24.
+  const PAD = 24;
+
   it("a new item at the top pushes the first anchor down: that is the jump", () => {
-    expect(jumpDelta([{ before: 0, now: 120 }, { before: 300, now: 420 }], 0)).toBe(120);
+    expect(jumpDelta([{ before: PAD, now: PAD + 120 }, { before: 300, now: 420 }], 0 + PAD)).toBe(120);
   });
 
   it("growth below the visible top is not a jump (the offer form opening moves only the section under it)", () => {
     // Brief card at the top stays; Answers below it moves down 230px.
-    expect(jumpDelta([{ before: 0, now: 0 }, { before: 900, now: 1130 }], 0)).toBe(0);
+    expect(jumpDelta([{ before: PAD, now: PAD }, { before: 900, now: 1130 }], 0 + PAD)).toBe(0);
     // Same while the viewer is scrolled down 192px: Answers starts below the visible top.
-    expect(jumpDelta([{ before: 0, now: 0 }, { before: 900, now: 1130 }], 192)).toBe(0);
+    expect(jumpDelta([{ before: PAD, now: PAD }, { before: 900, now: 1130 }], 192 + PAD)).toBe(0);
+  });
+
+  it("without the padding, the first anchor at 24 would not count at scrollTop 0", () => {
+    expect(jumpDelta([{ before: PAD, now: PAD + 120 }], 0)).toBe(0);
   });
 
   it("scrolled down: an anchor above the visible top that moved still counts", () => {
-    expect(jumpDelta([{ before: 0, now: 150 }, { before: 400, now: 550 }], 300)).toBe(150);
+    expect(jumpDelta([{ before: PAD, now: PAD + 150 }, { before: 400, now: 550 }], 300 + PAD)).toBe(150);
     // An anchor exactly at the visible top counts too.
-    expect(jumpDelta([{ before: 300, now: 360 }], 300)).toBe(60);
+    expect(jumpDelta([{ before: 324, now: 384 }], 300 + PAD)).toBe(60);
   });
 
   it("skips new anchors and moves under 2px", () => {
-    expect(jumpDelta([{ before: undefined, now: 0 }, { before: 0, now: 1 }], 0)).toBe(0);
+    expect(jumpDelta([{ before: undefined, now: PAD }, { before: PAD, now: PAD + 1 }], PAD)).toBe(0);
     expect(jumpDelta([], 0)).toBe(0);
   });
 });

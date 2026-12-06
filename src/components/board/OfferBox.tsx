@@ -8,6 +8,9 @@ import { UnlockHint } from "@/components/forms/UnlockHint";
 import { needsPresenterUnlock, plainError, submitOffer } from "@/lib/client/api";
 import { SAMPLE_OFFER_LABEL } from "@/lib/client/kind-copy";
 
+/** How long the form holds the news column's glide after a failed check (ms). */
+const GLIDE_HOLD_MS = 1000;
+
 export interface OfferBoxProps {
   checkId: string;
   /** Called when a paste starts (to show the checking state) and with the returned flags. */
@@ -39,10 +42,16 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
   }, [open]);
 
   // A failed check: the board briefly swapped to the "checking" layout and back, which can leave the
-  // column at the top. Bring the form and its error back into view in one step.
+  // column elsewhere. Bring the form and its error back into view in one step. While it does, the form
+  // carries data-glide-hold, so the news column takes no jump from the swap and cancels any glide to
+  // the top that would carry the error off screen. The hold lifts after GLIDE_HOLD_MS; news landing
+  // later glides in as usual.
+  const [hold, setHold] = useState(false);
   useEffect(() => {
     if (!open || (!error && !locked)) return;
     formRef.current?.scrollIntoView({ block: "nearest", behavior: "auto" });
+    const t = setTimeout(() => setHold(false), GLIDE_HOLD_MS);
+    return () => clearTimeout(t);
   }, [open, error, locked]);
 
   /** Ctrl+Enter (Cmd+Enter on a Mac) checks the offer: paste, then one key. */
@@ -69,6 +78,7 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
       setOpen(false);
       setText("");
     } catch (err) {
+      setHold(true);
       setLocked(needsPresenterUnlock(err));
       setError(plainError(err));
       onFailed();
@@ -86,7 +96,7 @@ export function OfferBox({ checkId, onChecking, onFlags, onFailed, sampleText }:
     );
   }
   return (
-    <form ref={formRef} onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate className="flex scroll-mb-4 flex-col gap-3">
+    <form ref={formRef} data-glide-hold={hold || undefined} onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate className="flex scroll-mb-4 flex-col gap-3">
       <TextArea
         id="offer-text"
         label="Paste the offer you got"
