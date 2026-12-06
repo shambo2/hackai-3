@@ -96,11 +96,13 @@ const SAMPLE_BRIEF: Brief = {
 };
 
 const src = {
-  a1: { id: "ans_7", kind: "answer", author: "Sam Okafor, insider", when: "2 min ago", excerpt: "Paid $1,800 for one reel, net-60. Ask for Dana, not the agency.", href: "#ans_7" },
-  a2: { id: "ans_3", kind: "answer", author: "Rin Takeda, insider", when: "3 wk ago", excerpt: "Agency paid 97 days late. Invoice the brand directly." },
-  ev4: { id: "ev_14", kind: "invoice", author: "Invoice to Lumen Skincare", when: "4 mo ago", excerpt: "$2,100 · 2 reels · paid in 58 days" },
-  ev9: { id: "ev_9", kind: "email", author: "Thread with lumenskin.co", when: "6 wk ago", excerpt: "12 messages with dana@ (brand partnerships)" },
-  ev2: { id: "ev_2", kind: "post", author: "Paid partnership post", when: "5 mo ago", excerpt: "#ad reel for Lumen Glow Serum" },
+  // Same shape as citationSource() in src/lib/server/views.ts: the label names the source, an answer's
+  // author is a role (never the name again), and evidence names the creator who holds the record.
+  a1: { id: "ans_7", kind: "answer", label: "Sam's answer", author: "Insider at Lumen Skincare", authorPhrase: "an insider at Lumen Skincare", when: "2 min ago", excerpt: "Paid $1,800 for one reel, net-60. Ask for Dana, not the agency.", href: "#ans_7" },
+  a2: { id: "ans_3", kind: "answer", label: "Rin's answer", author: "Insider at Lumen Skincare", authorPhrase: "an insider at Lumen Skincare", when: "3 wk ago", excerpt: "Agency paid 97 days late. Invoice the brand directly." },
+  ev4: { id: "ev_14", kind: "invoice", label: "Invoice to Lumen Skincare", author: "Sam Okafor", when: "4 mo ago", excerpt: "Invoice to Lumen Skincare · $2,100 · 2 reels, paid in 58 days" },
+  ev9: { id: "ev_9", kind: "email", label: "Email thread with Lumen Skincare", author: "Rin Takeda", when: "6 wk ago", excerpt: "12 messages with Dana (brand partnerships)" },
+  ev2: { id: "ev_2", kind: "post", label: "Post for Lumen Skincare", author: "Sam Okafor", when: "5 mo ago", excerpt: "#ad reel for Lumen Glow Serum" },
 } satisfies Record<string, CitationSource>;
 
 const hopsLive: PathHop[] = [

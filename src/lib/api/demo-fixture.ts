@@ -296,8 +296,8 @@ export const DEMO_FIXTURE_OFFER_TEXT =
   "Reply to kara@lumen-skincare-partners.example";
 
 const STATUS_WORD: Record<OfferFlag["status"], string> = { consistent: "Checks out", contradicted: "Contradicted", unverified: "Unverified" };
-const JUDGE_B_CITE = { id: "ans_judgeB", kind: "answer", label: "Judge B's answer", author: "Judge B (insider)", excerpt: "Paid $1,800, net-60. Ask for Dana, not the agency.", when: "just now" } as const;
-const LATE_CITE = { id: "ans_seed_late", kind: "answer", label: "Tessa's answer", author: "Tessa Okafor (insider)", excerpt: "Agency paid 97 days late after three reminders." } as const;
+const JUDGE_B_CITE = { id: "ans_judgeB", kind: "answer", label: "Judge B's answer", author: "Insider at Lumen Skincare", authorPhrase: "an insider at Lumen Skincare", excerpt: "Paid $1,800, net-60. Ask for Dana, not the agency.", when: "just now" } as const;
+const LATE_CITE = { id: "ans_seed_late", kind: "answer", label: "Tessa's answer", author: "Insider at Lumen Skincare", authorPhrase: "an insider at Lumen Skincare", excerpt: "Agency paid 97 days late after three reminders." } as const;
 const OFFER_FLAGS: OfferFlag[] = [
   {
     id: "of_demo_domain",
@@ -438,7 +438,7 @@ export const DEMO_EVENTS: BoardEvent[] = [
       kind: "ask_for",
       text: "Ask for $1,800; Lumen paid that on a recent invoice for 1 reel + 3 stories.",
       citations: [
-        { id: "ans_judgeB", kind: "answer", author: "Judge B (insider)", excerpt: "Paid $1,800, net-60.", when: "just now" },
+        { id: "ans_judgeB", kind: "answer", author: "Insider at Lumen Skincare", authorPhrase: "an insider at Lumen Skincare", excerpt: "Paid $1,800, net-60.", when: "just now" },
         { id: "ev_lumen_invoice_1", kind: "invoice", author: "Judge B", excerpt: "Invoice to Lumen Skincare · $1,800 · 1 reel + 3 stories, paid net-60", when: "40 d ago" },
       ],
     },
@@ -448,7 +448,7 @@ export const DEMO_EVENTS: BoardEvent[] = [
       id: "bi_demo_2",
       kind: "avoid",
       text: "Go direct to Lumen, not Glow Agency: the agency paid 97 days late.",
-      citations: [{ id: "ans_seed_late", kind: "answer", author: "Tessa Okafor (insider)", excerpt: "Agency paid 97 days late after three reminders." }],
+      citations: [{ id: "ans_seed_late", kind: "answer", author: "Insider at Lumen Skincare", authorPhrase: "an insider at Lumen Skincare", excerpt: "Agency paid 97 days late after three reminders." }],
     },
   }),
   ev(118, "brief.item", {
@@ -456,7 +456,7 @@ export const DEMO_EVENTS: BoardEvent[] = [
       id: "bi_demo_3",
       kind: "contact",
       text: "Ask for Dana in brand partnerships.",
-      citations: [{ id: "ans_judgeB", kind: "answer", author: "Judge B (insider)", excerpt: "Ask for Dana, not the agency." }],
+      citations: [{ id: "ans_judgeB", kind: "answer", author: "Insider at Lumen Skincare", authorPhrase: "an insider at Lumen Skincare", excerpt: "Ask for Dana, not the agency." }],
     },
   }),
   ev(119, "intro.drafted", { routeId: "rt_demo_judgeb", intro: INTRO }),

@@ -87,7 +87,6 @@ describe("QA: manager brief cites only each client's latest answer (DEMO_MODE, t
       exitTerms: "Had to pay to leave",
       dealsCameIn: "no",
       again: "no",
-      redFlags: "Upfront fee",
     });
     expect(insider).toBe(SEED_IDS.managerRiskyClient);
     print("Starpath brief (live answer from the seeded client)", snap.brief.items);
@@ -99,8 +98,9 @@ describe("QA: manager brief cites only each client's latest answer (DEMO_MODE, t
     }
     expect(snap.brief.items.some((i) => i.citations.some((c) => c.id === answerId))).toBe(true);
     const texts = snap.brief.items.map((i) => i.text).join("\n");
-    expect(texts).not.toMatch(/clients paid an upfront fee/);
-    expect(texts).toMatch(/reported an upfront fee/);
+    // Manager answers carry no free-text red flags any more: the fee line counts clients whose own
+    // answer or contract shows the fee, and every amount comes from those clients' records.
+    expect(texts).toMatch(/All 3 clients had to pay an upfront fee \(\$\d+ and \$\d+\) before any deal\./);
 
     const offer = buildCheckOfferInput(env.db, checkId, { offerText: "A $299 fee sets up your media kit." });
     for (const a of offer!.answers) expect(older.has(a.id)).toBe(false);
@@ -117,10 +117,26 @@ describe("QA: manager brief cites only each client's latest answer (DEMO_MODE, t
     expect(input.answers.filter((a) => a.dealsCameIn === "yes").length).toBe(card.dealsCameIn.yes);
   });
 
+  it("Starpath: the client answers again and skips 'paid deals'; the brief counts deals out of who answered, like the card", async () => {
+    const { checkId, snap } = await runCheck(DEMO_MANAGER_ENTITIES.risky.name, SEED_IDS.managerRiskyClient, {
+      commissionRange: "30% or more",
+      contractLength: "24 months or more",
+      again: "no",
+    });
+    print("Starpath brief (live answer skips paid deals)", snap.brief.items);
+    const card = (await findManagers(env.db, SEED_IDS.requester))!.managers.find((m) => m.managerId === SEED_IDS.managerRisky)!;
+    expect(card.dealsCameIn.answered).toBe(2);
+    expect(card.signAgain.answered).toBe(3);
+    const texts = snap.brief.items.map((i) => i.text);
+    expect(texts[0]).toBe("None of the 3 clients would sign again. Of the 2 who answered about paid deals, one said none came in and one was unsure.");
+    expect(texts.join(" ")).not.toMatch(/(two|three|\d) of the 3 clients said (no )?paid deals/i);
+    expect(buildSynthesisInput(env.db, checkId)!.answers).toHaveLength(3);
+  });
+
   it("Brightline: Leah answers again WITHOUT a contact; her old contact line is not cited or shown", async () => {
     const { checkId, insider, snap } = await runCheck(DEMO_MANAGER_ENTITIES.top.name, SEED_IDS.managerHappyClient, {
       commissionRange: "15-19%",
-      contractLength: "6 months",
+      contractLength: "6 months or less",
       exitTerms: "30 days notice, no fee",
       dealsCameIn: "yes",
       again: "yes",
