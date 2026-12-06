@@ -61,22 +61,36 @@ export function TextWithMarks({
 /**
  * You -> Tamsin Reid -> Leah Ferreira. Stacked on a phone, one row from sm up.
  * Each arrow sits in the same no-wrap item as the chip after it, so a long path wraps a whole
- * hop to the next line and never leaves an arrow dangling at a row's end. Tight gaps fit
- * 4 chips (a 3-hop path) on one row in the pick card at 1440 and 1920.
+ * hop to the next line and never leaves an arrow dangling at a row's end. A 3-hop path
+ * (4 chips) uses smaller avatars and tighter gaps so it fits one row in the pick card at
+ * 1440 and 1920.
  */
 function ReferralChain({ pick }: { pick: ManagerPick }) {
   const hops = pick.referral?.hops ?? [];
+  const compact = hops.length >= 4;
   return (
-    <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-2" aria-label="Referral path">
+    <ol className={cn("flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-y-2", compact ? "sm:gap-x-1.5" : "sm:gap-x-2")} aria-label="Referral path">
       {hops.map((h, i) => (
-        <li key={h.id} className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+        <li key={h.id} className={cn("flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center", compact && "sm:gap-1.5")}>
           {i > 0 ? (
             <span aria-hidden className="flex items-center pl-3 text-ink-subtle sm:pl-0">
               <Icon name="arrowRight" className="rotate-90 sm:rotate-0" />
             </span>
           ) : null}
-          <span className="plate flex min-w-0 items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3.5">
-            <Avatar name={h.name} seed={h.id} size="md" decorative />
+          <span className={cn("plate flex min-w-0 items-center rounded-full py-1.5 pl-1.5", compact ? "gap-2.5 pr-3.5 sm:gap-2 sm:pr-3" : "gap-2.5 pr-3.5")}>
+            {/* Compact (3-hop) shrinks the avatar from sm up only; the phone stack keeps md. */}
+            {compact ? (
+              <>
+                <span className="flex sm:hidden">
+                  <Avatar name={h.name} seed={h.id} size="md" decorative />
+                </span>
+                <span className="hidden sm:flex">
+                  <Avatar name={h.name} seed={h.id} size="sm" decorative />
+                </span>
+              </>
+            ) : (
+              <Avatar name={h.name} seed={h.id} size="md" decorative />
+            )}
             <span className="min-w-0">
               <span className="block truncate text-body font-semibold text-ink" title={h.name}>
                 {h.role === "you" ? "You" : h.name}
