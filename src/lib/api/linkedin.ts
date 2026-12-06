@@ -55,7 +55,7 @@ export const LinkedInResponseSchema = z.object({
   topTitleWords: z.array(LinkedInTitleWordSchema).max(3),
   /** People at brands in the network, all brands summed. */
   peopleAtBrands: z.number().int().nonnegative(),
-  /** Brands with at least one person you know, most people first. */
+  /** Brands with at least one person you know, most people first, then most recent connection. */
   matches: z.array(LinkedInBrandMatchSchema).max(LINKEDIN_MAX_MATCHES),
   /** True when the export had more than LINKEDIN_MAX_ROWS rows. */
   truncated: z.boolean(),

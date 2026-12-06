@@ -46,8 +46,9 @@ describe("GET /api/connect/instagram", () => {
     // Pinned so a seed change is noticed: 6 posts, 2 sponsored, 2 gifted.
     expect(r).toMatchObject({ posts: 6, paid: 2, gifted: 2 });
     expect(r.brands).toEqual([
-      { brandId: "br_kettle", name: "Kettle & Crumb", posts: 2, paid: 1, gifted: 0 },
+      // Tied on posts: Lumen first because it has more paid or gifted posts (the demo's brand leads).
       { brandId: "br_lumen", name: "Lumen Skincare", posts: 2, paid: 1, gifted: 1 },
+      { brandId: "br_kettle", name: "Kettle & Crumb", posts: 2, paid: 1, gifted: 0 },
       { brandId: "br_ironleaf", name: "Ironleaf Athletics", posts: 1, paid: 0, gifted: 1 },
     ]);
     for (const b of r.brands) expect(b.posts).toBe(posts.filter((e) => e.brand_id === b.brandId).length);
